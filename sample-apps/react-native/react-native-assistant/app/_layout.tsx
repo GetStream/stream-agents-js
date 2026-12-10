@@ -38,7 +38,10 @@ export default function Layout() {
                   drawerContent={MenuDrawer}
                   screenOptions={{ drawerStyle: { width: 300 } }}
                 >
-                  <Drawer.Screen name={'index'} />
+                  <Drawer.Screen
+                    name={'index'}
+                    options={{ title: 'Assistant' }}
+                  />
                 </Drawer>
               </AIMarkdownPluginsProvider>
             </GestureHandlerRootView>
