@@ -126,6 +126,23 @@ describe("the device's network", () => {
       setNetworkSource(undefined);
     }
   });
+
+  it("goes back to NetInfo once the app's own source is let go of", async () => {
+    setNetworkSource({
+      offline: () => false,
+      subscribe: () => () => undefined,
+    });
+    setNetworkSource(undefined);
+    const state = idle();
+    await show(state);
+    await flush();
+
+    act(() => fakeNetInfo().report({ isConnected: false }));
+    expect(screen.getByText(BANNER)).toBeTruthy();
+
+    act(() => fakeNetInfo().report({ isConnected: true }));
+    await act(() => state.close());
+  });
 });
 
 describe('the app coming back to the foreground', () => {

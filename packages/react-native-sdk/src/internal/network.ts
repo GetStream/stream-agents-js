@@ -1,4 +1,7 @@
-import { type NetworkSource, setNetworkSource } from '@stream-io/stream-agents';
+import {
+  type NetworkSource,
+  setPlatformNetworkSource,
+} from '@stream-io/stream-agents';
 import { AppState } from 'react-native';
 
 type NetInfoState = { readonly isConnected: boolean | null };
@@ -68,7 +71,9 @@ const netInfoNetwork = (source: NetInfo): NetworkSource => {
   };
 };
 
-setNetworkSource(
+// The platform's: a source the app names with `setNetworkSource`, before or after this loads, is
+// read over it.
+setPlatformNetworkSource(
   netInfo
     ? netInfoNetwork(netInfo)
     : {

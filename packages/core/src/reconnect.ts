@@ -184,6 +184,10 @@ const browserNetwork: NetworkSource = {
   },
 };
 
+/** The app's own, which `setNetworkSource` names. */
+let appSource: NetworkSource | undefined;
+/** The platform's, which `setPlatformNetworkSource` names, read where the app named none. */
+let platformSource: NetworkSource | undefined;
 /** What every session and conversation reads the device's network from. */
 let networkSource: NetworkSource = browserNetwork;
 
@@ -193,9 +197,10 @@ const switching = new Set<() => void>();
 /**
  * Says where the device's network is read from, for every session and conversation, the ones
  * already open included: the network is the device's, not one client's. Undefined goes back to
- * the browser's. `@stream-io/stream-agents-react-native` sets one from
- * `@react-native-community/netinfo` when the app has it; an app with another way to tell sets
- * its own.
+ * the platform's: `@stream-io/stream-agents-react-native` reads
+ * `@react-native-community/netinfo` when the app has it, and elsewhere it is the browser's. An
+ * app with another way to tell sets its own, before or after the SDK loads. Without a
+ * `subscribeForeground`, the platform's still says when the app comes back.
  *
  * ```ts
  * setNetworkSource({
@@ -205,9 +210,32 @@ const switching = new Set<() => void>();
  * ```
  */
 export function setNetworkSource(source: NetworkSource | undefined): void {
-  networkSource = source ?? browserNetwork;
+  appSource = source;
+  switchNetwork();
+}
+
+/**
+ * @internal The platform's network, which an SDK names for its platform: read wherever the app
+ * named none with `setNetworkSource`, whichever of the two is set first.
+ */
+export function setPlatformNetworkSource(
+  source: NetworkSource | undefined,
+): void {
+  platformSource = source;
+  switchNetwork();
+}
+
+function switchNetwork(): void {
+  networkSource = appSource ?? platformSource ?? browserNetwork;
   for (const follower of [...switching]) follower();
 }
+
+/** Calls `shown` when the app comes back: from the source read, else from the platform's. */
+const subscribeForeground = (shown: () => void) =>
+  (networkSource.subscribeForeground
+    ? networkSource
+    : platformSource
+  )?.subscribeForeground?.(shown);
 
 /**
  * @internal What a session's reconnect reads: whether the device has a network, and a call when
@@ -242,7 +270,7 @@ export const deviceNetwork: Network = {
         wake();
       }
     };
-    let stopForeground = networkSource.subscribeForeground?.(wake);
+    let stopForeground = subscribeForeground(wake);
     const stopFollowing = followNetwork(
       (gone) => {
         if (!gone) {
@@ -251,7 +279,7 @@ export const deviceNetwork: Network = {
       },
       () => {
         stopForeground?.();
-        stopForeground = networkSource.subscribeForeground?.(wake);
+        stopForeground = subscribeForeground(wake);
         wake();
       },
     );

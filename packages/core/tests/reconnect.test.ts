@@ -15,8 +15,10 @@ import {
   type SessionOptions,
   isLive,
   setNetworkSource,
+  setPlatformNetworkSource,
 } from '../src/index.js';
 import {
+  deviceNetwork,
   HEALTHCHECK_INTERVAL_MS,
   RECONNECT_DEFAULTS,
   reconnectOptionsOf,
@@ -128,6 +130,33 @@ function connections(session: Session): ConnectionState[] {
   );
   return seen;
 }
+
+describe('the device network', () => {
+  afterEach(() => {
+    setNetworkSource(undefined);
+    setPlatformNetworkSource(undefined);
+  });
+
+  it("reads the app's own source over the platform's, whichever was set first, and the platform's foreground where the app's has none", () => {
+    const platform = new TestNetworkSource();
+    const own = { offline: () => true, subscribe: () => () => undefined };
+    setNetworkSource(own);
+    setPlatformNetworkSource(platform);
+    let woken = 0;
+    const stop = deviceNetwork.watch(() => (woken += 1));
+    woken = 0;
+
+    assert.equal(deviceNetwork.offline(), true);
+    platform.foreground();
+    assert.equal(woken, 1);
+
+    setNetworkSource(undefined);
+    assert.equal(deviceNetwork.offline(), false);
+    platform.set(true);
+    assert.equal(deviceNetwork.offline(), true);
+    stop();
+  });
+});
 
 describe('Session reconnecting', () => {
   let router: TestRouter;
