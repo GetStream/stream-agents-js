@@ -13,6 +13,8 @@
     "typecheck:all": "yarn workspaces foreach --all -vt --topological-dev run typecheck",
     "test:ci:all": "yarn workspaces foreach --all -vt run test-ci",
     "test:scripts": "node --test 'scripts/**/*.test.mts'",
+    "api:snapshot": "node scripts/api-snapshot.mjs",
+    "api:check": "node scripts/api-snapshot.mjs --check",
     "clean:all": "yarn workspaces foreach --all -vt run clean",
     "lint:all": "eslint --cache --fix . && prettier --write .",
     "lint:ci:all": "eslint --max-warnings=0 --cache . && prettier --check .",

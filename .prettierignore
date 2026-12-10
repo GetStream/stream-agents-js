@@ -14,3 +14,6 @@ yarn.lock
 **/CHANGELOG.md
 .changeset/*.md
 changeset-status.json
+
+# Generated from the GetStream/Agents sources; never edited by hand
+packages/core/src/generated/**

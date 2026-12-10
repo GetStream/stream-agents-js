@@ -21,10 +21,11 @@ Yarn 4 monorepo for the Stream Agents JS SDKs: `@stream-io/stream-agents` (`pack
 ```bash
 yarn install --immutable
 yarn lint:ci:all      # ESLint + Prettier, check mode
+yarn build:all        # before typecheck/tests: the views and samples read the core's dist/
 yarn typecheck:all
 yarn test:scripts
 yarn test:ci:all
-yarn build:all
+yarn api:check        # the views' public API vs api.snapshot.txt (yarn api:snapshot updates it)
 yarn changeset:check  # changeset present, no 1.0.0
 ```
 
