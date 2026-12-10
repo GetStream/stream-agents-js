@@ -53,30 +53,57 @@ export const notesFor = (changelog: string, version: string) => {
 };
 
 /**
- * The pull requests a release's entries came from: the `([#N](…/pull/N))`
- * references `changelog.mts` ends each entry's line with (one for a change,
- * one per pull request behind a dependency update), or the `[#N](…/pull/N)`
- * that starts an older changelog-github entry. Links an author wrote inside a
- * summary are not entries' own.
+ * The pull requests a release's entries came from. An entry's line ends with
+ * the `([#N](…/pull/N))` reference `changelog.mts` adds: the last one there
+ * is its own, since the summary before it may end with a link of the same
+ * shape. A line under Dependencies names every pull request behind the bump,
+ * so all of its trailing references count. An older changelog-github entry
+ * starts with `[#N](…/pull/N)` instead.
  */
 export const pullRequestsIn = (notes: string, repo = REPO) => {
   const base = `https://github\\.com/${repo.replace('/', '\\/')}`;
-  // Any `([text](url))` link; the run of them that ends the line is the entry's.
+  // Any `([text](url))` link; the run of them that ends the line.
   const ref = `\\(\\[[^\\]]+\\]\\([^)\\s]+\\)\\)`;
   const tail = new RegExp(`(?:\\s*${ref})+\\s*$`);
   const pull = new RegExp(`\\(\\[#(\\d+)\\]\\(${base}/pull/\\1\\)\\)`, 'g');
   const leading = new RegExp(`^- \\[#(\\d+)\\]\\(${base}/pull/\\1\\)`);
   const found = new Set<number>();
+  let dependencies = false;
   for (const line of notes.split('\n')) {
+    if (line.startsWith('### ')) dependencies = line === '### Dependencies';
     if (!line.startsWith('- ')) continue;
     const refs = tail.exec(line)?.[0] ?? '';
-    const numbers = [...refs.matchAll(pull)].map((match) => match[1]!);
+    const trailing = [...refs.matchAll(pull)].map((match) => match[1]!);
+    const own = dependencies ? trailing : trailing.slice(-1);
     const first = leading.exec(line)?.[1];
-    for (const number of numbers.length ? numbers : first ? [first] : []) {
+    for (const number of own.length ? own : first ? [first] : []) {
       found.add(Number(number));
     }
   }
   return [...found].sort((a, b) => a - b);
+};
+
+/** Whether `version` is a later `x.y.z` than `than`. */
+export const isNewer = (version: string, than: string) => {
+  const parts = (v: string) => v.split(/[-+]/)[0]!.split('.').map(Number);
+  const [a, b] = [parts(version), parts(than)];
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  }
+  return false;
+};
+
+/**
+ * Whether a release of `tag` should carry the repo's Latest badge: the core's
+ * do, unless a later core release already has it, as when a failed run is
+ * rerun after the next release went out.
+ */
+export const shouldBeLatest = (tag: string, latestTag: string | undefined) => {
+  const { name, version } = parseTag(tag);
+  if (name !== LATEST_PACKAGE) return false;
+  if (!latestTag) return true;
+  const latest = parseTag(latestTag);
+  return latest.name !== LATEST_PACKAGE || isNewer(version, latest.version);
 };
 
 export const markerFor = (release: Pick<Release, 'tag'>) =>
@@ -291,6 +318,23 @@ const announce = (
   console.log(`#${number}: announced ${fresh.map((r) => r.tag).join(', ')}`);
 };
 
+/** The tag of the release marked Latest, if there is one. */
+const latestReleaseTag = (repo: string) => {
+  try {
+    return ghJson<{ tagName: string }>([
+      'release',
+      'view',
+      '--repo',
+      repo,
+      '--json',
+      'tagName',
+    ]).tagName;
+  } catch (error) {
+    if (/release not found/i.test(stderrOf(error))) return undefined;
+    throw error;
+  }
+};
+
 const main = async () => {
   const { values, positionals: tags } = parseArgs({
     options: { 'dry-run': { type: 'boolean', default: false } },
@@ -300,6 +344,8 @@ const main = async () => {
   const repo = process.env.GITHUB_REPOSITORY ?? REPO;
 
   const packages = await workspacePackages(process.cwd());
+  // The tag of the release marked Latest, read once: '' when there is none.
+  let latestTag: string | undefined;
   const releases: Release[] = [];
   for (const tag of tags) {
     const { name, version } = parseTag(tag);
@@ -330,6 +376,8 @@ const main = async () => {
       if (exists()) {
         console.log(`${tag}: release already exists`);
       } else {
+        latestTag ??= latestReleaseTag(repo) ?? '';
+        const promote = shouldBeLatest(tag, latestTag || undefined);
         ghWrite(
           [
             'release',
@@ -341,13 +389,13 @@ const main = async () => {
             tag,
             '--notes-file',
             '-',
-            // The core's releases carry the repo's Latest badge; the views' don't.
-            `--latest=${name === LATEST_PACKAGE}`,
+            `--latest=${promote}`,
           ],
           notes,
           { landed: exists },
         );
-        console.log(`${tag}: release created`);
+        if (promote) latestTag = tag;
+        console.log(`${tag}: release created${promote ? ' (Latest)' : ''}`);
       }
     }
   }

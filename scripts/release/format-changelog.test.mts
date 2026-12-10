@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import changelogFunctions, {
@@ -59,9 +63,34 @@ describe('originOf', () => {
 });
 
 describe('getDependencyReleaseLine', () => {
-  it('names the pull requests behind the dependency bump', async () => {
-    // f3d371d is the squash merge of #3, on main.
-    const commit = 'f3d371dd93a9ce2d3dfa34541754c37d6b04b94f';
+  it('names the pull requests behind the dependency bump', async (t) => {
+    // A repository of its own with one squash-merge commit, so the test needs
+    // none of this one's history (CI checks out one commit deep).
+    const dir = await mkdtemp(path.join(tmpdir(), 'changelog-test-'));
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=test',
+          '-c',
+          'user.email=test@example.com',
+          '-c',
+          'commit.gpgsign=false',
+          ...args,
+        ],
+        { cwd: dir, encoding: 'utf8' },
+      ).trim();
+    git('init', '--quiet');
+    git('commit', '--quiet', '--allow-empty', '-m', 'feat(core): rename (#3)');
+    const commit = git('rev-parse', 'HEAD');
+    const cwd = process.cwd();
+    process.chdir(dir);
+    t.after(async () => {
+      process.chdir(cwd);
+      await rm(dir, { recursive: true, force: true });
+    });
+
     const line = await changelogFunctions.getDependencyReleaseLine(
       [{ id: 'a', summary: 's', releases: [], commit }],
       [

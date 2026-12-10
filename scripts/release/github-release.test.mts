@@ -4,11 +4,13 @@ import { describe, it } from 'node:test';
 import {
   closingIssuesQuery,
   commentBody,
+  isNewer,
   markerFor,
   notesFor,
   parseTag,
   pullRequestsIn,
   retryDelay,
+  shouldBeLatest,
 } from './github-release.mts';
 
 const REPO = 'GetStream/stream-agents-js';
@@ -77,8 +79,13 @@ describe('pullRequestsIn', () => {
     assert.deepEqual(pullRequestsIn(notes, REPO), [7]);
   });
 
+  it("takes only the entry's own reference when the summary ends with one", () => {
+    const notes = `### Bug Fixes\n\n- Follows up on ([#3](https://github.com/${REPO}/pull/3)) ([#12](https://github.com/${REPO}/pull/12)) ([aaaaaaa](c))`;
+    assert.deepEqual(pullRequestsIn(notes, REPO), [12]);
+  });
+
   it('lists every pull request behind a dependency update', () => {
-    const notes = `- **@stream-io/stream-agents** upgraded to 0.10.0 ([#8](https://github.com/${REPO}/pull/8)) ([#9](https://github.com/${REPO}/pull/9))`;
+    const notes = `### Dependencies\n\n- **@stream-io/stream-agents** upgraded to 0.10.0 ([#8](https://github.com/${REPO}/pull/8)) ([#9](https://github.com/${REPO}/pull/9))`;
     assert.deepEqual(pullRequestsIn(notes, REPO), [8, 9]);
   });
 
@@ -152,5 +159,40 @@ describe('closingIssuesQuery', () => {
     assert.match(query, /p3:pullRequest\(number:3\)/);
     assert.match(query, /p12:pullRequest\(number:12\)/);
     assert.equal(query.match(/repository\(owner/g)?.length, 1);
+  });
+});
+
+describe('isNewer', () => {
+  it('compares x.y.z numerically', () => {
+    assert.equal(isNewer('0.10.0', '0.9.4'), true);
+    assert.equal(isNewer('0.9.3', '0.9.4'), false);
+    assert.equal(isNewer('0.9.4', '0.9.4'), false);
+  });
+});
+
+describe('shouldBeLatest', () => {
+  const core = (version: string) => `@stream-io/stream-agents@${version}`;
+
+  it('marks a core release Latest', () => {
+    assert.equal(shouldBeLatest(core('0.9.4'), core('0.9.3')), true);
+    assert.equal(shouldBeLatest(core('0.9.4'), undefined), true);
+  });
+
+  it('never marks a view package Latest', () => {
+    assert.equal(
+      shouldBeLatest('@stream-io/stream-agents-react@0.9.4', undefined),
+      false,
+    );
+  });
+
+  it('keeps Latest on a later core release when an older one is recovered', () => {
+    assert.equal(shouldBeLatest(core('0.9.3'), core('0.9.4')), false);
+  });
+
+  it('takes Latest from a release that is not the core', () => {
+    assert.equal(
+      shouldBeLatest(core('0.9.3'), '@stream-io/stream-agents-react@0.9.9'),
+      true,
+    );
   });
 });
