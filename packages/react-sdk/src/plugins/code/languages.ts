@@ -18,46 +18,49 @@ export const canonicalLanguage = (language: string) => {
   return Object.hasOwn(ALIASES, lower) ? (ALIASES[lower] ?? lower) : lower;
 };
 
-type Grammar = {
+type Step = {
+  readonly language: string;
   readonly load: () => Promise<unknown>;
-  // Every language it adds, what it builds on included, for a Prism of the app's own to get.
-  readonly languages: readonly string[];
+};
+
+type Grammar = {
+  // Each language it adds, in order: what it builds on, such as Java for Scala, first.
+  readonly steps: readonly Step[];
 };
 
 const defineGrammar = (
   language: string,
   load: () => Promise<unknown>,
-  builtOn: readonly string[] = [],
-): Grammar => ({ load, languages: [...builtOn, language] });
+  builtOn: readonly Step[] = [],
+): Grammar => ({ steps: [...builtOn, { language, load }] });
 
-const java = () => import('prismjs/components/prism-java.js');
+const JAVA: Step = {
+  language: 'java',
+  load: () => import('prismjs/components/prism-java.js'),
+};
+const MARKUP_TEMPLATING: Step = {
+  language: 'markup-templating',
+  load: () => import('prismjs/components/prism-markup-templating.js'),
+};
 
 // The grammars of `prismjs` an agent writes often that `prism-react-renderer` comes without,
 // each loaded the first time a block is written in it, its own chunk.
 const GRAMMARS: Readonly<Record<string, Grammar>> = {
   bash: defineGrammar('bash', () => import('prismjs/components/prism-bash.js')),
-  java: defineGrammar('java', java),
+  java: defineGrammar(JAVA.language, JAVA.load),
   csharp: defineGrammar(
     'csharp',
     () => import('prismjs/components/prism-csharp.js'),
   ),
   ruby: defineGrammar('ruby', () => import('prismjs/components/prism-ruby.js')),
-  php: defineGrammar(
-    'php',
-    async () => {
-      await import('prismjs/components/prism-markup-templating.js');
-      await import('prismjs/components/prism-php.js');
-    },
-    ['markup-templating'],
-  ),
+  php: defineGrammar('php', () => import('prismjs/components/prism-php.js'), [
+    MARKUP_TEMPLATING,
+  ]),
   dart: defineGrammar('dart', () => import('prismjs/components/prism-dart.js')),
   scala: defineGrammar(
     'scala',
-    async () => {
-      await java();
-      await import('prismjs/components/prism-scala.js');
-    },
-    ['java'],
+    () => import('prismjs/components/prism-scala.js'),
+    [JAVA],
   ),
   docker: defineGrammar(
     'docker',
@@ -91,7 +94,7 @@ type Hook = Parameters<PrismLib['hooks']['add']>[1];
 type Hooks = Record<string, Hook[]>;
 
 type Source = {
-  // The Prism that has the grammar: `prism-react-renderer`'s, or one the app loaded it into.
+  // `prism-react-renderer`'s Prism once it has the grammar; undefined when it couldn't get it.
   readonly prism: PrismLib | undefined;
   // What the grammar added to its hooks, such as PHP's for code inside markup.
   readonly hooks: Hooks;
@@ -119,29 +122,40 @@ const sourceOf = (language: string, grammar: Grammar) => {
           list.length,
         ]),
       );
-      global.Prism = DEFAULT_PRISM;
       try {
-        await grammar.load();
-      } finally {
-        if (before === undefined) {
-          delete global.Prism;
-        } else {
-          global.Prism = before;
+        for (const step of grammar.steps) {
+          if (DEFAULT_PRISM.languages[step.language]) {
+            continue;
+          }
+          global.Prism = DEFAULT_PRISM;
+          try {
+            await step.load();
+          } finally {
+            if (before === undefined) {
+              delete global.Prism;
+            } else {
+              global.Prism = before;
+            }
+          }
+          // A module that had run before, into a Prism of the app's own (the global one), adds
+          // nothing now: its language is taken from there, so what builds on it finds it.
+          const loaded = before?.languages?.[step.language];
+          if (!DEFAULT_PRISM.languages[step.language] && loaded) {
+            DEFAULT_PRISM.languages[step.language] = loaded;
+          }
         }
+      } catch {
+        // A grammar that failed to load leaves its blocks plain.
       }
-      if (DEFAULT_PRISM.languages[language]) {
-        const hooks = Object.fromEntries(
-          Object.entries(hooksOf(DEFAULT_PRISM)).map(([name, list]) => [
-            name,
-            list.slice(counts[name] ?? 0),
-          ]),
-        );
-        return { prism: DEFAULT_PRISM, hooks };
-      }
-      // The module had run before, into a Prism of the app's own: the global one.
+      const hooks = Object.fromEntries(
+        Object.entries(hooksOf(DEFAULT_PRISM)).map(([name, list]) => [
+          name,
+          list.slice(counts[name] ?? 0),
+        ]),
+      );
       return {
-        prism: before?.languages?.[language] ? before : undefined,
-        hooks: {},
+        prism: DEFAULT_PRISM.languages[language] ? DEFAULT_PRISM : undefined,
+        hooks,
       };
     };
     source = queue.then(run, run);
@@ -157,7 +171,7 @@ const ensure = async (prism: PrismLib, language: string, grammar: Grammar) => {
   if (!from || from === prism || prism.languages[language]) {
     return;
   }
-  for (const name of grammar.languages) {
+  for (const { language: name } of grammar.steps) {
     if (!prism.languages[name] && from.languages[name]) {
       prism.languages[name] = from.languages[name];
     }

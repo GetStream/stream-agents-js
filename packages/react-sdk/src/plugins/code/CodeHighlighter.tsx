@@ -3,6 +3,45 @@ import { Highlight, Prism, type PrismLib } from 'prism-react-renderer';
 import type { AICodeHighlighterProps } from '../../index.js';
 import { canonicalLanguage, useGrammar } from './languages.js';
 
+type TokenizeEnv = {
+  code: string;
+  grammar: Parameters<PrismLib['tokenize']>[1];
+};
+
+// `prism-react-renderer` runs Prism's hooks around tokenizing, then tokenizes the code and
+// grammar it had before them, so a hook that swaps either is lost: PHP's, which highlights the
+// markup around its code as markup. This Prism tokenizes what the hooks left instead.
+const hookedPrisms = new WeakMap<PrismLib, PrismLib>();
+
+const withHookedTokenize = (prism: PrismLib): PrismLib => {
+  let hooked = hookedPrisms.get(prism);
+  if (!hooked) {
+    let env: TokenizeEnv | undefined;
+    hooked = {
+      ...prism,
+      hooks: {
+        ...prism.hooks,
+        run: (name: string, current: TokenizeEnv) => {
+          prism.hooks.run(name, current);
+          if (name === 'before-tokenize') {
+            env = current;
+          }
+        },
+      } as PrismLib['hooks'],
+      tokenize: (code: string, grammar: TokenizeEnv['grammar']) => {
+        const current = env;
+        env = undefined;
+        return prism.tokenize(
+          current?.code ?? code,
+          current?.grammar ?? grammar,
+        );
+      },
+    };
+    hookedPrisms.set(prism, hooked);
+  }
+  return hooked;
+};
+
 // Each token is named by its classes only: the stylesheet colors them, never a theme's inline styles.
 const join = (...names: (string | undefined)[]) =>
   names.filter(Boolean).join(' ');
@@ -20,7 +59,7 @@ const CodeHighlighter = ({
   const name = canonicalLanguage(language);
   useGrammar(prism, name);
   return (
-    <Highlight code={code} language={name} prism={prism}>
+    <Highlight code={code} language={name} prism={withHookedTokenize(prism)}>
       {({ className, getLineProps, getTokenProps, tokens }) => (
         <pre className={join('str-agents__syntax-highlighter-pre', className)}>
           <code

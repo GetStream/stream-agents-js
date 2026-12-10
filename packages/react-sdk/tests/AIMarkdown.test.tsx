@@ -458,6 +458,27 @@ describe('AIMarkdown plugins', () => {
     expect(own.languages['bash']).toBeDefined();
   });
 
+  it('highlights the markup around PHP code in a PHP template as markup', async () => {
+    const { container } = render(
+      withPlugins(
+        <AIMarkdown>
+          {fence('php', '<h1><?php echo $title; ?></h1>')}
+        </AIMarkdown>,
+      ),
+    );
+
+    await waitFor(
+      () => expect(container.querySelector('pre .token.tag')).not.toBeNull(),
+      5000,
+    );
+    expect(container.querySelector('pre .token.variable')?.textContent).toBe(
+      '$title',
+    );
+    expect(container.querySelector('pre')?.textContent).toContain(
+      '<h1><?php echo $title; ?></h1>',
+    );
+  });
+
   it('makes one highlighter for one Prism, however often the plugin is made', () => {
     expect(aiCodePlugin({ prism: Prism }).highlighter).toBe(
       aiCodePlugin({ prism: Prism }).highlighter,
@@ -825,6 +846,56 @@ describe('AIMarkdown footnotes', () => {
       '.str-agents__footnote-back',
     )) {
       expect(refIds.has(back.getAttribute('href')!.slice(1))).toBe(true);
+    }
+  });
+
+  it('ends a note with nothing on its line at the line after it', () => {
+    const { container } = render(
+      <AIMarkdown>{'[^a]:\nVisible reply'}</AIMarkdown>,
+    );
+
+    expect(container.querySelector('p')?.textContent).toBe('Visible reply');
+  });
+
+  it('ends a note at its closed code block, keeping the reply after it', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {[
+          'Cite[^a].',
+          '',
+          '[^a]: note',
+          '    ```',
+          '    code',
+          '    ```',
+          'Visible reply',
+        ].join('\n')}
+      </AIMarkdown>,
+    );
+
+    expect(
+      [...container.querySelectorAll(':scope > p')].map((p) => p.textContent),
+    ).toEqual(['Cite1.', 'Visible reply']);
+    expect(
+      container.querySelector('.str-agents__footnotes pre')?.textContent,
+    ).toBe('code');
+  });
+
+  it("leaves a reference in an image's description out of the notes", () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'Cite[^b] ![figure[^a]](https://x.io/m.png)\n\n[^a]: A.\n[^b]: B.'}
+      </AIMarkdown>,
+    );
+
+    expect(notesOf(container)).toEqual(['B.']);
+    expect(container.querySelector('sup a')?.textContent).toBe('1');
+    const ids = new Set(
+      [...container.querySelectorAll('[id]')].map((el) => el.id),
+    );
+    for (const back of container.querySelectorAll(
+      '.str-agents__footnote-back',
+    )) {
+      expect(ids.has(back.getAttribute('href')!.slice(1))).toBe(true);
     }
   });
 });

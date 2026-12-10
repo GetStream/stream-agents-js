@@ -227,6 +227,9 @@ const FOOTNOTE_REF = /^\[\^([^\]\s]+)\]/;
 const INTERRUPTS =
   /^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$|`{3,}|~{3,}|>|[-*+][ \t]|\d{1,9}[.)][ \t]|\[\^[^\]\s]+\]:|\|)/;
 const BLANK = /^[ \t]*$/;
+const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+// A line that is a block of its own, which no line runs on from: a heading or a rule.
+const BLOCK_LINE = /^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$)/;
 const INDENTED = /^(?: {4}|\t)/;
 
 const footnoteLabel = (label: string) => label.toLowerCase();
@@ -264,6 +267,9 @@ markdown.use({
         }
         const lines = src.split('\n');
         const body = [(lines[0] ?? '').slice(first[0].length)];
+        // Whether the note's last line leaves a paragraph open, which an unindented line goes on.
+        let fenced = false;
+        let open = !BLANK.test(body[0] ?? '');
         let last = 0;
         let blanks = 0;
         for (let index = 1; index < lines.length; index++) {
@@ -271,13 +277,17 @@ markdown.use({
           if (BLANK.test(line)) {
             blanks++;
           } else if (INDENTED.test(line)) {
-            body.push(
-              ...Array<string>(blanks).fill(''),
-              line.replace(INDENTED, ''),
-            );
+            const dedented = line.replace(INDENTED, '');
+            body.push(...Array<string>(blanks).fill(''), dedented);
+            if (FENCE.test(dedented)) {
+              fenced = !fenced;
+              open = false;
+            } else {
+              open = !fenced && !BLOCK_LINE.test(dedented);
+            }
             blanks = 0;
             last = index;
-          } else if (blanks === 0 && !INTERRUPTS.test(line)) {
+          } else if (blanks === 0 && open && !INTERRUPTS.test(line)) {
             body.push(line);
             last = index;
           } else {
@@ -345,7 +355,8 @@ const refsIn = (tokens: readonly Token[], refs: FootnoteRefToken[] = []) => {
   for (const token of tokens) {
     if (token.type === 'footnoteRef') {
       refs.push(token as unknown as FootnoteRefToken);
-    } else if (token.type !== 'footnote') {
+    } else if (token.type !== 'footnote' && token.type !== 'image') {
+      // An image's description is words only: a reference in it shows nowhere.
       refsIn(childTokensOf(token), refs);
     }
   }
