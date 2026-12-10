@@ -1,7 +1,5 @@
 import { StreamAgents, type Sessions } from '@stream-io/stream-agents';
-import '@stream-io/stream-agents/chat';
 import '@stream-io/stream-agents/video';
-import { StreamChat } from 'stream-chat';
 
 /**
  * Where the router is, where the token backend is, and who this page is.
@@ -56,18 +54,11 @@ export const agents = new StreamAgents({
 });
 
 /**
- * Stream Chat, connected as the same user, which every conversation's channel uses. Handed to
- * the SDK, so it opens no second one.
+ * Says who this page is to the router. The SDK connects Stream Chat as the same user itself, the
+ * first time a conversation's channel is read.
  */
-export const chatClient = new StreamChat(
-  Assistant.streamApiKey || 'missing-key',
-);
-
-/** Says who this page is to the router and to Stream Chat. Resolves once both are ready. */
 export async function signIn(): Promise<void> {
   await agents.setUser(Assistant.user, streamToken);
-  await chatClient.connectUser(Assistant.user, streamToken);
-  agents.use({ chat: chatClient });
 }
 
 /** The agent's conversations: opening one, and listing and searching the ones there were. */

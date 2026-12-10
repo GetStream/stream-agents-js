@@ -4516,7 +4516,6 @@ __metadata:
     prismjs: "npm:^1.30.0"
     react: "npm:19.3.1"
     react-dom: "npm:19.3.1"
-    stream-chat: "npm:^10.6.0"
     typescript: "npm:7.0.2"
     vite: "npm:8.4.2"
     vitest: "npm:5.1.2"
@@ -4704,7 +4703,6 @@ __metadata:
     prismjs: "npm:^1.30.0"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
-    stream-chat: "npm:^10.6.0"
     typescript: "npm:~6.0.3"
     vite: "npm:^8.4.2"
     vitest: "npm:5.1.2"
@@ -4722,7 +4720,6 @@ __metadata:
     prismjs: ^1.29.0
     react: ">=18"
     react-dom: ">=18"
-    stream-chat: ^9.0.0 || ^10.0.2
     zod: ^4.2.0
   peerDependenciesMeta:
     "@a2ui/react":

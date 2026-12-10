@@ -5,14 +5,9 @@ export default defineConfig({
   plugins: [react()],
   // @stream-io/stream-agents is the workspace's packages/core, whose build imports these from
   // packages/core. One copy each, this app's: a second React breaks hooks, and a second state store
-  // or chat or video client is a different class from the one the app holds.
+  // or video client is a different class from the one the app holds.
   resolve: {
-    dedupe: [
-      'react',
-      'stream-chat',
-      '@stream-io/state-store',
-      '@stream-io/video-client',
-    ],
+    dedupe: ['react', '@stream-io/state-store', '@stream-io/video-client'],
   },
   server: {
     // The router takes a sign-in's return page only on the origin the session named, and an
