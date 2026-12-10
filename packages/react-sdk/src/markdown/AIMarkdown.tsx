@@ -201,7 +201,9 @@ const Image = ({
 const markdown = new Marked({ gfm: true, breaks: false });
 
 // GitHub's footnotes, which `marked` doesn't read: `[^label]` in the text, and its note as
-// `[^label]: text` on a line of its own, continued on the lines indented under it.
+// `[^label]: text` on a line of its own, anywhere a paragraph may start, quoted or in a list too.
+// The note runs on over the lines that follow it, as a paragraph would, and over the indented
+// ones after a blank line.
 type FootnoteToken = {
   readonly type: 'footnote';
   readonly raw: string;
@@ -213,15 +215,40 @@ type FootnoteRefToken = {
   readonly type: 'footnoteRef';
   readonly raw: string;
   readonly label: string;
-  // Set once the whole reply is read, for a reference to a note it has.
+  // Set once the whole reply is read, for a reference to a note that shows.
   number?: number;
   id?: string;
   noteId?: string;
 };
 
-const FOOTNOTE =
-  /^\[\^([^\]\s]+)\]:[ \t]*([^\n]*(?:\n+(?: {4}|\t)[^\n]*)*)(?:\n|$)/;
+const FOOTNOTE_START = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*/;
 const FOOTNOTE_REF = /^\[\^([^\]\s]+)\]/;
+// What ends a paragraph, and so a note, without a blank line before it.
+const INTERRUPTS =
+  /^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:[-*_][ \t]*){3,}$|`{3,}|~{3,}|>|[-*+][ \t]|\d{1,9}[.)][ \t]|\[\^[^\]\s]+\]:|\|)/;
+const BLANK = /^[ \t]*$/;
+const INDENTED = /^(?: {4}|\t)/;
+
+const footnoteLabel = (label: string) => label.toLowerCase();
+
+// The notes a reply has, wherever they are written, by label: the first of a label wins.
+const notesIn = (tokens: readonly Token[]) => {
+  const notes = new Map<string, FootnoteToken>();
+  markdown.walkTokens(tokens as Token[], (token) => {
+    if (token.type === 'footnote') {
+      const note = token as unknown as FootnoteToken;
+      const label = footnoteLabel(note.label);
+      if (!notes.has(label)) {
+        notes.set(label, note);
+      }
+    }
+  });
+  return notes;
+};
+
+// The labels of the notes a reply has, read once its blocks are: a `[^label]` with no note is
+// left to the other rules, so `[^tag](/docs)` stays a link.
+const labelsByLexer = new WeakMap<object, ReadonlySet<string>>();
 
 markdown.use({
   extensions: [
@@ -229,18 +256,40 @@ markdown.use({
       name: 'footnote',
       level: 'block',
       childTokens: ['tokens'],
-      start: (src: string) => /^\[\^[^\]\s]+\]:/m.exec(src)?.index,
+      start: (src: string) => /^ {0,3}\[\^[^\]\s]+\]:/m.exec(src)?.index,
       tokenizer(src: string): FootnoteToken | undefined {
-        const match = FOOTNOTE.exec(src);
-        if (!match) {
+        const first = FOOTNOTE_START.exec(src);
+        if (!first) {
           return undefined;
         }
-        const text = (match[2] ?? '').replace(/\n(?: {4}|\t)/g, '\n');
+        const lines = src.split('\n');
+        const body = [(lines[0] ?? '').slice(first[0].length)];
+        let last = 0;
+        let blanks = 0;
+        for (let index = 1; index < lines.length; index++) {
+          const line = lines[index] ?? '';
+          if (BLANK.test(line)) {
+            blanks++;
+          } else if (INDENTED.test(line)) {
+            body.push(
+              ...Array<string>(blanks).fill(''),
+              line.replace(INDENTED, ''),
+            );
+            blanks = 0;
+            last = index;
+          } else if (blanks === 0 && !INTERRUPTS.test(line)) {
+            body.push(line);
+            last = index;
+          } else {
+            break;
+          }
+        }
+        const raw = lines.slice(0, last + 1).join('\n');
         return {
           type: 'footnote',
-          raw: match[0],
-          label: match[1] ?? '',
-          tokens: this.lexer.blockTokens(text, []),
+          raw: last + 1 < lines.length ? `${raw}\n` : raw,
+          label: first[1] ?? '',
+          tokens: this.lexer.blockTokens(body.join('\n'), []),
         };
       },
     },
@@ -253,8 +302,17 @@ markdown.use({
       },
       tokenizer(src: string): FootnoteRefToken | undefined {
         const match = FOOTNOTE_REF.exec(src);
-        return match
-          ? { type: 'footnoteRef', raw: match[0], label: match[1] ?? '' }
+        if (!match) {
+          return undefined;
+        }
+        let labels = labelsByLexer.get(this.lexer);
+        if (!labels) {
+          labels = new Set(notesIn(this.lexer.tokens).keys());
+          labelsByLexer.set(this.lexer, labels);
+        }
+        const label = match[1] ?? '';
+        return labels.has(footnoteLabel(label))
+          ? { type: 'footnoteRef', raw: match[0], label }
           : undefined;
       },
     },
@@ -268,42 +326,71 @@ type Footnote = {
   readonly refIds: string[];
 };
 
-// GitHub numbers the notes in the order the reply first refers to them, and shows only those it
-// refers to. A reference to a note the reply doesn't have, as while it streams in, stays text.
-const numberFootnotes = (tokens: Token[], idPrefix: string): Footnote[] => {
-  const notes = new Map<string, FootnoteToken>();
+// What a token holds, for walking a reply's tokens without going into its notes.
+const childTokensOf = (token: Token): readonly Token[] => {
+  if (token.type === 'list') {
+    return (token as Tokens.List).items;
+  }
+  if (token.type === 'table') {
+    const table = token as Tokens.Table;
+    return [...table.header, ...table.rows.flat()].flatMap(
+      (cell) => cell.tokens,
+    );
+  }
+  return 'tokens' in token && Array.isArray(token.tokens) ? token.tokens : [];
+};
+
+// The references in `tokens`, in reading order, leaving out those inside notes.
+const refsIn = (tokens: readonly Token[], refs: FootnoteRefToken[] = []) => {
   for (const token of tokens) {
-    const label = token.type === 'footnote' ? token['label'] : undefined;
-    if (typeof label === 'string' && !notes.has(label.toLowerCase())) {
-      notes.set(label.toLowerCase(), token as FootnoteToken);
+    if (token.type === 'footnoteRef') {
+      refs.push(token as unknown as FootnoteRefToken);
+    } else if (token.type !== 'footnote') {
+      refsIn(childTokensOf(token), refs);
     }
   }
+  return refs;
+};
+
+// GitHub numbers the notes in the order they are first referred to, and shows only those the
+// reply refers to, or a note that shows does: a note nobody refers to, and what it refers to,
+// show nowhere.
+const numberFootnotes = (tokens: Token[], idPrefix: string): Footnote[] => {
+  const notes = notesIn(tokens);
   if (notes.size === 0) {
     return [];
   }
   const footnotes = new Map<string, Footnote>();
-  markdown.walkTokens(tokens, (token) => {
-    if (token.type !== 'footnoteRef') {
-      return;
+  const number = (refs: readonly FootnoteRefToken[]) => {
+    for (const ref of refs) {
+      const label = footnoteLabel(ref.label);
+      const note = notes.get(label);
+      if (!note) {
+        continue;
+      }
+      let footnote = footnotes.get(label);
+      if (!footnote) {
+        const next = footnotes.size + 1;
+        footnote = {
+          number: next,
+          id: `${idPrefix}fn-${next}`,
+          note,
+          refIds: [],
+        };
+        footnotes.set(label, footnote);
+      }
+      const repeat = footnote.refIds.length;
+      ref.number = footnote.number;
+      ref.noteId = footnote.id;
+      ref.id = `${idPrefix}fnref-${footnote.number}${repeat ? `-${repeat + 1}` : ''}`;
+      footnote.refIds.push(ref.id);
     }
-    const ref = token as FootnoteRefToken;
-    const label = ref.label.toLowerCase();
-    const note = notes.get(label);
-    if (!note) {
-      return;
-    }
-    let footnote = footnotes.get(label);
-    if (!footnote) {
-      const number = footnotes.size + 1;
-      footnote = { number, id: `${idPrefix}fn-${number}`, note, refIds: [] };
-      footnotes.set(label, footnote);
-    }
-    const repeat = footnote.refIds.length;
-    ref.number = footnote.number;
-    ref.noteId = footnote.id;
-    ref.id = `${idPrefix}fnref-${footnote.number}${repeat ? `-${repeat + 1}` : ''}`;
-    footnote.refIds.push(ref.id);
-  });
+  };
+  number(refsIn(tokens));
+  // The notes that show, in order, each read once: one may refer to a note not yet shown.
+  for (const footnote of footnotes.values()) {
+    number(refsIn(footnote.note.tokens));
+  }
   return [...footnotes.values()];
 };
 
@@ -356,6 +443,37 @@ const decodeEntities = (text: string): string => {
 // `javascript:` it is, then let through only when it is a web or email one.
 const linkHrefOf = (href: string | undefined) =>
   safeLinkOrMailUrl(href === undefined ? undefined : decodeEntities(href));
+
+// An image's description as words, without the Markdown it is written in: `![**Map** of
+// [Paris](https://p.io)](map.png)` is described as "Map of Paris".
+const plainTextOf = (tokens: readonly Token[]): string =>
+  tokens
+    .map((token) => {
+      switch (token.type) {
+        case 'text':
+        case 'escape':
+          return 'tokens' in token && token.tokens
+            ? plainTextOf(token.tokens)
+            : decodeEntities(token.text as string);
+        case 'codespan':
+          return token.text as string;
+        case 'br':
+          return ' ';
+        case 'link':
+          return token.autolink
+            ? (token.text as string)
+            : plainTextOf((token as Tokens.Link).tokens);
+        case 'image':
+          return plainTextOf((token as Tokens.Image).tokens);
+        case 'footnoteRef':
+          return '';
+        default:
+          return 'tokens' in token && Array.isArray(token.tokens)
+            ? plainTextOf(token.tokens)
+            : token.raw;
+      }
+    })
+    .join('');
 
 // A table cell's alignment, from the few the lexer reads: never a style the agent wrote.
 const alignOf = (align: Tokens.TableCell['align']) =>
@@ -506,7 +624,12 @@ const renderToken = (token: MarkedToken, key: number): ReactNode => {
     case 'link':
       return (
         <Link
-          href={linkHrefOf(token.href)}
+          // An autolink's address is as literal as its words: `a&amp;b` stays `a&amp;b`.
+          href={
+            token.autolink
+              ? safeLinkOrMailUrl(token.href)
+              : linkHrefOf(token.href)
+          }
           key={key}
           title={token.title ? decodeEntities(token.title) : undefined}
         >
@@ -516,7 +639,7 @@ const renderToken = (token: MarkedToken, key: number): ReactNode => {
     case 'image':
       return (
         <Image
-          alt={decodeEntities(token.text)}
+          alt={plainTextOf(token.tokens)}
           key={key}
           src={token.href ? decodeEntities(token.href) : undefined}
           title={token.title ? decodeEntities(token.title) : undefined}

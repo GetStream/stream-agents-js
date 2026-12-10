@@ -1,7 +1,7 @@
 import { Highlight, Prism, type PrismLib } from 'prism-react-renderer';
 
 import type { AICodeHighlighterProps } from '../../index.js';
-import { useGrammar } from './languages.js';
+import { canonicalLanguage, useGrammar } from './languages.js';
 
 // Each token is named by its classes only: the stylesheet colors them, never a theme's inline styles.
 const join = (...names: (string | undefined)[]) =>
@@ -17,9 +17,10 @@ const CodeHighlighter = ({
   language,
   prism = Prism,
 }: AICodeHighlighterProps & { prism?: PrismLib | undefined }) => {
-  useGrammar(prism, language);
+  const name = canonicalLanguage(language);
+  useGrammar(prism, name);
   return (
-    <Highlight code={code} language={language} prism={prism}>
+    <Highlight code={code} language={name} prism={prism}>
       {({ className, getLineProps, getTokenProps, tokens }) => (
         <pre className={join('str-agents__syntax-highlighter-pre', className)}>
           <code

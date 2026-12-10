@@ -1,4 +1,4 @@
-import { Prism } from 'prism-react-renderer';
+import { Prism, type PrismLib } from 'prism-react-renderer';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -402,6 +402,62 @@ describe('AIMarkdown plugins', () => {
     },
   );
 
+  it.each([['zsh'], ['Bash'], ['SH']])(
+    'highlights a %s block with the Bash grammar',
+    async (language) => {
+      const { container } = render(
+        withPlugins(<AIMarkdown>{fence(language, 'echo "hi"')}</AIMarkdown>),
+      );
+
+      await waitFor(
+        () => expect(container.querySelector('pre .token')).not.toBeNull(),
+        5000,
+      );
+      expect(container.querySelector('pre')?.className).toContain(
+        'language-bash',
+      );
+    },
+  );
+
+  it("gives an app's own Prism a grammar the default one already loaded", async () => {
+    // Bash is on the default Prism by now; this one starts without it, with hooks of its own.
+    const all: Record<string, ((env: unknown) => void)[]> = {};
+    const {
+      bash: _bash,
+      sh: _sh,
+      shell: _shell,
+      ...languages
+    } = Prism.languages;
+    const own = {
+      ...Prism,
+      languages,
+      hooks: {
+        all,
+        add: (name: string, callback: (env: unknown) => void) => {
+          (all[name] ??= []).push(callback);
+        },
+        run: (name: string, env: unknown) => {
+          for (const callback of all[name] ?? []) {
+            callback(env);
+          }
+        },
+      },
+    } as unknown as PrismLib;
+    expect(own.languages['bash']).toBeUndefined();
+
+    const { container } = render(
+      <AIMarkdownPluginsProvider plugins={[aiCodePlugin({ prism: own })]}>
+        <AIMarkdown>{fence('bash', 'echo "hi"')}</AIMarkdown>
+      </AIMarkdownPluginsProvider>,
+    );
+
+    await waitFor(
+      () => expect(container.querySelector('pre .token')).not.toBeNull(),
+      5000,
+    );
+    expect(own.languages['bash']).toBeDefined();
+  });
+
   it('makes one highlighter for one Prism, however often the plugin is made', () => {
     expect(aiCodePlugin({ prism: Prism }).highlighter).toBe(
       aiCodePlugin({ prism: Prism }).highlighter,
@@ -597,6 +653,36 @@ describe('AIMarkdown safety', () => {
     );
   });
 
+  it("keeps an autolink's address as literal as its words", () => {
+    const { container } = render(
+      <AIMarkdown>{'<https://example.org/a&amp;b>'}</AIMarkdown>,
+    );
+
+    const link = container.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('https://example.org/a&amp;b');
+    expect(link?.textContent).toBe('https://example.org/a&amp;b');
+  });
+
+  it("keeps a link whose words start with a caret a link, when there's no such note", () => {
+    const { container } = render(<AIMarkdown>{'[^tag](/docs)'}</AIMarkdown>);
+
+    const link = container.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/docs');
+    expect(link?.textContent).toBe('^tag');
+  });
+
+  it("describes an image in words, without the Markdown it's written in", () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'![**Map** of [Paris](https://p.io) `v2`](https://x.io/map.png)'}
+      </AIMarkdown>,
+    );
+
+    expect(container.querySelector('a')?.textContent).toBe(
+      'Image: Map of Paris v2',
+    );
+  });
+
   it("aligns a table's cells, setting no other style", () => {
     const { container } = render(
       <AIMarkdown>{'| a | b |\n|:-:|--:|\n| 1 | 2 |'}</AIMarkdown>,
@@ -667,5 +753,78 @@ describe('AIMarkdown footnotes', () => {
 
     const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  const notesOf = (container: HTMLElement) =>
+    [...container.querySelectorAll('.str-agents__footnotes li')].map((note) =>
+      note.textContent?.replace(/\s*↩/g, '').trim(),
+    );
+
+  it('reads a note indented by up to three spaces', () => {
+    const { container } = render(
+      <AIMarkdown>{'Cite[^a].\n\n   [^a]: source'}</AIMarkdown>,
+    );
+
+    expect(container.querySelector('p')?.textContent).toBe('Cite1.');
+    expect(notesOf(container)).toEqual(['source']);
+  });
+
+  it('runs a note on over the lines that follow it, as a paragraph would', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'Cite[^a].\n\n[^a]: first line\nsecond line\n\nAfter.'}
+      </AIMarkdown>,
+    );
+
+    expect(notesOf(container)).toEqual(['first line\nsecond line']);
+    expect(
+      [...container.querySelectorAll(':scope > p')].map((p) => p.textContent),
+    ).toEqual(['Cite1.', 'After.']);
+  });
+
+  it('ends a note at a heading or list that follows it', () => {
+    const { container } = render(
+      <AIMarkdown>{'Cite[^a].\n\n[^a]: source\n# Next\n- item'}</AIMarkdown>,
+    );
+
+    expect(notesOf(container)).toEqual(['source']);
+    expect(container.querySelector('h1')?.textContent).toBe('Next');
+    expect(container.querySelector('ul li')?.textContent).toBe('item');
+  });
+
+  it('reads a note written in a quote or a list', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'Cite[^a] and[^b].\n\n> [^a]: quoted source\n\n- [^b]: listed source'}
+      </AIMarkdown>,
+    );
+
+    expect(container.querySelector('p')?.textContent).toBe('Cite1 and2.');
+    expect(notesOf(container)).toEqual(['quoted source', 'listed source']);
+  });
+
+  it('shows only the notes the reply refers to, or a note that shows does', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {[
+          'Cite[^a].',
+          '',
+          '[^a]: A, see[^c].',
+          '[^u]: Unused, cites[^b].',
+          '[^b]: B.',
+          '[^c]: C.',
+        ].join('\n')}
+      </AIMarkdown>,
+    );
+
+    expect(notesOf(container)).toEqual(['A, see2.', 'C.']);
+    const refIds = new Set(
+      [...container.querySelectorAll('sup a')].map((ref) => ref.id),
+    );
+    for (const back of container.querySelectorAll(
+      '.str-agents__footnote-back',
+    )) {
+      expect(refIds.has(back.getAttribute('href')!.slice(1))).toBe(true);
+    }
   });
 });
