@@ -1,4 +1,4 @@
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 
 /**
  * Conversations to put an agent through, and something that has to be true at the end of each.
@@ -15,9 +15,9 @@ import type { Client, Schemas } from './client.js';
 export class Simulations {
   /** What the simulations have come to. */
   readonly runs: SimulationRuns;
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client) {
+  constructor(client: StreamAgents) {
     this.client = client;
     this.runs = new SimulationRuns(client);
   }
@@ -76,9 +76,9 @@ export interface SimulationRunQuery {
 
 /** The runs of every simulation, newest first. */
 export class SimulationRuns {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client) {
+  constructor(client: StreamAgents) {
     this.client = client;
   }
 

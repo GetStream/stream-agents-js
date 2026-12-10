@@ -1,4 +1,4 @@
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 import { Sessions } from './sessions.js';
 
@@ -24,9 +24,9 @@ export class AgentHandle {
   /** This agent's conversations: opening one, and reading the old ones back. */
   readonly sessions: Sessions;
 
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client, name: string) {
+  constructor(client: StreamAgents, name: string) {
     this.client = client;
     this.name = name;
     this.sessions = new Sessions(client, name);

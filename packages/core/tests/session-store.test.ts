@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   EventsOverrunError,
   Session,
   Tools,
@@ -60,11 +60,15 @@ function refunds(ran: string[] = []): Tools {
 
 describe('session.state', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local', maxRetries: 0 });
+    api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+      maxRetries: 0,
+    });
     router.serve('POST', '/v1/agents/sessions', { status: 201, body: WRITTEN });
     router.serve('GET', '/v1/agents/sessions/sess_1', { body: WRITTEN });
     router.serve('POST', '/v1/agents/sessions/sess_1/stop', { status: 204 });
@@ -578,8 +582,8 @@ describe('session.state', () => {
   describe('when who is signed in changes', () => {
     async function openedAs(
       user: string,
-    ): Promise<[Client, Session, Connection]> {
-      const page = new Client({
+    ): Promise<[StreamAgents, Session, Connection]> {
+      const page = new StreamAgents({
         url: router.url,
         customerId: 'local',
         maxRetries: 0,
@@ -591,7 +595,10 @@ describe('session.state', () => {
     }
 
     it('says who the client acts for, and when that changes', async () => {
-      const page = new Client({ url: router.url, customerId: 'local' });
+      const page = new StreamAgents({
+        url: router.url,
+        customerId: 'local',
+      });
       const seen: (string | undefined)[] = [];
       page.state.subscribeWithSelector(
         ({ user }) => ({ user }),
@@ -613,7 +620,7 @@ describe('session.state', () => {
     });
 
     it('says only an id for a client given no more than that', () => {
-      const backend = new Client({
+      const backend = new StreamAgents({
         url: router.url,
         apiKey: 'key',
         apiSecret: 'secret',
@@ -621,7 +628,7 @@ describe('session.state', () => {
       });
       assert.deepEqual(backend.state.getLatestValue().user, { id: 'john' });
       assert.equal(
-        new Client({
+        new StreamAgents({
           url: router.url,
           customerId: 'local',
         }).state.getLatestValue().user,
@@ -669,7 +676,10 @@ describe('session.state', () => {
     });
 
     it('follows who is signed in where there is no WeakRef, as on Hermes', async () => {
-      const page = new Client({ url: router.url, customerId: 'local' });
+      const page = new StreamAgents({
+        url: router.url,
+        customerId: 'local',
+      });
       const global = globalThis as { WeakRef?: unknown };
       const weakRef = global.WeakRef;
       const told: string[] = [];
@@ -686,7 +696,7 @@ describe('session.state', () => {
     });
 
     it('lets go of a session nothing watches when it is detached, so nothing holds it after', async () => {
-      const page = new Client({
+      const page = new StreamAgents({
         url: router.url,
         customerId: 'local',
         maxRetries: 0,
@@ -736,7 +746,7 @@ describe('session.state', () => {
     });
 
     it("leaves a session opened by a client that named nobody, such as a backend's", async () => {
-      const backend = new Client({
+      const backend = new StreamAgents({
         url: router.url,
         customerId: 'local',
         maxRetries: 0,

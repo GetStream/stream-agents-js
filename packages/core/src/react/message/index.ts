@@ -11,6 +11,7 @@ export { type CopiedFlag, useCopiedFlag } from './copied.js';
 export {
   type AttachmentUrlAllowance,
   hostOf,
+  linkScheme,
   safeAttachmentUrl,
   safeLinkUrl,
 } from './links.js';

@@ -91,14 +91,22 @@ export {
 } from './reasoning/StreamingReasoningView.js';
 
 export {
-  AIChart,
   AIMarkdown,
-  type AIMarkdownCodeBlockProps,
-  type AIMarkdownCodeBlocks,
   AIMarkdownImageUrlProvider,
   type AIMarkdownImageUrlProviderProps,
   type AIMarkdownProps,
 } from './markdown/AIMarkdown.js';
+
+export {
+  type AICodeHighlighterProps,
+  type AIMarkdownCodeBlockProps,
+  type AIMarkdownCodeBlocks,
+  AIMarkdownLazyView,
+  type AIMarkdownLazyViewProps,
+  type AIMarkdownPlugin,
+  AIMarkdownPluginsProvider,
+  type AIMarkdownPluginsProviderProps,
+} from './markdown/plugins.js';
 
 export {
   AddAttachmentsButton,

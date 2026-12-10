@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   CallFailedError,
   CameraFrames,
-  Client,
+  StreamAgents,
   ConfigurationError,
   Session,
   StreamAgentsError,
@@ -120,7 +120,7 @@ function gate(): { wait: Promise<void>; open: () => void } {
 
 describe('VoiceSession', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let log: string[];
   let calls: FakeCall[];
   let failJoin: Error | undefined;
@@ -128,7 +128,7 @@ describe('VoiceSession', () => {
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {

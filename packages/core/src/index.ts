@@ -25,8 +25,8 @@ export {
 } from './backend.js';
 
 export {
-  Client,
-  type ClientOptions,
+  StreamAgents,
+  type StreamAgentsOptions,
   type Method,
   type PathsWith,
   type RequestOptions,

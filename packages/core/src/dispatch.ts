@@ -2,7 +2,7 @@ import { StateStore } from '@stream-io/state-store';
 
 import type { Agent } from './agent.js';
 import { speakingFor } from './backend.js';
-import { Client, type ClientOptions } from './client.js';
+import { StreamAgents, type StreamAgentsOptions } from './client.js';
 import {
   ConfigurationError,
   HostingRefusedError,
@@ -52,7 +52,7 @@ const TIMINGS_KEPT = 1_000;
 
 export interface DispatchOptions {
   /** The router to wait on. */
-  client?: Client | ClientOptions;
+  client?: StreamAgents | StreamAgentsOptions;
   /**
    * How many calls and messages to hold at once.
    *
@@ -126,7 +126,7 @@ interface Hosting {
  * ```
  */
 export class Dispatch {
-  readonly client: Client;
+  readonly client: StreamAgents;
   readonly capacity: number;
 
   /**
@@ -206,9 +206,9 @@ export class Dispatch {
       );
     }
     this.client =
-      options.client instanceof Client
+      options.client instanceof StreamAgents
         ? options.client
-        : new Client(options.client ?? {});
+        : new StreamAgents(options.client ?? {});
   }
 
   /**
@@ -245,7 +245,7 @@ export class Dispatch {
    * await new Dispatch({ client }).host(client).run();
    * ```
    */
-  host(client: Client, options: HostOptions = {}): this {
+  host(client: StreamAgents, options: HostOptions = {}): this {
     const offer = {
       tools: client.tools,
       toolTimeoutMs: options.toolTimeoutMs ?? 0,
@@ -324,7 +324,9 @@ export class Dispatch {
         'no session is holding this message; open one with sessionFor',
       );
     }
-    const acting = new Client(speakingFor(this.client.backend, message.userId));
+    const acting = new StreamAgents(
+      speakingFor(this.client.backend, message.userId),
+    );
     const images = (message.images ?? []).map(({ url }) => ({ url }));
     return createResponse(acting, message.sessionId, message.text, {
       images,

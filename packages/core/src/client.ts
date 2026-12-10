@@ -45,7 +45,7 @@ import {
   type ConfigureLoggersOptions,
 } from './logger.js';
 
-export interface ClientOptions extends BackendOptions {
+export interface StreamAgentsOptions extends BackendOptions {
   /**
    * Where the SDK's log lines go and from which level, by scope, with `default` for every scope
    * not named: handed to `agentsLoggerSystem.configureLoggers`. Without it the SDK logs at
@@ -53,7 +53,7 @@ export interface ClientOptions extends BackendOptions {
    * client logs the same way, and a client given none leaves the configuration as it is.
    *
    * ```ts
-   * new Client({ logOptions: { default: { level: "warn" }, "agents:dispatch": { level: "info" } } });
+   * new StreamAgents({ logOptions: { default: { level: "warn" }, "agents:dispatch": { level: "info" } } });
    * ```
    */
   logOptions?: ConfigureLoggersOptions<AgentsLoggerScope>;
@@ -170,7 +170,7 @@ type Arguments<Op> =
  * The router's API, as resources: `api.simulations`, `api.memories`, `api.agent(name)`.
  *
  * ```ts
- * const api = new Client();
+ * const api = new StreamAgents();
  * const simulation = await api.simulations.create({ name, config_id, scenario, assertion });
  * const session = await api.agent("docs").sessions.create();
  * ```
@@ -179,7 +179,7 @@ type Arguments<Op> =
  * it. They are what the resources are built on, and the way to reach an endpoint no resource
  * covers yet; code a customer reads uses the resource.
  */
-export class Client {
+export class StreamAgents {
   readonly backend: Backend;
   /** What the app's agents remember about its users. */
   readonly memories: Memories;
@@ -219,7 +219,7 @@ export class Client {
   /** How many followers there may be before the ones gone are swept out. */
   private sweepAt = 64;
 
-  constructor(options: Backend | ClientOptions = {}) {
+  constructor(options: Backend | StreamAgentsOptions = {}) {
     if (options instanceof Backend) {
       this.backend = options;
     } else {
@@ -247,7 +247,7 @@ export class Client {
    * Says who this client is acting for, and hands over the token that proves it.
    *
    * ```ts
-   * const api = new Client({ url: accelerate, apiKey });
+   * const api = new StreamAgents({ url: accelerate, apiKey });
    * await api.setUser({ id: "jlahey", name: "Jim Lahey" }, userToken);
    * ```
    *
@@ -437,7 +437,7 @@ export class Client {
    * `agents:dispatch` scope of `agentsLoggerSystem`.
    *
    * ```ts
-   * const client = new Client();
+   * const client = new StreamAgents();
    * client.tools.register({ name: "weather_lookup", description: "Look up the weather", run });
    * await client.runDispatch();
    * ```

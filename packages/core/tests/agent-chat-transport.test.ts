@@ -12,7 +12,7 @@ import {
   type AgentTransportRequest,
 } from '../src/chat.js';
 import {
-  Client,
+  StreamAgents,
   Session,
   supportBranchOf,
   type SupportBranch,
@@ -169,12 +169,12 @@ function refusal(status: number, code: string) {
 
 describe('agentChatTransport, branching', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let closing: (() => Promise<void>) | undefined;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {

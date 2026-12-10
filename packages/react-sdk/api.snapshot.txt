@@ -56,6 +56,8 @@ type AgentStrings = {…}
     emptyStateMessage: string
     emptyStateTitle: string
     file: string
+    footnoteBack: (label: string) => string
+    footnotes: string
     hangUp: string
     image: string
     imageLink: (description: string) => string
@@ -124,7 +126,9 @@ type AgentStringsProviderProps = {…}
 const AI_UI_ACTION_MAX_BYTES: number
 const AIBranchSwitcher: ({ className, count, index, onNext, onPrevious, }: AIBranchSwitcherProps) => JSX.Element | null
 type AIBranchSwitcherProps = BranchSwitch & { readonly className?: string | undefined; }
-const AIChart: ({ data, fallback }: AIMarkdownCodeBlockProps) => JSX.Element
+type AICodeHighlighterProps = {…}
+    code: string
+    language: string
 const AIMarkdown: ({ children, codeBlocks, imageUrl, }: AIMarkdownProps) => JSX.Element
 type AIMarkdownCodeBlockProps = {…}
     data: string
@@ -134,6 +138,19 @@ const AIMarkdownImageUrlProvider: ({ children, imageUrl, }: AIMarkdownImageUrlPr
 type AIMarkdownImageUrlProviderProps = {…}
     children?: ReactNode
     imageUrl: AIUIMediaURL | undefined
+const AIMarkdownLazyView: ({ children, fallback, loading, resetKey, }: AIMarkdownLazyViewProps) => JSX.Element
+type AIMarkdownLazyViewProps = {…}
+    children?: ReactNode
+    fallback: ReactNode
+    loading?: ReactNode
+    resetKey: string
+type AIMarkdownPlugin = {…}
+    codeBlocks?: Readonly<Record<string, ComponentType<AIMarkdownCodeBlockProps>>> | undefined
+    highlighter?: ComponentType<AICodeHighlighterProps> | undefined
+const AIMarkdownPluginsProvider: ({ children, plugins, }: AIMarkdownPluginsProviderProps) => JSX.Element
+type AIMarkdownPluginsProviderProps = {…}
+    children?: ReactNode
+    plugins: ReadonlyArray<AIMarkdownPlugin>
 type AIMarkdownProps = {…}
     children: string
     codeBlocks?: Readonly<Record<string, ComponentType<AIMarkdownCodeBlockProps>>> | undefined
@@ -451,6 +468,8 @@ const defaultAgentStrings: {…}
     emptyStateMessage: string
     emptyStateTitle: string
     file: string
+    footnoteBack: (label: string) => string
+    footnotes: string
     hangUp: string
     image: string
     imageLink: (description: string) => string
@@ -1361,3 +1380,13 @@ type A2UIRendererOptions = {…}
     mediaUrl?: AIUIMediaURL | undefined
     onError?: ((error: A2UIError, messageId?: string) => void) | undefined
 const createA2UIRenderer: (options?: A2UIRendererOptions) => AIUIRenderer
+
+## @stream-io/stream-agents-react/plugins/charts
+const AIChart: ({ data, fallback }: AIMarkdownCodeBlockProps) => JSX.Element
+const aiChartsPlugin: () => AIMarkdownPlugin
+
+## @stream-io/stream-agents-react/plugins/code
+const AICodeHighlighter: { (props: AICodeHighlighterProps): JSX.Element; displayName: string; }
+type AICodeHighlighterOptions = {…}
+    prism?: typeof import("prismjs") | undefined
+const aiCodePlugin: (options?: AICodeHighlighterOptions) => AIMarkdownPlugin

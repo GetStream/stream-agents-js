@@ -1,11 +1,11 @@
-import { Client } from '@stream-io/stream-agents';
+import { StreamAgents } from '@stream-io/stream-agents';
 // Lets `session.chat()` open the conversation's channel on the app's Stream Chat client.
 import '@stream-io/stream-agents/chat';
 
 import { AgentConfig } from './config';
 
 /** The router, as this app's user. */
-export const agents = new Client({
+export const agents = new StreamAgents({
   apiKey: AgentConfig.streamApiKey,
   customerId: AgentConfig.customerId,
   url: AgentConfig.routerUrl,

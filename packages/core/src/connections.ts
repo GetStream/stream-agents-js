@@ -1,5 +1,5 @@
 import { speakingFor } from './backend.js';
-import { Client, type Schemas } from './client.js';
+import { StreamAgents, type Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 
 /** One account the app or one of its users holds at a connector, such as a user's Linear. */
@@ -62,9 +62,9 @@ const PAGE = 200;
  * ```
  */
 export class Connections {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client) {
+  constructor(client: StreamAgents) {
     this.client = client;
   }
 
@@ -158,7 +158,7 @@ export class Connections {
    * user from one is refused before anything is sent. A client the deprecated `actingFor` made
    * drops its user on a call naming none, so that call is the app's.
    */
-  private as(userId: string | undefined): Client {
+  private as(userId: string | undefined): StreamAgents {
     const backend = this.client.backend;
     if (userId) {
       if (!backend.serverSide) {
@@ -166,9 +166,11 @@ export class Connections {
           "a user's connections are reached from a server holding the API secret, not from a device or page",
         );
       }
-      return new Client(speakingFor(backend, userId));
+      return new StreamAgents(speakingFor(backend, userId));
     }
-    return backend.actsFor ? new Client(speakingFor(backend, '')) : this.client;
+    return backend.actsFor
+      ? new StreamAgents(speakingFor(backend, ''))
+      : this.client;
   }
 }
 

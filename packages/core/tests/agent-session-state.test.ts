@@ -7,7 +7,7 @@ import {
   type AIToolCall,
   type AgentSessionStateOptions,
 } from '../src/chat.js';
-import { Client, Tools, setNetworkSource } from '../src/index.js';
+import { StreamAgents, Tools, setNetworkSource } from '../src/index.js';
 import { TestNetworkSource } from './device.js';
 import { TestRouter, type Answer, type Connection } from './router.js';
 import {
@@ -186,12 +186,12 @@ function browserNetwork(
 
 describe('AgentSessionState', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let closing: (() => Promise<void>)[];
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', SESSIONS, { status: 201, body: KEPT });
     router.serve('POST', RESPONSES, ANSWERING);
     closing = [];
@@ -408,7 +408,11 @@ describe('AgentSessionState', () => {
   });
 
   it('shows generated UI on a reply the agent spoke on a call, as the user it joined as', async () => {
-    api = new Client({ url: router.url, customerId: 'local', userId: 'john' });
+    api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+      userId: 'john',
+    });
     router.serve('POST', SESSIONS, {
       status: 201,
       body: { ...KEPT, user_id: 'vision-agent' },
@@ -1556,7 +1560,7 @@ describe('AgentSessionState', () => {
       const url = gone.url;
       await gone.stop();
       const conversation = AgentSessionState.create(
-        new Client({ url, customerId: 'local' }).agent('support'),
+        new StreamAgents({ url, customerId: 'local' }).agent('support'),
       );
       const value = held(conversation);
 

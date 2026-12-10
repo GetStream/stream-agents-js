@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   RouterError,
   USD,
@@ -95,11 +95,11 @@ describe('USD', () => {
 
 describe('spend limits', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({
+    api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -173,7 +173,7 @@ describe('spend limits', () => {
   });
 
   it('refuses before sending what the router would refuse', async () => {
-    const refused: Parameters<Client['spendLimits']['create']>[0][] = [
+    const refused: Parameters<StreamAgents['spendLimits']['create']>[0][] = [
       { subject: 'organization', interval: 'daily', amount: '-1' },
       { subject: 'team', interval: 'daily', amount: '1' },
       { subject: 'team', team: 'has space', interval: 'daily', amount: '1' },
@@ -342,11 +342,11 @@ describe('spend limits', () => {
 
 describe('teams', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({
+    api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -533,7 +533,7 @@ describe('a team on the client', () => {
   });
 
   it('is signed into the tokens it mints', async () => {
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -554,7 +554,7 @@ describe('a team on the client', () => {
   });
 
   it('is on the token alone behind the proxy', async () => {
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       authenticate: true,
       apiKey: 'vak_live_x',
@@ -577,7 +577,7 @@ describe('a team on the client', () => {
 
   it('is placed in the noauth JWT for a local router', async () => {
     router.serve('GET', '/v1/teams', { body: [] });
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       customerId: 'local',
       team: 'finance',
@@ -595,7 +595,10 @@ describe('a team on the client', () => {
   });
 
   it('sends no legacy headers when there is no team', async () => {
-    const api = new Client({ url: router.url, customerId: 'local' });
+    const api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
     const headers = await api.backend.headers();
     assert.equal(
       headers['X-Stream-Client'],
@@ -610,7 +613,7 @@ describe('a team on the client', () => {
   it('refuses a team or categories beside a token, which carries its own', async () => {
     assert.throws(
       () =>
-        new Client({
+        new StreamAgents({
           url: router.url,
           apiKey: 'vak_live_x',
           token: 't',
@@ -620,7 +623,7 @@ describe('a team on the client', () => {
     );
     assert.throws(
       () =>
-        new Client({
+        new StreamAgents({
           url: router.url,
           apiKey: 'vak_live_x',
           token: 't',
@@ -628,7 +631,7 @@ describe('a team on the client', () => {
         }),
       ConfigurationError,
     );
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       team: 'finance',
@@ -651,13 +654,18 @@ describe('a team on the client', () => {
       },
     ]) {
       assert.throws(
-        () => new Client({ url: router.url, customerId: 'local', ...options }),
+        () =>
+          new StreamAgents({
+            url: router.url,
+            customerId: 'local',
+            ...options,
+          }),
         ConfigurationError,
       );
     }
     assert.doesNotThrow(
       () =>
-        new Client({
+        new StreamAgents({
           url: router.url,
           customerId: 'local',
           usageCategories: Array.from({ length: 10 }, (_, i) => `c${i}`),
@@ -666,7 +674,7 @@ describe('a team on the client', () => {
   });
 
   it('mints a user token naming the team and categories', async () => {
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -690,12 +698,12 @@ describe('a team on the client', () => {
   });
 
   it('mints no user token without the secret, nor for a team the router would refuse', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       token: 't',
     });
-    const server = new Client({
+    const server = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -716,7 +724,7 @@ describe('a team on the client', () => {
 
 describe('tokens that would never expire', () => {
   it('refuses to sign one valid for ever, which a JWT would carry as an exp of null', async () => {
-    const server = new Client({
+    const server = new StreamAgents({
       url: 'http://localhost:1',
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -734,7 +742,7 @@ describe('tokens that would never expire', () => {
 });
 
 describe('verifying a user token', () => {
-  const server = new Client({
+  const server = new StreamAgents({
     url: 'http://localhost:1',
     apiKey: 'vak_live_x',
     apiSecret: 'shh',
@@ -751,7 +759,7 @@ describe('verifying a user token', () => {
   });
 
   it('finds no user in a token signed with another secret, expired, unsigned or not a token', async () => {
-    const elsewhere = new Client({
+    const elsewhere = new StreamAgents({
       url: 'http://localhost:1',
       apiKey: 'vak_live_x',
       apiSecret: 'not-shh',
@@ -780,7 +788,7 @@ describe('verifying a user token', () => {
   });
 
   it('checks nothing without the secret, which a device does not hold', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: 'http://localhost:1',
       apiKey: 'vak_live_x',
       token: 't',
@@ -806,11 +814,11 @@ describe('verifying a user token', () => {
 
 describe('a team on the session', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {

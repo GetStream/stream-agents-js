@@ -1,4 +1,4 @@
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 
 /** Where a router's calls are made from: a stored router config, and cost labels. */
 export interface RouterOptions {
@@ -24,10 +24,10 @@ export interface RouterOptions {
  * ```
  */
 export class Router {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   private readonly options: RouterOptions;
 
-  constructor(client: Client, options: RouterOptions = {}) {
+  constructor(client: StreamAgents, options: RouterOptions = {}) {
     this.client = client;
     this.options = options;
   }

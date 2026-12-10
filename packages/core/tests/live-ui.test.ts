@@ -11,7 +11,7 @@ import {
   type AgentTransportFeed,
 } from '../src/chat.js';
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   Session,
   mergeOpenUIStatements,
@@ -681,11 +681,11 @@ describe('LiveUI', () => {
 
 describe('AgentChat fast-lane LiveUI overlay over real WebSocket', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {

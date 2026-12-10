@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   RouterError,
   SocketClosedError,
@@ -10,13 +10,13 @@ import {
 } from '../src/index.js';
 import { TestRouter, bearerClaimsOf } from './router.js';
 
-describe('Client', () => {
+describe('StreamAgents', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -159,7 +159,7 @@ describe('Client', () => {
   });
 
   it('names the end user in the noauth JWT for a local router', async () => {
-    const acting = new Client({
+    const acting = new StreamAgents({
       url: router.url,
       customerId: 'local',
       userId: 'ana',
@@ -377,7 +377,7 @@ describe('Client', () => {
   });
 
   it('reports a router it could not reach as no status at all, with what failed underneath', async () => {
-    const unreachable = new Client({
+    const unreachable = new StreamAgents({
       url: 'http://127.0.0.1:1',
       customerId: 'local',
       maxRetries: 0,
@@ -447,7 +447,7 @@ describe('Client', () => {
     });
 
     it('is reported after the retries run out, as the last answer', async () => {
-      const once = new Client({
+      const once = new StreamAgents({
         url: router.url,
         customerId: 'local',
         maxRetries: 1,
@@ -488,7 +488,7 @@ describe('Client', () => {
           return true;
         },
       );
-      const once = new Client({
+      const once = new StreamAgents({
         url: router.url,
         customerId: 'local',
         maxRetries: 0,
@@ -540,7 +540,7 @@ describe('Client', () => {
     });
 
     it('gives up on a router that does not start answering, and sends a GET again', async () => {
-      const impatient = new Client({
+      const impatient = new StreamAgents({
         url: router.url,
         customerId: 'local',
         maxRetries: 1,
@@ -564,7 +564,7 @@ describe('Client', () => {
     });
 
     it('reports a POST the router did not start answering as one that never arrived, without sending it again', async () => {
-      const impatient = new Client({
+      const impatient = new StreamAgents({
         url: router.url,
         customerId: 'local',
         timeoutMs: 200,
@@ -590,14 +590,23 @@ describe('Client', () => {
   it('refuses a retry count that is not one', () => {
     assert.throws(
       () =>
-        new Client({ url: router.url, customerId: 'local', maxRetries: -1 }),
+        new StreamAgents({
+          url: router.url,
+          customerId: 'local',
+          maxRetries: -1,
+        }),
       ConfigurationError,
     );
   });
 
   it('refuses a timeout that is not one', () => {
     assert.throws(
-      () => new Client({ url: router.url, customerId: 'local', timeoutMs: -1 }),
+      () =>
+        new StreamAgents({
+          url: router.url,
+          customerId: 'local',
+          timeoutMs: -1,
+        }),
       ConfigurationError,
     );
   });
@@ -605,7 +614,7 @@ describe('Client', () => {
   it('refuses a timeout too long for a timer, which would fire at once and fail every request', () => {
     assert.throws(
       () =>
-        new Client({
+        new StreamAgents({
           url: router.url,
           customerId: 'local',
           timeoutMs: 3_000_000_000,
@@ -614,7 +623,7 @@ describe('Client', () => {
     );
     assert.doesNotThrow(
       () =>
-        new Client({
+        new StreamAgents({
           url: router.url,
           customerId: 'local',
           timeoutMs: 2_147_483_647,

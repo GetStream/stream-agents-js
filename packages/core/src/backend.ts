@@ -545,7 +545,7 @@ export class Backend {
 
   /**
    * @internal Calls `listener` after each `setUser` and `clearUser`, here or through a client,
-   * until the returned function is called. How a `Client` hears of a user changed on its
+   * until the returned function is called. How a `StreamAgents` hears of a user changed on its
    * backend rather than through it.
    */
   onUserChange(listener: () => void): () => void {
@@ -685,7 +685,7 @@ export class Backend {
    * Refuses a request there is no way to authenticate.
    *
    * Checked here rather than in the constructor because the requested shape supplies the
-   * credential afterwards: `new Client({ url, apiKey })` is a client waiting for a
+   * credential afterwards: `new StreamAgents({ url, apiKey })` is a client waiting for a
    * `setUser`, and throwing on that line would make the shape impossible to write.
    */
   private assertCredentialed(): void {

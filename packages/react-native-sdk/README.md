@@ -26,7 +26,7 @@ React 19 and React Native 0.80 or later. The package has native code, so an Expo
 
 | Package                                       | What it provides                                                                                                                                                                  |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                    | The client (`Client`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                             |
+| `@stream-io/stream-agents`                    | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                       |
 | `@stream-io/stream-agents-react-native`       | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.         |
 | `@stream-io/stream-agents-react-native/voice` | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`. Needs `@shopify/react-native-skia`, and `@stream-io/video-react-native-sdk` for the call. |
 | `@stream-io/stream-agents-react-native/a2ui`  | Renders the interactive UI an agent writes in A2UI. Needs `@a2ui/web_core`.                                                                                                       |
@@ -35,7 +35,7 @@ React 19 and React Native 0.80 or later. The package has native code, so an Expo
 
 ```bash
 npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native \
-  use-sync-external-store react-native-reanimated react-native-worklets react-native-gesture-handler \
+  react-native-reanimated react-native-worklets react-native-gesture-handler \
   react-native-keyboard-controller react-native-safe-area-context react-native-svg \
   expo-image-picker expo-clipboard @react-native-community/netinfo
 ```
@@ -53,12 +53,12 @@ In a React Native app without Expo, install with npm, use `react-native-image-pi
 
 ### 1. Sign in
 
-Create a `Client` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
+Create a `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
 
 ```ts
-import { Client } from '@stream-io/stream-agents';
+import { StreamAgents } from '@stream-io/stream-agents';
 
-export const api = new Client({ apiKey: 'your_api_key' });
+export const api = new StreamAgents({ apiKey: 'your_api_key' });
 
 export async function signIn() {
   await api.setUser('jlahey', 'your_user_token');

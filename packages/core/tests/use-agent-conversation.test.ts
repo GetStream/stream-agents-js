@@ -8,7 +8,7 @@ import type {
   AgentChatMessage,
   AgentTransport,
 } from '../src/chat.js';
-import { Client, Tools } from '../src/index.js';
+import { StreamAgents, Tools } from '../src/index.js';
 import { messageField } from '../src/message-field.js';
 import {
   useAgentConversation,
@@ -76,7 +76,7 @@ function fromStreamMessage(
 
 describe('useAgentConversation', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let page: Mounted | undefined;
   /** What the hook answered on its latest render. */
   let made: AgentConversation<AgentChatMessage, Controller> | undefined;
@@ -90,7 +90,7 @@ describe('useAgentConversation', () => {
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     // Incognito, so the conversation is read off the session's socket and needs no channel.
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,

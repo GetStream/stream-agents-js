@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   RouterError,
   Session,
   type AgentHandle,
@@ -49,13 +49,13 @@ describe(
   },
   () => {
     /** What a process the customer runs holds: the secret, and every operation. */
-    const backend = new Client({
+    const backend = new StreamAgents({
       url: acceleration,
       apiKey,
       apiSecret,
       authenticate: true,
     });
-    const opened: { api: Client; id: string }[] = [];
+    const opened: { api: StreamAgents; id: string }[] = [];
     let model = '';
     /**
      * The agent a name resolves against, stored by this suite rather than borrowed.
@@ -75,8 +75,8 @@ describe(
      * the identity arriving afterwards — because that is the shape a page can actually
      * write: the token comes from the app's own backend, after the page has loaded.
      */
-    async function asUser(userId: string): Promise<Client> {
-      const page = new Client({
+    async function asUser(userId: string): Promise<StreamAgents> {
+      const page = new StreamAgents({
         url: acceleration,
         apiKey,
         authenticate: true,
@@ -89,7 +89,7 @@ describe(
     }
 
     /** The agent handle a client addresses this deployment's agent through. */
-    function agentOf(api: Client): AgentHandle {
+    function agentOf(api: StreamAgents): AgentHandle {
       return api.agent(agentName);
     }
 
@@ -311,7 +311,7 @@ describe(
 
     it('answers over the session socket of a backend holding the secret', async (t) => {
       // Node's own WebSocket carries the credential, as headers and as subprotocols.
-      const page = new Client({
+      const page = new StreamAgents({
         url: acceleration,
         apiKey,
         apiSecret,
@@ -373,7 +373,7 @@ describe(
         t.skip('this deployment has no agent configured to address by name');
         return;
       }
-      const page = new Client({
+      const page = new StreamAgents({
         url: acceleration,
         apiKey,
         apiSecret,

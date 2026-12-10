@@ -1,10 +1,54 @@
-import { Chart as ChartJS, registerables } from 'chart.js';
+import {
+  ArcElement,
+  BarController,
+  BarElement,
+  BubbleController,
+  CategoryScale,
+  Chart as ChartJS,
+  Colors,
+  DoughnutController,
+  Filler,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PieController,
+  PointElement,
+  PolarAreaController,
+  RadarController,
+  RadialLinearScale,
+  ScatterController,
+  Title,
+  Tooltip,
+} from 'chart.js';
 import { useEffect, useRef } from 'react';
 
-import { useAgentStrings } from '../strings.js';
+import { useAgentStrings } from '../../index.js';
 import type { ChartConfig } from './chartConfig.js';
 
-ChartJS.register(...registerables);
+// What the chart types of `CHART_TYPES` draw with, and no more of Chart.js than that.
+ChartJS.register(
+  BarController,
+  BubbleController,
+  DoughnutController,
+  LineController,
+  PieController,
+  PolarAreaController,
+  RadarController,
+  ScatterController,
+  ArcElement,
+  BarElement,
+  LineElement,
+  PointElement,
+  CategoryScale,
+  LinearScale,
+  RadialLinearScale,
+  Colors,
+  Filler,
+  Legend,
+  Title,
+  Tooltip,
+);
 
 /**
  * A Chart.js chart on a canvas of its own, drawn again when its config changes and let go of when
