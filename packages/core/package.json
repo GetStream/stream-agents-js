@@ -103,7 +103,7 @@
     "@a2ui/web_core": "~0.15.0",
     "@stream-io/video-client": "^1.0.0",
     "react": ">=18",
-    "stream-chat": "^9.0.0 || ^10.0.2"
+    "stream-chat": "^10.0.2"
   },
   "peerDependenciesMeta": {
     "@a2ui/web_core": {

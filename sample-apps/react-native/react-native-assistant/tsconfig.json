@@ -17,10 +17,6 @@
       "@stream-io/state-store/react-bindings": [
         "./node_modules/@stream-io/state-store/dist/bindings/react",
         "../../../node_modules/@stream-io/state-store/dist/bindings/react"
-      ],
-      "stream-chat": [
-        "./node_modules/stream-chat",
-        "../../../node_modules/stream-chat"
       ]
     }
   },

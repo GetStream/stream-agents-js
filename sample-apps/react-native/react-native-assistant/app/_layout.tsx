@@ -8,48 +8,24 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Drawer } from 'expo-router/drawer';
 
-import type { LocalMessage } from 'stream-chat';
-import { Chat, OverlayProvider, useCreateChatClient } from 'stream-chat-expo';
-
-import { streamToken } from '../agent/agents';
-import { AgentConfig } from '../agent/config';
 import { BrandProvider } from '../components/Brand';
 import { AppProvider } from '../contexts/AppContext';
 
 import { MenuDrawer } from '../screens/MenuDrawer';
 
-const isMessageAIGenerated = (message: LocalMessage) =>
-  !!message.custom?.ai_generated;
-
 export default function Layout() {
-  const chatClient = useCreateChatClient({
-    apiKey: AgentConfig.streamApiKey,
-    tokenOrProvider: streamToken,
-    userData: AgentConfig.user,
-  });
-
-  if (!chatClient) {
-    return null;
-  }
   return (
     <SafeAreaProvider>
       <KeyboardProvider>
-        <AppProvider client={chatClient}>
+        <AppProvider>
           <BrandProvider>
             <GestureHandlerRootView style={styles.container}>
-              <OverlayProvider>
-                <Chat
-                  client={chatClient}
-                  isMessageAIGenerated={isMessageAIGenerated}
-                >
-                  <Drawer
-                    drawerContent={MenuDrawer}
-                    screenOptions={{ drawerStyle: { width: 300 } }}
-                  >
-                    <Drawer.Screen name={'index'} />
-                  </Drawer>
-                </Chat>
-              </OverlayProvider>
+              <Drawer
+                drawerContent={MenuDrawer}
+                screenOptions={{ drawerStyle: { width: 300 } }}
+              >
+                <Drawer.Screen name={'index'} />
+              </Drawer>
             </GestureHandlerRootView>
           </BrandProvider>
         </AppProvider>

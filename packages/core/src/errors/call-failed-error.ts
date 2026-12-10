@@ -7,10 +7,25 @@ import { StreamAgentsError } from './stream-agents-error.js';
  */
 export class CallFailedError extends StreamAgentsError {
   constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    super(messageOf(cause), { cause });
     this.name = 'CallFailedError';
   }
 }
+
+const messageOf = (cause: unknown): string => {
+  if (cause instanceof Error) {
+    return cause.message;
+  }
+  if (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'message' in cause &&
+    typeof cause.message === 'string'
+  ) {
+    return cause.message;
+  }
+  return String(cause);
+};
 
 /** `cause` as it was when it is one of this package's errors, and as a `CallFailedError` otherwise. */
 export function callFailure(cause: unknown): StreamAgentsError {

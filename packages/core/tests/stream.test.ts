@@ -9,77 +9,35 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
-  registerChat,
   registerVideo,
   streamTokens,
-  type ChatClient,
-  type ChatVersion,
   type VideoConstructor,
 } from '../src/stream.js';
+import { ChatSockets } from './chat-socket.js';
 import { captureLogs, messages, quiet } from './logs.js';
 
-/** The user each chat client built here was connected as. */
-const connectedAs: unknown[] = [];
-
-/** stream-chat 9's shape: no `userId`, only a `userID` set once connected. */
-class Chat9 implements ChatClient {
-  userID?: string;
-  channel(type: string, id: string): unknown {
-    return { type, id };
-  }
-  async connectUser(user: { id: string }): Promise<void> {
-    connectedAs.push(user);
-    this.userID = user.id;
-  }
-  async disconnectUser(): Promise<void> {}
-}
-
-/** stream-chat 10's shape: `userId` is a getter, there before anybody connects. */
-class Chat10 extends Chat9 {
-  get userId(): string | undefined {
-    return this.userID;
-  }
-}
-
-/** What stream-chat 10.0.2 exports as `version`; 9 exports none. */
-const v10: ChatVersion = { major: 10 };
-
-/**
- * The user the chat client the SDK builds is connected as, after `setUser(user)`, with the
- * `version` the installed stream-chat exports.
- */
-async function connect(
-  Chat: typeof Chat9,
-  user: { id: string; [field: string]: unknown },
-  version?: ChatVersion,
-): Promise<unknown> {
-  registerChat(Chat, version);
-  connectedAs.length = 0;
+/** The user the chat client the SDK builds connects as, after `setUser(user)`. */
+async function connect(user: {
+  id: string;
+  [field: string]: unknown;
+}): Promise<unknown> {
+  const chat = new ChatSockets();
   const api = new StreamAgents({
     url: 'http://127.0.0.1:9',
     customerId: 'local',
     apiKey: 'key',
+    webSocket: chat.webSocket,
   });
   await api.setUser(user, 'token');
   await api.peers.chat();
-  return connectedAs[0];
+  await api.disconnect();
+  return chat.sockets[0]?.user;
 }
 
-// The user `setUser` takes keeps the app's own fields top level, as stream-chat 9 does. 10
-// takes them only under `custom`, and would not keep one written anywhere else.
+// The user `setUser` takes keeps the app's own fields top level. Stream Chat takes them only
+// under `custom`, and would not keep one written anywhere else.
 describe('the user the built chat client connects as', () => {
-  it('is the user as given, for stream-chat 9', async () => {
-    const user = {
-      id: 'jim',
-      name: 'Jim',
-      image: 'https://example.com/jim.png',
-      team: 'blue',
-    };
-
-    assert.deepEqual(await connect(Chat9, user), user);
-  });
-
-  it("has the app's own fields under custom, for stream-chat 10", async () => {
+  it("has the app's own fields under custom", async () => {
     const user = {
       id: 'jim',
       name: 'Jim',
@@ -88,7 +46,7 @@ describe('the user the built chat client connects as', () => {
       team: 'blue',
     };
 
-    assert.deepEqual(await connect(Chat10, user, v10), {
+    assert.deepEqual(await connect(user), {
       id: 'jim',
       name: 'Jim',
       image: 'https://example.com/jim.png',
@@ -97,38 +55,20 @@ describe('the user the built chat client connects as', () => {
     });
   });
 
-  it('keeps what the app already put under custom, for stream-chat 10', async () => {
+  it('keeps what the app already put under custom', async () => {
     const user = { id: 'jim', custom: { team: 'blue' }, mood: 'fine' };
 
-    assert.deepEqual(await connect(Chat10, user, v10), {
+    assert.deepEqual(await connect(user), {
       id: 'jim',
       custom: { mood: 'fine', team: 'blue' },
     });
   });
 
-  it("sends no custom when there is nothing of the app's, for stream-chat 10", async () => {
-    assert.deepEqual(await connect(Chat10, { id: 'jim', name: 'Jim' }, v10), {
+  it("sends no custom when there is nothing of the app's", async () => {
+    assert.deepEqual(await connect({ id: 'jim', name: 'Jim' }), {
       id: 'jim',
       name: 'Jim',
     });
-  });
-
-  // A linked checkout has no version injected, and stream-chat says to take it as the newest.
-  it("has the app's own fields under custom, for a stream-chat build with no version", async () => {
-    const user = { id: 'jim', name: 'Jim', team: 'blue' };
-
-    assert.deepEqual(await connect(Chat10, user, { major: 0 }), {
-      id: 'jim',
-      name: 'Jim',
-      custom: { team: 'blue' },
-    });
-  });
-
-  // Telling the two apart by the version, not by the client: a 9 client with `userId` is still 9.
-  it('is the user as given, for stream-chat 9, whatever the client looks like', async () => {
-    const user = { id: 'jim', team: 'blue' };
-
-    assert.deepEqual(await connect(Chat10, user), user);
   });
 });
 
@@ -238,33 +178,20 @@ class Connections {
   }
 }
 
+/** The chat sockets of the test that is running, which the clients it builds open. */
+let chatSockets = new ChatSockets();
+
 /**
- * Registers a chat and a video class that count their connections, each saying goodbye over
- * `goodbyeMs` before it is disconnected, as a Stream client does over the network.
+ * Fakes Stream Chat's socket and registers a video class, both counting their connections. The
+ * video client says goodbye over `goodbye.ms` before it is disconnected, as a Stream client does
+ * over the network.
  */
 function counted(goodbye: { ms: number; fails?: boolean } = { ms: 0 }): {
-  chat: Connections;
+  chat: ChatSockets;
   video: Connections;
 } {
-  const chat = new Connections();
+  chatSockets = new ChatSockets();
   const video = new Connections();
-  class Chat implements ChatClient {
-    userID?: string;
-    channel(type: string, id: string): unknown {
-      return { type, id };
-    }
-    async connectUser(user: { id: string }): Promise<void> {
-      chat.open(user.id);
-      this.userID = user.id;
-    }
-    async disconnectUser(): Promise<void> {
-      await delay(goodbye.ms);
-      chat.close(this.userID ?? '');
-      if (goodbye.fails) {
-        throw new Error('the network went away');
-      }
-    }
-  }
   class Video {
     readonly streamClient: { userID?: string };
     constructor(options: { user: { id: string } }) {
@@ -277,11 +204,13 @@ function counted(goodbye: { ms: number; fails?: boolean } = { ms: 0 }): {
     async disconnectUser(): Promise<void> {
       await delay(goodbye.ms);
       video.close(this.streamClient.userID ?? '');
+      if (goodbye.fails) {
+        throw new Error('the network went away');
+      }
     }
   }
-  registerChat(Chat);
   registerVideo(Video as VideoConstructor);
-  return { chat, video };
+  return { chat: chatSockets, video };
 }
 
 async function signedIn(user: string): Promise<StreamAgents> {
@@ -289,6 +218,7 @@ async function signedIn(user: string): Promise<StreamAgents> {
     url: 'http://127.0.0.1:9',
     customerId: 'local',
     apiKey: 'key',
+    webSocket: chatSockets.webSocket,
   });
   await api.setUser({ id: user }, `token-for-${user}`);
   return api;
@@ -334,7 +264,7 @@ describe('signing out', () => {
     api.clearUser();
 
     await eventually(
-      () => chat.users.size === 0 && video.users.size === 0,
+      () => chat.users.length === 0 && video.users.size === 0,
       'john is still connected',
     );
     assert.equal(chat.disconnects, 1);
@@ -353,7 +283,7 @@ describe('signing out', () => {
       api.peers.video(),
     ]);
 
-    assert.equal(janesChat.userID, 'jane');
+    assert.equal(janesChat.userId, 'jane');
     assert.equal(janesVideo.streamClient.userID, 'jane');
     assert.equal(
       chat.overlapped,
@@ -387,7 +317,7 @@ describe('signing out', () => {
     let disconnects = 0;
     api.use({
       chat: {
-        userID: 'john',
+        userId: 'john',
         channel: (type: string, id: string) => ({ type, id }),
         connectUser: async () => undefined,
         disconnectUser: async () => {
@@ -404,17 +334,17 @@ describe('signing out', () => {
   });
 
   it('builds no client while a disconnect is still under way', async () => {
-    const { chat } = counted({ ms: 30 });
+    const { video } = counted({ ms: 30 });
     const api = await signedIn('john');
-    await api.peers.chat();
+    await api.peers.video();
 
     const disconnecting = api.disconnect();
-    await api.peers.chat();
+    await api.peers.video();
 
     assert.equal(
-      chat.overlapped,
+      video.overlapped,
       false,
-      'a second chat client opened while the first was disconnecting',
+      'a second video client opened while the first was disconnecting',
     );
     await disconnecting;
   });
@@ -426,7 +356,7 @@ describe('signing out', () => {
       apiKey: 'key',
     });
     const given = {
-      userID: 'kiosk',
+      userId: 'kiosk',
       channel: (type: string, id: string) => ({ type, id }),
       connectUser: async () => undefined,
       disconnectUser: async () => undefined,
@@ -443,7 +373,7 @@ describe('signing out', () => {
     const api = await signedIn('john');
     api.use({
       chat: {
-        userID: 'john',
+        userId: 'john',
         channel: (type: string, id: string) => ({ type, id }),
         connectUser: async () => undefined,
         disconnectUser: async () => undefined,
@@ -467,12 +397,13 @@ describe('signing out', () => {
     }
   });
 
-  it('disconnects a client still fetching its token once it has opened', async () => {
+  it('connects no client still fetching its token when the user signs out', async () => {
     const { chat } = counted();
     const api = new StreamAgents({
       url: 'http://127.0.0.1:9',
       customerId: 'local',
       apiKey: 'key',
+      webSocket: chat.webSocket,
     });
     await api.setUser({ id: 'john' }, async () => {
       await delay(20);
@@ -482,10 +413,10 @@ describe('signing out', () => {
     await delay(5);
 
     api.clearUser();
-    await opening;
 
+    await assert.rejects(opening, /belongs to john/);
     await eventually(
-      () => chat.users.size === 0,
+      () => chat.users.length === 0,
       'the client that opened after sign-out is still connected',
     );
   });
@@ -501,18 +432,19 @@ describe('signing out', () => {
       opening,
       /asked for as john, who has since signed out/,
     );
-    assert.equal(chat.users.size, 0);
+    assert.equal(chat.users.length, 0);
   });
 
   // A token fetch or a connect can hang (a fetch with no timeout, offline); the next user waits
   // for the last one's client no longer than a request would.
   it("opens the next user's client when the last one's never finishes opening", async () => {
-    counted();
+    const { chat } = counted();
     const api = new StreamAgents({
       url: 'http://127.0.0.1:9',
       customerId: 'local',
       apiKey: 'key',
       timeoutMs: 50,
+      webSocket: chat.webSocket,
     });
     let asked = false;
     await api.setUser({ id: 'john' }, () => {
@@ -528,7 +460,7 @@ describe('signing out', () => {
       api.peers.chat(),
       "jane's chat waited on john's for good",
     );
-    assert.equal(jane.userID, 'jane');
+    assert.equal(jane.userId, 'jane');
     await within(
       api.disconnect(),
       "disconnect() waited on john's chat for good",
@@ -536,37 +468,39 @@ describe('signing out', () => {
   });
 
   it("has disconnect() wait for a sign-out's disconnect, and disconnect nothing twice", async () => {
-    const { chat } = counted({ ms: 50 });
+    const { chat, video } = counted({ ms: 50 });
     const api = await signedIn('john');
     await api.peers.chat();
+    await api.peers.video();
 
     api.clearUser();
     await api.disconnect();
 
     assert.equal(
-      chat.users.size,
+      video.users.size,
       0,
       'disconnect() returned with john still connected',
     );
     assert.equal(chat.disconnects, 1);
+    assert.equal(video.disconnects, 1);
   });
 
   it("opens the next user's client even when the last one's goodbye failed", async () => {
-    const { chat } = counted({ ms: 0, fails: true });
+    const { video } = counted({ ms: 0, fails: true });
     const api = await signedIn('john');
-    await api.peers.chat();
+    await api.peers.video();
 
     await api.setUser({ id: 'jane' }, 'token-for-jane');
-    const jane = await api.peers.chat();
+    const jane = await api.peers.video();
 
-    assert.equal(jane.userID, 'jane');
-    assert.deepEqual([...chat.users], ['jane']);
+    assert.equal(jane.streamClient.userID, 'jane');
+    assert.deepEqual([...video.users], ['jane']);
   });
 
   it('logs a goodbye that failed, which nobody else waits to hear of', async () => {
     counted({ ms: 0, fails: true });
     const api = await signedIn('john');
-    await api.peers.chat();
+    await api.peers.video();
     const logged = captureLogs();
     try {
       api.clearUser();
@@ -578,7 +512,7 @@ describe('signing out', () => {
       assert.deepEqual(
         logged.map(({ level, message }) => `${level} ${message}`),
         [
-          'warn [agents:stream]: the Stream chat client could not be disconnected (Error: the network went away)',
+          'warn [agents:stream]: the Stream video client could not be disconnected (Error: the network went away)',
         ],
       );
     } finally {

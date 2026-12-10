@@ -20,7 +20,7 @@ The official React Native SDK for [Stream Agents](https://getstream.io/agents/do
 
 ## Requirements
 
-React 19 and React Native 0.80 or later, and `stream-chat` 9 or 10. The package has native code, so an Expo app needs a development build: Expo Go can't run it.
+React 19 and React Native 0.80 or later. The package has native code, so an Expo app needs a development build: Expo Go can't run it.
 
 ## Packages
 
@@ -34,7 +34,7 @@ React 19 and React Native 0.80 or later, and `stream-chat` 9 or 10. The package 
 ## Installation
 
 ```bash
-npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native stream-chat \
+npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native \
   react-native-reanimated react-native-worklets react-native-gesture-handler \
   react-native-keyboard-controller react-native-safe-area-context react-native-svg \
   expo-image-picker expo-clipboard @react-native-community/netinfo

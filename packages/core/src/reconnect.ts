@@ -149,6 +149,12 @@ export interface NetworkSource {
    * Calling it when nothing changed is harmless: only a change is acted on.
    */
   subscribe(changed: () => void): () => void;
+  /**
+   * Calls `shown` each time the app comes back to the foreground, as a page shown again does in
+   * a browser, so a socket the device let go of while it was away is dialled again at once.
+   * Returns what stops it. Optional: without it, a socket is found gone once it goes quiet.
+   */
+  subscribeForeground?(shown: () => void): () => void;
 }
 
 /**
@@ -205,12 +211,15 @@ export function setNetworkSource(source: NetworkSource | undefined): void {
 
 /**
  * @internal What a session's reconnect reads: whether the device has a network, and a call when
- * it comes back or the page is shown again, so it dials at once rather than wait.
+ * it comes back or the page or app is shown again, so it dials at once rather than wait.
  */
 export interface Network {
   /** Whether the device says it has no network. Never true where it cannot tell. */
   offline(): boolean;
-  /** Calls `wake` when the network comes back or the page is shown again. Returns what stops it. */
+  /**
+   * Calls `wake` when the network comes back or the page or app is shown again. Returns what
+   * stops it.
+   */
   watch(wake: () => void): () => void;
 }
 
@@ -233,14 +242,23 @@ export const deviceNetwork: Network = {
         wake();
       }
     };
-    const stopFollowing = followNetwork((gone) => {
-      if (!gone) {
+    let stopForeground = networkSource.subscribeForeground?.(wake);
+    const stopFollowing = followNetwork(
+      (gone) => {
+        if (!gone) {
+          wake();
+        }
+      },
+      () => {
+        stopForeground?.();
+        stopForeground = networkSource.subscribeForeground?.(wake);
         wake();
-      }
-    }, wake);
+      },
+    );
     page?.addEventListener('visibilitychange', visible);
     return () => {
       stopFollowing();
+      stopForeground?.();
       page?.removeEventListener('visibilitychange', visible);
     };
   },

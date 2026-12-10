@@ -2,13 +2,14 @@ import type { PropsWithChildren } from 'react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import type { AgentSessionStateValue } from '@stream-io/stream-agents/chat';
-import { useStateStore } from '@stream-io/stream-agents/react';
+import {
+  useStableCallback,
+  useStateStore,
+} from '@stream-io/stream-agents/react';
 import {
   authSessionSignIn,
   isAnswering,
 } from '@stream-io/stream-agents-react-native';
-import type { StreamChat } from 'stream-chat';
-import { useStableCallback } from 'stream-chat-expo';
 
 import { agents, agentSessions, streamToken } from '../agent/agents';
 import { AgentConfig } from '../agent/config';
@@ -89,10 +90,7 @@ const shownOf = ({ session, status }: AgentSessionStateValue) => ({
   status,
 });
 
-export const AppProvider = ({
-  client,
-  children,
-}: PropsWithChildren<{ client: StreamChat }>) => {
+export const AppProvider = ({ children }: PropsWithChildren) => {
   const [target, setTarget] = useState<Target>({ key: 0 });
   const [madeFor, setMadeFor] = useState<MadeFor>();
   const [failure, setFailure] = useState<string>();
@@ -150,9 +148,8 @@ export const AppProvider = ({
     let cancelled = false;
     (async () => {
       try {
-        // The router and Stream Chat as the same user, on the app's own chat client.
+        // The router and Stream Chat as the same user: the SDK connects the chat client itself.
         await agents.setUser(AgentConfig.user, streamToken);
-        agents.use({ chat: client });
         if (!cancelled) {
           setIsReady(true);
         }
@@ -163,7 +160,7 @@ export const AppProvider = ({
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, []);
 
   const contextValue = useMemo(
     () => ({

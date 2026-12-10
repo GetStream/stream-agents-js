@@ -376,9 +376,11 @@ export class StreamAgents {
   }
 
   /**
-   * Hands over the app's own `StreamChat` and `StreamVideoClient`, so every session opens on
-   * them rather than on second ones. Connecting them, as the user `setUser` named, stays the
-   * app's job, and `disconnect` leaves them alone.
+   * Hands over the app's own `StreamChat` (stream-chat 10) and `StreamVideoClient`, so every
+   * session opens on them rather than on second ones: an app that shows Stream Chat itself
+   * keeps one socket. Connecting them, as the user `setUser` named, stays the app's job, and
+   * `disconnect` leaves them alone. Without a chat client handed over, sessions read Stream
+   * Chat through this package's own.
    *
    * ```ts
    * api.use({ chat: streamChat, video: videoClient });

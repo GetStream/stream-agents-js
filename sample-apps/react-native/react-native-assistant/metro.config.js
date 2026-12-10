@@ -13,8 +13,6 @@ const config = getDefaultConfig(__dirname);
 // - @stream-io/stream-agents-react-native is the workspace's packages/react-native-sdk, read from its
 //   TypeScript source. Its own node_modules count too, so a package only it depends on, such as
 //   @legendapp/list, imports the app's React and React Native.
-// - STREAM_CHAT_RN_DIR, when set, is a checkout of the chat SDK, read from its source:
-//   `STREAM_CHAT_RN_DIR=~/Projects/stream-chat-react-native yarn expo start`.
 const foreignRoots = [
   path.join(
     fs.realpathSync(
@@ -26,21 +24,6 @@ const foreignRoots = [
     path.join(__dirname, 'node_modules/@stream-io/stream-agents-react-native'),
   ),
 ];
-const aliases = {};
-
-const sdkDir = process.env.STREAM_CHAT_RN_DIR;
-if (sdkDir) {
-  const sdkRoot = path.resolve(sdkDir);
-  const sdkPackageDir = path.join(sdkRoot, 'package');
-  aliases['stream-chat-expo'] = path.join(sdkPackageDir, 'expo-package');
-  aliases['stream-chat-react-native-core'] = sdkPackageDir;
-  foreignRoots.push(sdkRoot);
-  config.watchFolders = [
-    ...config.watchFolders,
-    sdkPackageDir,
-    path.join(sdkRoot, 'node_modules'),
-  ];
-}
 
 // Metro warns of require cycles only outside node_modules; this code is a dependency, read from
 // where it really is, so it is spared them too. The app matches them against module names
@@ -68,10 +51,6 @@ const packageNameOf = (moduleName) =>
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const packageName = packageNameOf(moduleName);
-  if (aliases[packageName]) {
-    const target = aliases[packageName] + moduleName.slice(packageName.length);
-    return context.resolveRequest(context, target, platform);
-  }
   const fromForeignCode = foreignRoots.some((root) =>
     context.originModulePath.startsWith(root + path.sep),
   );

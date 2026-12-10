@@ -12,8 +12,10 @@ the tools you register, because those run in your process.
 npm install @stream-io/stream-agents
 ```
 
-It runs on Node 22 or newer and in any browser. `session.chat()` works with `stream-chat` 9 or 10
-(10 needs Node 22.18 or newer).
+It runs on Node 22 or newer and in any browser. `session.chat()` reads Stream Chat through a
+small client of this package's own, so an app needs no `stream-chat` for it. An app that shows
+Stream Chat itself hands its own `StreamChat` (stream-chat 10) to `client.use({ chat })`, so
+there is one socket rather than two.
 
 ## Quick start
 
@@ -95,14 +97,13 @@ and
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `@stream-io/stream-agents`                   | The client (`StreamAgents`), agents, sessions, tools and the REST resources. Works in Node and browsers. |
 | `@stream-io/stream-agents/node`              | Node-only helpers that need a filesystem, such as `loadFolder` for an agent kept as a directory.         |
-| `@stream-io/stream-agents/chat`              | Stream Chat for `session.chat()`, and `AgentSessionState` for a conversation as a screen shows it.       |
+| `@stream-io/stream-agents/chat`              | `AgentChat`, and `AgentSessionState` for a conversation as a screen shows it.                            |
 | `@stream-io/stream-agents/video`             | Stream Video for `session.video()`, and `VoiceSession` for a page on the agent's call.                   |
 | `@stream-io/stream-agents/react`             | React hooks over a session: `useStateStore`, `useTool`, `useToolCall`.                                   |
 | `@stream-io/stream-agents/react/a2ui`        | The A2UI runtime the React views share. Needs `@a2ui/web_core`.                                          |
 | `@stream-io/stream-agents/react/a2ui-engine` | The A2UI engine without `@a2ui/web_core`, for loading the A2UI core later.                               |
 
-`/chat` and `/video` load `stream-chat` and `@stream-io/video-client`, so import them only where
-you use them.
+`/video` loads `@stream-io/video-client`, so import it only where you use it.
 
 `Message`, `User`, `Call` and `RequestOptions` share their names with types in `stream-chat` and
 `@stream-io/video-client`. If you import both, rename ours:

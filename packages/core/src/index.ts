@@ -210,6 +210,11 @@ export {
   registerCameraTrackSampler,
 } from './frames.js';
 
+export type {
+  ChatChannel,
+  ChatChannelState,
+  ChatMessage,
+} from './chat-connection.js';
 export type { ChatClient, StreamClients, VideoClient } from './stream.js';
 
 export {

@@ -17,6 +17,7 @@ import {
   mergeOpenUIStatements,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
+import { TestChannel } from './chat-channel.js';
 import { Folded } from './folded.js';
 import { TestRouter } from './router.js';
 
@@ -720,35 +721,7 @@ describe('AgentChat fast-lane LiveUI overlay over real WebSocket', () => {
       text?: string;
       custom?: Record<string, unknown>;
     };
-    const handlers = new Set<
-      (event: { type: string; message?: WireMessage }) => void
-    >();
-    const channel = {
-      state: { messages: [] as WireMessage[] },
-      on(handler: (event: { type: string; message?: WireMessage }) => void) {
-        handlers.add(handler);
-        return { unsubscribe: () => void handlers.delete(handler) };
-      },
-      async watch() {
-        return { messages: this.state.messages };
-      },
-      async query() {
-        return { messages: [] };
-      },
-      getClient() {
-        return { on: () => ({ unsubscribe() {} }) };
-      },
-      push(type: string, message: WireMessage) {
-        if (type === 'message.new') {
-          this.state.messages = [...this.state.messages, message];
-        } else if (type === 'message.updated') {
-          this.state.messages = this.state.messages.map((m) =>
-            m.id === message.id ? message : m,
-          );
-        }
-        for (const h of handlers) h({ type, message });
-      },
-    };
+    const channel = new TestChannel('agent:ui');
 
     const opening = Session.open(api, { start_voice: false });
     const connection = await router.socket();
@@ -778,10 +751,13 @@ describe('AgentChat fast-lane LiveUI overlay over real WebSocket', () => {
     const transport = agentChatTransport(chat, { adapt: (msg) => msg });
     const disconnect = transport.connect(feed);
 
-    channel.push('message.new', {
-      id: 'reply_1',
-      text: '',
-      custom: { ai_generated: true, generating: true },
+    channel.emit({
+      type: 'message.new',
+      message: {
+        id: 'reply_1',
+        text: '',
+        custom: { ai_generated: true, generating: true },
+      },
     });
 
     connection.send({ type: 'responding', turn_id: 'turn_fast' });
@@ -815,7 +791,7 @@ describe('AgentChat fast-lane LiveUI overlay over real WebSocket', () => {
         },
       },
     };
-    channel.push('message.updated', settledReply);
+    channel.emit({ type: 'message.updated', message: settledReply });
 
     assert.equal(
       rendered.at(-1)?.[0],

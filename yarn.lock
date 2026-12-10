@@ -4565,11 +4565,7 @@ __metadata:
     react-native-safe-area-context: "npm:~5.11.1"
     react-native-screens: "npm:~4.30.1"
     react-native-svg: "npm:15.16.0"
-    react-native-teleport: "npm:^1.2.2"
     react-native-worklets: "npm:0.13.0"
-    stream-chat: "npm:^10.6.0"
-    stream-chat-expo: "npm:10.4.0"
-    stream-chat-react-native-core: "npm:10.4.0"
     typescript: "npm:6.0.3"
     victory-native: "npm:^42.0.1"
   languageName: unknown
@@ -4633,7 +4629,6 @@ __metadata:
     react-syntax-highlighter: "npm:^16.1.2"
     react-test-renderer: "npm:19.3.1"
     simple-markdown: "npm:^0.7.3"
-    stream-chat: "npm:^10.6.0"
     typescript: "npm:~6.0.3"
     victory-native: "npm:^42.0.1"
   peerDependencies:
@@ -4657,7 +4652,6 @@ __metadata:
     react-native-safe-area-context: ">=5.4.1"
     react-native-svg: ">=15.8.0"
     react-native-video: ">=6.18.0 <7.0.0"
-    stream-chat: ^9.0.0 || ^10.0.2
     victory-native: ">=41.0.0"
   peerDependenciesMeta:
     "@a2ui/web_core":
@@ -4777,7 +4771,7 @@ __metadata:
     "@a2ui/web_core": ~0.15.0
     "@stream-io/video-client": ^1.0.0
     react: ">=18"
-    stream-chat: ^9.0.0 || ^10.0.2
+    stream-chat: ^10.0.2
   peerDependenciesMeta:
     "@a2ui/web_core":
       optional: true

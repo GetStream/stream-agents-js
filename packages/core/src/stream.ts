@@ -1,15 +1,14 @@
 import type { Backend, StreamCredentials, StreamUser } from './backend.js';
+import { ChatConnection } from './chat-connection.js';
 import { ConfigurationError } from './errors/index.js';
 import { agentsLoggerSystem, described } from './logger.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:stream');
 
-/** The parts of a `StreamChat` this package touches. */
+/** The parts of a chat client this package touches: its own, or the app's `StreamChat`. */
 export interface ChatClient {
-  /** Who it is connected as, in stream-chat 10. */
+  /** Who it is connected as. */
   readonly userId?: string | undefined;
-  /** Who it is connected as, in stream-chat 9 (a deprecated alias of `userId` in 10). */
-  readonly userID?: string | undefined;
   channel(type: string, id: string): unknown;
   connectUser(
     user: { id: string },
@@ -31,14 +30,6 @@ export interface StreamClients {
   video?: VideoClient;
 }
 
-/** `StreamChat`, typed as far as this package uses it. */
-export type ChatConstructor = new (apiKey: string) => ChatClient;
-
-/** The `version` stream-chat exports from 10.0.2 on, as far as this package reads it. */
-export interface ChatVersion {
-  readonly major: number;
-}
-
 /** `StreamVideoClient`, typed as far as this package uses it. */
 export type VideoConstructor = new (options: {
   apiKey: string;
@@ -47,37 +38,14 @@ export type VideoConstructor = new (options: {
 }) => VideoClient;
 
 /**
- * The Stream classes `@stream-io/stream-agents/chat` and `/video` registered on import.
+ * The Stream Video class `@stream-io/stream-agents/video` registered on import.
  *
- * Those entry points are what import the optional peers, statically, so a bundler resolves
- * them for an app that asked and never sees them in one that did not. This package imports
- * neither: it has no dependencies, and two large ones would be paid for by everybody.
+ * That entry point is what imports the optional peer, statically, so a bundler resolves it for
+ * an app that asked and never sees it in one that did not.
  */
 const registered: {
-  chat?: ChatConstructor;
-  chatVersion?: ChatVersion | undefined;
   video?: VideoConstructor;
 } = {};
-
-/**
- * Called by `@stream-io/stream-agents/chat`, with the `version` the installed stream-chat
- * exports, which 9 does not.
- */
-export function registerChat(
-  StreamChat: ChatConstructor,
-  version?: ChatVersion,
-): void {
-  registered.chat = StreamChat;
-  registered.chatVersion = version;
-}
-
-/**
- * Whether the stream-chat `@stream-io/stream-agents/chat` registered keeps a message's own
- * fields under `custom`, as 10 does, rather than top level, as 9 does.
- */
-export function chatKeepsCustom(): boolean {
-  return takesCustom(registered.chatVersion);
-}
 
 /** Called by `@stream-io/stream-agents/video`. */
 export function registerVideo(StreamVideoClient: VideoConstructor): void {
@@ -85,8 +53,8 @@ export function registerVideo(StreamVideoClient: VideoConstructor): void {
 }
 
 /**
- * Stream's own chat and video clients: the app's, or else built from the identity `setUser`
- * gave.
+ * The chat and video clients: the app's, or else built from the identity `setUser` gave. The
+ * chat client built here is this package's own; the app's is a stream-chat 10 `StreamChat`.
  *
  * One of each per key and user, however many sessions ask: a second connection as the same
  * person is a second socket for nothing, and on a phone the SDKs refuse one outright. Each
@@ -125,21 +93,20 @@ export class StreamPeers {
     }
   }
 
-  /** The connected `StreamChat` for the current user. */
+  /** The connected chat client for the current user. */
   async chat(): Promise<ChatClient> {
     if (this.given.chat) {
-      return this.sameUser(
-        'chat',
-        this.given.chat,
-        this.given.chat.userId ?? this.given.chat.userID,
-      );
+      return this.sameUser('chat', this.given.chat, this.given.chat.userId);
     }
     return this.shared('chat', this.chats, async () => {
       const credentials = await this.credentials('chat');
-      const StreamChat = installed(registered.chat, 'chat', 'stream-chat');
-      const client = new StreamChat(credentials.apiKey);
+      const backend = this.backend;
+      const client = new ChatConnection(credentials.apiKey, {
+        request: (url, init) => backend.request(url, init),
+        openSocket: (url) => backend.openSocket(url),
+      });
       await client.connectUser(
-        chatUser(registered.chatVersion, credentials.user),
+        chatUser(credentials.user),
         streamTokens(this.backend, credentials, 'chat'),
       );
       return client;
@@ -397,7 +364,7 @@ function installed<T>(existing: T | undefined, what: string, peer: string): T {
   return existing;
 }
 
-/** What stream-chat 10 takes of a user top level when connecting; the rest goes under `custom`. */
+/** What Stream Chat takes of a user top level when connecting; the rest goes under `custom`. */
 const CONNECT_FIELDS = new Set([
   'id',
   'name',
@@ -408,18 +375,12 @@ const CONNECT_FIELDS = new Set([
 ]);
 
 /**
- * The user `setUser` named, as the installed stream-chat takes it.
+ * The user `setUser` named, as Stream Chat takes it when connecting.
  *
- * `StreamUser` keeps the app's own fields top level, which is how stream-chat 9 takes them.
- * 10 takes them only under `custom`. What the app already put under `custom` is kept there.
+ * `StreamUser` keeps the app's own fields top level. Stream Chat takes them only under
+ * `custom`. What the app already put under `custom` is kept there.
  */
-function chatUser(
-  version: ChatVersion | undefined,
-  user: StreamUser,
-): StreamUser {
-  if (!takesCustom(version)) {
-    return user;
-  }
+function chatUser(user: StreamUser): StreamUser {
   const top: StreamUser = { id: user.id };
   const custom: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(user)) {
@@ -436,13 +397,4 @@ function chatUser(
     custom['custom'] = given;
   }
   return Object.keys(custom).length > 0 ? { ...top, custom } : top;
-}
-
-/**
- * Whether the installed stream-chat is 10 or later, which takes a user's own fields only under
- * `custom`. 9 exports no `version`. A `major` of 0 is a build with no version injected (a linked
- * checkout), which stream-chat says to take as the newest.
- */
-function takesCustom(version: ChatVersion | undefined): boolean {
-  return version !== undefined && (version.major === 0 || version.major >= 10);
 }

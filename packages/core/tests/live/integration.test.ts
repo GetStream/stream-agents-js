@@ -336,10 +336,9 @@ describe(
       assert.ok(chats.every((each) => each.client === app));
 
       await api.disconnect();
-      // Read as the SDK reads it: `userID` is only a deprecated alias of `userId` in 10.
       const held: ChatClient = app;
       assert.equal(
-        held.userId ?? held.userID,
+        held.userId,
         id,
         "disconnecting the SDK disconnected the app's client",
       );

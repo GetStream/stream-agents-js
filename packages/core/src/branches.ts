@@ -1,4 +1,5 @@
 import type { Schemas } from './client.js';
+import { ChatChannel } from './chat-connection.js';
 import { RouterError } from './errors/index.js';
 import { messageField } from './message-field.js';
 
@@ -114,7 +115,7 @@ function roleOf(message: object): 'reply' | 'question' | undefined {
       : undefined;
 }
 
-/** What a chat client delivers events with: `StreamChat.on`, in 9 and 10. */
+/** What a chat client delivers events with: this package's own, or stream-chat 10's `on`. */
 interface EventSource {
   on(
     type: string,
@@ -279,16 +280,16 @@ async function rewound(
 }
 
 /**
- * What reads the channel's latest messages again: `reload` in stream-chat 10, whose `query`
- * places no messages, and `query` in 9, which merges them into what is held.
+ * What reads the channel's latest messages again: `watch` on this package's own channel, and
+ * `reload` in stream-chat 10, whose `query` places no messages.
  */
 function readAgain(channel: unknown): (() => Promise<unknown>) | undefined {
-  const heldChannel = channel as { reload?: unknown; query?: unknown } | null;
-  if (paginatorOf(channel) && typeof heldChannel?.reload === 'function') {
-    return () => (heldChannel as { reload(): Promise<unknown> }).reload();
+  if (channel instanceof ChatChannel) {
+    return () => channel.watch();
   }
-  return typeof heldChannel?.query === 'function'
-    ? () => (heldChannel as { query(): Promise<unknown> }).query()
+  const heldChannel = channel as { reload?: unknown } | null;
+  return paginatorOf(channel) && typeof heldChannel?.reload === 'function'
+    ? () => (heldChannel as { reload(): Promise<unknown> }).reload()
     : undefined;
 }
 
@@ -321,39 +322,7 @@ function prune(channel: unknown, hidden: Hidden): number | undefined {
       (hidden.only === undefined || hidden.only.has(id)),
   );
   remove(channel, drop);
-  if (drop.length > 0) {
-    told(channel);
-  }
   return from;
-}
-
-/** Per channel, who is told when a rewind dropped messages from its state. */
-const pruned = new WeakMap<object, Set<() => void>>();
-
-/**
- * Calls `listener` each time a rewind drops messages from `channel`'s state, until the returned
- * function is called. stream-chat 9 says nothing when a message leaves a channel's state this
- * way, so whoever shows its messages would go on showing them until the channel's next event.
- */
-export function onPruned(channel: unknown, listener: () => void): () => void {
-  if (typeof channel !== 'object' || channel === null) {
-    return () => undefined;
-  }
-  const listeners = pruned.get(channel) ?? new Set<() => void>();
-  pruned.set(channel, listeners);
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function told(channel: unknown): void {
-  if (typeof channel !== 'object' || channel === null) {
-    return;
-  }
-  for (const listener of [...(pruned.get(channel) ?? [])]) {
-    listener();
-  }
 }
 
 /**
@@ -368,16 +337,7 @@ interface PaginatedChannel {
   };
 }
 
-/** stream-chat 9 keeps them in message sets: the latest, and any a jump loaded. */
-interface SetChannel {
-  state: {
-    messageSets: readonly { readonly messages: readonly unknown[] }[];
-    removeMessage(message: { id: string; messageSetIndex?: number }): unknown;
-    initMessages?(): void;
-  };
-}
-
-/** Every top-level message the channel holds, in any message set. */
+/** Every top-level message the channel holds. */
 function held(channel: unknown): Held[] {
   const found: Held[] = [];
   const add = (message: unknown) => {
@@ -393,19 +353,17 @@ function held(channel: unknown): Held[] {
       found.push({ id, at });
     }
   };
-  const paginator = paginatorOf(channel);
-  if (paginator) {
-    // What a rewind or a read changed a moment ago may not be published yet.
-    paginator.flushState?.();
-    for (const message of paginator.items ?? []) {
+  if (channel instanceof ChatChannel) {
+    for (const message of channel.state.getLatestValue().messages) {
       add(message);
     }
     return found;
   }
-  for (const set of setsOf(channel)?.messageSets ?? []) {
-    for (const message of set.messages) {
-      add(message);
-    }
+  const paginator = paginatorOf(channel);
+  // What a rewind or a read changed a moment ago may not be published yet.
+  paginator?.flushState?.();
+  for (const message of paginator?.items ?? []) {
+    add(message);
   }
   return found;
 }
@@ -426,35 +384,24 @@ export function millisecondsOf(at: unknown): number {
 }
 
 function remove(channel: unknown, messages: readonly Held[]): void {
+  if (channel instanceof ChatChannel) {
+    channel.removeMessages(messages.map(({ id }) => id));
+    return;
+  }
   const paginator = paginatorOf(channel);
-  const state = paginator ? undefined : setsOf(channel);
+  if (!paginator) {
+    return;
+  }
   for (const { id } of messages) {
-    if (paginator) {
-      paginator.removeItem({ id });
-      continue;
-    }
-    // A message can be in more than one set, and removeMessage takes it out of one.
-    state?.messageSets.forEach((set, messageSetIndex) => {
-      if (
-        set.messages.some((message) => (message as { id?: unknown }).id === id)
-      ) {
-        state.removeMessage({ id, messageSetIndex });
-      }
-    });
+    paginator.removeItem({ id });
   }
   // Shown at once, rather than after the paginator's throttle, beside the answer that replaced them.
-  paginator?.flushState?.();
+  paginator.flushState?.();
 }
 
 /** Forgets every message held, for the next read to fill in. */
 function reset(channel: unknown): void {
-  const paginator = paginatorOf(channel);
-  if (paginator) {
-    remove(channel, held(channel));
-    return;
-  }
-  setsOf(channel)?.initMessages?.();
-  told(channel);
+  remove(channel, held(channel));
 }
 
 function paginatorOf(
@@ -463,14 +410,6 @@ function paginatorOf(
   const paginator = (channel as Partial<PaginatedChannel> | null)
     ?.messagePaginator;
   return typeof paginator?.removeItem === 'function' ? paginator : undefined;
-}
-
-function setsOf(channel: unknown): SetChannel['state'] | undefined {
-  const state = (channel as Partial<SetChannel> | null)?.state;
-  return Array.isArray(state?.messageSets) &&
-    typeof state.removeMessage === 'function'
-    ? state
-    : undefined;
 }
 
 /** The channel an event is about: `cid`, or its `channel`'s on a notification without one. */

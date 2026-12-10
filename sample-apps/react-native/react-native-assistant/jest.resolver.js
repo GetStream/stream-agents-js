@@ -4,7 +4,7 @@ const presetResolver = require(require('jest-expo/jest-preset').resolver);
 
 // metro.config.js's rule, for the tests: @stream-io/stream-agents is the workspace's packages/core, and
 // @stream-io/stream-agents-react-native its packages/react-native-sdk, so their imports of this app's own
-// dependencies (react, stream-chat, the state store) are resolved from the app, not from their
+// dependencies (react, the state store) are resolved from the app, not from their
 // own node_modules, whose React is another version.
 const foreignRoots = [
   path.join(

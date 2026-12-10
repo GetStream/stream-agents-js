@@ -1,4 +1,5 @@
 import { type NetworkSource, setNetworkSource } from '@stream-io/stream-agents';
+import { AppState } from 'react-native';
 
 type NetInfoState = { readonly isConnected: boolean | null };
 type NetInfo = {
@@ -12,6 +13,7 @@ try {
 } catch {
   // `@react-native-community/netinfo` is not installed: a lost network shows only as the session
   // reconnecting, unless the app says where its network is read from with `setNetworkSource`.
+  // The app coming back to the foreground is still followed.
 }
 
 /**
@@ -24,12 +26,28 @@ try {
  * is connected changed: NetInfo reports every change to the connection, such as the Wi-Fi's
  * strength. Its first reading counts as one, unlike a browser's: NetInfo asks the device itself.
  */
+/**
+ * Calls `shown` each time the app comes back to the foreground. A socket the device let go of
+ * while the app was away is then dialled again at once, rather than once it is found quiet.
+ */
+export const appForeground = (shown: () => void): (() => void) => {
+  let last: string | null | undefined = AppState.currentState;
+  const subscription = AppState.addEventListener('change', (next) => {
+    if (next === 'active' && last !== 'active') {
+      shown();
+    }
+    last = next;
+  });
+  return () => subscription.remove();
+};
+
 const netInfoNetwork = (source: NetInfo): NetworkSource => {
   const listeners = new Set<() => void>();
   // Null while NetInfo cannot tell, or has not said yet.
   let connected: boolean | null = null;
   let stop: (() => void) | undefined;
   return {
+    subscribeForeground: appForeground,
     offline: () => connected === false,
     subscribe(changed) {
       listeners.add(changed);
@@ -50,6 +68,12 @@ const netInfoNetwork = (source: NetInfo): NetworkSource => {
   };
 };
 
-if (netInfo) {
-  setNetworkSource(netInfoNetwork(netInfo));
-}
+setNetworkSource(
+  netInfo
+    ? netInfoNetwork(netInfo)
+    : {
+        offline: () => false,
+        subscribe: () => () => undefined,
+        subscribeForeground: appForeground,
+      },
+);

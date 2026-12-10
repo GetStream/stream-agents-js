@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import type { Schemas } from '@stream-io/stream-agents';
+import { useStableCallback } from '@stream-io/stream-agents/react';
 import type { DrawerContentComponentProps } from 'expo-router/drawer';
-
-import { Plus, useStableCallback } from 'stream-chat-expo';
 
 import { agentSessions } from '../agent/agents';
 import { useAppContext } from '../contexts/AppContext';
@@ -15,6 +15,18 @@ import { Settings } from './Settings';
 type SessionRow = Schemas['Session'];
 
 const keyExtractor = (session: SessionRow) => session.id;
+
+const PlusIcon = () => (
+  <Svg fill="none" height={24} viewBox="0 0 20 20" width={24}>
+    <Path
+      d="M3.125 10H16.875M10 3.125V16.875"
+      stroke="#000000"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.5}
+    />
+  </Svg>
+);
 
 // When the conversation was last answered, or else started. The router lists conversations by when
 // they were last touched, which opening one to read it does too, so a conversation looked at would
@@ -89,7 +101,7 @@ export const MenuDrawer = ({ navigation }: DrawerContentComponentProps) => {
           accessibilityLabel="New conversation"
           onPress={onCreateNewChat}
         >
-          <Plus size={24} stroke="#000000" />
+          <PlusIcon />
         </Pressable>
       </View>
       {/* Under the conversations, so a short screen scrolls to it. */}
