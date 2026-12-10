@@ -1,4 +1,4 @@
-import { Client, RouterError } from '../../src/index.js';
+import { StreamAgents, RouterError } from '../../src/index.js';
 
 /**
  * What the live suites need that a unit test does not: a deployment that is actually there.
@@ -35,7 +35,7 @@ export async function unreachable(url: string): Promise<string | false> {
  * to is not guaranteed to exist. Asking means a suite runs against a router configured
  * any which way instead of against one particular catalogue.
  */
-export async function conversationModel(api: Client): Promise<string> {
+export async function conversationModel(api: StreamAgents): Promise<string> {
   for (const target of ['llm-fast', 'llm-thinking', 'llm-flow']) {
     try {
       await api.get('/v1/{modality}/routes/{target}', {
@@ -64,7 +64,7 @@ export function exhausted(reason: string): boolean {
 }
 
 /** Closes a session, so a suite that opened one does not leave it running. */
-export async function close(api: Client, id: string): Promise<void> {
+export async function close(api: StreamAgents, id: string): Promise<void> {
   await api
     .delete('/v1/agents/sessions/{id}', { path: { id } })
     .catch(() => undefined);

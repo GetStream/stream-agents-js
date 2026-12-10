@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { Client, ConfigurationError, supportBranchOf } from '../src/index.js';
+import {
+  StreamAgents,
+  ConfigurationError,
+  supportBranchOf,
+} from '../src/index.js';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
@@ -51,7 +55,7 @@ async function connect(
 ): Promise<unknown> {
   registerChat(Chat, version);
   connectedAs.length = 0;
-  const api = new Client({
+  const api = new StreamAgents({
     url: 'http://127.0.0.1:9',
     customerId: 'local',
     apiKey: 'key',
@@ -280,8 +284,8 @@ function counted(goodbye: { ms: number; fails?: boolean } = { ms: 0 }): {
   return { chat, video };
 }
 
-async function signedIn(user: string): Promise<Client> {
-  const api = new Client({
+async function signedIn(user: string): Promise<StreamAgents> {
+  const api = new StreamAgents({
     url: 'http://127.0.0.1:9',
     customerId: 'local',
     apiKey: 'key',
@@ -416,7 +420,7 @@ describe('signing out', () => {
   });
 
   it("takes a clearUser with nobody signed in for no sign-out, and keeps the app's own client", async () => {
-    const api = new Client({
+    const api = new StreamAgents({
       url: 'http://127.0.0.1:9',
       customerId: 'local',
       apiKey: 'key',
@@ -465,7 +469,7 @@ describe('signing out', () => {
 
   it('disconnects a client still fetching its token once it has opened', async () => {
     const { chat } = counted();
-    const api = new Client({
+    const api = new StreamAgents({
       url: 'http://127.0.0.1:9',
       customerId: 'local',
       apiKey: 'key',
@@ -504,7 +508,7 @@ describe('signing out', () => {
   // for the last one's client no longer than a request would.
   it("opens the next user's client when the last one's never finishes opening", async () => {
     counted();
-    const api = new Client({
+    const api = new StreamAgents({
       url: 'http://127.0.0.1:9',
       customerId: 'local',
       apiKey: 'key',

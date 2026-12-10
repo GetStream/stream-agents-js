@@ -9,7 +9,7 @@ import * as video from '../src/video.js';
 
 import {
   Backend,
-  Client,
+  StreamAgents,
   ConfigurationError,
   DEFAULT_URL,
   Socket,
@@ -67,7 +67,7 @@ describe('Backend', () => {
     // says it runs on Node, as stream-chat-js's does.
     const named = /^stream-agents-js\/\S+$/;
     router.serve('GET', '/v1/teams', { body: [] });
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -490,7 +490,10 @@ describe('Backend', () => {
   });
 
   it('acts as a guest from the token it was minted with', async () => {
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
 
     await api.setUser({
       id: 'guest-1',
@@ -507,7 +510,10 @@ describe('Backend', () => {
   });
 
   it("never takes a guest's token for a field of the user, even with a token of its own", async () => {
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
 
     await api.setUser(
       { id: 'guest-1', name: 'Guest', token: 'minted-token' },
@@ -1097,7 +1103,7 @@ describe('Backend', () => {
       'Bearer ',
       '',
     );
-    const client = new Client(backend);
+    const client = new StreamAgents(backend);
 
     for (const shown of [
       inspect(client, { depth: Infinity }),
@@ -1116,7 +1122,7 @@ describe('Backend', () => {
   });
 
   it("never prints a page's token, handed in or answered by a function", async () => {
-    const handed = new Client({ url: router.url, apiKey: 'key' });
+    const handed = new StreamAgents({ url: router.url, apiKey: 'key' });
     await handed.setUser({ id: 'ana' }, 'tok-handed-in-123');
     const fetched = new Backend({
       url: router.url,

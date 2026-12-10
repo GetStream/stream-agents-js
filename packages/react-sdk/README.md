@@ -26,7 +26,7 @@ React 18 or later, and `stream-chat` 9 or 10. The views render in the browser on
 
 | Package                                          | What it provides                                                                                                                                                                          |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                       | The client (`Client`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI.                                            |
+| `@stream-io/stream-agents`                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI.                                      |
 | `@stream-io/stream-agents-react`                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                                        |
 | `@stream-io/stream-agents-react/voice`           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`. Needs `@stream-io/video-client`.                                                                                      |
 | `@stream-io/stream-agents-react/openui`, `/a2ui` | Render the interactive UI an agent writes, in OpenUI or A2UI. Each needs its own peers, listed in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app). |
@@ -45,12 +45,12 @@ npm install @stream-io/video-client
 
 ### 1. Sign in
 
-Create a `Client` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
+Create a `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
 
 ```ts
-import { Client } from '@stream-io/stream-agents';
+import { StreamAgents } from '@stream-io/stream-agents';
 
-export const api = new Client({ apiKey: 'your_api_key' });
+export const api = new StreamAgents({ apiKey: 'your_api_key' });
 
 export async function signIn() {
   await api.setUser('jlahey', 'your_user_token');

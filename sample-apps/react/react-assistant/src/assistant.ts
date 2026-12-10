@@ -1,4 +1,4 @@
-import { Client, type Sessions } from '@stream-io/stream-agents';
+import { StreamAgents, type Sessions } from '@stream-io/stream-agents';
 import '@stream-io/stream-agents/chat';
 import '@stream-io/stream-agents/video';
 import { StreamChat } from 'stream-chat';
@@ -49,7 +49,7 @@ export const Assistant = {
 } as const;
 
 /** The router, as this page's user. */
-export const agents = new Client({
+export const agents = new StreamAgents({
   url: Assistant.routerUrl,
   customerId: Assistant.customerId,
   apiKey: Assistant.streamApiKey,

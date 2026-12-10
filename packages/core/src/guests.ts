@@ -1,5 +1,5 @@
 import type { StreamUser } from './backend.js';
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 
 /**
@@ -90,7 +90,7 @@ export type Guest = Schemas['GuestUser'];
  * a guest is minted with stops working a day later.
  */
 export async function guestUser(
-  client: Client,
+  client: StreamAgents,
   options: GuestUserOptions = {},
   store: GuestStore | undefined = browserStore(client),
 ): Promise<Guest> {
@@ -107,7 +107,7 @@ export async function guestUser(
  * guest from no store, who keeps the token they were minted with.
  */
 export function guestTokens(
-  client: Client,
+  client: StreamAgents,
   guest: Guest,
 ): (() => Promise<string>) | undefined {
   const store = storesOf.get(guest);
@@ -144,7 +144,7 @@ export function guestTokens(
  * same guest already under way rather than start one.
  */
 async function obtain(
-  client: Client,
+  client: StreamAgents,
   options: GuestUserOptions,
   store: GuestStore | undefined,
   renewing: Renewing | undefined,
@@ -267,7 +267,7 @@ export function forgetGuest(
  * than letting a 403 be the explanation.
  */
 export function claimGuestUser(
-  client: Client,
+  client: StreamAgents,
   guest: Guest | string,
   real: StreamUser | string,
 ): Promise<Schemas['ClaimGuestResult']> {
@@ -296,7 +296,7 @@ export function claimGuestUser(
  * client talks to, a dot because a cookie's name cannot hold a colon, so two apps on one site, or one app's staging and production, keep a guest each.
  * Each app's router mints its own guests, and a guest one gave is a stranger to the other.
  */
-export function guestStorageKey(client: Client): string {
+export function guestStorageKey(client: StreamAgents): string {
   const { url, apiKey, customerId } = client.backend;
   return `${GUEST_STORAGE_KEY}.${fnv1a(JSON.stringify([url, apiKey, customerId]))}`;
 }
@@ -361,7 +361,7 @@ function expired(guest: Guest): boolean {
  * the fallback for a page whose localStorage is missing or blocked, and neither is available on
  * a server, where this is undefined and nothing is remembered.
  */
-export function browserStore(client: Client): GuestStore | undefined {
+export function browserStore(client: StreamAgents): GuestStore | undefined {
   return storeAt(guestStorageKey(client));
 }
 
