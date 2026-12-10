@@ -1,0 +1,40 @@
+# AGENTS.md
+
+Yarn 4 monorepo for the Stream Agents JS SDKs: `@stream-io/stream-agents` (`packages/core`), `@stream-io/stream-agents-react` (`packages/react-sdk`) and `@stream-io/stream-agents-react-native` (`packages/react-native-sdk`). Example apps live in `sample-apps/<platform>/<app>`. See `CONTRIBUTING.md` for the full workflow.
+
+## Changesets (required)
+
+- **Every PR that changes a package under `packages/` must include a changeset**, with the right bump type for each affected package: run `yarn changeset` and commit the `.changeset/*.md` file with the change.
+- When the change needs no release (tests, internal refactors), add `yarn changeset --empty` instead.
+- PRs that touch no package (CI, docs, root config) need none.
+- Write the summary for the changelog reader: what changed for the user of the SDK, not how.
+- CI enforces this (`yarn changeset:check`): a PR fails if it changes a public package that none of its changesets names, unless it adds an empty changeset.
+
+## Versioning: stay on 0.x
+
+- All packages are versioned independently and stay on `0.x.y`.
+- Breaking change: `minor`. Everything else: `patch`. Never `major`; CI and the release workflow reject any version `>= 1.0.0`.
+- Never edit `version` fields or `CHANGELOG.md` by hand; the Release workflow does that from the changesets.
+
+## Commands (same as CI)
+
+```bash
+yarn install --immutable
+yarn lint:ci:all      # ESLint + Prettier, check mode
+yarn typecheck:all
+yarn test:scripts
+yarn test:ci:all
+yarn build:all
+yarn changeset:check  # changeset present, no 1.0.0
+```
+
+Fix lint and formatting with `yarn lint:all`. Run one workspace's script with `yarn workspace <name> run <script>`.
+
+## Rules
+
+- Node version comes from `.nvmrc` only; don't add `engines` fields.
+- Never edit `dist/`, `build/` or generated files by hand.
+- Don't add dependencies with install scripts without allowing them in `dependenciesMeta`; don't weaken `.yarnrc.yml` (`enableScripts`, `npmMinimalAgeGate`).
+- Shared TypeScript settings live in `packages/typescript-config`; packages `extends` them instead of copying compiler options.
+- No new warnings: `lint:ci:all` runs with `--max-warnings=0`.
+- Never commit to `main` directly; open a PR.

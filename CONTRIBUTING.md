@@ -1,0 +1,79 @@
+# Contributing
+
+## Setup
+
+1. Install the Node version in `.nvmrc` (`nvm use`).
+2. Have any `yarn` binary on your `PATH` (`npm i -g yarn` or Homebrew). Node 25+ no longer ships Corepack; `.yarnrc.yml`'s `yarnPath` makes whatever `yarn` you run delegate to the Yarn release committed in `.yarn/releases`.
+3. `yarn install`.
+
+Dependency install scripts are disabled (`enableScripts: false`). If a new dependency really needs its build step, allow it explicitly in the root `package.json` under `dependenciesMeta.<name>.built: true`. New versions must be 2 days old before Yarn installs them (`npmMinimalAgeGate`).
+
+## Scripts
+
+Run everything from the repository root:
+
+| Command              | What it does                                       |
+| -------------------- | -------------------------------------------------- |
+| `yarn build:all`     | Builds every workspace in dependency order         |
+| `yarn build:libs`    | Builds only the publishable packages               |
+| `yarn typecheck:all` | Typechecks every workspace                         |
+| `yarn test:ci:all`   | Runs every workspace's `test-ci` script            |
+| `yarn test:scripts`  | Tests the repository scripts under `scripts/`      |
+| `yarn lint:all`      | ESLint `--fix` and Prettier `--write`              |
+| `yarn lint:ci:all`   | ESLint and Prettier in check mode, as CI runs them |
+| `yarn changeset`     | Adds a changeset                                   |
+
+To run a script in one workspace: `yarn workspace <package-name> run <script>`.
+
+A package that wants to take part in the bulk scripts defines `build`, `typecheck`, `test-ci` and `clean` scripts.
+
+## Pull requests
+
+- Branch from `main` and open the PR against `main`.
+- CI runs lint, typecheck, tests and the build, and checks for a changeset.
+
+### Changesets
+
+Every PR that changes a package under `packages/` must include a changeset:
+
+```bash
+yarn changeset
+```
+
+Pick each changed package and its bump type, and write the summary as it should read in the changelog. Commit the generated `.changeset/*.md` file with your change.
+
+If the change needs no release (tests, internal refactors, tooling inside a package), add an empty changeset instead:
+
+```bash
+yarn changeset --empty
+```
+
+PRs that touch no package (CI, docs, root config) need no changeset.
+
+CI (`yarn changeset:check`) fails a PR that changes a public package none of its changesets names. A changeset for one package does not cover changes to another; an empty changeset opts the whole PR out of releasing.
+
+### Versioning: everything stays on 0.x
+
+The packages are versioned independently and all stay on `0.x.y`:
+
+| Change                          | Bump    |
+| ------------------------------- | ------- |
+| Breaking change                 | `minor` |
+| New feature, fix, anything else | `patch` |
+
+Never pick `major`: it would move the package to `1.0.0`. CI (`yarn changeset:check`) and the release workflow both reject it.
+
+When a package's peer dependency on another workspace package moves out of range, Changesets gives the dependent a `patch` bump automatically.
+
+## Releasing
+
+Releases are cut by hand with the **Release** workflow (`.github/workflows/release.yml`), from `main`:
+
+1. Run it with **dry run** on (the default). It shows the pending release plan and the version and changelog changes, and publishes nothing.
+2. Run it again with **dry run** off. It:
+   1. runs `changeset version` (bumps versions, writes changelogs, deletes the consumed changesets) and the 0.x guard,
+   2. commits `chore(release): version packages` to `main`,
+   3. publishes the bumped packages to npm with `changeset publish` (Yarn rewrites `workspace:` ranges; npm trusted publishing with provenance, no token),
+   4. pushes a `<package>@<version>` tag and creates a GitHub release for each published package.
+
+The workflow needs the `npm-release` environment, an npm trusted-publisher entry for `release.yml` on each package, and permission to push to `main`.

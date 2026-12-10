@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runner's own `yarn` reads .yarnrc.yml's yarnPath and runs the
+      # release committed under .yarn/releases (Node 25+ ships no Corepack).
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: ESLint cache
+        uses: actions/cache@v6
+        with:
+          path: .eslintcache
+          key: ${{ runner.os }}-eslintcache-${{ hashFiles('yarn.lock', 'eslint.config.mjs') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-eslintcache-${{ hashFiles('yarn.lock', 'eslint.config.mjs') }}-
+
+      - run: yarn install --immutable
+      - run: yarn lint:ci:all
+      - run: yarn typecheck:all
+      - run: yarn test:scripts
+      - run: yarn test:ci:all
+      - run: yarn build:all
+        env:
+          NODE_ENV: production
+
+  changesets:
+    name: Changeset
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # `changeset status --since=origin/main` diffs against the base branch.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - run: yarn install --immutable
+
+      # Fails when the PR changes a package under packages/ without adding a
+      # changeset (`yarn changeset`, or `yarn changeset --empty` when nothing
+      # needs a release), or when a changeset would move a package to 1.0.0.
+      - run: yarn changeset:check

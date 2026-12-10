@@ -1,0 +1,105 @@
+name: Release
+
+# Run by hand from `main`. Consumes the pending changesets, bumps versions and
+# changelogs, commits that to `main`, publishes the bumped packages to npm and
+# creates a git tag and GitHub release per published package.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (version locally, publish nothing)?
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: { group: github-public-amd64 }
+    # The npm trusted publisher accepts only a token minted in this environment.
+    environment: npm-release
+    permissions:
+      contents: write # push the version commit, the tags and the GitHub releases
+      id-token: write # npm trusted publishing (OIDC), which also signs provenance
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          # No dependency cache in a job that holds an OIDC token: a cache
+          # poisoned by another run would hand that token to whatever it planted.
+          package-manager-cache: false
+
+      - run: yarn install --immutable
+      - run: yarn lint:ci:all
+      - run: yarn build:libs
+      - run: yarn test:scripts
+      - run: yarn test:ci:all
+
+      - name: Release plan
+        run: yarn changeset status --verbose
+
+      # `changeset version` + the 0.x guard + lockfile refresh.
+      - name: Version packages
+        env:
+          # @changesets/changelog-github looks up the PR and author of each changeset.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: yarn release:version
+
+      - name: Show the version changes
+        run: git status --short && git diff --stat
+
+      - name: Commit the version changes
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to release."
+          else
+            git commit -m "chore(release): version packages"
+            git push origin HEAD:main
+          fi
+
+      # Changesets publishes through `yarn npm publish`, which rewrites
+      # `workspace:` ranges and authenticates with the OIDC token.
+      - name: Publish to npm
+        if: ${{ !inputs.dry_run }}
+        run: yarn release:publish
+
+      # Also runs when the publish step failed partway: the packages it did
+      # publish are tagged locally and must still get their tag and release,
+      # since a rerun finds them on npm and won't tag them again.
+      - name: Push tags and create GitHub releases
+        if: ${{ !inputs.dry_run && !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tags=$(git tag --points-at HEAD)
+          if [ -z "$tags" ]; then
+            echo "No new tags."
+            exit 0
+          fi
+          git push origin --tags
+          for tag in $tags; do
+            pkg="${tag%@*}"
+            version="${tag##*@}"
+            dir=$(yarn workspaces list --json | node -e '
+              const name = process.argv[1];
+              const lines = require("fs").readFileSync(0, "utf8").trim().split("\n");
+              const ws = lines.map((l) => JSON.parse(l)).find((w) => w.name === name);
+              if (ws) console.log(ws.location);
+            ' "$pkg")
+            notes=$(awk -v v="$version" '
+              /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
+              found { print }
+            ' "$dir/CHANGELOG.md" 2>/dev/null || true)
+            gh release create "$tag" --title "$tag" --notes "${notes:-Release $tag}" --latest=false
+          done

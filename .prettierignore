@@ -1,0 +1,16 @@
+**/next-env.d.ts
+**/__testfixtures__/**
+**/.expo/**
+**/.next/**
+**/dist/**
+**/build/**
+**/coverage/**
+**/ios/Pods/**
+**/android/build/**
+.yarn/**
+yarn.lock
+
+# Written and formatted by Changesets
+**/CHANGELOG.md
+.changeset/*.md
+changeset-status.json

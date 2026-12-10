@@ -1,0 +1,13 @@
+{
+  "name": "@stream-io/agents-typescript-config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared TypeScript configurations for the Stream Agents SDK packages",
+  "license": "Apache-2.0",
+  "files": [
+    "base.json",
+    "library-web.json",
+    "library-rn.json",
+    "app-web.json"
+  ]
+}

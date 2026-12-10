@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "baseBranch": "main",
+  "access": "public",
+  "format": "prettier",
+  "changelog": [
+    "@changesets/changelog-github",
+    { "repo": "GetStream/stream-agents-js" }
+  ],
+  "commit": false,
+  "ignore": [],
+  "fixed": [],
+  "linked": [],
+  "updateInternalDependencies": "patch",
+  "privatePackages": { "version": false, "tag": false },
+  "bumpVersionsWithWorkspaceProtocolOnly": true
+}
