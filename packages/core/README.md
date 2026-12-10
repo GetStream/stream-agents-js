@@ -1739,10 +1739,8 @@ not set up yet.
 The tests run against a real HTTP server and a real WebSocket upgrade rather than a stubbed
 `fetch`, so what they exercise is the request this SDK actually puts on the wire.
 
-`yarn test` is hermetic and is what CI runs, once with the `stream-chat` 10 the lockfile has,
-once with the newest 9 and once with the newest 10. To run it against 9 here:
-`yarn add -D 'stream-chat@^9'`, then `yarn test`, then `git checkout package.json ../../yarn.lock`
-and `yarn install` to go back. The two
+`yarn test` is hermetic and is what CI runs. The `stream-chat` 10 the lockfile has is used only
+by the tests of an app's own client handed over with `client.use({ chat })`. The two
 live suites are not part of it and are not in CI: they talk to a deployment, and they skip
 rather than fail when there is none to
 talk to — a laptop with no router up, or a checkout with no credentials, is not a broken

@@ -1,39 +1,26 @@
 import * as streamChat from 'stream-chat';
 
 /**
- * A real stream-chat client reading Chat from a test router, for the installed major: 10, or 9
- * in the stream-chat 9 pass of CI's sdks job (`npm install --no-save stream-chat@^9 &&
- * npm test`).
+ * A real stream-chat 10 client reading Chat from a test router, as an app hands its own over with
+ * `client.use({ chat })`.
  *
- * Typed by shape rather than by either version's declarations, so the suite compiles against both.
- * What differs between them, and why a 10 client pointed at the router the way a 9 one is reached
- * production instead (a 401 for the key `key`):
+ * What it takes to point one at the router, which production reaches otherwise (a 401 for the
+ * key `key`):
  *
- * - 10 takes its base URL under `client`; it ignores a top-level `baseURL`.
- * - 10 reads a channel at `/api/v2/chat/channels/...`, 9 at `/channels/...`.
- * - 10's `userID` is a getter: who the client is comes from `user`.
- * - 10's `watch` waits for a socket's connection id; this client has no socket, so one is set.
- * - 10 keeps the messages in `messagePaginator`, which takes in only messages whose `cid` is the
+ * - its base URL goes under `client`; a top-level `baseURL` is ignored.
+ * - `userId` is a getter: who the client is comes from `user`.
+ * - `watch` waits for a socket's connection id; this client has no socket, so one is set.
+ * - the messages are in `messagePaginator`, which takes in only messages whose `cid` is the
  *   channel's, keeps the app's fields under `custom`, and times them in unix nanoseconds.
  */
-
-/** The installed major, from the `version` 10.0.2 on exports and 9 does not. */
-export const CHAT_MAJOR =
-  (streamChat as unknown as { version?: { major?: number } }).version?.major ??
-  9;
-const chat10 = CHAT_MAJOR >= 10;
 
 export const CID = 'agent:support-1';
 
 /** Where Chat answers the channel's query, which `watch` and a re-read also send. */
-export const QUERY_PATH = chat10
-  ? '/api/v2/chat/channels/agent/support-1/query'
-  : '/channels/agent/support-1/query';
+export const QUERY_PATH = '/api/v2/chat/channels/agent/support-1/query';
 
 /** Where Chat takes the channel's events, such as the `ai_indicator.stop` of a stop button. */
-export const EVENT_PATH = chat10
-  ? '/api/v2/chat/channels/agent/support-1/event'
-  : '/channels/agent/support-1/event';
+export const EVENT_PATH = '/api/v2/chat/channels/agent/support-1/event';
 
 /** As much of a client as the tests touch. */
 export interface TestChat {
@@ -57,14 +44,8 @@ export async function chatClient(url: string): Promise<TestChat> {
     key: string,
     options: Record<string, unknown>,
   ) => Record<string, unknown>;
-  const chat = new Chat(
-    'key',
-    chat10 ? { client: { baseURL: url } } : { baseURL: url },
-  );
+  const chat = new Chat('key', { client: { baseURL: url } });
   chat['user'] = { id: 'john' };
-  if (!chat10) {
-    chat['userID'] = 'john';
-  }
   // Each asks whether another user's arriving message is muted, which throws without a socket.
   chat['userMuteStatus'] = () => false;
   // An unsigned token the fake router never checks, built rather than written out so it
@@ -78,17 +59,15 @@ export async function chatClient(url: string): Promise<TestChat> {
     `${part({ alg: 'HS256' })}.${part({ user_id: 'john' })}.sig`,
     { id: 'john' },
   );
-  if (chat10) {
-    (
-      chat['connectionIdManager'] as { resolveConnectionId(id: string): void }
-    ).resolveConnectionId('conn_1');
-  }
+  (
+    chat['connectionIdManager'] as { resolveConnectionId(id: string): void }
+  ).resolveConnectionId('conn_1');
   return chat as unknown as TestChat;
 }
 
 /**
  * A top-level message of the channel, written `second` seconds into 2026 by `user`, carrying the
- * app's `fields` where the installed stream-chat reads them.
+ * app's `fields` under `custom`.
  */
 export function chatMessage(
   id: string,
@@ -97,7 +76,7 @@ export function chatMessage(
   user = 'john',
 ): Record<string, unknown> {
   const ms = Date.UTC(2026, 0, 1, 0, 0, second);
-  const at = chat10 ? ms * 1e6 : new Date(ms).toISOString();
+  const at = ms * 1e6;
   const message = {
     id,
     cid: CID,
@@ -107,7 +86,7 @@ export function chatMessage(
     created_at: at,
     updated_at: at,
   };
-  return chat10 ? { ...message, custom: fields } : { ...message, ...fields };
+  return { ...message, custom: fields };
 }
 
 /** What a channel query answers with these messages. */
@@ -179,7 +158,7 @@ export function rewind(
       id: 'rw_1',
       message_id: messageId,
       inclusive,
-      created_at: chat10 ? ms * 1e6 : new Date(ms).toISOString(),
+      created_at: ms * 1e6,
     },
   });
 }
