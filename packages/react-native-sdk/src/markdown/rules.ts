@@ -5,7 +5,6 @@ import type {
   Output,
   OutputRules,
   ParseFunction,
-  Parser,
   ReactOutputRule,
   SingleASTNode,
 } from 'simple-markdown';
@@ -72,23 +71,10 @@ export const getLocalRules = (
     }
   };
 
-  const parseInline = function (
-    parse: Parser,
-    content: string,
-    state: MarkdownState,
-  ): SingleASTNode[] {
-    const isCurrentlyInline = state.inline || false;
-    state.inline = true;
-    const result = parse(content, state);
-    state.inline = isCurrentlyInline;
-    return result;
-  };
-
-  const parseCaptureInline: ParseFunction = (capture, parse, state) => {
-    return {
-      content: parseInline(parse, capture[2] as string, state as MarkdownState),
-    };
-  };
+  // Inline code is text as the model wrote it: no links, emphasis or other markdown inside.
+  const parseInlineCode: ParseFunction = (capture) => ({
+    content: [{ type: 'text', content: capture[2] as string }],
+  });
 
   const parseFence: ParseFunction = (capture) => {
     // capture[2] = language string (may be undefined/empty)
@@ -167,7 +153,7 @@ export const getLocalRules = (
       match: () => null,
     },
     inlineCode: {
-      parse: parseCaptureInline,
+      parse: parseInlineCode,
       react: enrichedRenderFunction(renderInlineCode),
     },
     link: {

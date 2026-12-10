@@ -48,6 +48,24 @@ describe('generateMarkdownText', () => {
     expect(result).toContain('def f():\n    return 1');
   });
 
+  it('leaves links in inline code and code blocks as they are', () => {
+    const result = generateMarkdownText(
+      'See `https://example.com/a` and https://example.com/c\n```python\nurl = "https://example.com/b"\n```',
+    );
+    expect(result).toContain(
+      'See `https://example.com/a` and [https://example.com/c](https://example.com/c)',
+    );
+    expect(result).toContain('url = "https://example.com/b"\n');
+  });
+
+  it('leaves links in a code block still streaming in as they are', () => {
+    expect(
+      generateMarkdownText(
+        '```json\n{ "$schema": "https://vega.github.io/schema"',
+      ),
+    ).toBe('```json\n{ "$schema": "https://vega.github.io/schema"```');
+  });
+
   it('parses links and emails, ignoring markdown links', () => {
     expect(
       parseLinksFromText('a getstream.io b [x](https://example.com) c me@x.io'),

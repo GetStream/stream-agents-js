@@ -62,6 +62,9 @@ export const parseLinksFromText = (input?: string): LinkInfo[] => {
   return result;
 };
 
+/** Fenced code, closed or still streaming in, and inline code: the parts links are not made in. */
+const CODE_RE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`]*`)/;
+
 export const generateMarkdownText = (text?: string) => {
   if (!text) {
     return null;
@@ -82,15 +85,23 @@ export const generateMarkdownText = (text?: string) => {
     }
     const raws = [...urlOf.keys()].sort((a, b) => b.length - a.length);
     const linkRegEx = new RegExp(raws.map(escapeRegExp).join('|'), 'g');
-    resultText = resultText.replace(
-      linkRegEx,
-      (raw: string, offset: number, full: string) =>
-        // A link right after `@` stays plain text, so a mention such as `@test.user@gmail.com`
-        // isn't a link.
-        full[offset - 1] === '@'
-          ? raw
-          : `[${truncate(raw, 200)}](${urlOf.get(raw) ?? raw})`,
-    );
+    resultText = resultText
+      .split(CODE_RE)
+      .map((part, index) =>
+        // Odd parts are code, shown and copied as the model wrote it.
+        index % 2 === 1
+          ? part
+          : part.replace(
+              linkRegEx,
+              (raw: string, offset: number, full: string) =>
+                // A link right after `@` stays plain text, so a mention such as
+                // `@test.user@gmail.com` isn't a link.
+                full[offset - 1] === '@'
+                  ? raw
+                  : `[${truncate(raw, 200)}](${urlOf.get(raw) ?? raw})`,
+            ),
+      )
+      .join('');
   }
 
   // Collapses indentation after a newline, except in code and before a list item (a `-`, `*`, `+`

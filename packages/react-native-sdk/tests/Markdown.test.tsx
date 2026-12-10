@@ -187,6 +187,14 @@ describe('AIMarkdown', () => {
     expect(screen.getByText('after')).toBeTruthy();
   });
 
+  it('shows inline code as written, with no link or emphasis inside', () => {
+    renderMarkdown('open `https://example.com/a` or `**not_bold**`');
+
+    expect(screen.getByText('https://example.com/a')).toBeTruthy();
+    expect(screen.getByText('**not_bold**')).toBeTruthy();
+    expect(screen.queryByText('not_bold')).toBeNull();
+  });
+
   it('renders a code block with its language, and copies what it holds without the fence', () => {
     renderMarkdown('```js\nconst a = 1;\n```');
 
