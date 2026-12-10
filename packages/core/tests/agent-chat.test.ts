@@ -24,6 +24,7 @@ import {
 import { messageField } from '../src/message-field.js';
 import { captureLogs, quiet } from './logs.js';
 import { TestRouter } from './router.js';
+import { TestChannel } from './chat-channel.js';
 import { until } from './stream-chat.js';
 
 type Message = {
@@ -139,71 +140,6 @@ class FakeSession {
   }
 }
 
-/** A stream-chat 9 channel: `state.messages`, one `on` for every event, `query` for older pages. */
-class ChannelV9 {
-  readonly state = { messages: [] as Message[] };
-  /** What the next `watch` loads. */
-  latest: Message[] = [];
-  /** What `query` answers with, or the error it fails with. */
-  older: Message[] | Error = [];
-  readonly queried: { id_lt: string; limit: number }[] = [];
-  private readonly handlers = new Set<
-    (event: { type: string; message?: Message }) => void
-  >();
-
-  on(handler: (event: { type: string; message?: Message }) => void) {
-    this.handlers.add(handler);
-    return { unsubscribe: () => void this.handlers.delete(handler) };
-  }
-  emit(event: { type: string; message?: Message }) {
-    if (event.type === 'message.new' && event.message)
-      this.state.messages = [...this.state.messages, event.message];
-    if (event.type === 'message.updated' && event.message) {
-      const updated = event.message;
-      this.state.messages = this.state.messages.map((message) =>
-        message.id === updated.id ? updated : message,
-      );
-    }
-    for (const handler of [...this.handlers]) handler(event);
-  }
-  get listeners() {
-    return this.handlers.size;
-  }
-  /** What the next `watch` fails with, if anything. */
-  watchError: Error | undefined;
-  private readonly clientHandlers = new Set<
-    (event: { type: string; online?: boolean }) => void
-  >();
-
-  async watch(options: { messages: { limit: number } }) {
-    if (this.watchError) throw this.watchError;
-    this.state.messages = [...this.latest];
-    return { messages: this.latest.slice(-options.messages.limit) };
-  }
-  async query(options: { messages: { id_lt: string; limit: number } }) {
-    this.queried.push(options.messages);
-    if (this.older instanceof Error) throw this.older;
-    this.state.messages = [...this.older, ...this.state.messages];
-    return { messages: this.older };
-  }
-  getClient() {
-    return {
-      on: (
-        _type: string,
-        handler: (event: { type: string; online?: boolean }) => void,
-      ) => {
-        this.clientHandlers.add(handler);
-        return { unsubscribe: () => void this.clientHandlers.delete(handler) };
-      },
-    };
-  }
-  /** The connection coming back. */
-  reconnect() {
-    for (const handler of [...this.clientHandlers])
-      handler({ type: 'connection.changed', online: true });
-  }
-}
-
 /** A stream-chat 10 channel: the messages are its paginator's. */
 class ChannelV10 {
   activated = 0;
@@ -284,7 +220,7 @@ function opener(channel: unknown) {
 
 describe('AgentChat', () => {
   it('opens no session for a new conversation until it is asked something', async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     const { open, opened, sessions } = opener(channel);
     const chat = new AgentChat<Message>({ open });
 
@@ -307,7 +243,7 @@ describe('AgentChat', () => {
   });
 
   it('carries on a listed conversation, loading its latest page', async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     channel.latest = [{ id: 'a' }, { id: 'b' }];
     const { open, opened } = opener(channel);
     const chat = new AgentChat<Message>({ sessionId: 's1', open, pageSize: 2 });
@@ -331,15 +267,15 @@ describe('AgentChat', () => {
       arguments: { reason: 'to find a café' },
     };
 
-    it('answers a call shown waiting in a stream-chat 9 reply with its step, request and turn', async () => {
-      const channel = new ChannelV9();
+    it('answers a call shown waiting in a reply with its step, request and turn', async () => {
+      const channel = new TestChannel();
       channel.latest = [
         { id: 'q1', text: 'Where can I get coffee?' },
         {
           id: 'r1',
           user: { id: 'agent-1' },
           attachments: [{ type: 'ai_reasoning', id: 'step_0' }, waitingStep],
-          support_runtime: { command_id: 'q1', turn_id: 't1' },
+          custom: { support_runtime: { command_id: 'q1', turn_id: 't1' } },
         } as Message,
       ];
       const { open, sessions } = opener(channel);
@@ -395,7 +331,7 @@ describe('AgentChat', () => {
     });
 
     it('rejects, answering nothing, for a call no loaded message shows waiting, so the card can try again', async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       channel.latest = [
         {
           id: 'r1',
@@ -414,7 +350,7 @@ describe('AgentChat', () => {
     });
 
     it('ignores a waiting step somebody other than the agent wrote, so their arguments run nothing', async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       channel.latest = [
         // A member of the channel can post a message that looks like the agent's reply.
         {
@@ -433,7 +369,7 @@ describe('AgentChat', () => {
     });
 
     it('tells the session who a shown call waits for', async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       channel.latest = [
         {
           id: 'r1',
@@ -451,7 +387,7 @@ describe('AgentChat', () => {
     });
 
     it('answers a call its session holds before the channel shows it', async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       const { open, sessions } = opener(channel);
       const chat = new AgentChat<Message>({ sessionId: 's1', open });
       await chat.prepare();
@@ -468,7 +404,7 @@ describe('AgentChat', () => {
   });
 
   it('opens one session for everything that asks for it at once', async () => {
-    const { open, opened } = opener(new ChannelV9());
+    const { open, opened } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
 
     await Promise.all([chat.prepare(), chat.send('one'), chat.send('two')]);
@@ -477,7 +413,7 @@ describe('AgentChat', () => {
   });
 
   it("deletes a new conversation's session that was opened and never asked anything", async () => {
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
 
     await chat.prepare();
@@ -492,7 +428,7 @@ describe('AgentChat', () => {
     const logged = captureLogs();
     try {
       for (const status of [503, 404]) {
-        const { open, sessions } = opener(new ChannelV9());
+        const { open, sessions } = opener(new TestChannel());
         const chat = new AgentChat<Message>({ open });
         await chat.prepare();
         const session = sessions[0];
@@ -522,7 +458,7 @@ describe('AgentChat', () => {
   });
 
   it("lets go of a kept session that was asked something or carried on, which goes on for the person's other devices", async () => {
-    const asked = opener(new ChannelV9());
+    const asked = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open: asked.open });
     await chat.send('Hi');
     await chat.close();
@@ -535,7 +471,7 @@ describe('AgentChat', () => {
       [1, 0, 0],
     );
 
-    const listed = opener(new ChannelV9());
+    const listed = opener(new TestChannel());
     const carried = new AgentChat<Message>({
       sessionId: 's1',
       open: listed.open,
@@ -553,7 +489,7 @@ describe('AgentChat', () => {
   });
 
   it('ends a kept session that is on a call, since the router keeps a call going whoever watches', async () => {
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
     await chat.prepare();
     sessions[0]!.voice.startedHere = true;
@@ -565,7 +501,7 @@ describe('AgentChat', () => {
   });
 
   it("lets go of a kept session on a call another device started, which is that device's to end", async () => {
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
     await chat.prepare();
     // The person started voice on their phone after this page opened the conversation.
@@ -577,7 +513,7 @@ describe('AgentChat', () => {
   });
 
   it('closing a chat that never opened anything does nothing, and it stays closed', async () => {
-    const { open, opened } = opener(new ChannelV9());
+    const { open, opened } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
 
     await chat.close();
@@ -589,7 +525,7 @@ describe('AgentChat', () => {
 
   it("deletes a new conversation's session when the router refuses its first question, and reads the next one's channel", async () => {
     // Each new conversation is kept in a channel of its own.
-    const channels = [new ChannelV9(), new ChannelV9()];
+    const channels = [new TestChannel(), new TestChannel()];
     const sessions: FakeSession[] = [];
     const chat = new AgentChat<Message>({
       open: async () => {
@@ -629,7 +565,7 @@ describe('AgentChat', () => {
   });
 
   it('keeps the session of a question that may have reached the router, and asks again there', async () => {
-    const { open, opened, sessions } = opener(new ChannelV9());
+    const { open, opened, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
     await chat.prepare();
     sessions[0]!.failCreate = new RouterError(0, 'createResponse', 'network');
@@ -649,7 +585,7 @@ describe('AgentChat', () => {
 
   it('deletes a later unused session when an earlier question never opened one', async () => {
     let attempts = 0;
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({
       open: async (id) => {
         attempts += 1;
@@ -666,7 +602,7 @@ describe('AgentChat', () => {
   });
 
   it('asks nothing of a session whose channel opened after the chat was closed', async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     let release: () => void = () => undefined;
     const sessions: FakeSession[] = [];
     const chat = new AgentChat<Message>({
@@ -694,7 +630,7 @@ describe('AgentChat', () => {
   });
 
   it('lets go of a session that opened after the chat was closed', async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     let release: () => void = () => undefined;
     const sessions: FakeSession[] = [];
     const chat = new AgentChat<Message>({
@@ -716,7 +652,7 @@ describe('AgentChat', () => {
   });
 
   it("lets go of a new session whose channel can't be read", async () => {
-    const { sessions, open } = opener(new ChannelV9());
+    const { sessions, open } = opener(new TestChannel());
     const chat = new AgentChat<Message>({
       open: async (id) => {
         const session = await open(id);
@@ -730,7 +666,7 @@ describe('AgentChat', () => {
   });
 
   it('counts a conversation used without asking, such as talked to, and keeps it on close', async () => {
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
 
     const session = await chat.use();
@@ -745,7 +681,7 @@ describe('AgentChat', () => {
   });
 
   it('stops a reply through the session, and has nothing to stop before one opened', async () => {
-    const { open, opened, sessions } = opener(new ChannelV9());
+    const { open, opened, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
 
     await chat.stop();
@@ -757,7 +693,7 @@ describe('AgentChat', () => {
   });
 
   it("follows a part of the session's state through every session the conversation is held in", async () => {
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
     const seen: string[] = [];
     const stop = chat.subscribeToSession(
@@ -784,7 +720,7 @@ describe('AgentChat', () => {
   });
 
   it('opens the session again once its socket dropped', async () => {
-    const { open, opened, sessions } = opener(new ChannelV9());
+    const { open, opened, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
 
     await chat.prepare();
@@ -797,9 +733,9 @@ describe('AgentChat', () => {
 
   it('reads the channel the reopened session has when it is another object, as on another Stream Chat client', async () => {
     // After a sign-out, the first channel is on a client that was disconnected: it says nothing more.
-    const before = new ChannelV9();
+    const before = new TestChannel();
     before.latest = [{ id: 'q1', text: 'Hi' }];
-    const after = new ChannelV9();
+    const after = new TestChannel();
     after.latest = [
       { id: 'q1', text: 'Hi' },
       { id: 'q2', text: 'Still there?' },
@@ -835,7 +771,7 @@ describe('AgentChat', () => {
   });
 
   it('opens one session for everybody asking while a dropped one reopens, so no socket is left unfollowed', async () => {
-    const { open, opened, sessions } = opener(new ChannelV9());
+    const { open, opened, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
     await chat.prepare();
     sessions[0]!.drop();
@@ -853,7 +789,7 @@ describe('AgentChat', () => {
   });
 
   it("has the channel's stop button stop the reopened session's reply, not the dropped one's", async () => {
-    const channel = new ChannelV9() as ChannelV9 & {
+    const channel = new TestChannel() as TestChannel & {
       stopAIResponse?: () => void;
     };
     const { open, sessions } = opener(channel);
@@ -872,7 +808,7 @@ describe('AgentChat', () => {
 
   it('keeps a new conversation whose question the router took, or may yet, when a later one is refused', async () => {
     // The channel lags behind the router: neither question shows in it yet.
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
     await chat.prepare();
     const session = sessions[0]!;
@@ -902,7 +838,7 @@ describe('AgentChat', () => {
   });
 
   it('keeps a new conversation whose earlier question timed out, when a later one is refused', async () => {
-    const { open, sessions } = opener(new ChannelV9());
+    const { open, sessions } = opener(new TestChannel());
     const chat = new AgentChat<Message>({ open });
     await chat.prepare();
     const session = sessions[0]!;
@@ -923,7 +859,7 @@ describe('AgentChat', () => {
   });
 
   it("stops loading a carried-on conversation whose session can't open, saying why, and loads it on the next try", async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     channel.latest = [{ id: 'a' }];
     const { open } = opener(channel);
     let attempts = 0;
@@ -955,7 +891,7 @@ describe('AgentChat', () => {
 
   describe('activity', () => {
     async function opened() {
-      const { open, sessions } = opener(new ChannelV9());
+      const { open, sessions } = opener(new TestChannel());
       const chat = new AgentChat<Message>({ sessionId: 's1', open });
       await chat.prepare();
       const session = sessions[0];
@@ -998,7 +934,7 @@ describe('AgentChat', () => {
     });
 
     it("leaves out a call's speech failures and those from before it followed the session", async () => {
-      const { open, sessions } = opener(new ChannelV9());
+      const { open, sessions } = opener(new TestChannel());
       const chat = new AgentChat<Message>({
         sessionId: 's1',
         open: async (id) => {
@@ -1015,9 +951,9 @@ describe('AgentChat', () => {
     });
   });
 
-  describe('on stream-chat 9', () => {
+  describe('on its own chat client', () => {
     it("says when the channel can't be read again after the connection came back, until it can", async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       const { open } = opener(channel);
       const chat = new AgentChat<Message>({ sessionId: 's1', open });
       await chat.prepare();
@@ -1044,7 +980,7 @@ describe('AgentChat', () => {
     });
 
     it("loads older messages before the oldest one, and rejects when they can't load", async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       channel.latest = [{ id: 'c' }, { id: 'd' }];
       const { open } = opener(channel);
       const chat = new AgentChat<Message>({
@@ -1067,7 +1003,7 @@ describe('AgentChat', () => {
     });
 
     it("publishes a live update's thinking with the messages it changed, as one frozen value", async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       const { open } = opener(channel);
       const chat = new AgentChat<Message>({ sessionId: 's1', open });
       await chat.prepare();
@@ -1092,7 +1028,7 @@ describe('AgentChat', () => {
     });
 
     it("follows new messages and reads each live update's thinking", async () => {
-      const channel = new ChannelV9();
+      const channel = new TestChannel();
       const { open } = opener(channel);
       const chat = new AgentChat<Message>({ sessionId: 's1', open });
       await chat.prepare();
@@ -1200,7 +1136,7 @@ describe('agentChatTransport', () => {
       Parameters<typeof agentChatTransport<Message, string>>[1]
     > = {},
   ) {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     channel.latest = [{ id: 'q1' }];
     const { open, sessions } = opener(channel);
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
@@ -1330,7 +1266,7 @@ describe('agentChatTransport', () => {
   });
 
   it('makes afresh only the messages an update touched, and the reply whose thinking grew', async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     channel.latest = [{ id: 'q1' }, { id: 'r1' }];
     const { open } = opener(channel);
     const chat = new AgentChat<Message>({ sessionId: 's1', open });
@@ -1406,7 +1342,7 @@ describe('agentChatTransport', () => {
   });
 
   it('feeds a controller that says it is connected only once connect returned, rather than waiting for a change', async () => {
-    const channel = new ChannelV9();
+    const channel = new TestChannel();
     channel.latest = [{ id: 'q1' }];
     const { open } = opener(channel);
     const chat = new AgentChat<Message>({ sessionId: 's1', open });

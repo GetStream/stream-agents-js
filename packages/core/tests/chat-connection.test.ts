@@ -1,0 +1,491 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import { followRewinds } from '../src/branches.js';
+import { setNetworkSource } from '../src/index.js';
+import {
+  ChatConnection,
+  ChatRequestError,
+  type ChatChannel,
+  type ChatTransport,
+} from '../src/chat-connection.js';
+import { TestNetworkSource } from './device.js';
+import { TestRouter, type Connection } from './router.js';
+import { until } from './stream-chat.js';
+
+const CID = 'agent:kept';
+const QUERY = '/api/v2/chat/channels/agent/kept/query';
+
+const transport: ChatTransport = {
+  request: (url, init) => fetch(url, init),
+  openSocket: (url) => new WebSocket(url),
+};
+
+/** A top-level message of the channel, written `second` seconds into 2026, as the API sends it. */
+function message(
+  id: string,
+  second: number,
+  fields: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const at = Date.UTC(2026, 0, 1, 0, 0, second) * 1e6;
+  return {
+    id,
+    cid: CID,
+    text: id,
+    type: 'regular',
+    user: { id: 'agent' },
+    created_at: at,
+    updated_at: at,
+    custom: fields,
+  };
+}
+
+function page(messages: Record<string, unknown>[]) {
+  return {
+    status: 201,
+    body: { channel: { cid: CID }, members: [], messages },
+  };
+}
+
+function ids(channel: ChatChannel): string[] {
+  return channel.state.getLatestValue().messages.map(({ id }) => id);
+}
+
+describe('ChatConnection', () => {
+  let router: TestRouter;
+  let open: ChatConnection[];
+
+  beforeEach(async () => {
+    router = await TestRouter.start();
+    open = [];
+  });
+
+  afterEach(async () => {
+    setNetworkSource(undefined);
+    for (const connection of open) {
+      await connection.disconnectUser();
+    }
+    await router.stop();
+  });
+
+  /** A connection as john, with its socket accepted, handing out `tokens` in turn. */
+  async function connected(tokens: string[] = ['token-1', 'token-2']) {
+    const asked: string[] = [];
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+    });
+    open.push(connection);
+    const opening = connection.connectUser(
+      { id: 'john', custom: { team: 'blue' } },
+      async () => {
+        const token = tokens[asked.length] ?? 'token-last';
+        asked.push(token);
+        return token;
+      },
+    );
+    const socket = await router.socket();
+    const auth = await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_1',
+      me: { id: 'john' },
+    });
+    await opening;
+    return { connection, socket, auth, asked };
+  }
+
+  it('opens the socket with the key and authenticates as the user with a token', async () => {
+    const { connection, socket, auth } = await connected();
+
+    assert.equal(socket.path, '/api/v2/connect');
+    assert.equal(socket.query.get('api_key'), 'key');
+    assert.equal(socket.query.get('stream-auth-type'), 'jwt');
+    assert.match(
+      socket.query.get('X-Stream-Client') ?? '',
+      /^stream-agents-js-v/,
+    );
+    assert.deepEqual(auth, {
+      token: 'token-1',
+      user_details: { id: 'john', custom: { team: 'blue' } },
+      products: ['chat'],
+    });
+    assert.equal(connection.userId, 'john');
+  });
+
+  it('rejects when Stream Chat refuses the socket, and dials nothing more', async () => {
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+    });
+    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({
+      error: { code: 17, message: 'not allowed', StatusCode: 403 },
+    });
+
+    await assert.rejects(opening, (error: Error) => {
+      assert.ok(error instanceof ChatRequestError);
+      assert.equal(error.code, 17);
+      assert.equal(error.message, 'not allowed');
+      return true;
+    });
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
+  it('asks for a new token when the first one has expired, and connects with it', async () => {
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+    });
+    open.push(connection);
+    const tokens = ['stale', 'fresh'];
+    const opening = connection.connectUser(
+      { id: 'john' },
+      async () => tokens.shift() ?? 'none',
+    );
+    const first = await router.socket();
+    await first.next();
+    first.send({
+      error: { code: 40, message: 'token expired', StatusCode: 401 },
+    });
+    const second = await router.socket();
+    const auth = await second.next();
+    second.send({ type: 'connection.ok', connection_id: 'conn_2' });
+
+    await opening;
+    assert.equal(auth['token'], 'fresh');
+  });
+
+  it("reads the channel's latest page, watching it on the socket", async () => {
+    router.serve('POST', QUERY, page([message('m2', 2), message('m1', 1)]));
+    const { connection } = await connected();
+    const channel = connection.channel('agent', 'kept');
+
+    await channel.watch(2);
+
+    assert.equal(connection.channel('agent', 'kept'), channel);
+    assert.deepEqual(ids(channel), ['m1', 'm2']);
+    assert.equal(channel.state.getLatestValue().hasOlder, true);
+    assert.equal(channel.initialized, true);
+    const [request] = router.requestsTo('POST', QUERY);
+    assert.equal(request?.headers['authorization'], 'token-1');
+    assert.equal(request?.headers['stream-auth-type'], 'jwt');
+    assert.equal(request?.query.get('api_key'), 'key');
+    assert.equal(request?.query.get('user_id'), 'john');
+    assert.equal(request?.query.get('connection_id'), 'conn_1');
+    assert.deepEqual(request?.body, {
+      state: true,
+      watch: true,
+      presence: false,
+      messages: { limit: 2 },
+    });
+  });
+
+  it('loads the page before the oldest message, and says when there is none before it', async () => {
+    router.serve('POST', QUERY, (request) =>
+      (request.body as { messages: { id_lt?: string } }).messages.id_lt
+        ? page([message('m1', 1)])
+        : page([message('m2', 2), message('m3', 3)]),
+    );
+    const { connection } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(2);
+
+    await channel.loadOlder(2);
+
+    assert.deepEqual(ids(channel), ['m1', 'm2', 'm3']);
+    assert.equal(channel.state.getLatestValue().hasOlder, false);
+    const older = router.requestsTo('POST', QUERY)[1];
+    assert.deepEqual(older?.body, {
+      state: true,
+      watch: false,
+      presence: false,
+      messages: { limit: 2, id_lt: 'm2' },
+    });
+    assert.equal(older?.query.get('connection_id'), null);
+  });
+
+  it("follows the channel's messages as they arrive, change and go, leaving out threads and other channels", async () => {
+    router.serve('POST', QUERY, page([message('m1', 1)]));
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(30);
+    const told: string[] = [];
+    channel.on('message.updated', (event) => {
+      told.push(`${event.message?.id}:${ids(channel).length}`);
+    });
+
+    socket.send({ type: 'message.new', cid: CID, message: message('m2', 2) });
+    socket.send({
+      type: 'message.new',
+      cid: CID,
+      message: { ...message('reply', 3), parent_id: 'm1' },
+    });
+    socket.send({
+      type: 'message.new',
+      cid: 'agent:other',
+      message: message('elsewhere', 4),
+    });
+    socket.send({
+      type: 'message.updated',
+      cid: CID,
+      message: { ...message('m2', 2), text: 'changed' },
+    });
+    socket.send({
+      type: 'message.deleted',
+      cid: CID,
+      message: { ...message('m1', 1), type: 'deleted' },
+    });
+    socket.send({ type: 'message.new', cid: CID, message: message('m3', 5) });
+    socket.send({
+      type: 'message.deleted',
+      cid: CID,
+      hard_delete: true,
+      message: message('m3', 5),
+    });
+    await until(() => !ids(channel).includes('m3') && told.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const { messages } = channel.state.getLatestValue();
+    assert.deepEqual(ids(channel), ['m1', 'm2']);
+    assert.equal(messages[0]?.['type'], 'deleted');
+    assert.equal(messages[1]?.['text'], 'changed');
+    assert.deepEqual(
+      told,
+      ['m2:2'],
+      'told of an update before it was taken in',
+    );
+  });
+
+  it('takes in what arrived while a page was on its way, over what the page brought', async () => {
+    const live: { socket?: Connection } = {};
+    router.serve('POST', QUERY, async () => {
+      live.socket?.send({
+        type: 'message.updated',
+        cid: CID,
+        message: { ...message('m1', 1), text: 'newer' },
+      });
+      live.socket?.send({
+        type: 'message.new',
+        cid: CID,
+        message: message('m2', 2),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return page([message('m1', 1)]);
+    });
+    const opened = await connected();
+    live.socket = opened.socket;
+    const channel = opened.connection.channel('agent', 'kept');
+
+    await channel.watch(30);
+
+    assert.deepEqual(ids(channel), ['m1', 'm2']);
+    assert.equal(channel.state.getLatestValue().messages[0]?.['text'], 'newer');
+  });
+
+  it('asks for a new token when a request says it expired, and sends the request again', async () => {
+    router.serve('POST', QUERY, (_request, calls) =>
+      calls === 0
+        ? { status: 401, body: { code: 40, message: 'token expired' } }
+        : page([message('m1', 1)]),
+    );
+    const { connection, asked } = await connected();
+    const channel = connection.channel('agent', 'kept');
+
+    await channel.watch(30);
+
+    assert.deepEqual(asked, ['token-1', 'token-2']);
+    assert.deepEqual(
+      router
+        .requestsTo('POST', QUERY)
+        .map((request) => request.headers['authorization']),
+      ['token-1', 'token-2'],
+    );
+    assert.deepEqual(ids(channel), ['m1']);
+  });
+
+  it('rejects a request Stream Chat refused, with its status and code', async () => {
+    router.serve('POST', QUERY, {
+      status: 403,
+      body: { code: 17, message: 'not allowed' },
+    });
+    const { connection } = await connected();
+
+    await assert.rejects(
+      connection.channel('agent', 'kept').watch(30),
+      (error: Error) => {
+        assert.ok(error instanceof ChatRequestError);
+        assert.equal(error.status, 403);
+        assert.equal(error.code, 17);
+        return true;
+      },
+    );
+  });
+
+  it('dials again when the socket drops, and reads again the channels on screen', async () => {
+    router.serve('POST', QUERY, (_request, calls) =>
+      page(
+        calls === 0 ? [message('m1', 1)] : [message('m1', 1), message('m2', 2)],
+      ),
+    );
+    router.serve(
+      'POST',
+      '/api/v2/chat/channels/agent/aside/query',
+      page([message('a1', 1)]),
+    );
+    const { connection, socket } = await connected();
+    const shown = connection.channel('agent', 'kept');
+    const aside = connection.channel('agent', 'aside');
+    await shown.watch(30);
+    await aside.watch(30);
+    const failures: Error[] = [];
+    shown.activate((error) => failures.push(error));
+
+    socket.socket.close();
+    const again = await router.socket();
+    const auth = await again.next();
+    again.send({ type: 'connection.ok', connection_id: 'conn_2' });
+    await until(
+      () => ids(shown).length === 2,
+      'the channel was never read again',
+    );
+
+    assert.equal(auth['token'], 'token-1');
+    assert.deepEqual(ids(shown), ['m1', 'm2']);
+    const reads = router.requestsTo('POST', QUERY);
+    assert.equal(reads.at(-1)?.query.get('connection_id'), 'conn_2');
+    assert.equal(
+      router.requestsTo('POST', '/api/v2/chat/channels/agent/aside/query')
+        .length,
+      1,
+      'a channel not on screen is not read again',
+    );
+    assert.deepEqual(failures, []);
+  });
+
+  it('dials with a new token after Stream Chat said the one it had expired', async () => {
+    const { socket } = await connected();
+
+    socket.send({ type: 'connection.error', error: { code: 40 } });
+    socket.socket.close();
+    const again = await router.socket();
+    const auth = await again.next();
+
+    assert.equal(auth['token'], 'token-2');
+  });
+
+  it('tells a channel on screen when reading it again after a reconnect failed', async () => {
+    router.serve('POST', QUERY, (_request, calls) =>
+      calls === 0
+        ? page([message('m1', 1)])
+        : { status: 500, body: { code: -1, message: 'down' } },
+    );
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(30);
+    const failures: Error[] = [];
+    const stop = channel.activate((error) => failures.push(error));
+
+    socket.socket.close();
+    const again = await router.socket();
+    await again.next();
+    again.send({ type: 'connection.ok', connection_id: 'conn_2' });
+    await until(() => failures.length > 0, 'the failure was never told');
+
+    assert.equal(failures[0]?.message, 'down');
+    stop();
+  });
+
+  it('closes the socket for good on disconnect', async () => {
+    const { connection, socket } = await connected();
+    const closed = new Promise((resolve) =>
+      socket.socket.once('close', resolve),
+    );
+
+    await connection.disconnectUser();
+
+    await closed;
+    assert.equal(await router.socketWithin(800), undefined);
+    await assert.rejects(
+      connection.channel('agent', 'kept').watch(30),
+      /closed/,
+    );
+  });
+
+  it('hands every event to its listeners before the channel takes it in', async () => {
+    router.serve('POST', QUERY, page([]));
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(30);
+    const heard: string[] = [];
+    connection.on('message.new', (event) => {
+      heard.push(`client:${event.message?.id}:${ids(channel).length}`);
+    });
+
+    socket.send({ type: 'message.new', cid: CID, message: message('m1', 1) });
+    await until(() => ids(channel).length === 1);
+
+    assert.deepEqual(heard, ['client:m1:0']);
+  });
+
+  it('drops what a rewind hid and reads the channel again', async () => {
+    router.serve('POST', QUERY, (_request, calls) =>
+      page(
+        calls === 0
+          ? [
+              message('q1', 1),
+              message('r1', 2),
+              message('q2', 3),
+              message('r2', 4),
+            ]
+          : [message('q1', 1), message('r1', 2)],
+      ),
+    );
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(30);
+    const stop = followRewinds(connection, channel, CID);
+
+    socket.send({
+      type: 'channel.rewound',
+      cid: CID,
+      rewind: {
+        message_id: 'r1',
+        inclusive: false,
+        created_at: Date.UTC(2026, 0, 1, 0, 0, 5) * 1e6,
+      },
+    });
+    await until(() => router.requestsTo('POST', QUERY).length === 2);
+    await until(() => ids(channel).length === 2);
+
+    assert.deepEqual(ids(channel), ['q1', 'r1']);
+    stop?.();
+  });
+
+  it('waits for the network to dial again, and dials as soon as it is back', async () => {
+    const network = new TestNetworkSource();
+    setNetworkSource(network);
+    const { socket } = await connected();
+
+    network.set(true);
+    socket.socket.close();
+    assert.equal(await router.socketWithin(800), undefined);
+    network.set(false);
+
+    assert.ok(await router.socketWithin(150), 'nothing was dialled');
+  });
+
+  it('dials a dropped socket at once when the app comes back to the foreground', async () => {
+    const network = new TestNetworkSource();
+    setNetworkSource(network);
+    const { socket } = await connected();
+
+    socket.socket.close();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    network.foreground();
+
+    assert.ok(
+      await router.socketWithin(150),
+      'it waited for its retry rather than dialling',
+    );
+  });
+});

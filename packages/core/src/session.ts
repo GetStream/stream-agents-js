@@ -252,13 +252,12 @@ export interface ForkOptions
 /**
  * Stream Chat, as this session's transcript.
  *
- * Typed loosely on purpose. `stream-chat` is an optional peer dependency, so its types are
- * not here to import, and declaring them would mean keeping a copy in step with a package
- * this one does not depend on. A caller who has installed it gets the real types by naming
- * them: `(await session.chat()).channel as Channel`.
+ * The channel is this package's own `ChatChannel`, or a stream-chat 10 `Channel` when the app
+ * handed its `StreamChat` over with `client.use({ chat })`. Typed loosely for that reason: a
+ * caller names the one it has, `(await session.chat()).channel as ChatChannel`.
  */
 export interface SessionChat {
-  /** The connected `StreamChat` client. */
+  /** The connected chat client: this package's own, or the app's `StreamChat`. */
   client: ChatClient;
   /** The channel replies are written into. */
   channel: unknown;
@@ -1310,13 +1309,9 @@ export class Session {
   /**
    * The Stream Chat channel this conversation is written into.
    *
-   * `stream-chat` is an optional peer dependency, opted into by importing
-   * `@stream-io/stream-agents/chat` once, so a caller who never touches chat installs nothing
-   * and ships nothing. A caller who forgot the import is told which one.
-   *
-   * It opens on the `StreamChat` handed over with `client.use`, or else on one connected as
-   * the user `setUser` named, with the Stream key the client was given, which every session
-   * of this client shares.
+   * It opens on the `StreamChat` handed over with `client.use`, or else on this package's own
+   * chat client, connected as the user `setUser` named with the Stream key the client was
+   * given, which every session of this client shares.
    *
    * Until the session is closed, the channel's `stopAIResponse`, which the default stop button
    * of Stream Chat's composers calls, also interrupts the reply, as `interrupt()` does.

@@ -13,10 +13,10 @@ npm install @stream-io/stream-agents
 
 Node 22 or newer, or any browser. Two runtime dependencies, `@stream-io/state-store`, the store
 Stream Chat keeps its state in, and `@stream-io/logger`, the logging Stream Chat and Video share:
-`fetch`, `WebSocket` and Web Crypto are all taken from the runtime. `session.chat()` works with `stream-chat` 9 or 10
-(10 needs Node 22.18 or newer), once `import "@stream-io/stream-agents/chat"` has run, which
-loads stream-chat; an app that hands its own `StreamChat` to `client.use({ chat })` needs no
-such import.
+`fetch`, `WebSocket` and Web Crypto are all taken from the runtime. `session.chat()` reads Stream
+Chat through a small client of this package's own, so an app needs no `stream-chat` for it. An app
+that shows Stream Chat itself hands its own `StreamChat` (stream-chat 10) to
+`client.use({ chat })`, so there is one socket rather than two.
 
 `Message`, `User`, `Call` and `RequestOptions` share their names with types in `stream-chat` and
 `@stream-io/video-client`, so an app importing both renames ours on import:
@@ -1083,7 +1083,8 @@ question goes out under the controller's message id as its
 question on its way. A reply the model couldn't write shows as the AI indicator's error state,
 with no text of the router's, so the components show their own. `chat.state` is a `StateStore`
 from `@stream-io/state-store`, so the components' `useStateStore(chat.state, selector)` reads it.
-It reads the channel with stream-chat 9 or 10, whichever `session.chat()` opens it on.
+It reads the channel on this package's own chat client, or on the app's stream-chat 10 client when
+one was handed over with `client.use({ chat })`.
 
 An incognito session (`sessions.create({ incognito: true, tools })`) keeps no channel, and
 `AgentChat` shows it all the same: its messages are made from the turns of `session.state`, in the
@@ -1166,11 +1167,9 @@ the options need not be memoised, and a new conversation keeps going when the ap
 id its session was given. The hook closes the chat and disposes of the controller: end a
 conversation by passing another `sessionId`, or by unmounting the component, as with a React
 `key`. A chat the app closes itself is not made again. With `approver`, the controller is
-handed one that answers through `chat.decide`. The `/chat` entry still has to be imported once,
-since it is what reads the channel:
+handed one that answers through `chat.decide`:
 
 ```tsx
-import '@stream-io/stream-agents/chat';
 import { useAgentConversation } from '@stream-io/stream-agents/react';
 import type { LocalMessage } from 'stream-chat';
 import {
@@ -1351,8 +1350,7 @@ session.speech.subscribe(() => requestAnimationFrame(render));
 ```
 
 Every message the agent said carries the `turn_id` the session socket's `speaking`, `spoke`
-and `interrupted` name (on `message.turn_id` in stream-chat 9, `message.custom.turn_id` in
-10). `heard` takes the message and reads either, or the turn id itself, and with `now` is
+and `interrupted` name (on `message.custom.turn_id`). `heard` takes the message and reads either, or the turn id itself, and with `now` is
 `{ chars, done }`: the code points of the message heard so far, exact once the playing
 utterance's `spoke` has said how long it is and estimated from the voice's measured rate
 (about 15 a second until then), and `done` once the turn's last known utterance has played out
@@ -1365,7 +1363,7 @@ does not say is counted in the voice's characters. A cut freezes the turn at wha
 before the track got to it, behind speech still queued, starts when that has played
 (`delay_ms` on `speaking`). A voice that takes a sentence at a time can still start another
 after a pause, so show a reply in full once `done` is true and its message is no longer
-`generating` (`message.generating` in stream-chat 9, `message.custom.generating` in 10).
+`generating` (`message.custom.generating`).
 
 A reply's message usually arrives before its audio starts, and Chat can even be faster than the
 session socket. While the agent is on the call, a turn is `{ chars: 0, done: false }` until its
@@ -1446,7 +1444,7 @@ the router hides the shown one and sends the chosen one's messages again, and th
 from it from then on. Activating what is already shown changes nothing, so it is safe to retry.
 
 Each message the router writes carries its place, `support_branch`, which `supportBranchOf`
-reads from a stream-chat 9 or 10 message, or from one `branch` read back, for a page drawing
+reads from a Stream Chat message, or from one `branch` read back, for a page drawing
 ‹ i/n › without the React components:
 
 ```ts
@@ -1460,10 +1458,10 @@ what a regenerate, an edit or an activation hid from it as soon as the call retu
 answer's `rewound_to`, so the device that asked never shows the old and the new answer
 together. Another device hears Chat's `channel.rewound` (or `notification.channel_rewound`, when
 it is a member not watching), and the session drops the hidden messages from the channel's state
-at once and then reads the channel again. Dropping comes first because stream-chat does not
-handle the event, and its `channel.query` adds what it reads to what the channel holds rather
-than replacing it, so reading again alone would never take anything away. This stops when the
-session is closed. An app showing the channel without this package needs its own handler.
+at once and then reads the channel again, for whatever the rewind brought back into view.
+Dropping comes first so the hidden messages go before the read returns, and stream-chat 10's
+paginator, which reading again only adds to, loses them too. This stops when the session is
+closed. An app showing the channel without this package needs its own handler.
 
 **What to tell the person.**
 

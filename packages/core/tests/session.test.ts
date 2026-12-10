@@ -24,11 +24,9 @@ import { Responses } from '../src/responses.js';
 import { Folded } from './folded.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { TestRouter, claimsOf, wsTokenOf, type Connection } from './router.js';
-import {
-  registerChat,
-  registerVideo,
-  type VideoConstructor,
-} from '../src/stream.js';
+import { registerVideo, type VideoConstructor } from '../src/stream.js';
+import { ChatChannel } from '../src/chat-connection.js';
+import { ChatSockets } from './chat-socket.js';
 import {
   EVENT_PATH,
   QUERY_PATH,
@@ -3301,7 +3299,7 @@ describe('Session', () => {
     await page.setUser({ id: 'john' }, 'token-for-john');
     page.use({
       chat: {
-        userID: 'jane',
+        userId: 'jane',
         channel: (type: string, id: string) => ({ type, id }),
         connectUser: async () => undefined,
         disconnectUser: async () => undefined,
@@ -3394,14 +3392,15 @@ describe('Session', () => {
     await session.close();
   });
 
-  it('names the entry point to import when chat was never opted into', async () => {
-    // Each test file runs in its own process, and this one never imports the chat entry.
+  it("opens the channel on this package's own chat client when the app handed none over", async () => {
+    const chats = new ChatSockets();
     const page = new Client({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
+      webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john', team: 'blue' }, 'token-for-john');
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3417,12 +3416,17 @@ describe('Session', () => {
     await router.socket();
     const session = await opening;
 
-    await assert.rejects(session.chat(), (error: Error) => {
-      assert.ok(error instanceof ConfigurationError);
-      assert.match(error.message, /import "@stream-io\/stream-agents\/chat"/);
-      return true;
+    const chat = await session.chat();
+
+    assert.ok(chat.channel instanceof ChatChannel);
+    assert.equal(chat.channel.cid, 'agent:support-1');
+    assert.equal(chat.client.userId, 'john');
+    assert.deepEqual(chats.sockets[0]?.user, {
+      id: 'john',
+      custom: { team: 'blue' },
     });
     await session.close();
+    await page.disconnect();
   });
 
   it('tries chat again after it failed, rather than failing the same way for good', async () => {
@@ -3463,19 +3467,7 @@ describe('Session', () => {
   // A session remembers its channel and call, but signing out disconnects the clients they were
   // opened on: the next ask has to open them again on the clients of whoever is signed in now.
   it('lets go of the session when the person it was opened as signs out, and hands out their channel and call no more', async () => {
-    class Chat {
-      userID?: string;
-      disconnected = false;
-      channel(type: string, id: string): unknown {
-        return { type, id };
-      }
-      async connectUser(user: { id: string }): Promise<void> {
-        this.userID = user.id;
-      }
-      async disconnectUser(): Promise<void> {
-        this.disconnected = true;
-      }
-    }
+    const chats = new ChatSockets();
     class Video {
       readonly streamClient: { userID?: string };
       disconnected = false;
@@ -3489,12 +3481,12 @@ describe('Session', () => {
         this.disconnected = true;
       }
     }
-    registerChat(Chat);
     registerVideo(Video as VideoConstructor);
     const page = new Client({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
+      webSocket: chats.webSocket,
     });
     await page.setUser({ id: 'john' }, 'token-for-john');
     router.serve('POST', '/v1/agents/sessions', {
@@ -3513,14 +3505,14 @@ describe('Session', () => {
     await router.socket();
     const session = await opening;
     const before = {
-      chat: (await session.chat()).client as Chat,
+      chat: (await session.chat()).client,
       video: (await session.video()).client as Video,
     };
 
     page.clearUser();
     await session.wait();
     await until(
-      () => before.chat.disconnected && before.video.disconnected,
+      () => chats.users.length === 0 && before.video.disconnected,
       'signing out left john connected',
     );
 
@@ -3581,19 +3573,7 @@ describe('Session', () => {
   // `client.disconnect()` lets the clients go and keeps the user: the session goes on, and its
   // channel and call are opened again on clients that are connected.
   it('opens its channel and call again on connected clients after the client disconnected', async () => {
-    class Chat {
-      userID?: string;
-      disconnected = false;
-      channel(type: string, id: string): unknown {
-        return { type, id };
-      }
-      async connectUser(user: { id: string }): Promise<void> {
-        this.userID = user.id;
-      }
-      async disconnectUser(): Promise<void> {
-        this.disconnected = true;
-      }
-    }
+    const chats = new ChatSockets();
     class Video {
       readonly streamClient: { userID?: string };
       disconnected = false;
@@ -3607,12 +3587,12 @@ describe('Session', () => {
         this.disconnected = true;
       }
     }
-    registerChat(Chat);
     registerVideo(Video as VideoConstructor);
     const page = new Client({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
+      webSocket: chats.webSocket,
     });
     await page.setUser({ id: 'john' }, 'token-for-john');
     router.serve('POST', '/v1/agents/sessions', {
@@ -3631,17 +3611,17 @@ describe('Session', () => {
     await router.socket();
     const session = await opening;
     const before = {
-      chat: (await session.chat()).client as Chat,
+      chat: (await session.chat()).client,
       video: (await session.video()).client as Video,
     };
 
     await page.disconnect();
     const after = {
-      chat: (await session.chat()).client as Chat,
+      chat: (await session.chat()).client,
       video: (await session.video()).client as Video,
     };
 
-    assert.ok(before.chat.disconnected && before.video.disconnected);
+    assert.ok(chats.sockets[0]?.closed && before.video.disconnected);
     assert.notEqual(
       after.chat,
       before.chat,
@@ -3652,7 +3632,8 @@ describe('Session', () => {
       before.video,
       'the disconnected video client was handed out again',
     );
-    assert.equal(after.chat.disconnected || after.video.disconnected, false);
+    assert.deepEqual(chats.users, ['john']);
+    assert.equal(after.video.disconnected, false);
     await session.close();
   });
 

@@ -69,6 +69,18 @@ export class TestNetworkSource implements NetworkSource {
     return () => this.listeners.delete(changed);
   }
 
+  private readonly shown = new Set<() => void>();
+
+  subscribeForeground(shown: () => void): () => void {
+    this.shown.add(shown);
+    return () => this.shown.delete(shown);
+  }
+
+  /** The app came back to the foreground. */
+  foreground(): void {
+    for (const shown of [...this.shown]) shown();
+  }
+
   /** The device lost its network (`true`) or has it again (`false`). */
   set(down: boolean): void {
     this.down = down;

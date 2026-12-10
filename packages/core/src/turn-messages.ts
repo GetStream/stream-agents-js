@@ -1,7 +1,6 @@
 import type { ReasoningStep, Turn } from './conversation.js';
 import type { ToolApprovalRequest } from './session.js';
 import type { SessionState, ToolCall } from './state-types.js';
-import { chatKeepsCustom } from './stream.js';
 
 /**
  * The turns of a conversation kept in no channel, an incognito session's, as the Stream Chat
@@ -47,7 +46,6 @@ export class TurnMessages {
         groups.push([turn]);
       }
     }
-    const custom = chatKeepsCustom();
     const made = new Map<string, Made>();
     const messages = groups.map((turns, index) => {
       // Only the latest reply can still be written: one the person asked over is as it was left.
@@ -65,7 +63,6 @@ export class TurnMessages {
       const before = this.made.get(id);
       const same =
         before !== undefined &&
-        before.custom === custom &&
         before.generating === generating &&
         before.approvals === record.approvals &&
         before.turns.length === turns.length &&
@@ -79,13 +76,11 @@ export class TurnMessages {
             calls,
             generating,
             approvals: record.approvals,
-            custom,
             message: this.make(
               turns,
               record.toolCalls,
               generating,
               record.approvals,
-              custom,
             ),
           };
       made.set(id, one);
@@ -100,7 +95,6 @@ export class TurnMessages {
     toolCalls: SessionState['toolCalls'],
     generating: boolean,
     approvals: readonly ToolApprovalRequest[],
-    custom: boolean,
   ): Record<string, unknown> {
     const first = turns[0]!;
     if (first.speaker === 'participant') {
@@ -114,7 +108,6 @@ export class TurnMessages {
         first.at,
         { user: { id: first.participant?.userId || this.userId } },
         fields,
-        custom,
       );
     }
     let rounds = 0;
@@ -162,7 +155,7 @@ export class TurnMessages {
       .map((turn) => turn.text)
       .filter((said) => said)
       .join('\n\n');
-    return messageOf(first.id, text, steps, first.at, {}, fields, custom);
+    return messageOf(first.id, text, steps, first.at, {}, fields);
   }
 }
 
@@ -171,14 +164,10 @@ interface Made {
   readonly calls: readonly (ToolCall | undefined)[];
   readonly generating: boolean;
   readonly approvals: readonly ToolApprovalRequest[];
-  readonly custom: boolean;
   readonly message: Record<string, unknown>;
 }
 
-/**
- * A message as the installed stream-chat holds one: the app's fields top level and times as
- * Dates in 9; under `custom` and in nanoseconds in 10.
- */
+/** A message as Stream Chat sends one: the app's fields under `custom`, times in nanoseconds. */
 function messageOf(
   id: string,
   text: string,
@@ -186,7 +175,6 @@ function messageOf(
   at: number,
   extra: Record<string, unknown>,
   fields: Record<string, unknown>,
-  custom: boolean,
 ): Record<string, unknown> {
   const common = {
     id,
@@ -196,19 +184,11 @@ function messageOf(
     attachments,
     ...extra,
   };
-  if (custom) {
-    return Object.freeze({
-      ...common,
-      custom: fields,
-      created_at: at * 1e6,
-      updated_at: at * 1e6,
-    });
-  }
   return Object.freeze({
-    ...fields,
     ...common,
-    created_at: new Date(at),
-    updated_at: new Date(at),
+    custom: fields,
+    created_at: at * 1e6,
+    updated_at: at * 1e6,
   });
 }
 
