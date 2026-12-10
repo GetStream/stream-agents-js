@@ -6,8 +6,8 @@ Stream token are all swift_assistant's, as they are for the [Android app](https:
 Only the page is here.
 
 ```
-package.json     React and Vite over @stream-io/stream-agents (this repository's packages/core, with
-                 stream-chat 10) and @stream-io/stream-agents-react (its packages/react-sdk), the views
+package.json     React and Vite over @stream-io/stream-agents (this repository's packages/core, which
+                 reads Stream Chat itself) and @stream-io/stream-agents-react (its packages/react-sdk), the views
 connected.html   where a connector's sign-in comes back to
 src/             the page
 tests/           its pure parts (days, the trip components, the table tool), and the chat screen
@@ -15,8 +15,8 @@ tests/           its pure parts (days, the trip components, the table tool), and
 ```
 
 Each conversation is the SDK's `AgentSessionState` (`@stream-io/stream-agents/chat`): it opens the session, reads its channel, and holds the question on its way, whether Juno thinks or writes, errors and Try again, and the tool calls' questions and sign-ins. `src/chatScreen.ts` makes one for each conversation picked, in an effect, and closes it when another is. A listed conversation is carried on with `sessions.attach(id, { start: false })`, so its channel shows while the router carries the session on and the state starts its socket. The page keeps only what is its own: voice mode, the tools a card brings, naming a new conversation to the list once it is used, and deleting one that was opened while its first message was written but never sent, as the Swift app does. Regenerating a reply or editing a question asks again beside the earlier version, which the router keeps; the state offers neither in an incognito chat, which keeps nothing to branch from. Answering a tool's question goes through `decideTool`, which reads the call from the loaded messages, so a question asked before a reload or on another device is answered too.
-It runs on `stream-chat` 10, with React 19, Vite 8 and TypeScript 7.
-That takes Node 22.18 or newer: `stream-chat` 10's own floor, above Vite 8's.
+It runs on React 19, Vite 8 and TypeScript 7, with no Stream Chat SDK: the SDK reads each
+conversation's channel through its own chat client. That takes Node 22.12 or newer, Vite 8's floor.
 
 ## Run it
 

@@ -79,7 +79,6 @@
     "prismjs": "^1.30.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "stream-chat": "^10.6.0",
     "typescript": "~6.0.3",
     "vite": "^8.4.2",
     "vitest": "5.1.2",
@@ -98,7 +97,6 @@
     "prismjs": "^1.29.0",
     "react": ">=18",
     "react-dom": ">=18",
-    "stream-chat": "^9.0.0 || ^10.0.2",
     "zod": "^4.2.0"
   },
   "peerDependenciesMeta": {
