@@ -24,22 +24,23 @@ React 18 or later, and `stream-chat` 9 or 10. The views render in the browser on
 
 ## Packages
 
-| Package                                          | What it provides                                                                                                                                                                          |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI.                                      |
-| `@stream-io/stream-agents-react`                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                                        |
-| `@stream-io/stream-agents-react/voice`           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`. Needs `@stream-io/video-client`.                                                                                      |
-| `@stream-io/stream-agents-react/openui`, `/a2ui` | Render the interactive UI an agent writes, in OpenUI or A2UI. Each needs its own peers, listed in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app). |
+| Package                                                          | What it provides                                                                                                                                                                          |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI.                                      |
+| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                                        |
+| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`. Needs `@stream-io/video-client`.                                                                                      |
+| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. Need `chart.js`, and `prism-react-renderer` with `prismjs`. See [Charts and code](#charts-and-code). |
+| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. Each needs its own peers, listed in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app). |
 
 ## Installation
 
 ```bash
-npm install @stream-io/stream-agents @stream-io/stream-agents-react stream-chat use-sync-external-store
+npm install @stream-io/stream-agents @stream-io/stream-agents-react stream-chat
 # Only for real-time voice
 npm install @stream-io/video-client
 ```
 
-`stream-chat` holds the conversation's messages, and `use-sync-external-store` is what the views read the state with.
+`stream-chat` holds the conversation's messages.
 
 ## Quickstart
 
@@ -139,6 +140,26 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 ## What else is in the box
 
 - **Custom UI at any depth.** Restyle the views with `--str-agents__` CSS variables (the dark theme is the `str-agents__theme-dark` class), translate them with `AgentStringsProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
+- **Charts and code in replies are plugins.** <a id="charts-and-code"></a>Without one, code shows plain. Install what you want drawn and register it:
+
+  ```bash
+  npm install chart.js prism-react-renderer prismjs
+  ```
+
+  ```tsx
+  import { AIMarkdownPluginsProvider } from '@stream-io/stream-agents-react';
+  import { aiChartsPlugin } from '@stream-io/stream-agents-react/plugins/charts';
+  import { aiCodePlugin } from '@stream-io/stream-agents-react/plugins/code';
+
+  const plugins = [aiChartsPlugin(), aiCodePlugin()];
+
+  <AIMarkdownPluginsProvider plugins={plugins}>
+    <AgentSessionView state={state} />
+  </AIMarkdownPluginsProvider>;
+  ```
+
+  Your own highlighter, such as one on Shiki, plugs in as `{ highlighter: MyHighlighter }`, and a view of any code block language as `{ codeBlocks: { weather: WeatherCard } }`.
+
 - **Images in replies stay links** until you allow their hosts with `AIMarkdownImageUrlProvider`, since loading one sends a request wherever the model pointed it.
 - **Connector sign-ins** open in a popup with `popupSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react).
 - **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.

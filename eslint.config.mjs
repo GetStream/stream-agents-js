@@ -5,6 +5,24 @@ import pluginReact from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import importPlugin from 'eslint-plugin-import';
 
+// Imports no package may make: React's own `useSyncExternalStore` replaces the shim, and the
+// core's `useStateStore` the binding that needs it.
+const bannedEverywhere = [
+  {
+    name: 'use-sync-external-store',
+    message: "Use React's own useSyncExternalStore.",
+  },
+  {
+    name: '@stream-io/state-store/react-bindings',
+    message: 'Use useStateStore from @stream-io/stream-agents/react.',
+  },
+];
+
+// The React views' plugins (`src/plugins/<plugin>/`) are opt-in entries over optional peers:
+// the SDK never reaches into one, and one reaches the SDK only through its public entry.
+const REACT_PLUGINS = 'packages/react-sdk/src/plugins/**';
+const pluginPeers = ['chart.js', 'prism-react-renderer', 'prismjs'];
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   { files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'] },
@@ -77,6 +95,72 @@ export default [
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/purity': 'error',
       'react-hooks/exhaustive-deps': 'error',
+    },
+  },
+  {
+    files: ['packages/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+    ignores: ['packages/react-sdk/src/**'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: bannedEverywhere }],
+    },
+  },
+  {
+    files: ['packages/react-sdk/src/**/*.{ts,tsx}'],
+    ignores: [REACT_PLUGINS],
+    rules: {
+      // The agent's Markdown is drawn as React elements, never as HTML.
+      'react/no-danger': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...bannedEverywhere,
+            ...pluginPeers.map((name) => ({
+              name,
+              message: 'Only a plugin under src/plugins/ may use its peer.',
+            })),
+            {
+              name: 'marked',
+              importNames: ['marked', 'parse', 'parser', 'Parser', 'Renderer'],
+              message:
+                "Use the lexer only: marked's HTML output is not sanitized.",
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/plugins/**'],
+              message: 'The SDK never imports a plugin: apps opt into one.',
+            },
+            {
+              group: pluginPeers.map((name) => `${name}/*`),
+              message: 'Only a plugin under src/plugins/ may use its peer.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [REACT_PLUGINS],
+    rules: {
+      'react/no-danger': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: bannedEverywhere,
+          patterns: [
+            {
+              regex: '^\\.\\./\\.\\./(?!index\\.js$)',
+              message:
+                "A plugin uses the SDK through its public entry, '../../index.js', only.",
+            },
+            {
+              regex: '^\\.\\./(?!\\.\\./)',
+              message: 'A plugin never imports another plugin.',
+            },
+          ],
+        },
+      ],
     },
   },
 ];

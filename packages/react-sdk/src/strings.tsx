@@ -22,6 +22,8 @@ export const defaultAgentStrings = {
   editMessage: 'Edit message',
   save: 'Save',
   chartLoading: 'Loading chart…',
+  footnotes: 'Footnotes',
+  footnoteBack: (label: string) => `Back to reference ${label}`,
 
   // Voice.
   voiceAgent: (state: string) => `Voice agent: ${state}`,

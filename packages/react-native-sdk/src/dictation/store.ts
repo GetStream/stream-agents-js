@@ -27,8 +27,7 @@ const DEFAULT_STATE: DictationStoreState = {
 
 /**
  * Dictation's state, one for the app: the native recognizer listens for one source at a time. Its
- * hooks read it with `@stream-io/state-store`'s own `useStateStore`, the binding the core's
- * re-export is, so the store and the hook are always of the same copy of the package.
+ * hooks read it with the core's `useStateStore`, which takes any `StateStore` of the package.
  */
 export const dictationStore = new StateStore<DictationStoreState>(
   DEFAULT_STATE,
