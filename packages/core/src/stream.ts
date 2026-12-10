@@ -98,17 +98,26 @@ export class StreamPeers {
     if (this.given.chat) {
       return this.sameUser('chat', this.given.chat, this.given.chat.userId);
     }
-    return this.shared('chat', this.chats, async () => {
-      const credentials = await this.credentials('chat');
+    return this.shared('chat', this.chats, async (entry) => {
       const backend = this.backend;
-      const client = new ChatConnection(credentials.apiKey, {
+      const user = backend.identity ?? { id: entry.user };
+      const client = new ChatConnection(backend.apiKey, {
         request: (url, init) => backend.request(url, init),
         openSocket: (url) => backend.openSocket(url),
       });
-      await client.connectUser(
-        chatUser(credentials.user),
-        streamTokens(this.backend, credentials, 'chat'),
-      );
+      entry.closeChat = () =>
+        client.close(
+          new ConfigurationError(
+            `the chat connection belongs to ${entry.user} and was disconnected`,
+          ),
+        );
+      // Fetch inside the socket attempt so leaving can cancel even the first token wait.
+      let refresh = false;
+      await client.connectUser(chatUser(user), async () => {
+        const credentials = await this.credentials('chat', refresh);
+        refresh = true;
+        return credentials.token;
+      });
       return client;
     });
   }
@@ -142,7 +151,8 @@ export class StreamPeers {
    * are left connected.
    */
   async disconnect(): Promise<void> {
-    const opened = [...this.chats.values(), ...this.videos.values()];
+    for (const chat of this.chats.values()) chat.closeChat?.();
+    const opened = [...this.videos.values()];
     this.chats.clear();
     this.videos.clear();
     this.generationValue += 1;
@@ -182,23 +192,22 @@ export class StreamPeers {
     // Nobody now after somebody, or still nobody after a sign-out.
     this.signedOut = !user && (this.followed !== '' || this.signedOut);
     this.followed = user;
-    const left = [
-      ...leave(this.chats, user).map((built) => ({ what: 'chat', built })),
-      ...leave(this.videos, user).map((built) => ({ what: 'video', built })),
-    ];
-    if (left.length === 0) {
+    const chats = leave(this.chats, user);
+    for (const chat of chats) chat.closeChat?.();
+    const left = leave(this.videos, user);
+    if (!chats.length && !left.length) {
       return;
     }
     this.generationValue += 1;
     const gone = Promise.all(
-      left.map(async ({ what, built: { opening } }) => {
+      left.map(async ({ opening }) => {
         // One that never opened has nothing to disconnect, and its opener was told why. A
         // goodbye that fails leaves nothing to retry, and must not keep the next user waiting:
         // nobody waits to hear of it, so it is said in the log.
         const client = await opening.catch(() => undefined);
         await client?.disconnectUser().catch((cause: unknown) => {
           logger.warn(
-            `the Stream ${what} client could not be disconnected (${described(cause)})`,
+            `the Stream video client could not be disconnected (${described(cause)})`,
           );
         });
       }),
@@ -256,7 +265,7 @@ export class StreamPeers {
   private shared<T>(
     what: string,
     cache: Map<string, Built<T>>,
-    open: () => Promise<T>,
+    open: (entry: Built<T>) => Promise<T>,
   ): Promise<T> {
     // A user changed on the backend rather than through the client is caught up with here.
     this.followUser();
@@ -275,7 +284,11 @@ export class StreamPeers {
             `the ${what} client was asked for as ${user}, who has since signed out`,
           );
         }
-        return open();
+        if (cache.get(key) !== built)
+          throw new ConfigurationError(
+            `the ${what} client was disconnected before opening`,
+          );
+        return open(built);
       }),
     };
     cache.set(key, built);
@@ -290,6 +303,7 @@ export class StreamPeers {
 
 /** A client built here, and who it is connected as. */
 interface Built<T> {
+  closeChat?: () => void;
   user: string;
   opening: Promise<T>;
 }

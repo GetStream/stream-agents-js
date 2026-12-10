@@ -3,21 +3,14 @@ import { StateStore } from '@stream-io/state-store';
 import { VERSION, type StreamUser, type WebSocketLike } from './backend.js';
 import { millisecondsOf } from './branches.js';
 import { agentsLoggerSystem, described } from './logger.js';
-import { deviceNetwork, reconnectDelay, Watchdog } from './reconnect.js';
+import { ChatSocket, ChatRequestError } from './chat-socket.js';
+
+export { ChatRequestError } from './chat-socket.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:stream');
 
 /** Stream Chat's API, over HTTPS and its socket. */
 export const CHAT_URL = 'https://chat.stream-io-api.com';
-
-/** How often the socket is pinged. Stream Chat drops a socket it heard nothing from for longer. */
-const PING_INTERVAL_MS = 25_000;
-const RETRY_BASE_MS = 500;
-const RETRY_MAX_MS = 15_000;
-/** Stream Chat's error code for an expired token. */
-const TOKEN_EXPIRED = 40;
-/** The close code of a socket closed on purpose. */
-const CLOSED_NORMALLY = 1000;
 
 /** One message, as Stream Chat's API sends it: the app's own fields under `custom`. */
 export type ChatMessage = Readonly<Record<string, unknown>> & {
@@ -58,19 +51,6 @@ interface Subscription {
 
 type Listener = (event: ChatEvent) => void;
 
-/** A request Stream Chat refused. */
-export class ChatRequestError extends Error {
-  readonly status: number;
-  readonly code: number | undefined;
-
-  constructor(status: number, code: number | undefined, message: string) {
-    super(message);
-    this.name = 'ChatRequestError';
-    this.status = status;
-    this.code = code;
-  }
-}
-
 /**
  * A connection to Stream Chat, as one user: its socket and the channels read through it.
  *
@@ -86,24 +66,10 @@ export class ChatConnection {
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly channels = new Map<string, ChatChannel>();
 
+  private socket: ChatSocket | undefined;
+  private auth: ChatCredentials | undefined;
+  private lifetime = new AbortController();
   private user: StreamUser | undefined;
-  private tokens: (() => Promise<string>) | undefined;
-  private token: string | undefined;
-  private tokenExpired = false;
-
-  private socket: WebSocketLike | undefined;
-  private connectionId: string | undefined;
-  /** Settled each time a socket is up, for a request that has to wait for one. */
-  private connected = deferred<string>();
-  private dialing = false;
-  private closed = false;
-  private attempts = 0;
-  private retryTimer: ReturnType<typeof setTimeout> | undefined;
-  private pingTimer: ReturnType<typeof setInterval> | undefined;
-  private stopNetwork: (() => void) | undefined;
-  private readonly watchdog = new Watchdog((quietMs) =>
-    this.dropped(new Error(`the chat socket went quiet for ${quietMs} ms`)),
-  );
 
   constructor(
     apiKey: string,
@@ -128,39 +94,48 @@ export class ChatConnection {
     user: StreamUser,
     tokens: string | (() => Promise<string>),
   ): Promise<void> {
+    if (this.socket) throw new Error('the chat client is already connected');
+    if (this.lifetime.signal.aborted) {
+      this.channels.clear();
+      this.lifetime = new AbortController();
+    }
+    const auth = new ChatCredentials(tokens, this.lifetime.signal);
+    const socket = new ChatSocket({
+      open: (url) => this.transport.openSocket(url),
+      baseURL: this.baseURL,
+      apiKey: this.apiKey,
+      user,
+      token: () => auth.get(),
+      expire: (token, error) => auth.expire(token, error),
+      event: (event) => this.dispatch(event),
+      recovered: () => {
+        for (const channel of this.channels.values()) channel.recover();
+      },
+    });
     this.user = user;
-    this.tokens = typeof tokens === 'string' ? async () => tokens : tokens;
-    this.closed = false;
+    this.auth = auth;
+    this.socket = socket;
     try {
-      this.token = await this.tokens();
-      try {
-        await this.dial();
-      } catch (cause) {
-        if (!this.tokenExpired) {
-          throw cause;
-        }
-        this.tokenExpired = false;
-        await this.refreshToken();
-        await this.dial();
-      }
+      await socket.connect();
     } catch (cause) {
-      await this.disconnectUser();
+      if (this.socket === socket) this.close();
       throw cause;
     }
-    this.stopNetwork = deviceNetwork.watch(() => this.wake());
   }
 
-  /** Closes the socket for good. Requests still waiting for one reject. */
   async disconnectUser(): Promise<void> {
-    this.closed = true;
-    this.stopNetwork?.();
-    this.stopNetwork = undefined;
-    clearTimeout(this.retryTimer);
-    this.stopSocket(this.socket);
+    this.close();
+  }
+
+  /** Also cancels an opening or refreshing client synchronously on sign-out. */
+  close(reason = new Error('the chat connection was closed')): void {
+    this.socket?.close(reason);
+    this.lifetime.abort(reason);
+    this.auth = undefined;
     this.socket = undefined;
-    this.connectionId = undefined;
-    this.connected.reject(new Error('the chat connection was closed'));
-    this.connected = deferred();
+    this.user = undefined;
+    this.channels.clear();
+    this.listeners.clear();
   }
 
   /** The channel `type:id`, one object per channel however often it is asked for. */
@@ -168,7 +143,7 @@ export class ChatConnection {
     const cid = `${type}:${id}`;
     let channel = this.channels.get(cid);
     if (!channel) {
-      channel = new ChatChannel(this, type, id);
+      channel = new ChatChannel(this, type, id, this.lifetime.signal);
       this.channels.set(cid, channel);
     }
     return channel;
@@ -191,19 +166,27 @@ export class ChatConnection {
     body: Record<string, unknown>,
     options: { watch?: boolean } = {},
   ): Promise<Record<string, unknown>> {
-    for (let attempt = 0; ; attempt++) {
+    const { auth, socket, user } = this;
+    const { signal } = this.lifetime;
+    if (!auth || !socket || !user)
+      throw new Error('the chat connection was closed');
+    let retriedToken = false;
+    for (;;) {
       const params = new URLSearchParams({
         api_key: this.apiKey,
-        user_id: this.userId ?? '',
+        user_id: user.id,
       });
-      if (options.watch) {
-        params.set('connection_id', await this.whenConnected());
-      }
-      const token = this.token ?? (await this.refreshToken());
+      const ready = options.watch ? socket.connectionId() : undefined;
+      if (ready) params.set('connection_id', await ready);
+      const token = await auth.get();
+      // A refresh can outlive the socket whose ID we just obtained.
+      if (ready && ready !== socket.connectionId()) continue;
+      signal.throwIfAborted();
       const response = await this.transport.request(
         `${this.baseURL}${path}?${params.toString()}`,
         {
           method: 'POST',
+          signal,
           headers: {
             Authorization: token,
             'Content-Type': 'application/json',
@@ -213,236 +196,25 @@ export class ChatConnection {
           body: JSON.stringify(body),
         },
       );
-      const answer = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
+      const answer = (await (response.ok
+        ? response.json()
+        : response.json().catch(() => ({})))) as Record<string, unknown>;
+      signal.throwIfAborted();
       if (response.ok) {
         return answer;
       }
       const code =
         typeof answer['code'] === 'number' ? answer['code'] : undefined;
-      if (code === TOKEN_EXPIRED && attempt === 0) {
-        this.token = undefined;
-        continue;
-      }
       const message =
         typeof answer['message'] === 'string'
           ? answer['message']
           : `Stream Chat answered ${response.status}`;
-      throw new ChatRequestError(response.status, code, message);
-    }
-  }
-
-  /** The id of the socket that is up, once one is. */
-  private whenConnected(): Promise<string> {
-    if (this.closed) {
-      return Promise.reject(new Error('the chat connection was closed'));
-    }
-    return this.connectionId !== undefined
-      ? Promise.resolve(this.connectionId)
-      : this.connected.promise;
-  }
-
-  private async refreshToken(): Promise<string> {
-    if (!this.tokens) {
-      throw new Error('the chat connection has no user');
-    }
-    this.token = await this.tokens();
-    return this.token;
-  }
-
-  /** Opens a socket and waits for Stream Chat to accept it. */
-  private dial(): Promise<void> {
-    this.dialing = true;
-    const url = new URL(
-      `${this.baseURL.replace(/^http/, 'ws')}/api/v2/connect`,
-    );
-    url.searchParams.set('api_key', this.apiKey);
-    url.searchParams.set('stream-auth-type', 'jwt');
-    url.searchParams.set('X-Stream-Client', `stream-agents-js-v${VERSION}`);
-    const socket = this.transport.openSocket(url.toString());
-    this.socket = socket;
-    return new Promise<void>((resolve, reject) => {
-      let accepted = false;
-      const fail = (error: Error) => {
-        this.dialing = false;
-        if (accepted) {
-          if (socket === this.socket) {
-            this.dropped(error);
-          }
-          return;
-        }
-        this.stopSocket(socket);
-        reject(error);
-      };
-      socket.addEventListener('open', () => {
-        socket.send(
-          JSON.stringify({
-            token: this.token,
-            user_details: this.user,
-            products: ['chat'],
-          }),
-        );
-      });
-      socket.addEventListener('message', (event: MessageEvent) => {
-        if (socket !== this.socket || typeof event.data !== 'string') {
-          return;
-        }
-        let data: ChatEvent;
-        try {
-          data = JSON.parse(event.data) as ChatEvent;
-        } catch {
-          return;
-        }
-        this.watchdog.heard(PING_INTERVAL_MS);
-        if (!accepted) {
-          const refused = data['error'] as
-            | { code?: number; message?: string; StatusCode?: number }
-            | undefined;
-          if (refused) {
-            this.tokenExpired = refused.code === TOKEN_EXPIRED;
-            fail(
-              new ChatRequestError(
-                refused.StatusCode ?? 0,
-                refused.code,
-                refused.message ?? 'Stream Chat refused the connection',
-              ),
-            );
-            return;
-          }
-          accepted = true;
-          this.dialing = false;
-          this.attempts = 0;
-          this.connectionId = String(data['connection_id'] ?? '');
-          this.connected.resolve(this.connectionId);
-          this.startPings();
-          resolve();
-          return;
-        }
-        if (data.type === 'connection.error') {
-          const error = data['error'] as { code?: number } | undefined;
-          this.tokenExpired = error?.code === TOKEN_EXPIRED;
-          return;
-        }
-        this.dispatch(data);
-      });
-      socket.addEventListener('close', (event: CloseEvent) => {
-        fail(
-          new Error(
-            `the chat socket closed (${event.code}${event.reason ? `: ${event.reason}` : ''})`,
-          ),
-        );
-      });
-      socket.addEventListener('error', () => {
-        fail(new Error('the chat socket failed'));
-      });
-    });
-  }
-
-  private startPings(): void {
-    clearInterval(this.pingTimer);
-    this.pingTimer = setInterval(() => {
-      try {
-        this.socket?.send(
-          JSON.stringify([
-            { type: 'health.check', client_id: this.connectionId },
-          ]),
-        );
-      } catch {
-        // A socket that cannot be written to is noticed by the watchdog.
+      const error = new ChatRequestError(response.status, code, message);
+      if (!retriedToken && auth.expire(token, error)) {
+        retriedToken = true;
+        continue;
       }
-    }, PING_INTERVAL_MS);
-    (this.pingTimer as { unref?: () => void }).unref?.();
-  }
-
-  private stopSocket(socket: WebSocketLike | undefined): void {
-    if (socket === this.socket) {
-      clearInterval(this.pingTimer);
-      this.pingTimer = undefined;
-      this.watchdog.stop();
-    }
-    if (!socket) {
-      return;
-    }
-    try {
-      socket.close(CLOSED_NORMALLY);
-    } catch {
-      // Already closed.
-    }
-  }
-
-  /** The socket that was up is gone: dial again, after a while. */
-  private dropped(cause: Error): void {
-    if (this.closed) {
-      return;
-    }
-    logger.debug(`the chat socket dropped (${described(cause)})`);
-    const socket = this.socket;
-    this.stopSocket(socket);
-    this.socket = undefined;
-    this.connectionId = undefined;
-    this.connected = deferred();
-    this.scheduleRetry();
-  }
-
-  private scheduleRetry(): void {
-    if (this.closed || this.dialing || this.retryTimer !== undefined) {
-      return;
-    }
-    if (deviceNetwork.offline()) {
-      // Dialled when the network is back, which wakes it.
-      return;
-    }
-    this.attempts += 1;
-    this.retryTimer = setTimeout(
-      () => {
-        this.retryTimer = undefined;
-        void this.redial();
-      },
-      reconnectDelay(this.attempts, RETRY_BASE_MS, RETRY_MAX_MS),
-    );
-  }
-
-  /** The network came back, or the page was shown again: dial now if the socket is not up. */
-  private wake(): void {
-    if (this.closed || this.dialing) {
-      return;
-    }
-    if (this.socket && this.watchdog.quiet()) {
-      this.dropped(
-        new Error('the chat socket was quiet when the page came back'),
-      );
-    }
-    if (this.socket) {
-      return;
-    }
-    clearTimeout(this.retryTimer);
-    this.retryTimer = undefined;
-    this.attempts = 0;
-    void this.redial();
-  }
-
-  private async redial(): Promise<void> {
-    if (this.closed || this.socket) {
-      return;
-    }
-    try {
-      if (this.tokenExpired) {
-        this.tokenExpired = false;
-        await this.refreshToken();
-      }
-      await this.dial();
-    } catch (cause) {
-      this.dialing = false;
-      this.socket = undefined;
-      logger.debug(`the chat socket could not be opened (${described(cause)})`);
-      this.scheduleRetry();
-      return;
-    }
-    // A socket that is new watches nothing, and the old one may have missed messages.
-    for (const channel of this.channels.values()) {
-      channel.recover();
+      throw error;
     }
   }
 
@@ -486,7 +258,12 @@ export class ChatChannel {
   private active = 0;
   private readonly failedListeners = new Set<(error: Error) => void>();
 
-  constructor(connection: ChatConnection, type: string, id: string) {
+  constructor(
+    connection: ChatConnection,
+    type: string,
+    id: string,
+    private readonly lifetime?: AbortSignal,
+  ) {
     this.connection = connection;
     this.type = type;
     this.id = id;
@@ -585,7 +362,10 @@ export class ChatChannel {
     if (this.active === 0) {
       return;
     }
-    this.watch().catch((cause: unknown) => {
+    const reading = this.watch();
+    const generation = this.generation;
+    reading.catch((cause: unknown) => {
+      if (generation !== this.generation || this.lifetime?.aborted) return;
       const error = cause instanceof Error ? cause : new Error(String(cause));
       for (const failed of [...this.failedListeners]) {
         failed(error);
@@ -617,6 +397,7 @@ export class ChatChannel {
     | { page: ChatMessage[]; fetched: number; missed: readonly ChatEvent[] }
     | undefined
   > {
+    this.lifetime?.throwIfAborted();
     const missed: ChatEvent[] = [];
     this.reads.add(missed);
     try {
@@ -739,20 +520,53 @@ function isMessage(value: unknown): value is ChatMessage {
   );
 }
 
-interface Deferred<T> {
-  readonly promise: Promise<T>;
-  resolve(value: T): void;
-  reject(error: Error): void;
-}
+/** Coalesces refreshes across HTTP and WebSocket requests for one user. */
+class ChatCredentials {
+  private pending: Promise<string> | undefined;
+  private current: string | undefined;
+  private refused: { token: string; error: ChatRequestError } | undefined;
 
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  // Nobody may be waiting when it is rejected.
-  promise.catch(() => undefined);
-  return { promise, resolve, reject };
+  constructor(
+    private readonly source: string | (() => Promise<string>),
+    private readonly signal: AbortSignal,
+  ) {}
+
+  get(): Promise<string> {
+    if (this.signal.aborted) return Promise.reject(this.signal.reason);
+    if (this.current !== undefined) return Promise.resolve(this.current);
+    this.pending ??= this.load().finally(() => {
+      this.pending = undefined;
+    });
+    return this.pending;
+  }
+
+  private async load(): Promise<string> {
+    let cancel!: () => void;
+    const closed = new Promise<never>((_, reject) => {
+      cancel = () => reject(this.signal.reason);
+      this.signal.addEventListener('abort', cancel, { once: true });
+    });
+    try {
+      const token = await Promise.race([
+        closed,
+        typeof this.source === 'string' ? this.source : this.source(),
+      ]);
+      this.signal.throwIfAborted();
+      if (this.refused?.token === token) throw this.refused.error;
+      this.current = token;
+      this.refused = undefined;
+      return token;
+    } finally {
+      this.signal.removeEventListener('abort', cancel);
+    }
+  }
+
+  expire(token: string, error: ChatRequestError): boolean {
+    if (error.code !== 40 || typeof this.source === 'string') return false;
+    if (this.current === token) {
+      this.refused = { token, error };
+      this.current = undefined;
+    }
+    return true;
+  }
 }

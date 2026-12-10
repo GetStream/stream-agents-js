@@ -435,15 +435,14 @@ describe('signing out', () => {
     assert.equal(chat.users.length, 0);
   });
 
-  // A token fetch or a connect can hang (a fetch with no timeout, offline); the next user waits
-  // for the last one's client no longer than a request would.
+  // A token provider may never settle. Sign-out still settles the opener and releases the next user.
   it("opens the next user's client when the last one's never finishes opening", async () => {
     const { chat } = counted();
     const api = new StreamAgents({
       url: 'http://127.0.0.1:9',
       customerId: 'local',
       apiKey: 'key',
-      timeoutMs: 50,
+      timeoutMs: 0,
       webSocket: chat.webSocket,
     });
     let asked = false;
@@ -451,11 +450,12 @@ describe('signing out', () => {
       asked = true;
       return new Promise<string>(() => undefined);
     });
-    void api.peers.chat();
+    const left = assert.rejects(api.peers.chat(), /belongs to john/);
     await eventually(() => asked, "john's token was never asked for");
 
     await api.setUser({ id: 'jane' }, 'token-for-jane');
 
+    await within(left, "john's opening did not reject after sign-out");
     const jane = await within(
       api.peers.chat(),
       "jane's chat waited on john's for good",

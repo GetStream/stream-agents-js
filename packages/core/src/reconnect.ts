@@ -340,7 +340,10 @@ export class Watchdog {
   /** Set while a check that fired late lets what arrived meanwhile be read before it decides. */
   private settling = false;
 
-  constructor(private readonly silent: (silentForMs: number) => void) {}
+  constructor(
+    private readonly silent: (silentForMs: number) => void,
+    private readonly silenceMs?: number,
+  ) {}
 
   /** Something arrived. `intervalMs` is the healthcheck interval, when the router named it. */
   heard(intervalMs?: number): void {
@@ -364,15 +367,30 @@ export class Watchdog {
     );
   }
 
+  /** A suspended runtime may resume with its timers still paused. Give queued frames a turn. */
+  wake(): void {
+    if (
+      this.interval === undefined ||
+      Date.now() - this.last < this.limit ||
+      this.settling
+    )
+      return;
+    clearTimeout(this.timer);
+    this.settling = true;
+    this.timer = setTimeout(this.check, STALL_MS);
+    (this.timer as { unref?: () => void }).unref?.();
+  }
+
   /** Stops watching for good. */
   stop(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.interval = undefined;
+    this.settling = false;
   }
 
   private get limit(): number {
-    return (this.interval ?? 0) * HEALTHCHECKS_MISSED;
+    return this.silenceMs ?? (this.interval ?? 0) * HEALTHCHECKS_MISSED;
   }
 
   private schedule(): void {
