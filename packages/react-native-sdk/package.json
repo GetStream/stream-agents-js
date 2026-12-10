@@ -1,6 +1,6 @@
 {
   "name": "@stream-io/stream-agents-react-native",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Stream Agents for React Native: the views of a conversation with an agent, on the state of @stream-io/stream-agents.",
   "license": "Apache-2.0",
   "repository": {
