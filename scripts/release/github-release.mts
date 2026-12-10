@@ -16,7 +16,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { REPO } from './format-changelog.mts';
+import { REPO, workspacePackages } from './format-changelog.mts';
 
 /** The package whose GitHub releases are marked Latest. */
 const LATEST_PACKAGE = '@stream-io/stream-agents';
@@ -54,20 +54,27 @@ export const notesFor = (changelog: string, version: string) => {
 
 /**
  * The pull requests a release's entries came from: the `([#N](…/pull/N))`
- * reference `changelog.mts` puts after each entry's summary (the last one on
- * the line), or the `[#N](…/pull/N)` that starts an older changelog-github
- * entry. Links an author wrote inside a summary are not entries' own.
+ * references `changelog.mts` ends each entry's line with (one for a change,
+ * one per pull request behind a dependency update), or the `[#N](…/pull/N)`
+ * that starts an older changelog-github entry. Links an author wrote inside a
+ * summary are not entries' own.
  */
 export const pullRequestsIn = (notes: string, repo = REPO) => {
-  const url = `https://github\\.com/${repo.replace('/', '\\/')}/pull/`;
-  const own = new RegExp(`\\(\\[#(\\d+)\\]\\(${url}\\1\\)\\)`, 'g');
-  const leading = new RegExp(`^- \\[#(\\d+)\\]\\(${url}\\1\\)`);
+  const base = `https://github\\.com/${repo.replace('/', '\\/')}`;
+  // Any `([text](url))` link; the run of them that ends the line is the entry's.
+  const ref = `\\(\\[[^\\]]+\\]\\([^)\\s]+\\)\\)`;
+  const tail = new RegExp(`(?:\\s*${ref})+\\s*$`);
+  const pull = new RegExp(`\\(\\[#(\\d+)\\]\\(${base}/pull/\\1\\)\\)`, 'g');
+  const leading = new RegExp(`^- \\[#(\\d+)\\]\\(${base}/pull/\\1\\)`);
   const found = new Set<number>();
   for (const line of notes.split('\n')) {
     if (!line.startsWith('- ')) continue;
-    const number =
-      [...line.matchAll(own)].at(-1)?.[1] ?? leading.exec(line)?.[1];
-    if (number) found.add(Number(number));
+    const refs = tail.exec(line)?.[0] ?? '';
+    const numbers = [...refs.matchAll(pull)].map((match) => match[1]!);
+    const first = leading.exec(line)?.[1];
+    for (const number of numbers.length ? numbers : first ? [first] : []) {
+      found.add(Number(number));
+    }
   }
   return [...found].sort((a, b) => a - b);
 };
@@ -120,7 +127,19 @@ export const retryDelay = (stderr: string, attempt: number) => {
   return undefined;
 };
 
-const gh = (args: string[], input?: string): string => {
+type Options = {
+  /**
+   * For a write: whether it took effect after all. A gateway error can come
+   * back for a request GitHub carried out, so this is asked before a retry,
+   * and the write is not sent twice.
+   */
+  landed?: () => boolean;
+};
+
+const stderrOf = (error: unknown) =>
+  String((error as { stderr?: unknown }).stderr ?? '');
+
+const gh = (args: string[], input?: string, options: Options = {}): string => {
   for (let attempt = 0; ; attempt++) {
     try {
       return execFileSync('gh', args, {
@@ -129,7 +148,7 @@ const gh = (args: string[], input?: string): string => {
         stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
       });
     } catch (error) {
-      const stderr = String((error as { stderr?: unknown }).stderr ?? '');
+      const stderr = stderrOf(error);
       const delay = retryDelay(stderr, attempt);
       // The thrown error's message carries gh's stderr, so a caller that
       // expects this failure (a release not found) can stay quiet about it.
@@ -138,13 +157,14 @@ const gh = (args: string[], input?: string): string => {
         `gh ${args.slice(0, 2).join(' ')} failed (${stderr.trim()}); retrying in ${delay / 1000}s`,
       );
       sleep(delay);
+      if (options.landed?.()) return '';
     }
   }
 };
 
 /** A `gh` call that creates something, spaced from the next one. */
-const ghWrite = (args: string[], input?: string) => {
-  const output = gh(args, input);
+const ghWrite = (args: string[], input?: string, options?: Options) => {
+  const output = gh(args, input, options);
   sleep(WRITE_SPACING_MS);
   return output;
 };
@@ -162,14 +182,16 @@ export const closingIssuesQuery = (pulls: number[]) =>
 
 /**
  * The issues each pull request closes, from its `Fixes #1`-style links: one
- * query per 50 pull requests rather than one per pull request.
+ * query per 50 pull requests rather than one per pull request. A batch that
+ * fails is reported in `failed` and the others are kept.
  */
 const closingIssues = (repo: string, pulls: number[]) => {
   const [owner, name] = repo.split('/');
   const closes = new Map<number, number[]>();
+  const failed: string[] = [];
   for (let i = 0; i < pulls.length; i += 50) {
     const chunk = pulls.slice(i, i + 50);
-    const result = ghJson<{
+    let result: {
       data: {
         repository: Record<
           string,
@@ -183,16 +205,24 @@ const closingIssues = (repo: string, pulls: number[]) => {
           } | null
         >;
       };
-    }>([
-      'api',
-      'graphql',
-      '-f',
-      `query=${closingIssuesQuery(chunk)}`,
-      '-F',
-      `owner=${owner}`,
-      '-F',
-      `name=${name}`,
-    ]);
+    };
+    try {
+      result = ghJson<typeof result>([
+        'api',
+        'graphql',
+        '-f',
+        `query=${closingIssuesQuery(chunk)}`,
+        '-F',
+        `owner=${owner}`,
+        '-F',
+        `name=${name}`,
+      ]);
+    } catch (error) {
+      const what = `the issues closed by ${chunk.map((n) => `#${n}`).join(', ')}`;
+      console.error(`${what}: ${(error as Error).message.trim()}`);
+      failed.push(what);
+      continue;
+    }
     for (const pull of chunk) {
       const nodes =
         result.data.repository[`p${pull}`]?.closingIssuesReferences.nodes ?? [];
@@ -204,10 +234,24 @@ const closingIssues = (repo: string, pulls: number[]) => {
       );
     }
   }
-  return closes;
+  return { closes, failed };
 };
 
-/** Comments on `number` with what it was not yet told about, and labels it. */
+/** The bodies of every comment on `number`. */
+const commentsOn = (repo: string, number: number) =>
+  gh([
+    'api',
+    '--paginate',
+    `repos/${repo}/issues/${number}/comments`,
+    '--jq',
+    '.[].body',
+  ]);
+
+/**
+ * Labels `number` `released`, then comments with what it was not yet told
+ * about. The label goes first and on every run, so a rerun after a failed
+ * label still applies it once the comment is there.
+ */
 const announce = (
   repo: string,
   number: number,
@@ -215,15 +259,13 @@ const announce = (
   releases: Release[],
   dryRun: boolean,
 ) => {
-  const existing = dryRun
-    ? ''
-    : gh([
-        'api',
-        '--paginate',
-        `repos/${repo}/issues/${number}/comments`,
-        '--jq',
-        '.[].body',
-      ]);
+  if (!dryRun) {
+    ghWrite(
+      ['api', `repos/${repo}/issues/${number}/labels`, '--input', '-'],
+      JSON.stringify({ labels: ['released'] }),
+    );
+  }
+  const existing = dryRun ? '' : commentsOn(repo, number);
   const fresh = releases.filter(
     (release) => !existing.includes(markerFor(release)),
   );
@@ -239,27 +281,14 @@ const announce = (
   ghWrite(
     ['api', `repos/${repo}/issues/${number}/comments`, '--input', '-'],
     JSON.stringify({ body }),
-  );
-  ghWrite(
-    ['api', `repos/${repo}/issues/${number}/labels`, '--input', '-'],
-    JSON.stringify({ labels: ['released'] }),
+    {
+      landed: () => {
+        const now = commentsOn(repo, number);
+        return fresh.every((release) => now.includes(markerFor(release)));
+      },
+    },
   );
   console.log(`#${number}: announced ${fresh.map((r) => r.tag).join(', ')}`);
-};
-
-let workspaces: { name: string; location: string }[] | undefined;
-
-/** A workspace's directory; `yarn workspaces list` runs once, not per tag. */
-const workspaceDir = (name: string) => {
-  workspaces ??= execFileSync('yarn', ['workspaces', 'list', '--json'], {
-    encoding: 'utf8',
-  })
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line) as { name: string; location: string });
-  const ws = workspaces.find((w) => w.name === name);
-  if (!ws) throw new Error(`No workspace named ${name}`);
-  return ws.location;
 };
 
 const main = async () => {
@@ -270,11 +299,14 @@ const main = async () => {
   const dryRun = values['dry-run'];
   const repo = process.env.GITHUB_REPOSITORY ?? REPO;
 
+  const packages = await workspacePackages(process.cwd());
   const releases: Release[] = [];
   for (const tag of tags) {
     const { name, version } = parseTag(tag);
+    const dir = packages.find((pkg) => pkg.name === name)?.dir;
+    if (!dir) throw new Error(`No package named ${name} under packages/`);
     const changelog = await readFile(
-      path.join(workspaceDir(name), 'CHANGELOG.md'),
+      path.join(dir, 'CHANGELOG.md'),
       'utf8',
     ).catch(() => '');
     const notes = notesFor(changelog, version) ?? `Release ${tag}`;
@@ -284,19 +316,18 @@ const main = async () => {
     if (dryRun) {
       console.log(`--- would create release ${tag}:\n${notes}\n`);
     } else {
-      const exists = (() => {
+      const exists = () => {
         try {
           gh(['release', 'view', tag, '--repo', repo, '--json', 'tagName']);
           return true;
         } catch (error) {
           // Only "not found" means absent; an auth or network failure is
           // reported as itself rather than as a failed create.
-          const stderr = String((error as { stderr?: unknown }).stderr ?? '');
-          if (/release not found/i.test(stderr)) return false;
+          if (/release not found/i.test(stderrOf(error))) return false;
           throw error;
         }
-      })();
-      if (exists) {
+      };
+      if (exists()) {
         console.log(`${tag}: release already exists`);
       } else {
         ghWrite(
@@ -314,6 +345,7 @@ const main = async () => {
             `--latest=${name === LATEST_PACKAGE}`,
           ],
           notes,
+          { landed: exists },
         );
         console.log(`${tag}: release created`);
       }
@@ -326,7 +358,7 @@ const main = async () => {
       byPull.set(pull, [...(byPull.get(pull) ?? []), release]);
     }
   }
-  const closes = closingIssues(repo, [...byPull.keys()]);
+  const { closes, failed } = closingIssues(repo, [...byPull.keys()]);
   const byIssue = new Map<number, Release[]>();
   for (const [pull, included] of byPull) {
     for (const issue of closes.get(pull) ?? []) {
@@ -340,7 +372,6 @@ const main = async () => {
 
   // One failed announcement must not cost the rest theirs: carry on, then
   // fail the step naming what was missed, so a rerun posts only that.
-  const failed: string[] = [];
   const targets = [
     ...[...byPull].map(([n, r]) => [n, 'pull request', r] as const),
     ...[...byIssue].map(([n, r]) => [n, 'issue', r] as const),

@@ -28,7 +28,7 @@ describe('parseTag', () => {
 
 const changelog = `# @stream-io/stream-agents
 
-## [0.9.3](https://github.com/${REPO}/compare/a...b) (2026-12-11)
+## 0.9.3 ([compare](https://github.com/${REPO}/compare/a...b)) (2026-12-11)
 
 ### Bug Fixes
 
@@ -45,7 +45,7 @@ const changelog = `# @stream-io/stream-agents
 describe('notesFor', () => {
   it('finds a semantic-release style section, heading included', () => {
     const notes = notesFor(changelog, '0.9.3');
-    assert.ok(notes?.startsWith('## [0.9.3]('));
+    assert.ok(notes?.startsWith('## 0.9.3 ([compare]('));
     assert.ok(notes?.endsWith('([bbbbbbb](c))'));
   });
 
@@ -75,6 +75,11 @@ describe('pullRequestsIn', () => {
       `  Also [#42](https://github.com/${REPO}/pull/42).`,
     ].join('\n');
     assert.deepEqual(pullRequestsIn(notes, REPO), [7]);
+  });
+
+  it('lists every pull request behind a dependency update', () => {
+    const notes = `- **@stream-io/stream-agents** upgraded to 0.10.0 ([#8](https://github.com/${REPO}/pull/8)) ([#9](https://github.com/${REPO}/pull/9))`;
+    assert.deepEqual(pullRequestsIn(notes, REPO), [8, 9]);
   });
 
   it('reads an older changelog-github entry', () => {

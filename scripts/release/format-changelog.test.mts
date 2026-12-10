@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { kindOf, marker, originOf, releaseLine } from './changelog.mts';
+import changelogFunctions, {
+  kindOf,
+  marker,
+  originOf,
+  releaseLine,
+} from './changelog.mts';
 import { formatChangelog } from './format-changelog.mts';
 
 const REPO = 'GetStream/stream-agents-js';
@@ -50,6 +55,32 @@ describe('originOf', () => {
     assert.deepEqual(originOf('fix: handle (#3) in text'), {
       title: 'fix: handle (#3) in text',
     });
+  });
+});
+
+describe('getDependencyReleaseLine', () => {
+  it('names the pull requests behind the dependency bump', async () => {
+    // f3d371d is the squash merge of #3, on main.
+    const commit = 'f3d371dd93a9ce2d3dfa34541754c37d6b04b94f';
+    const line = await changelogFunctions.getDependencyReleaseLine(
+      [{ id: 'a', summary: 's', releases: [], commit }],
+      [
+        {
+          name: '@stream-io/stream-agents',
+          type: 'minor',
+          oldVersion: '0.9.2',
+          newVersion: '0.10.0',
+          changesets: ['a'],
+          packageJson: { name: '@stream-io/stream-agents', version: '0.10.0' },
+          dir: '.',
+        },
+      ],
+      { repo: REPO },
+    );
+    assert.equal(
+      line,
+      `- ${marker('deps')} **@stream-io/stream-agents** upgraded to 0.10.0 ([#3](https://github.com/${REPO}/pull/3))`,
+    );
   });
 });
 
@@ -118,7 +149,7 @@ describe('formatChangelog', () => {
 `);
     assert.equal(
       formatChangelog(input, options),
-      raw(`## [0.9.2](https://github.com/${REPO}/compare/%40stream-io%2Fstream-agents%400.9.1...%40stream-io%2Fstream-agents%400.9.2) (2026-12-10)
+      raw(`## 0.9.2 ([compare](https://github.com/${REPO}/compare/%40stream-io%2Fstream-agents%400.9.1...%40stream-io%2Fstream-agents%400.9.2)) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES
 
@@ -177,6 +208,37 @@ describe('formatChangelog', () => {
       formatChangelog(input, { name: 'pkg', version: '0.1.0', date: 'd' }),
       `# pkg\n\n## 0.1.0 (d)\n\n### Bug Fixes\n\n- First para. ([#1](https://github.com/${REPO}/pull/1))\n\n  Second para.\n\n  - a list item\n`,
     );
+  });
+
+  it('leaves the next release above this one', () => {
+    // What `changeset version` does: the new entry goes before the first
+    // heading that matches this pattern, or after the title if none does.
+    const insert = (changelog: string, entry: string) => {
+      const at = changelog.search(/^#{1,6}\s+\d+\.\d+/m);
+      assert.ok(at > 0, 'changesets must recognize the formatted heading');
+      return `${changelog.slice(0, at)}${entry}\n\n${changelog.slice(at)}`;
+    };
+    let changelog = `# pkg\n\n## 0.1.0\n\n- First.\n`;
+    for (const version of ['0.1.1', '0.1.2']) {
+      changelog = insert(
+        changelog,
+        `## ${version}\n\n### Patch Changes\n\n- ${marker('fix')} In ${version}.`,
+      );
+      changelog = formatChangelog(changelog, {
+        name: 'pkg',
+        version,
+        date: 'd',
+      });
+    }
+    assert.deepEqual(
+      changelog.split('\n').filter((line) => line.startsWith('## ')),
+      [
+        '## 0.1.2 ([compare](https://github.com/GetStream/stream-agents-js/compare/pkg%400.1.1...pkg%400.1.2)) (d)',
+        '## 0.1.1 ([compare](https://github.com/GetStream/stream-agents-js/compare/pkg%400.1.0...pkg%400.1.1)) (d)',
+        '## 0.1.0',
+      ],
+    );
+    assert.ok(!changelog.includes('<!-- release:'));
   });
 
   it('is idempotent', () => {

@@ -88,6 +88,10 @@ const repoOf = (options: Options) => {
   return repo;
 };
 
+/** `([#N](…/pull/N))` for a pull request. */
+const pullRef = (repo: string, number: number) =>
+  `([#${number}](https://github.com/${repo}/pull/${number}))`;
+
 /**
  * One changelog line: its marker, the summary, then the pull request and
  * commit links. Further lines of the summary are indented under it.
@@ -98,9 +102,7 @@ export const releaseLine = (
 ) => {
   const [first = '', ...rest] = summary.trim().split('\n');
   const refs = [
-    origin?.number
-      ? `([#${origin.number}](https://github.com/${repo}/pull/${origin.number}))`
-      : '',
+    origin?.number ? pullRef(repo, origin.number) : '',
     commit
       ? `([${commit.slice(0, 7)}](https://github.com/${repo}/commit/${commit}))`
       : '',
@@ -121,13 +123,29 @@ const changelog: ChangelogFunctions = {
     });
   },
 
-  getDependencyReleaseLine: async (_changesets, dependencies) =>
-    dependencies
+  // A release made only by a dependency's bump still names the pull requests
+  // behind it, so they are told about this package's release too.
+  getDependencyReleaseLine: async (changesets, dependencies, options) => {
+    if (dependencies.length === 0) return '';
+    const repo = repoOf(options as Options);
+    const pulls = [
+      ...new Set(
+        changesets.flatMap(({ commit }) => {
+          const number = commit
+            ? originOf(messageOf(commit)).number
+            : undefined;
+          return number ? [number] : [];
+        }),
+      ),
+    ].sort((a, b) => a - b);
+    const refs = pulls.map((number) => ` ${pullRef(repo, number)}`).join('');
+    return dependencies
       .map(
         (dependency) =>
-          `- ${marker('deps')} **${dependency.name}** upgraded to ${dependency.newVersion}`,
+          `- ${marker('deps')} **${dependency.name}** upgraded to ${dependency.newVersion}${refs}`,
       )
-      .join('\n'),
+      .join('\n');
+  },
 };
 
 export default changelog;

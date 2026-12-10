@@ -2,7 +2,7 @@
  * Rewrites the section `changeset version` just added to each package's
  * CHANGELOG.md in the style of semantic-release:
  *
- *   ## [0.9.2](…/compare/<pkg>@0.9.1...<pkg>@0.9.2) (2026-12-10)
+ *   ## 0.9.2 ([compare](…/compare/<pkg>@0.9.1...<pkg>@0.9.2)) (2026-12-10)
  *
  *   ### Features
  *
@@ -11,6 +11,10 @@
  * `changelog.mts` marks every line with its kind; this regroups the lines by
  * that kind and drops the markers. In 0.x a `minor` is a breaking change, so
  * the lines under `### Minor Changes` go under BREAKING CHANGES.
+ *
+ * The version stays plain text at the start of the heading: `changeset
+ * version` finds the newest entry with `^#{1,6}\s+\d+\.\d+` and adds the next
+ * one above it, so `## [0.9.2](…)` would get the next release written below.
  *
  * Runs after `changeset version` (no arguments): only a section whose version
  * is the package's current one and that still has markers is rewritten, so
@@ -106,10 +110,10 @@ export const formatChangelog = (
   }
 
   const previous = firstSection(lines.slice(section.end))?.version;
-  const title = previous
-    ? `[${version}](https://github.com/${repo}/compare/${encodeURIComponent(tagOf(name, previous))}...${encodeURIComponent(tagOf(name, version))})`
-    : version;
-  const rendered = [`## ${title} (${date})`];
+  const compare = previous
+    ? ` ([compare](https://github.com/${repo}/compare/${encodeURIComponent(tagOf(name, previous))}...${encodeURIComponent(tagOf(name, version))}))`
+    : '';
+  const rendered = [`## ${version}${compare} (${date})`];
   for (const [kind, heading] of GROUPS) {
     const items = groups.get(kind);
     if (!items?.length) continue;
@@ -125,7 +129,7 @@ export const formatChangelog = (
 };
 
 /** The public packages under `packages/`, with their directories. */
-const workspacePackages = async (root: string) => {
+export const workspacePackages = async (root: string) => {
   const dir = path.join(root, 'packages');
   const found: { name: string; version: string; dir: string }[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
