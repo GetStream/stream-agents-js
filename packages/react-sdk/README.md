@@ -20,7 +20,7 @@ The official React SDK for [Stream Agents](https://getstream.io/agents/docs/). B
 
 ## Requirements
 
-React 18 or later, and `stream-chat` 9 or 10. The views render in the browser only: in a server-rendered app such as Next.js, mount them in a `"use client"` component loaded with `ssr: false`.
+React 18 or later. The views render in the browser only: in a server-rendered app such as Next.js, mount them in a `"use client"` component loaded with `ssr: false`.
 
 ## Packages
 
@@ -35,12 +35,12 @@ React 18 or later, and `stream-chat` 9 or 10. The views render in the browser on
 ## Installation
 
 ```bash
-npm install @stream-io/stream-agents @stream-io/stream-agents-react stream-chat
+npm install @stream-io/stream-agents @stream-io/stream-agents-react
 # Only for real-time voice
 npm install @stream-io/video-client
 ```
 
-`stream-chat` holds the conversation's messages.
+The conversation's messages are read through `@stream-io/stream-agents`'s own chat client, so there is no `stream-chat` to install. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 10) to `client.use({ chat })`, so there is one socket.
 
 ## Quickstart
 
