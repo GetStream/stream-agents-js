@@ -445,6 +445,29 @@ describe('ChatConnection', () => {
     assert.equal((await again.next())['token'], 'token-1');
   });
 
+  it('stops dialling once Stream Chat refuses the user for good, failing what waited for a socket', async () => {
+    const network = new TestNetworkSource();
+    setNetworkSource(network);
+    router.serve('POST', QUERY, page([]));
+    const { connection, socket } = await connected();
+
+    socket.socket.close();
+    const again = await router.socket();
+    const waiting = connection.channel('agent', 'kept').watch(30);
+    await again.next();
+    again.send({
+      error: { code: 17, message: 'not allowed', StatusCode: 403 },
+    });
+
+    await assert.rejects(waiting, /not allowed/);
+    network.foreground();
+    assert.equal(await router.socketWithin(1500), undefined);
+    await assert.rejects(
+      connection.channel('agent', 'other').watch(30),
+      /not allowed/,
+    );
+  });
+
   it('tells a channel on screen when reading it again after a reconnect failed', async () => {
     router.serve('POST', QUERY, (_request, calls) =>
       calls === 0

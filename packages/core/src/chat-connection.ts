@@ -103,6 +103,8 @@ export class ChatConnection {
   private closed = false;
   /** Bumped by each sign-in and sign-out, so what a request brings after either is dropped. */
   private session = 0;
+  /** Why Stream Chat refused the user for good: nothing is dialled until they sign in again. */
+  private refusal: Error | undefined;
   private attempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -138,6 +140,7 @@ export class ChatConnection {
     this.user = user;
     this.tokens = typeof tokens === 'string' ? async () => tokens : tokens;
     this.closed = false;
+    this.refusal = undefined;
     const session = ++this.session;
     try {
       this.token = await this.tokens();
@@ -266,6 +269,9 @@ export class ChatConnection {
   private whenConnected(): Promise<string> {
     if (this.closed) {
       return Promise.reject(new Error('the chat connection was closed'));
+    }
+    if (this.refusal) {
+      return Promise.reject(this.refusal);
     }
     return this.connectionId !== undefined
       ? Promise.resolve(this.connectionId)
@@ -434,7 +440,12 @@ export class ChatConnection {
   }
 
   private scheduleRetry(): void {
-    if (this.closed || this.dialing || this.retryTimer !== undefined) {
+    if (
+      this.closed ||
+      this.refusal ||
+      this.dialing ||
+      this.retryTimer !== undefined
+    ) {
       return;
     }
     if (deviceNetwork.offline()) {
@@ -453,7 +464,7 @@ export class ChatConnection {
 
   /** The network came back, or the page was shown again: dial now if the socket is not up. */
   private wake(): void {
-    if (this.closed || this.dialing) {
+    if (this.closed || this.refusal || this.dialing) {
       return;
     }
     if (this.socket && this.watchdog.quiet()) {
@@ -490,6 +501,10 @@ export class ChatConnection {
     } catch (cause) {
       this.dialing = false;
       this.socket = undefined;
+      if (refusedForGood(cause)) {
+        this.refuse(cause);
+        return;
+      }
       logger.debug(`the chat socket could not be opened (${described(cause)})`);
       this.scheduleRetry();
       return;
@@ -498,6 +513,16 @@ export class ChatConnection {
     for (const channel of this.channels.values()) {
       channel.recover();
     }
+  }
+
+  /** Stream Chat refused the user for good: stop dialling, and fail what waits for a socket. */
+  private refuse(error: Error): void {
+    logger.warn(`Stream Chat refused the chat socket (${described(error)})`);
+    this.refusal = error;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.connected.reject(error);
+    this.connected = deferred();
   }
 
   private dispatch(event: ChatEvent): void {
@@ -783,6 +808,20 @@ function sorted(messages: ChatMessage[]): ChatMessage[] {
 /** Whether a message is the channel's own rather than only a thread's. */
 function shownInChannel(message: ChatMessage): boolean {
   return !message['parent_id'] || message['show_in_channel'] === true;
+}
+
+/**
+ * Whether Stream Chat refused a socket in a way dialling again can't change: a client error
+ * other than an expired token, which a new one fixes, or too many requests, which waiting does.
+ */
+function refusedForGood(cause: unknown): cause is ChatRequestError {
+  return (
+    cause instanceof ChatRequestError &&
+    cause.code !== TOKEN_EXPIRED &&
+    cause.status >= 400 &&
+    cause.status < 500 &&
+    cause.status !== 429
+  );
 }
 
 function isMessage(value: unknown): value is ChatMessage {
