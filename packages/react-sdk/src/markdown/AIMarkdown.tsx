@@ -63,10 +63,12 @@ const CodeBlock = ({
   ) : (
     plain
   );
-  // The language is the agent's: one such as `constructor` must not find what every object has.
-  const View = Object.hasOwn(codeBlocks, language)
-    ? codeBlocks[language]
-    : undefined;
+  // The language is the agent's, in any case, such as `ChartJS`: one such as `constructor` must
+  // not find what every object has.
+  const key = Object.hasOwn(codeBlocks, language)
+    ? language
+    : language.toLowerCase();
+  const View = Object.hasOwn(codeBlocks, key) ? codeBlocks[key] : undefined;
   return View ? <View data={code} fallback={shown} /> : shown;
 };
 

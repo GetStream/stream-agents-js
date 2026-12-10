@@ -120,6 +120,17 @@ describe('AIMarkdown', () => {
     expect(container.textContent).toContain('Loading chart…');
   });
 
+  it.each(['ChartJS', 'JSON'])(
+    'draws a chart tagged %s, whatever the case of its language',
+    (language) => {
+      const { container } = render(
+        withPlugins(<AIMarkdown>{fence(language, barChart)}</AIMarkdown>),
+      );
+
+      expect(container.textContent).toContain('Loading chart…');
+    },
+  );
+
   it('says a chart is loading while its chunk loads', () => {
     const { container } = render(
       withPlugins(<AIMarkdown>{fence('chartjs', barChart)}</AIMarkdown>),
