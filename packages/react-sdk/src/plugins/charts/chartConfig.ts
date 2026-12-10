@@ -109,3 +109,43 @@ export const parseChartConfig = (json: string): ChartConfig | undefined => {
     },
   };
 };
+
+/** The theme's colors for what a chart draws around its data, which a canvas can't read from CSS. */
+export type ChartColors = {
+  readonly text: string | undefined;
+  readonly grid: string | undefined;
+};
+
+/** What Chart.js draws `config` with: its axes, legend and title in `colors`. */
+export const chartOptions = (
+  config: ChartConfig,
+  { grid, text }: ChartColors,
+): Record<string, unknown> => {
+  const axis = {
+    border: { color: grid },
+    grid: { color: grid },
+    ticks: { color: text },
+  };
+  const scales =
+    config.type === 'radar' || config.type === 'polarArea'
+      ? {
+          r: {
+            angleLines: { color: grid },
+            grid: { color: grid },
+            pointLabels: { color: text },
+            ticks: { backdropColor: 'transparent', color: text },
+          },
+        }
+      : config.type === 'pie' || config.type === 'doughnut'
+        ? undefined
+        : { x: axis, y: axis };
+  return {
+    maintainAspectRatio: true,
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: text } },
+      title: { color: text },
+    },
+    ...(scales ? { scales } : {}),
+  };
+};
