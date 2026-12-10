@@ -252,8 +252,13 @@
 }
 .str-agents__streaming-message
   .str-agents__syntax-highlighter-code
-  .linenumber:last-child {
-  display: none !important;
+  .linenumber {
+  display: inline-block;
+  min-width: 2ch;
+  padding-right: var(--str-agents__spacing-sm);
+  color: var(--str-agents__text-tertiary);
+  text-align: right;
+  user-select: none;
 }
 .str-agents__streaming-message .str-agents__syntax-highlighter-pre {
   overflow-x: auto;
@@ -3328,4 +3333,22 @@
   .str-agents__theme-light {
     --_str-agents-ai-dark-button-primary-bg: initial;
   }
+}
+
+/* GitHub's footnotes in a reply: the references as raised numbers, the notes under it. */
+.str-agents__footnote-ref {
+  line-height: 0;
+}
+.str-agents__footnote-ref a {
+  padding-inline: 1px;
+}
+.str-agents__footnotes {
+  margin-block-start: var(--str-agents__spacing-lg);
+  padding-block-start: var(--str-agents__spacing-sm);
+  border-block-start: 1px solid var(--str-agents__border-core-subtle);
+  color: var(--str-agents__text-secondary);
+  font-size: 0.875em;
+}
+.str-agents__footnote-back {
+  text-decoration: none;
 }

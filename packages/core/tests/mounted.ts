@@ -13,8 +13,8 @@ export interface Mounted {
 }
 
 /**
- * Renders `element` in a browser's document until `unmount`: `useStateStore` of
- * `@stream-io/state-store` has nothing to give a server render.
+ * Renders `element` in a browser's document until `unmount`, to follow what it shows as stores
+ * change.
  */
 export function mounted(element: ReactElement): Mounted {
   const window = new Window();

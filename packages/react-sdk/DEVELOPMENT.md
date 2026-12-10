@@ -31,7 +31,7 @@ view, for an app moving over; "none" means there is no public view of that name.
 | `MessageComposerPickerView`, `ChatOptionsList`                              | `MessageComposerPickerViewOptions`, `ChatOption` | none                                     | `ChatOptions`, `ChatOptionsList`                   |
 | `SelectedAttachmentsRow`                                                    | none                                             | none                                     | `AttachmentPreview`                                |
 | `SpeechToTextButton`, `useSpeechToText`                                     | `SpeechToTextButton`                             | none                                     | `useSpeechToText`                                  |
-| `AIMarkdown`, `AIChart`                                                     | none                                             | none                                     | `AIMarkdown`                                       |
+| `AIMarkdown`, `AIMarkdownPluginsProvider`, `AIChart` (`/plugins/charts`)    | none                                             | none                                     | `AIMarkdown`                                       |
 | `AIMarkdownImageUrlProvider`                                                | `aiMarkdownImageLoading`                         | none                                     | none                                               |
 | `AIUIHost`, `AIUIView` and the other `AIUI*`                                | the same                                         | none                                     | the same                                           |
 | `VoiceView`, `VoiceViewFactory`                                             | `VoiceView`, `VoiceViewFactory`                  | `VoiceScreen`, `VoiceComponentFactory`   | none                                               |
@@ -40,27 +40,40 @@ view, for an app moving over; "none" means there is no public view of that name.
 
 ## Dependencies
 
-Four runtime dependencies, each for something the views draw that the browser has no API for:
+Two runtime dependencies, for what the views draw that the browser has no API for:
 
-| Package                    | Range (locked)     | Maintainer                    | Licence | Size, minified and gzipped | Why                                                                                    |
-| -------------------------- | ------------------ | ----------------------------- | ------- | -------------------------- | -------------------------------------------------------------------------------------- |
-| `react-markdown`           | `^10.1.0` (10.1.0) | unified collective (remarkjs) | MIT     | 56 kB with `remark-gfm`    | A reply is Markdown; it renders it to React elements without `dangerouslySetInnerHTML` |
-| `remark-gfm`               | `^4.0.1` (4.0.1)   | unified collective (remarkjs) | MIT     | (in the line above)        | Tables, task lists and strikethrough, which models write and plain Markdown lacks      |
-| `react-syntax-highlighter` | `^16.1.0` (16.1.2) | react-syntax-highlighter org  | MIT     | 16 kB, then each language  | Highlights code blocks; loaded on the first code block, one language at a time         |
-| `chart.js`                 | `^4.5.1` (4.6.2)   | Chart.js org                  | MIT     | 78 kB                      | Draws the charts a reply can hold (`AIChart`); loaded on the first chart               |
+| Package                            | Range (locked)     | Maintainer | Licence | Size, minified and gzipped                                                        | Why                                                                                                                                        |
+| ---------------------------------- | ------------------ | ---------- | ------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `marked`                           | `^18.4.0` (18.4.1) | markedjs   | MIT     | 17 kB                                                                             | A reply is Markdown, GitHub's flavor. Only its lexer is used: the tokens are drawn as React elements, never as its unsanitized HTML output |
+| `decode-named-character-reference` | `^1.3.0` (1.3.0)   | wooorm     | MIT     | under 1 kB in a browser, which decodes with the DOM; its entity table on a server | The character an HTML entity such as `&mdash;` stands for, which the lexer leaves as written                                               |
 
 Sizes are of what the package imports, bundled with React left out.
 
-Both lazy ones are split out of the main bundle, so a conversation with no code and no chart
-never downloads them. A link or an image a reply names opens only when it is `http`, `https` or,
-for an attachment, `blob` or an image, audio or video `data:` URL: that check is the package's
+### Plugins
+
+Charts and highlighted code are plugins, each an entry of its own under `src/plugins/<plugin>/`
+over an optional peer, so an app installs a library only for what it opts into with
+`AIMarkdownPluginsProvider`:
+
+| Entry             | Peer                              | Size, minified and gzipped                                                                             | Draws                                                                    |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `/plugins/charts` | `chart.js`                        | 69 kB, the chart types it uses                                                                         | A Chart.js config in a `chartjs` or `json` block, as a chart (`AIChart`) |
+| `/plugins/code`   | `prism-react-renderer`, `prismjs` | 26 kB, with its languages; each `prismjs` grammar its own chunk, loaded the first time a reply uses it | A fenced block in a language, highlighted, with numbered lines           |
+
+A plugin's library loads only once a reply shows what it draws. A plugin reaches the SDK only
+through `../../index.js`, and nothing outside its folder imports it: ESLint
+(`no-restricted-imports`) and `tests/optionalPeers.test.ts` hold both. A new plugin is a folder
+with an `index.ts`, an `exports` entry `./plugins/<plugin>`, its library as an optional peer, and
+a line in `PLUGIN_PEERS` and `pluginPeers` (`eslint.config.mjs`).
+
+A link or an image a reply names opens only when it is `http`, `https` (a link also `mailto`, `irc`,
+`ircs` or `xmpp`) or, for an attachment, `blob` or an image, audio or video `data:` URL: that check is the package's
 own, with no sanitiser dependency. An image in a reply's Markdown loads only when `AIMarkdownImageUrlProvider` allows it (see the
 [README](README.md)).
 
-Peers: `react` and `react-dom` 18 or newer, `@stream-io/stream-agents`, `stream-chat` 9 or 10
-(the conversation is kept in a Stream Chat channel) and `use-sync-external-store` (which
-`@stream-io/stream-agents/react` reads stores with). Optional peers, each needed only by its
-entry: `@stream-io/video-client` for `/voice`; `@openuidev/react-lang`, `@openuidev/react-ui`
+Peers: `react` and `react-dom` 18 or newer, `@stream-io/stream-agents` and `stream-chat` 9 or 10
+(the conversation is kept in a Stream Chat channel). Optional peers, each needed only by its
+entry: `chart.js` for `/plugins/charts`; `prism-react-renderer` and `prismjs` for `/plugins/code`; `@stream-io/video-client` for `/voice`; `@openuidev/react-lang`, `@openuidev/react-ui`
 and `zod` 4.2 or newer for `/openui`, with `zustand`, a peer of `@openuidev/react-ui`; `@a2ui/web_core` and
 `@a2ui/react` for `/a2ui`.
 

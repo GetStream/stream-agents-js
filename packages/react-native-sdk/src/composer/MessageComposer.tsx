@@ -12,7 +12,7 @@ import {
   useMessageComposerState,
   useStateStore,
 } from '@stream-io/stream-agents/react';
-import { useStateStore as useDictationStore } from '@stream-io/state-store/react-bindings';
+import { useStateStore as useDictationStore } from '@stream-io/stream-agents/react';
 import {
   type ComponentType,
   type ReactNode,

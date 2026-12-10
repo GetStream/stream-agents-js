@@ -1,4 +1,4 @@
-import { useStateStore } from '@stream-io/state-store/react-bindings';
+import { useStateStore } from '../state-store.js';
 
 import type {
   AgentSessionState,

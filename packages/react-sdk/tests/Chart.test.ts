@@ -1,13 +1,13 @@
 import { Chart as ChartJS } from 'chart.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { CHART_TYPES } from '../src/markdown/chartConfig.js';
+import { CHART_TYPES } from '../src/plugins/charts/chartConfig.js';
 
 // A chart type a reply may use, but whose controller or default scales Chart.js lacks, would
 // fail to draw. The registry tells without a canvas.
 describe('Chart.js registration', () => {
   beforeAll(async () => {
-    await import('../src/markdown/Chart.js');
+    await import('../src/plugins/charts/Chart.js');
   });
 
   it.each(CHART_TYPES)(

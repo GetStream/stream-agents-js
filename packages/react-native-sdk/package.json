@@ -89,7 +89,6 @@
     "react-test-renderer": "19.3.1",
     "stream-chat": "^10.6.0",
     "typescript": "~6.0.3",
-    "use-sync-external-store": "^1.7.0",
     "victory-native": "^42.0.1"
   },
   "peerDependencies": {
@@ -114,7 +113,6 @@
     "react-native-svg": ">=15.8.0",
     "react-native-video": ">=6.18.0 <7.0.0",
     "stream-chat": "^9.0.0 || ^10.0.2",
-    "use-sync-external-store": "^1.5.0",
     "victory-native": ">=41.0.0"
   },
   "peerDependenciesMeta": {

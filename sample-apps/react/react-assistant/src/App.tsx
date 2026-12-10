@@ -3,9 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Tools } from '@stream-io/stream-agents';
 import {
   AgentStringsProvider,
+  AIMarkdownPluginsProvider,
   isAnswering,
   popupSignIn,
 } from '@stream-io/stream-agents-react';
+import { aiChartsPlugin } from '@stream-io/stream-agents-react/plugins/charts';
+import { aiCodePlugin } from '@stream-io/stream-agents-react/plugins/code';
 
 import { agents, Assistant, signIn } from './assistant';
 import {
@@ -26,6 +29,9 @@ import { useStore } from './store';
 import { JUNO_STRINGS } from './strings';
 import { ChatScreenContext } from './tripComponents';
 import { VoiceMode } from './VoiceMode';
+
+// Juno's replies draw charts and highlight code: the plugins the views opt into.
+const MARKDOWN_PLUGINS = [aiChartsPlugin(), aiCodePlugin()];
 
 /**
  * The conversation in front, and the ones there were in a sidebar beside it, or, on a narrow
@@ -66,7 +72,9 @@ export function App() {
   }
   return (
     <AgentStringsProvider strings={JUNO_STRINGS}>
-      <Assistant_ />
+      <AIMarkdownPluginsProvider plugins={MARKDOWN_PLUGINS}>
+        <Assistant_ />
+      </AIMarkdownPluginsProvider>
     </AgentStringsProvider>
   );
 }

@@ -35,7 +35,7 @@ React 19 and React Native 0.80 or later, and `stream-chat` 9 or 10. The package 
 
 ```bash
 npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native stream-chat \
-  use-sync-external-store react-native-reanimated react-native-worklets react-native-gesture-handler \
+  react-native-reanimated react-native-worklets react-native-gesture-handler \
   react-native-keyboard-controller react-native-safe-area-context react-native-svg \
   expo-image-picker expo-clipboard @react-native-community/netinfo
 ```

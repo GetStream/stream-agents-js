@@ -1,13 +1,29 @@
+import { Prism } from 'prism-react-renderer';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  type AICodeHighlighterProps,
   AIMarkdown,
   type AIMarkdownCodeBlockProps,
   AIMarkdownImageUrlProvider,
+  AIMarkdownPluginsProvider,
   aiUIPublicMediaURL,
   StreamingMessageView,
+  StreamingReasoningView,
 } from '../src/index.js';
+import { aiChartsPlugin } from '../src/plugins/charts/index.js';
+import { aiCodePlugin } from '../src/plugins/code/index.js';
 import { render, waitFor } from './render.js';
+
+const PLUGINS = [aiChartsPlugin(), aiCodePlugin()];
+
+// The Markdown as an app that opted into both plugins shows it.
+const withPlugins = (children: ReactNode) => (
+  <AIMarkdownPluginsProvider plugins={PLUGINS}>
+    {children}
+  </AIMarkdownPluginsProvider>
+);
 
 const fence = (language: string, body: string) =>
   `\`\`\`${language}\n${body}\n\`\`\``;
@@ -48,31 +64,23 @@ describe('AIMarkdown', () => {
     ['inline code', 'run `yarn build` now'],
     ['a fenced block without a language', fence('', 'plain')],
     ['a fenced block with a language', fence('ts', 'const a = 1;')],
-  ])(
-    "does not leak react-markdown's node prop to the page for %s",
-    (_, markdown) => {
-      const { container } = render(<AIMarkdown>{markdown}</AIMarkdown>);
+  ])('does not leak a renderer prop to the page for %s', (_, markdown) => {
+    const { container } = render(<AIMarkdown>{markdown}</AIMarkdown>);
 
-      expect(container.querySelector('code')).not.toBeNull();
-      expect(container.querySelector('[node]')).toBeNull();
-    },
-  );
+    expect(container.querySelector('code')).not.toBeNull();
+    expect(container.querySelector('[node]')).toBeNull();
+  });
 
   it('highlights a fenced block in a language once its highlighter loads, showing it plain meanwhile', async () => {
     const { container } = render(
-      <AIMarkdown>{fence('ts', 'const a = 1;')}</AIMarkdown>,
+      withPlugins(<AIMarkdown>{fence('ts', 'const a = 1;')}</AIMarkdown>),
     );
 
     expect(container.querySelector('pre code')?.textContent).toContain(
       'const a = 1;',
     );
     await waitFor(
-      () =>
-        expect(
-          container.querySelector(
-            '.linenumber, .react-syntax-highlighter-line-number',
-          ),
-        ).not.toBeNull(),
+      () => expect(container.querySelector('.linenumber')).not.toBeNull(),
       5000,
     );
     expect(
@@ -102,9 +110,11 @@ describe('AIMarkdown', () => {
 
   it('keeps drawing charts when an app adds a view for another language', () => {
     const { container } = render(
-      <AIMarkdown codeBlocks={{ weather: () => null }}>
-        {fence('chartjs', barChart)}
-      </AIMarkdown>,
+      withPlugins(
+        <AIMarkdown codeBlocks={{ weather: () => null }}>
+          {fence('chartjs', barChart)}
+        </AIMarkdown>,
+      ),
     );
 
     expect(container.textContent).toContain('Loading chart…');
@@ -112,7 +122,7 @@ describe('AIMarkdown', () => {
 
   it('says a chart is loading while its chunk loads', () => {
     const { container } = render(
-      <AIMarkdown>{fence('chartjs', barChart)}</AIMarkdown>,
+      withPlugins(<AIMarkdown>{fence('chartjs', barChart)}</AIMarkdown>),
     );
 
     expect(
@@ -122,12 +132,14 @@ describe('AIMarkdown', () => {
 
   it('draws a json block that holds a Chart.js config as a chart, and any other json as code', () => {
     const { container } = render(
-      <>
-        <AIMarkdown>{fence('json', barChart)}</AIMarkdown>
-        <AIMarkdown>
-          {fence('json', '{ "status": "ok", "items": [1, 2] }')}
-        </AIMarkdown>
-      </>,
+      withPlugins(
+        <>
+          <AIMarkdown>{fence('json', barChart)}</AIMarkdown>
+          <AIMarkdown>
+            {fence('json', '{ "status": "ok", "items": [1, 2] }')}
+          </AIMarkdown>
+        </>,
+      ),
     );
 
     expect(
@@ -138,7 +150,7 @@ describe('AIMarkdown', () => {
 
   it('names the chart it draws for assistive technology', async () => {
     const { container } = render(
-      <AIMarkdown>{fence('chartjs', barChart)}</AIMarkdown>,
+      withPlugins(<AIMarkdown>{fence('chartjs', barChart)}</AIMarkdown>),
     );
 
     const canvas = await waitFor(() => {
@@ -162,7 +174,7 @@ describe('AIMarkdown', () => {
     ],
   ])('shows %s in a chart block as its code, with no chart', (_, body) => {
     const { container } = render(
-      <AIMarkdown>{fence('chartjs', body)}</AIMarkdown>,
+      withPlugins(<AIMarkdown>{fence('chartjs', body)}</AIMarkdown>),
     );
 
     expect(container.textContent).toContain(body);
@@ -313,5 +325,347 @@ describe('AIMarkdown', () => {
       true,
     );
     expect(container.querySelector('del')?.textContent).toBe('old');
+  });
+});
+
+describe('AIMarkdown plugins', () => {
+  it('shows code plain and charts as code when the app opted into no plugin', () => {
+    const { container } = render(
+      <>
+        <AIMarkdown>{fence('ts', 'const a = 1;')}</AIMarkdown>
+        <AIMarkdown>{fence('chartjs', barChart)}</AIMarkdown>
+        <AIMarkdown>{fence('json', barChart)}</AIMarkdown>
+      </>,
+    );
+
+    const blocks = [...container.querySelectorAll('pre')];
+    expect(blocks.map((block) => block.textContent)).toEqual([
+      'const a = 1;',
+      barChart,
+      barChart,
+    ]);
+    expect(container.querySelector('.token, .linenumber')).toBeNull();
+    expect(container.querySelector('.str-agents__chart--loading')).toBeNull();
+  });
+
+  it("colors a block's tokens with the code plugin, by class, with no inline styles", async () => {
+    const { container } = render(
+      withPlugins(<AIMarkdown>{fence('ts', 'const a = "b";')}</AIMarkdown>),
+    );
+
+    const keyword = await waitFor(() => {
+      const found = container.querySelector('.token.keyword');
+      expect(found).not.toBeNull();
+      return found!;
+    }, 5000);
+    expect(keyword.textContent).toBe('const');
+    expect(container.querySelector('.token.string')?.textContent).toBe('"b"');
+    expect(container.querySelector('pre [style]')).toBeNull();
+    expect(container.querySelector('.linenumber')?.textContent).toBe('1');
+  });
+
+  it('shows a blank line in highlighted code once, numbering each line', async () => {
+    const { container } = render(
+      withPlugins(<AIMarkdown>{fence('py', 'a = 1\n\nb = 2')}</AIMarkdown>),
+    );
+
+    const code = await waitFor(() => {
+      const found = container.querySelector('pre .token');
+      expect(found).not.toBeNull();
+      return container.querySelector('pre code')!;
+    }, 5000);
+    expect(
+      [...code.querySelectorAll('.linenumber')].map((n) => n.textContent),
+    ).toEqual(['1', '2', '3']);
+    const text = code.cloneNode(true) as Element;
+    text.querySelectorAll('.linenumber').forEach((number) => number.remove());
+    expect(text.textContent).toBe('a = 1\n\nb = 2');
+  });
+
+  it.each([
+    ['bash', 'echo "hi"'],
+    ['sh', 'echo "hi"'],
+    ['java', 'class A { String s = "hi"; }'],
+    ['php', '<?php echo "hi"; ?>'],
+  ])(
+    'loads the grammar of %s the first time a block is written in it',
+    async (language, body) => {
+      const { container } = render(
+        withPlugins(<AIMarkdown>{fence(language, body)}</AIMarkdown>),
+      );
+
+      await waitFor(
+        () => expect(container.querySelector('pre .token')).not.toBeNull(),
+        5000,
+      );
+      expect(container.querySelector('pre')?.textContent).toContain('"hi"');
+    },
+  );
+
+  it('makes one highlighter for one Prism, however often the plugin is made', () => {
+    expect(aiCodePlugin({ prism: Prism }).highlighter).toBe(
+      aiCodePlugin({ prism: Prism }).highlighter,
+    );
+    expect(aiCodePlugin().highlighter).toBe(aiCodePlugin().highlighter);
+  });
+
+  it("hands an app's own highlighter the code and its language", () => {
+    const Mine = ({ code, language }: AICodeHighlighterProps) => (
+      <output data-language={language}>{code}</output>
+    );
+    const { container } = render(
+      <AIMarkdownPluginsProvider plugins={[{ highlighter: Mine }]}>
+        <AIMarkdown>{fence('rust', 'fn main() {}')}</AIMarkdown>
+      </AIMarkdownPluginsProvider>,
+    );
+
+    const output = container.querySelector('output');
+    expect(output?.dataset.language).toBe('rust');
+    expect(output?.textContent).toBe('fn main() {}');
+  });
+
+  it('draws a language with the later plugin, a nested provider and the prop over those around them', () => {
+    const view = (name: string) => {
+      const View = ({ data }: AIMarkdownCodeBlockProps) => (
+        <i data-view={name}>{data}</i>
+      );
+      return View;
+    };
+    const viewOf = (container: HTMLElement) =>
+      container.querySelector('i')?.dataset.view;
+
+    const outer = render(
+      <AIMarkdownPluginsProvider
+        plugins={[
+          { codeBlocks: { x: view('first') } },
+          { codeBlocks: { x: view('second') } },
+        ]}
+      >
+        <AIMarkdown>{fence('x', '1')}</AIMarkdown>
+      </AIMarkdownPluginsProvider>,
+    );
+    expect(viewOf(outer.container)).toBe('second');
+
+    const nested = render(
+      <AIMarkdownPluginsProvider
+        plugins={[{ codeBlocks: { x: view('outer') } }]}
+      >
+        <AIMarkdownPluginsProvider plugins={[{ codeBlocks: { y: view('y') } }]}>
+          <AIMarkdown>{fence('x', '1')}</AIMarkdown>
+        </AIMarkdownPluginsProvider>
+        <AIMarkdownPluginsProvider
+          plugins={[{ codeBlocks: { x: view('inner') } }]}
+        >
+          <AIMarkdown codeBlocks={{ x: view('prop') }}>
+            {fence('x', '2')}
+          </AIMarkdown>
+        </AIMarkdownPluginsProvider>
+      </AIMarkdownPluginsProvider>,
+    );
+    expect(
+      [...nested.container.querySelectorAll('i')].map((i) => i.dataset.view),
+    ).toEqual(['outer', 'prop']);
+  });
+
+  it('reaches the Markdown of the agent’s thinking, not only its replies', () => {
+    const Mine = ({ code }: AICodeHighlighterProps) => <output>{code}</output>;
+    const { container } = render(
+      <AIMarkdownPluginsProvider plugins={[{ highlighter: Mine }]}>
+        <StreamingReasoningView isThinking text={fence('py', 'print(1)')} />
+      </AIMarkdownPluginsProvider>,
+    );
+
+    expect(container.querySelector('output')?.textContent).toBe('print(1)');
+  });
+
+  it('shows a block as code when a highlighter throws', () => {
+    const Broken = (): never => {
+      throw new Error('no grammar');
+    };
+    const { container } = render(
+      <AIMarkdownPluginsProvider plugins={[{ highlighter: Broken }]}>
+        <AIMarkdown>{fence('ts', 'const a = 1;')}</AIMarkdown>
+      </AIMarkdownPluginsProvider>,
+    );
+
+    expect(container.querySelector('pre')?.textContent).toBe('const a = 1;');
+  });
+});
+
+describe('AIMarkdown safety', () => {
+  const hrefs = (container: HTMLElement) =>
+    [...container.querySelectorAll('a')].map((link) =>
+      link.getAttribute('href'),
+    );
+
+  it.each([
+    ['javascript:', '[a](javascript:alert(1))'],
+    ['mixed-case javascript:', '[a](JaVaScRiPt:alert(1))'],
+    ['entity-encoded javascript:', '[a](java&#115;cript:alert(1))'],
+    ['hex-entity javascript:', '[a](&#x6A;avascript:alert(1))'],
+    ['vbscript:', '[a](vbscript:msgbox(1))'],
+    ['data:', '[a](data:text/html,alert(1))'],
+    ['reference-style javascript:', '[a][1]\n\n[1]: javascript:alert(1)'],
+    ['an autolink to javascript:', '<javascript:alert(1)>'],
+  ])('drops a link to %s, keeping its words', (_, markdown) => {
+    const { container } = render(<AIMarkdown>{markdown}</AIMarkdown>);
+
+    expect(hrefs(container)).toEqual([null]);
+    expect(container.querySelector('a')?.textContent).not.toBe('');
+  });
+
+  it('keeps web, relative and email links', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {
+          '[a](https://stream.io) [b](/docs) [c](mailto:hi@stream.io) <https://x.io> www.y.io [d](xmpp:hi@stream.io) [e](ircs://irc.libera.chat/stream)'
+        }
+      </AIMarkdown>,
+    );
+
+    expect(hrefs(container)).toEqual([
+      'https://stream.io',
+      '/docs',
+      'mailto:hi@stream.io',
+      'https://x.io',
+      'http://www.y.io',
+      'xmpp:hi@stream.io',
+      'ircs://irc.libera.chat/stream',
+    ]);
+  });
+
+  it.each([
+    ['a script', '<script>window.pwned = 1</script>', 'script'],
+    [
+      'an image with an onerror',
+      '<img src="x" onerror="window.pwned = 1">',
+      'img',
+    ],
+    ['a javascript: anchor', '<a href="javascript:alert(1)">x</a>', 'a'],
+    ['an iframe', '<iframe src="https://evil.example"></iframe>', 'iframe'],
+    ['inline markup in a sentence', 'hi <b onclick="alert(1)">there</b>', 'b'],
+    ['an svg with an onload', '<svg onload="alert(1)"></svg>', 'svg'],
+  ])(
+    'shows %s the agent wrote as text, making no element of it',
+    (_, markdown, tag) => {
+      const { container } = render(<AIMarkdown>{markdown}</AIMarkdown>);
+
+      expect(container.querySelector(tag)).toBeNull();
+      expect(
+        container.querySelector('[onerror], [onclick], [onload]'),
+      ).toBeNull();
+      expect(container.textContent).toContain(markdown.replace(/^hi /, ''));
+      expect((window as { pwned?: number }).pwned).toBeUndefined();
+    },
+  );
+
+  it('never turns a link title into an attribute of its own', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'[x](https://stream.io "a\\" onmouseover=\\"alert(1)")'}
+      </AIMarkdown>,
+    );
+
+    const link = container.querySelector('a');
+    expect(link?.getAttribute('onmouseover')).toBeNull();
+    expect(link?.getAttribute('title')).toContain('onmouseover');
+  });
+
+  it('shows entities as the characters they stand for, once, and code as written', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'a &lt;b&gt; &amp; c `&amp;` \\<i\\>\n\n' + fence('html', '<a> & b')}
+      </AIMarkdown>,
+    );
+
+    expect(container.querySelector('p')?.textContent).toBe(
+      'a <b> & c &amp; <i>',
+    );
+    expect(container.querySelector('p b, p i')).toBeNull();
+    expect(container.querySelector('pre')?.textContent).toBe('<a> & b');
+  });
+
+  it('shows every named entity as its character, and an unknown one as written', () => {
+    const { container } = render(
+      <AIMarkdown>
+        {'Paris &rarr; Berlin &mdash; 3h &copy; &hellip; &notanentity;'}
+      </AIMarkdown>,
+    );
+
+    expect(container.querySelector('p')?.textContent).toBe(
+      'Paris → Berlin — 3h © … &notanentity;',
+    );
+  });
+
+  it("aligns a table's cells, setting no other style", () => {
+    const { container } = render(
+      <AIMarkdown>{'| a | b |\n|:-:|--:|\n| 1 | 2 |'}</AIMarkdown>,
+    );
+
+    expect(
+      [...container.querySelectorAll('[style]')].map((cell) =>
+        cell.getAttribute('style'),
+      ),
+    ).toEqual([
+      'text-align: center;',
+      'text-align: right;',
+      'text-align: center;',
+      'text-align: right;',
+    ]);
+  });
+});
+
+describe('AIMarkdown footnotes', () => {
+  const markdown = [
+    'Fares rose[^a] and fell[^b], again[^a]; see[^missing].',
+    '',
+    '[^b]: Second note.',
+    '[^a]: First note, [the report](https://stream.io/report).',
+    '    Continued here.',
+  ].join('\n');
+
+  it('numbers references in the order they are first made, linking each to its note', () => {
+    const { container } = render(<AIMarkdown>{markdown}</AIMarkdown>);
+
+    const refs = [...container.querySelectorAll('sup a')];
+    expect(refs.map((ref) => ref.textContent)).toEqual(['1', '2', '1']);
+    const notes = [...container.querySelectorAll('.str-agents__footnotes li')];
+    expect(notes.map((note) => note.id)).toEqual(
+      refs.slice(0, 2).map((ref) => ref.getAttribute('href')!.slice(1)),
+    );
+    expect(notes[0]?.textContent).toContain('First note, the report.');
+    expect(notes[0]?.textContent).toContain('Continued here.');
+    expect(
+      notes[0]?.querySelector('a[href="https://stream.io/report"]'),
+    ).not.toBeNull();
+    expect(notes[1]?.textContent).toContain('Second note.');
+    expect(
+      [...notes[0]!.querySelectorAll('.str-agents__footnote-back')].map(
+        (back) => back.getAttribute('href')!.slice(1),
+      ),
+    ).toEqual([refs[0]!.id, refs[2]!.id]);
+  });
+
+  it('keeps a reference to a note the reply has not got as text, and makes no link of a note', () => {
+    const { container } = render(<AIMarkdown>{markdown}</AIMarkdown>);
+
+    expect(container.querySelector('p')?.textContent).toContain(
+      'see[^missing].',
+    );
+    expect(
+      [...container.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+    ).not.toContain('Second');
+  });
+
+  it('gives the notes of two replies on one page ids of their own', () => {
+    const { container } = render(
+      <>
+        <AIMarkdown>{markdown}</AIMarkdown>
+        <AIMarkdown>{markdown}</AIMarkdown>
+      </>,
+    );
+
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

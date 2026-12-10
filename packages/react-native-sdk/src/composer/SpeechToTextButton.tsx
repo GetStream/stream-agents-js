@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated';
 
-import { useStateStore } from '@stream-io/state-store/react-bindings';
+import { useStateStore } from '@stream-io/stream-agents/react';
 import {
   randomUUID,
   type SpeechToTextError,

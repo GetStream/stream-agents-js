@@ -1,4 +1,4 @@
-import { useStateStore } from '@stream-io/state-store/react-bindings';
+import { useStateStore } from '@stream-io/stream-agents/react';
 
 import { dictationStore, type DictationStoreState } from './store';
 

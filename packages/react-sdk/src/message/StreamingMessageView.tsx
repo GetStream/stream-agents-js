@@ -6,10 +6,8 @@ import {
 
 import type { AIUIMediaURL } from '../generative-ui/AIUIMedia.js';
 import { cx } from '../internal/utils.js';
-import {
-  AIMarkdown,
-  type AIMarkdownCodeBlocks,
-} from '../markdown/AIMarkdown.js';
+import { AIMarkdown } from '../markdown/AIMarkdown.js';
+import type { AIMarkdownCodeBlocks } from '../markdown/plugins.js';
 
 export type StreamingMessageViewProps = {
   /** The text in Markdown. What it gains after it first shows is typed out. */
