@@ -65,8 +65,14 @@ export class Conversation {
     );
     this.stops.push(
       this.state.state.subscribeWithSelector(asked, ({ session, messages }) => {
-        // Used once the person asked something in it, as soon as the question is on its way.
-        if (session && messages.some((message) => message.role === 'user'))
+        // Used once a question the person asked in it reached its channel: one that never got
+        // there, such as one sent while the backend was down, leaves it unused.
+        if (
+          session &&
+          messages.some(
+            (message) => message.role === 'user' && !message.isPending,
+          )
+        )
           this.used(session.id);
       }),
     );

@@ -30,6 +30,14 @@ export class FakeChannel {
 
   constructor(private readonly latest: Message[] = []) {}
 
+  /** A message sent to the channel, as its socket delivers it. */
+  received(message: Message) {
+    const { items } = this.messagePaginator.state.getLatestValue();
+    this.messagePaginator.state.partialNext({
+      items: [...(items ?? []), message],
+    });
+  }
+
   on() {
     return { unsubscribe: () => undefined };
   }
@@ -60,7 +68,14 @@ export class FakeSession {
   readonly state: StateStore<SessionState>;
   readonly responses = {
     create: async (text: string, options: Record<string, unknown> = {}) => {
+      if (this.failsAsking) throw new Error('the backend is down');
       this.asked.push({ options, text });
+      // The question reaches the session's channel, as the router sends it there.
+      this.channel.received({
+        custom: {},
+        id: `question-${this.asked.length}`,
+        text,
+      });
       return {};
     },
   };
@@ -76,6 +91,7 @@ export class FakeSession {
     private readonly channel: FakeChannel,
     readonly conversationId: string,
     private readonly starting: Promise<void> | undefined,
+    private readonly failsAsking = false,
   ) {
     this.state = new StateStore<SessionState>({
       activity: { kind: 'idle', skills: [] },
@@ -141,9 +157,13 @@ export class FakeSession {
 
 /**
  * A router whose sessions open when the test says (`open()`): a new one is created then, and a
- * listed one, handed back at once, opens its socket then. Each is kept in `channel`.
+ * listed one, handed back at once, opens its socket then. Each is kept in `channel`. With
+ * `failsAsking`, no question can be sent to a session.
  */
-export function router(channel = new FakeChannel()) {
+export function router(
+  channel = new FakeChannel(),
+  { failsAsking = false }: { failsAsking?: boolean } = {},
+) {
   const sessions: FakeSession[] = [];
   const asked: (string | undefined)[] = [];
   let release: () => void = () => undefined;
@@ -159,6 +179,7 @@ export function router(channel = new FakeChannel()) {
         channel,
         `agent:${id}`,
         sessionId === undefined ? undefined : opened,
+        failsAsking,
       );
       sessions.push(session);
       return session as unknown as Session;

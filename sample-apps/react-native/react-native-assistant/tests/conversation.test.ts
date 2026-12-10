@@ -71,6 +71,22 @@ describe('Conversation', () => {
     expect(started).toEqual([]);
   });
 
+  it('leaves nothing in the drawer when its question could not be sent', async () => {
+    const { deps, open, sessions } = router(undefined, { failsAsking: true });
+    const started: string[] = [];
+    const conversation = conversationWith(undefined, deps, (id) =>
+      started.push(id),
+    );
+    open();
+
+    conversation.state.createResponse('Plan a weekend in Lisbon');
+    await until(() => shown(conversation).status.kind === 'error');
+    conversation.leave();
+    await until(() => sessions[0]?.deleted === 1);
+
+    expect(started).toEqual([]);
+  });
+
   it('shows a conversation from the drawer, never names it again, and keeps it on leaving', async () => {
     const { asked, deps, open, sessions } = router(new FakeChannel(EARLIER));
     const started: string[] = [];
