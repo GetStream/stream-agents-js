@@ -418,6 +418,33 @@ describe('ChatConnection', () => {
     assert.equal(await router.socketWithin(800), undefined);
   });
 
+  it('gives up on a socket Stream Chat never accepts, rejecting the first and dialling again after a drop', async () => {
+    const quiet = new ChatConnection('key', transport, {
+      baseURL: router.url,
+      connectTimeoutMs: 200,
+    });
+    const first = quiet.connectUser({ id: 'john' }, 'token-1');
+    await (await router.socket()).next();
+    await assert.rejects(first, /did not accept/);
+
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+      connectTimeoutMs: 200,
+    });
+    open.push(connection);
+    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
+    await opening;
+    socket.socket.close();
+    const silent = await router.socket();
+    await silent.next();
+
+    const again = await router.socket();
+    assert.equal((await again.next())['token'], 'token-1');
+  });
+
   it('tells a channel on screen when reading it again after a reconnect failed', async () => {
     router.serve('POST', QUERY, (_request, calls) =>
       calls === 0

@@ -16,6 +16,7 @@ const RETRY_BASE_MS = 500;
 const RETRY_MAX_MS = 15_000;
 /** Stream Chat's error code for an expired token. */
 const TOKEN_EXPIRED = 40;
+const CONNECT_TIMEOUT_MS = 10_000;
 /** The close code of a socket closed on purpose. */
 const CLOSED_NORMALLY = 1000;
 
@@ -50,6 +51,8 @@ export interface ChatTransport {
 export interface ChatConnectionOptions {
   /** Stream Chat's base URL, for a test or a proxy. */
   baseURL?: string;
+  /** How long Stream Chat has to accept a socket before it is given up on, in milliseconds. */
+  connectTimeoutMs?: number;
 }
 
 interface Subscription {
@@ -83,6 +86,7 @@ export class ChatConnection {
   private readonly apiKey: string;
   private readonly transport: ChatTransport;
   private readonly baseURL: string;
+  private readonly connectTimeoutMs: number;
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly channels = new Map<string, ChatChannel>();
 
@@ -115,6 +119,7 @@ export class ChatConnection {
     this.apiKey = apiKey;
     this.transport = transport;
     this.baseURL = (options.baseURL ?? CHAT_URL).replace(/\/+$/, '');
+    this.connectTimeoutMs = options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
   }
 
   /** Who the connection is as. */
@@ -288,17 +293,35 @@ export class ChatConnection {
     this.socket = socket;
     return new Promise<void>((resolve, reject) => {
       let accepted = false;
+      let gaveUp = false;
       const fail = (error: Error) => {
-        this.dialing = false;
+        clearTimeout(deadline);
         if (accepted) {
           if (socket === this.socket) {
             this.dropped(error);
           }
           return;
         }
+        // Once: the close of a socket given up on must not end a dial that came after it.
+        if (gaveUp) {
+          return;
+        }
+        gaveUp = true;
+        this.dialing = false;
         this.stopSocket(socket);
         reject(error);
       };
+      // From the socket's creation: one that never opens, or that Stream Chat never answers,
+      // must not hold the connection for ever.
+      const deadline = setTimeout(
+        () =>
+          fail(
+            new Error(
+              `Stream Chat did not accept the socket within ${this.connectTimeoutMs} ms`,
+            ),
+          ),
+        this.connectTimeoutMs,
+      );
       socket.addEventListener('open', () => {
         socket.send(
           JSON.stringify({
@@ -335,6 +358,7 @@ export class ChatConnection {
             return;
           }
           accepted = true;
+          clearTimeout(deadline);
           this.dialing = false;
           this.attempts = 0;
           this.connectionId = String(data['connection_id'] ?? '');
