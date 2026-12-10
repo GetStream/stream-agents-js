@@ -4678,8 +4678,6 @@ __metadata:
       optional: true
     react-native-image-picker:
       optional: true
-    react-native-safe-area-context:
-      optional: true
     react-native-video:
       optional: true
     react-syntax-highlighter:
