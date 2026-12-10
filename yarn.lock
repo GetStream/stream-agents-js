@@ -4444,6 +4444,7 @@ __metadata:
     react-native-svg: "npm:15.16.0"
     react-native-teleport: "npm:^1.2.2"
     react-native-worklets: "npm:0.13.0"
+    react-syntax-highlighter: "npm:^16.1.2"
     stream-chat: "npm:^10.6.0"
     stream-chat-expo: "npm:10.4.0"
     stream-chat-react-native-core: "npm:10.4.0"
@@ -4565,6 +4566,7 @@ __metadata:
     react-native-screens: "npm:~4.30.1"
     react-native-svg: "npm:15.16.0"
     react-native-worklets: "npm:0.13.0"
+    react-syntax-highlighter: "npm:^16.1.2"
     typescript: "npm:6.0.3"
     victory-native: "npm:^42.0.1"
   languageName: unknown
@@ -4651,6 +4653,7 @@ __metadata:
     react-native-safe-area-context: ">=5.4.1"
     react-native-svg: ">=15.8.0"
     react-native-video: ">=6.18.0 <7.0.0"
+    react-syntax-highlighter: ^16.1.2
     victory-native: ">=41.0.0"
   peerDependenciesMeta:
     "@a2ui/web_core":
@@ -4675,7 +4678,11 @@ __metadata:
       optional: true
     react-native-image-picker:
       optional: true
+    react-native-safe-area-context:
+      optional: true
     react-native-video:
+      optional: true
+    react-syntax-highlighter:
       optional: true
     victory-native:
       optional: true

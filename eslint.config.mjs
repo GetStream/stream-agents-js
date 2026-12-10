@@ -23,6 +23,10 @@ const bannedEverywhere = [
 const REACT_PLUGINS = 'packages/react-sdk/src/plugins/**';
 const pluginPeers = ['chart.js', 'prism-react-renderer', 'prismjs'];
 
+// The React Native views' plugins are opt-in entries in the same way.
+const REACT_NATIVE_PLUGINS = 'packages/react-native-sdk/src/plugins/**';
+const reactNativePluginPeers = ['react-syntax-highlighter', 'victory-native'];
+
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   { files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'] },
@@ -133,6 +137,34 @@ export default [
             },
             {
               group: pluginPeers.map((name) => `${name}/*`),
+              message: 'Only a plugin under src/plugins/ may use its peer.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/react-native-sdk/src/**/*.{ts,tsx}'],
+    ignores: [REACT_NATIVE_PLUGINS],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...bannedEverywhere,
+            ...reactNativePluginPeers.map((name) => ({
+              name,
+              message: 'Only a plugin under src/plugins/ may use its peer.',
+            })),
+          ],
+          patterns: [
+            {
+              group: ['**/plugins/**'],
+              message: 'The SDK never imports a plugin: apps opt into one.',
+            },
+            {
+              group: reactNativePluginPeers.map((name) => `${name}/*`),
               message: 'Only a plugin under src/plugins/ may use its peer.',
             },
           ],

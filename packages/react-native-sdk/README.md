@@ -24,12 +24,14 @@ React 19 and React Native 0.80 or later. The package has native code, so an Expo
 
 ## Packages
 
-| Package                                       | What it provides                                                                                                                                                                  |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                    | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                       |
-| `@stream-io/stream-agents-react-native`       | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.         |
-| `@stream-io/stream-agents-react-native/voice` | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`. Needs `@shopify/react-native-skia`, and `@stream-io/video-react-native-sdk` for the call. |
-| `@stream-io/stream-agents-react-native/a2ui`  | Renders the interactive UI an agent writes in A2UI. Needs `@a2ui/web_core`.                                                                                                       |
+| Package                                                | What it provides                                                                                                                                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                       |
+| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.         |
+| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`. Needs `@shopify/react-native-skia`, and `@stream-io/video-react-native-sdk` for the call. |
+| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. Needs `@a2ui/web_core`.                                                                                                       |
+| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`. Needs `react-syntax-highlighter`.                                                                                               |
+| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`. Needs `@shopify/react-native-skia` and `victory-native`.                                                                                |
 
 ## Installation
 
@@ -195,7 +197,22 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 - **Custom UI at any depth.** Theme the views with `AgentThemeProvider`, translate them with `AgentStringsProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState`.
 - **Connector sign-ins** open in the system's sign-in browser with `authSessionSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react-native).
-- **Charts in replies** draw with `@shopify/react-native-skia` and `victory-native` 42; without them a chart shows as its code.
+- **Highlighted code and charts in replies** are plugins, so an app bundles their libraries only when it shows them. Without a plugin, code shows plain and a chart as its code. Register them once, around the views:
+
+  ```tsx
+  import { AIMarkdownPluginsProvider } from '@stream-io/stream-agents-react-native';
+  import { aiChartsPlugin } from '@stream-io/stream-agents-react-native/plugins/charts';
+  import { aiCodePlugin } from '@stream-io/stream-agents-react-native/plugins/code';
+
+  const plugins = [aiChartsPlugin(), aiCodePlugin()];
+
+  <AIMarkdownPluginsProvider plugins={plugins}>
+    <AgentSessionView state={state} />
+  </AIMarkdownPluginsProvider>;
+  ```
+
+  `aiCodePlugin` needs `react-syntax-highlighter`, and `aiChartsPlugin` needs `@shopify/react-native-skia` and `victory-native` 42. A plugin of your own draws a language's blocks with a view, `{ codeBlocks: { mermaid: MyDiagram } }`, or highlights code, `{ highlighter: MyHighlighter }`.
+
 - **Video and audio in a reply's UI** play in place with `expo-video` or `react-native-video`, and `expo-audio` or `react-native-video`; without them each is a link that opens where the device plays it.
 - **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.
 

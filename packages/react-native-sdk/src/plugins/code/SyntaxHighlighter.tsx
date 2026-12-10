@@ -1,14 +1,19 @@
-import React, { type PropsWithChildren, useMemo } from 'react';
+import React, {
+  Fragment,
+  type PropsWithChildren,
+  type ReactNode,
+  useMemo,
+} from 'react';
 import { Platform } from 'react-native';
 
 import './prism-config';
 
-// Imported by file: Metro does not tree-shake, so the package index (every highlighter variant,
-// including the async ones) and the style indexes (every bundled theme) would all be bundled.
-import SyntaxHighlighterHljs from 'react-syntax-highlighter/dist/esm/default-highlight';
-import SyntaxHighlighterPrism from 'react-syntax-highlighter/dist/esm/prism';
-import defaultStyle from 'react-syntax-highlighter/dist/esm/styles/hljs/default-style';
+// Imported by file: Metro does not tree-shake, so the package index (every highlighter variant)
+// and Prism's full build (every language it knows) would all be bundled.
+import SyntaxHighlighterPrism from 'react-syntax-highlighter/dist/esm/prism-light';
 import prismDefaultStyle from 'react-syntax-highlighter/dist/esm/styles/prism/prism';
+
+import './languages';
 
 import type {
   NativeSyntaxHighlighterProps,
@@ -20,25 +25,22 @@ import {
   nativeRenderer,
 } from './utils/renderer';
 
-import { MarkdownReactiveScrollView } from '../MarkdownReactiveScrollView';
+const Passthrough = ({ children }: { children?: ReactNode }) => (
+  <Fragment>{children}</Fragment>
+);
 
 export const SyntaxHighlighter = ({
   fontFamily = Platform.OS === 'ios' ? 'Courier' : 'monospace',
   fontSize = DEFAULT_FONT_SIZE,
   children,
-  highlighter = 'highlightjs',
-  style = highlighter === 'prism' ? prismDefaultStyle : defaultStyle,
-  PreTag = MarkdownReactiveScrollView,
-  CodeTag = MarkdownReactiveScrollView,
+  style = prismDefaultStyle,
+  PreTag = Passthrough,
+  CodeTag = Passthrough,
   ...rest
 }: PropsWithChildren<NativeSyntaxHighlighterProps>) => {
   const { transformedStyle, defaultColor } = useMemo(
-    () =>
-      generateNewStylesheet({
-        stylesheet: style,
-        highlighter,
-      }),
-    [highlighter, style],
+    () => generateNewStylesheet({ stylesheet: style }),
+    [style],
   );
   const renderer = useMemo(
     () =>
@@ -50,11 +52,8 @@ export const SyntaxHighlighter = ({
     [defaultColor, fontFamily, fontSize],
   );
 
-  const Highlighter =
-    highlighter === 'prism' ? SyntaxHighlighterPrism : SyntaxHighlighterHljs;
-
   return (
-    <Highlighter
+    <SyntaxHighlighterPrism
       PreTag={PreTag}
       CodeTag={CodeTag}
       {...rest}
@@ -63,6 +62,6 @@ export const SyntaxHighlighter = ({
       renderer={renderer}
     >
       {children}
-    </Highlighter>
+    </SyntaxHighlighterPrism>
   );
 };

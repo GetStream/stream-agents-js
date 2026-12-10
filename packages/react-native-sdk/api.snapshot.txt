@@ -148,15 +148,11 @@ type AIBranchSwitcherProps = {…}
     index: number
     onNext: (() => void) | undefined
     onPrevious: (() => void) | undefined
-const AIChart: ({ data, fallback, height, language, width, }: AIChartProps) => React.JSX.Element
-type AIChartProps = {…}
-    data: string
-    fallback?: ReactNode
-    height?: number
-    language?: string | undefined
-    width?: number
 const AIClientIdentity: {…}
     installId: () => string
+type AICodeHighlighterProps = {…}
+    code: string
+    language: string
 type AIIcon = ComponentClass<AIIconProps, any> | FunctionComponent<AIIconProps>
 type AIIconProps = {…}
     color: string
@@ -188,6 +184,18 @@ type AIIcons = {…}
     ThumbsUpFilled: AIIcon
     Video: AIIcon
 const AIMarkdown: MemoExoticComponent<({ children, onLink, paragraphNumberOfLines, rules: rulesProp, }: AIMarkdownProps) => React.JSX.Element>
+type AIMarkdownCodeBlockProps = {…}
+    data: string
+    fallback: ReactNode
+    language: string
+type AIMarkdownCodeBlocks<Record<string, ComponentType<AIMarkdownCodeBlockProps>>> = {…}
+type AIMarkdownPlugin = {…}
+    codeBlocks?: Readonly<Record<string, ComponentType<AIMarkdownCodeBlockProps>>> | undefined
+    highlighter?: ComponentType<AICodeHighlighterProps> | undefined
+const AIMarkdownPluginsProvider: ({ children, plugins, }: AIMarkdownPluginsProviderProps) => React.JSX.Element
+type AIMarkdownPluginsProviderProps = {…}
+    children?: ReactNode
+    plugins: ReadonlyArray<AIMarkdownPlugin>
 type AIMarkdownProps = {…}
     children: string
     onLink?: (url: string) => void | Promise<void>
@@ -1028,3 +1036,17 @@ type A2UIRendererOptions = {…}
     onError?: (error: A2UIError, messageId?: string) => void
     removing?: Array<string>
 const createA2UIRenderer: (options?: A2UIRendererOptions) => AIUIRenderer
+
+## @stream-io/stream-agents-react-native/plugins/charts
+const AIChart: ({ data, fallback, height, language, width, }: AIChartProps) => React.JSX.Element
+type AIChartProps = {…}
+    data: string
+    fallback?: ReactNode
+    height?: number
+    language?: string | undefined
+    width?: number
+const aiChartsPlugin: () => AIMarkdownPlugin
+
+## @stream-io/stream-agents-react-native/plugins/code
+const AICodeHighlighter: ({ code, language, }: AICodeHighlighterProps) => React.JSX.Element
+const aiCodePlugin: () => AIMarkdownPlugin

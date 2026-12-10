@@ -3,16 +3,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AIMarkdown } from '../src/markdown/AIMarkdown';
 
-// An app with Skia, for something else, but without victory-native: charts can't be drawn. Nor
-// has it either clipboard package, so nothing can be copied.
-jest.mock('@shopify/react-native-skia', () => ({
-  LinearGradient: () => null,
-  matchFont: () => ({}),
-  vec: (x: number, y: number) => ({ x, y }),
-}));
-jest.mock('victory-native', () => {
-  throw new Error("Cannot find module 'victory-native'");
-});
+// An app without the chart or code plugins, so charts show as their code and code shows plain.
+// Nor has it either clipboard package, so nothing can be copied.
 jest.mock(
   '@react-native-clipboard/clipboard',
   () => {
@@ -35,7 +27,7 @@ const renderMarkdown = (text: string) =>
     </GestureHandlerRootView>,
   );
 
-describe('AIMarkdown without its optional packages', () => {
+describe('AIMarkdown without its plugins or optional packages', () => {
   it('shows a mermaid chart as its code, under its language', () => {
     renderMarkdown('```mermaid\npie\n"Dogs" : 3\n"Cats" : 2\n```');
 
@@ -53,6 +45,12 @@ describe('AIMarkdown without its optional packages', () => {
 
     expect(screen.getByText('json')).toBeTruthy();
     expect(screen.getByText(/encoding/)).toBeTruthy();
+  });
+
+  it('shows code as its text, unhighlighted', () => {
+    renderMarkdown('```ts\nconst a: number = 1;\n```');
+
+    expect(screen.getByText('const a: number = 1;')).toBeTruthy();
   });
 
   it('offers no copy button without a clipboard package', () => {

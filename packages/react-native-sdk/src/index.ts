@@ -101,7 +101,14 @@ export {
 export { AIMarkdown, type AIMarkdownProps } from './markdown/AIMarkdown';
 export type { ReplyMarkdownOptions } from './message/ReplyMarkdown';
 export type { MarkdownRules, MarkdownStyle } from './markdown/types';
-export { AIChart, type AIChartProps } from './markdown/charts/AIChart';
+export {
+  type AICodeHighlighterProps,
+  type AIMarkdownCodeBlockProps,
+  type AIMarkdownCodeBlocks,
+  type AIMarkdownPlugin,
+  AIMarkdownPluginsProvider,
+  type AIMarkdownPluginsProviderProps,
+} from './markdown/plugins';
 
 export {
   AddAttachmentsButton,

@@ -5,11 +5,18 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text as RNText, View as RNView } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { primitives } from '../src/internal/tokens';
 import { AIMarkdown } from '../src/markdown/AIMarkdown';
+import {
+  type AIMarkdownCodeBlockProps,
+  type AIMarkdownPlugin,
+  AIMarkdownPluginsProvider,
+} from '../src/markdown/plugins';
+import { aiChartsPlugin } from '../src/plugins/charts';
+import { aiCodePlugin } from '../src/plugins/code';
 import { AgentThemeProvider } from '../src/theme';
 
 // What the app's clipboard package was given.
@@ -63,12 +70,17 @@ jest.mock('victory-native', () => {
 const renderMarkdown = (
   text: string,
   props: Partial<ComponentProps<typeof AIMarkdown>> = {},
+  plugins: readonly AIMarkdownPlugin[] = [],
 ) =>
   render(
     <GestureHandlerRootView>
-      <AIMarkdown {...props}>{text}</AIMarkdown>
+      <AIMarkdownPluginsProvider plugins={plugins}>
+        <AIMarkdown {...props}>{text}</AIMarkdown>
+      </AIMarkdownPluginsProvider>
     </GestureHandlerRootView>,
   );
+
+const CHARTS = [aiChartsPlugin()];
 
 describe('AIMarkdown', () => {
   beforeEach(() => {
@@ -193,7 +205,7 @@ describe('AIMarkdown', () => {
   });
 
   it('draws a mermaid pie chart with its legend instead of a code block', () => {
-    renderMarkdown('```mermaid\npie\n"Dogs" : 3\n"Cats" : 2\n```');
+    renderMarkdown('```mermaid\npie\n"Dogs" : 3\n"Cats" : 2\n```', {}, CHARTS);
 
     expect(screen.getByTestId('victory-polar-chart')).toBeTruthy();
     expect(screen.getByText('Dogs')).toBeTruthy();
@@ -212,14 +224,60 @@ describe('AIMarkdown', () => {
       encoding: { x: { field: 'a' }, y: { field: 'b' } },
       mark: 'bar',
     });
-    renderMarkdown('```json\n' + chart + '\n```');
+    renderMarkdown('```json\n' + chart + '\n```', {}, CHARTS);
     expect(screen.getByTestId('victory-cartesian-chart')).toBeTruthy();
     expect(screen.getByText('A: 1')).toBeTruthy();
     expect(screen.getByText('B: 2')).toBeTruthy();
     expect(screen.queryByText('json')).toBeNull();
 
-    renderMarkdown('```json\n{ "hello": "world" }\n```');
+    renderMarkdown('```json\n{ "hello": "world" }\n```', {}, CHARTS);
     expect(screen.getByText('json')).toBeTruthy();
+  });
+
+  it('shows code as one plain text without a highlighter, and highlights it with the code plugin', () => {
+    renderMarkdown('```js\nconst a = 1;\n```');
+    expect(screen.getByText('const a = 1;')).toBeTruthy();
+    expect(screen.queryByText('const')).toBeNull();
+
+    renderMarkdown('```js\nconst a = 1;\n```', {}, [aiCodePlugin()]);
+    expect(screen.getByText('const')).toBeTruthy();
+  });
+
+  it("draws a block in a language an app's plugin names with its view, given the block as code to fall back on", () => {
+    const Diagram = ({
+      data,
+      fallback,
+      language,
+    }: AIMarkdownCodeBlockProps) => (
+      <RNView testID="diagram">
+        <RNText>{`${language}: ${data}`}</RNText>
+        {fallback}
+      </RNView>
+    );
+    renderMarkdown('```Graph\na -> b\n```', {}, [
+      { codeBlocks: { graph: Diagram } },
+    ]);
+
+    expect(screen.getByTestId('diagram')).toBeTruthy();
+    expect(screen.getByText('Graph: a -> b')).toBeTruthy();
+    expect(screen.getByText('a -> b')).toBeTruthy();
+  });
+
+  it("takes the last plugin's highlighter, and a later plugin's view of a language over an earlier one's", () => {
+    const First = () => <RNText>first</RNText>;
+    const Second = () => <RNText>second</RNText>;
+    renderMarkdown('```py\nx = 1\n```', {}, [
+      { codeBlocks: { py: First }, highlighter: () => <RNText>one</RNText> },
+      { codeBlocks: { py: Second } },
+    ]);
+    expect(screen.getByText('second')).toBeTruthy();
+    expect(screen.queryByText('first')).toBeNull();
+
+    renderMarkdown('```sh\nls\n```', {}, [
+      { highlighter: () => <RNText>one</RNText> },
+      { highlighter: () => <RNText>two</RNText> },
+    ]);
+    expect(screen.getByText('two')).toBeTruthy();
   });
 
   it('sizes text from the design tokens, leaving headings and inline code their own size', () => {
