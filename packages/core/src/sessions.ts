@@ -1,4 +1,4 @@
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import { checkTeam } from './backend.js';
 import { ConfigurationError, NoCallError } from './errors/index.js';
 import { Responses } from './responses.js';
@@ -156,11 +156,11 @@ export type SessionSearch = Omit<SessionQuery, 'sort'>;
  * their conversations with, best match first, narrowed by the same filter.
  */
 export class Sessions {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   /** The agent every call here is about, which is what makes this the agent's sessions. */
   private readonly agent: string;
 
-  constructor(client: Client, agent: string) {
+  constructor(client: StreamAgents, agent: string) {
     this.client = client;
     this.agent = agent;
   }
@@ -506,7 +506,7 @@ export class Sessions {
  * backend's own user.
  */
 function memoryFor(
-  client: Client,
+  client: StreamAgents,
   memory: Schemas['SessionMemory'],
 ): Schemas['SessionMemory'] {
   const backend = client.backend;

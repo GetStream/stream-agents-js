@@ -1,5 +1,5 @@
 import type { RewoundTo } from './branches.js';
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import { onArrival, onRetry } from './request-hooks.js';
 import { ConfigurationError, UnnamedTurnError } from './errors/index.js';
 
@@ -76,7 +76,7 @@ export type Branching = () => (rewoundTo: RewoundTo | undefined) => void;
  * reads `session.events()` and a caller who wants the shape of a turn reads this.
  */
 export class Items {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   private readonly sessionId: string;
   /** Empty for every turn in the session, set for one response's own items. */
   private readonly responseId: string;
@@ -84,7 +84,7 @@ export class Items {
   private readonly turn: boolean;
 
   constructor(
-    client: Client,
+    client: StreamAgents,
     sessionId: string,
     responseId = '',
     turn = false,
@@ -168,7 +168,7 @@ export class AgentResponse {
   readonly created: Schemas['AgentResponse'];
   readonly items: Items;
 
-  constructor(client: Client, created: Schemas['AgentResponse']) {
+  constructor(client: StreamAgents, created: Schemas['AgentResponse']) {
     this.created = created;
     this.items = new Items(client, created.session_id, created.id, true);
   }
@@ -196,7 +196,7 @@ export class AgentResponse {
 export class Responses {
   readonly items: Items;
 
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   private readonly sessionId: string;
   private readonly asked:
     | ((
@@ -216,7 +216,7 @@ export class Responses {
    * hears a regenerate, an edit or an activation, and where it rewound the channel to.
    */
   constructor(
-    client: Client,
+    client: StreamAgents,
     sessionId: string,
     asked?: (
       text: string,
@@ -508,7 +508,7 @@ function recorded(ref: ResponseRef, done: string): string {
  * router may have acted on it (see `onArrival`), and `sending.signal` gives it up.
  */
 export async function createResponse(
-  client: Client,
+  client: StreamAgents,
   sessionId: string,
   text: string,
   options: CreateResponseOptions & { replaces?: string } = {},
@@ -561,7 +561,7 @@ export async function createResponse(
  * does not fail the asking.
  */
 async function startedBy(
-  client: Client,
+  client: StreamAgents,
   sessionId: string,
   text: string,
 ): Promise<Schemas['AgentResponse'] | undefined> {

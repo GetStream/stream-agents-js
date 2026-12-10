@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   DEFAULT_URL,
   type BackendOptions,
@@ -65,7 +65,7 @@ describe('Regional clients', () => {
   });
 
   /** Keeps the regional URL the SDK built, but connects only to the test router. */
-  function client(options: BackendOptions = {}): Client {
+  function client(options: BackendOptions = {}): StreamAgents {
     const redirect: typeof fetch = (input, init) => {
       const original = new URL(
         input instanceof Request ? input.url : input.toString(),
@@ -74,11 +74,11 @@ describe('Regional clients', () => {
       const local = new URL(original.pathname + original.search, router.url);
       return fetch(local, init);
     };
-    return new Client({ ...options, fetch: redirect });
+    return new StreamAgents({ ...options, fetch: redirect });
   }
 
   async function listConfigs(
-    api: Client,
+    api: StreamAgents,
     host: string = REGIONAL_HOST,
   ): Promise<void> {
     const configs = await api.get('/v1/agents/configs');
@@ -104,14 +104,18 @@ describe('Regional clients', () => {
 
   it('refuses a conflicting url and region', () => {
     assert.throws(
-      () => new Client({ region: 'europe-west4', url: DEFAULT_URL }),
+      () => new StreamAgents({ region: 'europe-west4', url: DEFAULT_URL }),
       ConfigurationError,
     );
   });
 
   it('refuses an invalid region with a url', () => {
     assert.throws(
-      () => new Client({ region: 'us-east4.evil.com/x', url: DEFAULT_URL }),
+      () =>
+        new StreamAgents({
+          region: 'us-east4.evil.com/x',
+          url: DEFAULT_URL,
+        }),
       ConfigurationError,
     );
   });

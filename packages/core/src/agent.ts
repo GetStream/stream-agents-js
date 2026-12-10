@@ -1,5 +1,5 @@
 import type { BackendOptions } from './backend.js';
-import { Client, type Schemas } from './client.js';
+import { StreamAgents, type Schemas } from './client.js';
 import { Dispatch } from './dispatch.js';
 import { DEFAULT_CALL_TYPE, Edge } from './edge.js';
 import {
@@ -294,7 +294,7 @@ export interface AgentOptions {
   /** The caller's own functions. One is created when none is passed. */
   tools?: Tools;
   /** The router this agent talks to. */
-  client?: Client | BackendOptions;
+  client?: StreamAgents | BackendOptions;
   /** Signs the link a person opens to join a session's call. Built from the environment when needed. */
   edge?: Edge;
 }
@@ -333,7 +333,7 @@ export class Agent {
   readonly instructions: string;
   readonly userId: string;
   readonly tools: Tools;
-  readonly client: Client;
+  readonly client: StreamAgents;
 
   private readonly options: AgentOptions;
   private readonly folder: Folder | undefined;
@@ -367,9 +367,9 @@ export class Agent {
     this.userId = options.userId || userIdOf(this.name);
     this.tools = options.tools ?? new Tools();
     this.client =
-      options.client instanceof Client
+      options.client instanceof StreamAgents
         ? options.client
-        : new Client(options.client ?? {});
+        : new StreamAgents(options.client ?? {});
     this.edgeImpl = options.edge;
   }
 

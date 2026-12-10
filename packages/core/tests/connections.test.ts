@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   RouterError,
   VERSION,
@@ -186,12 +186,12 @@ function usersSent(router: TestRouter): string[] {
 
 describe('Connections', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let standIn: StandIn;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({
+    api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -221,7 +221,7 @@ describe('Connections', () => {
 
   it("still speaks as the app's backend for a user, since a user's own token is refused here", async () => {
     for (const authenticate of [false, true]) {
-      const backend = new Client({
+      const backend = new StreamAgents({
         url: router.url,
         apiKey: 'vak_live_x',
         apiSecret: 'shh',
@@ -440,7 +440,7 @@ describe('Connections', () => {
   });
 
   it('leaves a client built for a user sending that user when a call names none, as its other calls do', async () => {
-    const jims = new Client({
+    const jims = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -492,7 +492,7 @@ describe('Connections', () => {
   });
 
   it("keeps a client's own user when a call names the empty user", async () => {
-    const jims = new Client({
+    const jims = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       apiSecret: 'shh',
@@ -555,13 +555,16 @@ describe('Connections', () => {
   });
 
   it("refuses to name a user on a device, which holds its own user's token", async () => {
-    const device = new Client({
+    const device = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       token: 'jim-token',
       userId: 'jim',
     });
-    const page = new Client({ url: router.url, customerId: 'local' });
+    const page = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
     await page.backend.setUser('jim', 'jim-token');
 
     for (const client of [device, page]) {
@@ -582,7 +585,10 @@ describe('Connections', () => {
   });
 
   it("lets a server reached by customer id name a user, since it holds no user's token", async () => {
-    const server = new Client({ url: router.url, customerId: 'local' });
+    const server = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
 
     const created = await server.connections.create('linear', {
       userId: 'anya',
@@ -594,7 +600,7 @@ describe('Connections', () => {
 
   it("drops the deprecated actingFor user on a call naming none, so the call is the app's", async () => {
     const bobs = await api.connections.create('linear', { userId: 'bob' });
-    const bob = new Client(api.backend.actingFor('bob'));
+    const bob = new StreamAgents(api.backend.actingFor('bob'));
     router.received.splice(0);
 
     await bob.connections.create('github');
@@ -622,8 +628,10 @@ describe('Connections', () => {
       [{ apiKey: 'k', apiSecret: 's', userId: 'jim' }, 'k'],
     ];
     for (const [shape, expectedKey] of shapes) {
-      await new Client(
-        new Client({ url: router.url, ...shape }).backend.actingFor('anya'),
+      await new StreamAgents(
+        new StreamAgents({ url: router.url, ...shape }).backend.actingFor(
+          'anya',
+        ),
       ).get('/v1/agents/configs');
 
       const { authorization, ...sent } = router.last.headers;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   NoCallError,
   RouterError,
@@ -43,11 +43,11 @@ function session(over: Partial<Schemas['Session']> = {}): Schemas['Session'] {
 
 describe('the agent handle', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -116,11 +116,11 @@ describe('the agent handle', () => {
 
 describe('sessions', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions/session-1/stop', { status: 204 });
   });
 
@@ -663,7 +663,7 @@ describe('sessions', () => {
   });
 
   it('reads no zone off a machine that is not a page, whatever it holds', async () => {
-    const asUser = new Client({
+    const asUser = new StreamAgents({
       url: router.url,
       apiKey: 'key',
       token: 'token-for-jlahey',
@@ -1328,7 +1328,7 @@ describe('sessions', () => {
   });
 
   it("leaves the user out of a page's memory, since the router uses the page's own user", async () => {
-    const page = new Client({ url: router.url, apiKey: 'key' });
+    const page = new StreamAgents({ url: router.url, apiKey: 'key' });
     await page.setUser('jlahey', 'user-token');
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
@@ -1364,7 +1364,7 @@ describe('sessions', () => {
   });
 
   it('remembers for the user a backend acts for when it names none', async () => {
-    const acting = new Client(api.backend.actingFor('ana'));
+    const acting = new StreamAgents(api.backend.actingFor('ana'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: session(),
@@ -1425,11 +1425,11 @@ describe('sessions', () => {
 
 describe('memories', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -1455,7 +1455,7 @@ describe('memories', () => {
 
 describe('simulations', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   const request: Schemas['SimulationRequest'] = {
     name: 'capital',
@@ -1490,7 +1490,7 @@ describe('simulations', () => {
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -1601,12 +1601,12 @@ describe('simulations', () => {
 
 describe('responses', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let held: Session;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: session(),
@@ -2149,7 +2149,7 @@ function item(ordinal: number): Schemas['AgentResponseItem'] {
 
 describe('guest users', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   /** Somewhere to remember a guest, standing in for a cookie a server does not have. */
   function memory(): GuestStore & { value: string | undefined } {
@@ -2169,7 +2169,7 @@ describe('guest users', () => {
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/guests', {
       status: 201,
       body: { id: 'guest-1', token: 'token-for-guest', name: 'Guest' },
@@ -2344,7 +2344,10 @@ describe('guest users', () => {
   });
 
   it('asks anonymously from a page holding only the app key', async () => {
-    const page = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const page = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
 
     const guest = await page.guestUser({}, memory());
 
@@ -2363,7 +2366,10 @@ describe('guest users', () => {
         message: 'anonymous access is not available on the acceleration api',
       },
     });
-    const page = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const page = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
 
     await assert.rejects(
       () => page.guestUser({}, memory()),
@@ -2376,7 +2382,10 @@ describe('guest users', () => {
   });
 
   it("refuses a claim from a caller that is not the app's own backend", async () => {
-    const page = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const page = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await page.setUser({ id: 'jlahey' }, 'token-for-jim');
 
     assert.throws(
@@ -2408,8 +2417,14 @@ describe('guest users', () => {
   });
 
   it('keeps one guest per app, so two tabs are one visitor and two apps on one site are two', () => {
-    const same = new Client({ url: router.url, customerId: 'local' });
-    const other = new Client({ url: router.url, customerId: 'another' });
+    const same = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
+    const other = new StreamAgents({
+      url: router.url,
+      customerId: 'another',
+    });
 
     assert.equal(guestStorageKey(api), guestStorageKey(same));
     assert.notEqual(guestStorageKey(api), guestStorageKey(other));
@@ -2577,7 +2592,10 @@ describe('guest users', () => {
 
     it('hands each app the browser store of its own guest', () => {
       const { items } = page({ https: true });
-      const other = new Client({ url: router.url, customerId: 'another' });
+      const other = new StreamAgents({
+        url: router.url,
+        customerId: 'another',
+      });
 
       browserStore(api)?.write(JSON.stringify(minted));
 
@@ -2599,7 +2617,10 @@ describe('guest users', () => {
 
     it('keeps a guest each for two apps served from one site', async () => {
       const { items } = page({ https: true });
-      const other = new Client({ url: router.url, customerId: 'another' });
+      const other = new StreamAgents({
+        url: router.url,
+        customerId: 'another',
+      });
       router.serve('POST', '/v1/agents/guests', { status: 201, body: minted });
       await api.guestUser();
       router.serve('POST', '/v1/agents/guests', {
@@ -2778,7 +2799,7 @@ describe('guest users', () => {
 
 describe('scheduled tasks', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   /** A task as the router describes one, with only the fields a test cares about set. */
   function task(
@@ -2794,7 +2815,7 @@ describe('scheduled tasks', () => {
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -2870,11 +2891,11 @@ describe('scheduled tasks', () => {
 
 describe('search', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {

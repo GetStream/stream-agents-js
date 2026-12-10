@@ -1,4 +1,4 @@
-import type { Client } from './client.js';
+import type { StreamAgents } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 
 /**
@@ -8,9 +8,9 @@ import { ConfigurationError } from './errors/index.js';
  * a 403.
  */
 export class Memories {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client) {
+  constructor(client: StreamAgents) {
     this.client = client;
   }
 

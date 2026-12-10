@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   Agent,
-  Client,
+  StreamAgents,
   ConfigurationError,
   Dispatch,
   HostingRefusedError,
@@ -16,11 +16,11 @@ import { TestRouter, claimsOf, wsTokenOf } from './router.js';
 
 describe('Dispatch', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -1092,7 +1092,7 @@ describe('Dispatch', () => {
   it("logs at the level a client's logOptions names, for every client", async () => {
     const logged = captureLogs();
     // Given to another client: the configuration is the SDK's, so `api`'s worker logs this way too.
-    new Client({
+    new StreamAgents({
       url: router.url,
       customerId: 'local',
       logOptions: { 'agents:dispatch': { level: 'warn' } },
@@ -1305,7 +1305,7 @@ describe('Dispatch', () => {
             created_at: '2026-01-01T00:00:00Z',
           },
         });
-        const server = new Client({
+        const server = new StreamAgents({
           url: router.url,
           apiKey: 'key',
           apiSecret: 'secret',
