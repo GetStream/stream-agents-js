@@ -411,6 +411,30 @@ describe('ChatConnection', () => {
     );
   });
 
+  it('drops a page that lands after signing out, and reads nothing more once signed out', async () => {
+    let answer: () => void = () => undefined;
+    router.serve('POST', QUERY, async (_request, calls) => {
+      if (calls === 0) {
+        return page([message('m2', 2), message('m3', 3)]);
+      }
+      await new Promise<void>((resolve) => (answer = resolve));
+      return page([message('m1', 1)]);
+    });
+    const { connection } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(2);
+
+    const older = channel.loadOlder(2);
+    await until(() => router.requestsTo('POST', QUERY).length === 2);
+    await connection.disconnectUser();
+    answer();
+
+    await assert.rejects(older, /closed/);
+    assert.deepEqual(ids(channel), ['m2', 'm3']);
+    await assert.rejects(channel.loadOlder(2), /closed/);
+    assert.equal(router.requestsTo('POST', QUERY).length, 2);
+  });
+
   it('hands every event to its listeners before the channel takes it in', async () => {
     router.serve('POST', QUERY, page([]));
     const { connection, socket } = await connected();

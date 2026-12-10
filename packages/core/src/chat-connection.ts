@@ -97,6 +97,8 @@ export class ChatConnection {
   private connected = deferred<string>();
   private dialing = false;
   private closed = false;
+  /** Bumped by each sign-in and sign-out, so what a request brings after either is dropped. */
+  private session = 0;
   private attempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -131,6 +133,7 @@ export class ChatConnection {
     this.user = user;
     this.tokens = typeof tokens === 'string' ? async () => tokens : tokens;
     this.closed = false;
+    this.session += 1;
     try {
       this.token = await this.tokens();
       try {
@@ -153,6 +156,7 @@ export class ChatConnection {
   /** Closes the socket for good. Requests still waiting for one reject. */
   async disconnectUser(): Promise<void> {
     this.closed = true;
+    this.session += 1;
     this.stopNetwork?.();
     this.stopNetwork = undefined;
     clearTimeout(this.retryTimer);
@@ -191,7 +195,11 @@ export class ChatConnection {
     body: Record<string, unknown>,
     options: { watch?: boolean } = {},
   ): Promise<Record<string, unknown>> {
+    const session = this.session;
     for (let attempt = 0; ; attempt++) {
+      if (this.closed || session !== this.session) {
+        throw new Error('the chat connection was closed');
+      }
       const params = new URLSearchParams({
         api_key: this.apiKey,
         user_id: this.userId ?? '',
@@ -217,6 +225,9 @@ export class ChatConnection {
         string,
         unknown
       >;
+      if (session !== this.session) {
+        throw new Error('the chat connection was closed');
+      }
       if (response.ok) {
         return answer;
       }
