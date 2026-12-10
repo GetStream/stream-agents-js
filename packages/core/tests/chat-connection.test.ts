@@ -427,6 +427,29 @@ describe('ChatConnection', () => {
     assert.deepEqual(ids(channel), ['m1']);
   });
 
+  it('gives up on a request Stream Chat does not answer in time', async () => {
+    router.serve('POST', QUERY, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return page([message('m1', 1)]);
+    });
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+      requestTimeoutMs: 200,
+    });
+    open.push(connection);
+    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
+    await opening;
+    const channel = connection.channel('agent', 'kept');
+
+    const started = Date.now();
+    await assert.rejects(channel.watch(30), /did not answer within 200 ms/);
+    assert.ok(Date.now() - started < 900, 'it waited for the answer');
+    assert.equal(channel.initialized, false);
+  });
+
   it('rejects a request Stream Chat refused, with its status and code', async () => {
     router.serve('POST', QUERY, {
       status: 403,

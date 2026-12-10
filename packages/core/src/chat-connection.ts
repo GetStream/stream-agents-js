@@ -17,6 +17,7 @@ const RETRY_MAX_MS = 15_000;
 /** Stream Chat's error code for an expired token. */
 const TOKEN_EXPIRED = 40;
 const CONNECT_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 /** The events after which a channel is no longer the user's to read. */
 const LEAVES_CHANNEL = new Set([
   'channel.deleted',
@@ -59,6 +60,8 @@ export interface ChatConnectionOptions {
   baseURL?: string;
   /** How long Stream Chat has to accept a socket before it is given up on, in milliseconds. */
   connectTimeoutMs?: number;
+  /** How long Stream Chat has to answer a request before it fails, in milliseconds. */
+  requestTimeoutMs?: number;
 }
 
 interface Subscription {
@@ -93,6 +96,7 @@ export class ChatConnection {
   private readonly transport: ChatTransport;
   private readonly baseURL: string;
   private readonly connectTimeoutMs: number;
+  private readonly requestTimeoutMs: number;
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly channels = new Map<string, ChatChannel>();
 
@@ -128,6 +132,7 @@ export class ChatConnection {
     this.transport = transport;
     this.baseURL = (options.baseURL ?? CHAT_URL).replace(/\/+$/, '');
     this.connectTimeoutMs = options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
+    this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /** Who the connection is as. */
@@ -227,7 +232,7 @@ export class ChatConnection {
         params.set('connection_id', await this.whenConnected());
       }
       const token = this.token ?? (await this.refreshToken());
-      const response = await this.transport.request(
+      const { response, answer } = await this.answer(
         `${this.baseURL}${path}?${params.toString()}`,
         {
           method: 'POST',
@@ -240,10 +245,6 @@ export class ChatConnection {
           body: JSON.stringify(body),
         },
       );
-      const answer = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
       if (session !== this.session) {
         throw new Error('the chat connection was closed');
       }
@@ -261,6 +262,41 @@ export class ChatConnection {
           ? answer['message']
           : `Stream Chat answered ${response.status}`;
       throw new ChatRequestError(response.status, code, message);
+    }
+  }
+
+  /**
+   * Sends one request and reads its answer, failing once Stream Chat took longer than
+   * `requestTimeoutMs` for both, whether or not the transport heeds the abort.
+   */
+  private async answer(
+    url: string,
+    init: RequestInit,
+  ): Promise<{ response: Response; answer: Record<string, unknown> }> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(
+          new Error(
+            `Stream Chat did not answer within ${this.requestTimeoutMs} ms`,
+          ),
+        );
+      }, this.requestTimeoutMs);
+    });
+    try {
+      const response = await Promise.race([
+        this.transport.request(url, { ...init, signal: controller.signal }),
+        deadline,
+      ]);
+      const answer = (await Promise.race([
+        response.json().catch(() => ({})),
+        deadline,
+      ])) as Record<string, unknown>;
+      return { response, answer };
+    } finally {
+      clearTimeout(timer);
     }
   }
 
