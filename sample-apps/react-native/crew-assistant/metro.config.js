@@ -12,7 +12,10 @@ const config = getDefaultConfig(__dirname);
 // - @stream-io/stream-agents is the workspace's packages/core, linked into node_modules.
 // - @stream-io/stream-agents-react-native is the workspace's packages/react-native-sdk, read from its
 //   TypeScript source. Its own node_modules count too, so a package only it depends on, such as
-//   @legendapp/list, imports the app's React and React Native.
+//   @legendapp/list, imports the app's React and React Native. Its peer dependencies come from
+//   the app alone, as they would for the published package: an optional one the app leaves out,
+//   such as @stream-io/video-react-native-sdk, stays out instead of coming from the SDK's own
+//   dev dependencies.
 // - STREAM_CHAT_RN_DIR, when set, is a checkout of the chat SDK, read from its source:
 //   `STREAM_CHAT_RN_DIR=~/Projects/stream-chat-react-native yarn expo start`.
 const foreignRoots = [
@@ -60,6 +63,12 @@ const appOrigin = path.join(__dirname, 'package.json');
 const appDependencies = new Set(
   Object.keys(require('./package.json').dependencies),
 );
+const sdkPeerDependencies = new Set(
+  Object.keys(
+    require('@stream-io/stream-agents-react-native/package.json')
+      .peerDependencies,
+  ),
+);
 const packageNameOf = (moduleName) =>
   moduleName
     .split('/')
@@ -75,7 +84,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   const fromForeignCode = foreignRoots.some((root) =>
     context.originModulePath.startsWith(root + path.sep),
   );
-  if (fromForeignCode && appDependencies.has(packageName)) {
+  if (
+    fromForeignCode &&
+    (appDependencies.has(packageName) || sdkPeerDependencies.has(packageName))
+  ) {
     return context.resolveRequest(
       { ...context, originModulePath: appOrigin },
       moduleName,

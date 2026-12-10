@@ -167,8 +167,7 @@
     },
     "ios": {
       "modulesProvider": {
-        "StreamAgentsAgent": "StreamAgentsAgent",
-        "StreamAgentsCameraFrames": "StreamAgentsCameraFrames"
+        "StreamAgentsAgent": "StreamAgentsAgent"
       },
       "componentProvider": {
         "StreamAgentsShimmerView": "StreamAgentsShimmerViewComponentView"
