@@ -60,6 +60,20 @@ describe('AIMarkdown', () => {
     expect(container.querySelector('.str-agents__code')).toBeNull();
   });
 
+  it('numbers the lines of a fenced block without a language, as it does those of one with', async () => {
+    const { container } = render(
+      withPlugins(<AIMarkdown>{fence('', 'first\nsecond')}</AIMarkdown>),
+    );
+
+    const numbers = await waitFor(() => {
+      const found = [...container.querySelectorAll('.linenumber')];
+      expect(found).toHaveLength(2);
+      return found;
+    }, 5000);
+    expect(numbers.map((number) => number.textContent)).toEqual(['1', '2']);
+    expect(container.querySelector('.token.keyword')).toBeNull();
+  });
+
   it.each([
     ['inline code', 'run `yarn build` now'],
     ['a fenced block without a language', fence('', 'plain')],
