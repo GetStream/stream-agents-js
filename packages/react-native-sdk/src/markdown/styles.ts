@@ -140,7 +140,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
       lineHeight: primitives.typographyLineHeightRelaxed,
     },
     listItemText: {
-      flex: 0,
+      flexShrink: 1,
     },
     listRow: {
       flexDirection: 'row',
