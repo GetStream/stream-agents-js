@@ -793,6 +793,7 @@ type MessageListProps = {…}
 interface NetworkSource
     offline: () => boolean
     subscribe: (changed: () => void) => () => void
+    subscribeForeground?: (shown: () => void) => () => void
 const OfflineBanner: ({ onRetry }: OfflineBannerProps) => JSX.Element
 type OfflineBannerProps = {…}
     onRetry: () => void

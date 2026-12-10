@@ -127,3 +127,38 @@ describe("the device's network", () => {
     }
   });
 });
+
+describe('the app coming back to the foreground', () => {
+  it('is told each time the app becomes active again, and no more once stopped', () => {
+    const { AppState } = require('react-native');
+    let listener: ((state: string) => void) | undefined;
+    const remove = jest.fn();
+    const added = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type: unknown, handler: unknown) => {
+        listener = handler as (state: string) => void;
+        return { remove };
+      });
+    const before = AppState.currentState;
+    AppState.currentState = 'active';
+    try {
+      const { appForeground } = require('../src/internal/network');
+      const shown = jest.fn();
+      const stop = appForeground(shown);
+
+      listener?.('active');
+      listener?.('inactive');
+      listener?.('background');
+      listener?.('active');
+      listener?.('inactive');
+      listener?.('active');
+
+      expect(shown).toHaveBeenCalledTimes(2);
+      stop();
+      expect(remove).toHaveBeenCalled();
+    } finally {
+      added.mockRestore();
+      AppState.currentState = before;
+    }
+  });
+});
