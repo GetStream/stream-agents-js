@@ -38,9 +38,6 @@ jobs:
 
       - run: yarn install --immutable
       - run: yarn lint:ci:all
-      - run: yarn build:libs
-      - run: yarn test:scripts
-      - run: yarn test:ci:all
 
       - name: Release plan
         run: yarn changeset status --verbose
@@ -54,6 +51,13 @@ jobs:
 
       - name: Show the version changes
         run: git status --short && git diff --stat
+
+      # After the version bump, so the build carries the versions being
+      # published (the core bakes its version into dist/), and before
+      # anything is pushed, so a failing test stops the release.
+      - run: yarn build:libs
+      - run: yarn test:scripts
+      - run: yarn test:ci:all
 
       - name: Commit the version changes
         if: ${{ !inputs.dry_run }}
@@ -69,7 +73,8 @@ jobs:
           fi
 
       # Changesets publishes through `yarn npm publish`, which rewrites
-      # `workspace:` ranges and authenticates with the OIDC token.
+      # `workspace:` ranges and authenticates with the OIDC token. It runs no
+      # `prepublishOnly`: dist/ is the build above.
       - name: Publish to npm
         if: ${{ !inputs.dry_run }}
         run: yarn release:publish
