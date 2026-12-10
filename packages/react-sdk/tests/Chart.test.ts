@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CHART_TYPES,
   chartOptions,
+  parseChartConfig,
 } from '../src/plugins/charts/chartConfig.js';
 
 // A chart type a reply may use, but whose controller or default scales Chart.js lacks, would
@@ -76,5 +77,66 @@ describe('chartOptions', () => {
     expect(chartOptions({ data, type: 'pie' }, colors)).not.toHaveProperty(
       'scales',
     );
+  });
+});
+
+describe('parseChartConfig', () => {
+  const data = { datasets: [{ data: [1, 2] }], labels: ['a', 'b'] };
+  const parse = (options: unknown) =>
+    parseChartConfig(JSON.stringify({ data, options, type: 'bar' }));
+
+  it('keeps which way a chart runs, its title, legend and axes, and draws with them', () => {
+    const config = parse({
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false, position: 'bottom' },
+        title: { display: true, text: 'Visits' },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          max: 10,
+          title: { display: true, text: 'Count' },
+        },
+        y: { stacked: true },
+      },
+    });
+
+    expect(config?.options).toEqual({
+      indexAxis: 'y',
+      legend: { display: false, position: 'bottom' },
+      scales: {
+        x: { beginAtZero: true, max: 10, title: 'Count' },
+        y: { stacked: true },
+      },
+      title: 'Visits',
+    });
+    const options = chartOptions(config!, { grid: '#333', text: '#ccc' }) as {
+      indexAxis: string;
+      plugins: { title: { display: boolean; text: string } };
+      scales: { x: { max: number; title: { text: string } } };
+    };
+    expect(options.indexAxis).toBe('y');
+    expect(options.plugins.title).toMatchObject({
+      display: true,
+      text: 'Visits',
+    });
+    expect(options.scales.x.max).toBe(10);
+    expect(options.scales.x.title.text).toBe('Count');
+  });
+
+  it('leaves out every other option, and those of the wrong kind, still drawing the chart', () => {
+    const config = parse({
+      animation: { onComplete: 'alert(1)' },
+      indexAxis: 'z',
+      plugins: {
+        title: { display: false, text: 'Hidden' },
+        tooltip: { enabled: false },
+      },
+      scales: { x: { max: '10', type: 'logarithmic' } },
+    });
+
+    expect(config).toBeDefined();
+    expect(config?.options).toBeUndefined();
   });
 });
