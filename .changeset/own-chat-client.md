@@ -1,5 +1,5 @@
 ---
-'@stream-io/stream-agents': minor
+'@stream-io/stream-agents': patch
 ---
 
 `session.chat()`, `AgentChat` and `AgentSessionState` read Stream Chat through a small client of the package's own, so an app no longer needs `stream-chat`, nor to import `@stream-io/stream-agents/chat` for its side effect. The client keeps its socket up (pings, a fresh token when one expires, redialling with backoff, at once when the network or the app comes back) and reads each channel on screen again after a reconnect. `session.chat()` hands out its `ChatChannel`, typed with `ChatChannel`, `ChatChannelState` and `ChatMessage`.
