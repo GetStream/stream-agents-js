@@ -17,6 +17,12 @@ const RETRY_MAX_MS = 15_000;
 /** Stream Chat's error code for an expired token. */
 const TOKEN_EXPIRED = 40;
 const CONNECT_TIMEOUT_MS = 10_000;
+/** The events after which a channel is no longer the user's to read. */
+const LEAVES_CHANNEL = new Set([
+  'channel.deleted',
+  'notification.channel_deleted',
+  'notification.removed_from_channel',
+]);
 /** The close code of a socket closed on purpose. */
 const CLOSED_NORMALLY = 1000;
 
@@ -536,7 +542,13 @@ export class ChatConnection {
       }
     }
     if (event.cid) {
-      this.channels.get(event.cid)?.received(event);
+      const channel = this.channels.get(event.cid);
+      channel?.received(event);
+      if (channel && LEAVES_CHANNEL.has(event.type)) {
+        // Gone, or no longer the user's: never read again, and a later ask gets a new one.
+        channel.dispose();
+        this.channels.delete(event.cid);
+      }
     } else if (event.type === 'user.messages.deleted') {
       // Without a channel, the user's messages went from every one.
       for (const channel of [...this.channels.values()]) {
@@ -568,6 +580,7 @@ export class ChatChannel {
   private generation = 0;
   private pageSize = 30;
   private active = 0;
+  private disposed = false;
   private readonly failedListeners = new Set<(error: Error) => void>();
 
   constructor(connection: ChatConnection, type: string, id: string) {
@@ -623,7 +636,7 @@ export class ChatChannel {
     this.pageSize = limit;
     const generation = ++this.generation;
     const messages = await this.read({ limit }, true);
-    if (generation !== this.generation || !messages) {
+    if (generation !== this.generation || !messages || this.disposed) {
       return;
     }
     this.state.next({
@@ -642,7 +655,7 @@ export class ChatChannel {
     }
     const generation = this.generation;
     const messages = await this.read({ limit, id_lt: oldest }, false);
-    if (generation !== this.generation || !messages) {
+    if (generation !== this.generation || !messages || this.disposed) {
       return;
     }
     const { messages: held } = this.state.getLatestValue();
@@ -664,9 +677,15 @@ export class ChatChannel {
     }
   }
 
+  /** @internal Lets go of the channel: it takes in nothing more, and is never read again. */
+  dispose(): void {
+    this.disposed = true;
+    this.generation += 1;
+  }
+
   /** @internal Reads the channel again after the socket came back, if it is on screen. */
   recover(): void {
-    if (this.active === 0) {
+    if (this.active === 0 || this.disposed) {
       return;
     }
     this.watch().catch((cause: unknown) => {
@@ -679,6 +698,9 @@ export class ChatChannel {
 
   /** @internal One event of this channel from the socket. */
   received(event: ChatEvent): void {
+    if (this.disposed) {
+      return;
+    }
     for (const read of this.reads) {
       read.push(event);
     }

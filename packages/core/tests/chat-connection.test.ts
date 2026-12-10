@@ -408,6 +408,40 @@ describe('ChatConnection', () => {
     assert.deepEqual(failures, []);
   });
 
+  it('lets go of a channel that was deleted or that the user was removed from, reading it no more', async () => {
+    const ASIDE = '/api/v2/chat/channels/agent/aside/query';
+    router.serve('POST', QUERY, page([message('m1', 1)]));
+    router.serve('POST', ASIDE, page([]));
+    const { connection, socket } = await connected();
+    const kept = connection.channel('agent', 'kept');
+    const aside = connection.channel('agent', 'aside');
+    await kept.watch(30);
+    await aside.watch(30);
+    kept.activate();
+    aside.activate();
+    const heard: string[] = [];
+    kept.on('channel.deleted', (event) => heard.push(event.type));
+
+    socket.send({ type: 'channel.deleted', cid: CID });
+    socket.send({
+      type: 'notification.removed_from_channel',
+      cid: 'agent:aside',
+    });
+    socket.send({ type: 'message.new', cid: CID, message: message('m2', 2) });
+    await until(() => heard.length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    socket.socket.close();
+    const again = await router.socket();
+    await again.next();
+    again.send({ type: 'connection.ok', connection_id: 'conn_2' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    assert.deepEqual(ids(kept), ['m1']);
+    assert.equal(router.requestsTo('POST', QUERY).length, 1);
+    assert.equal(router.requestsTo('POST', ASIDE).length, 1);
+    assert.notEqual(connection.channel('agent', 'kept'), kept);
+  });
+
   it('dials with a new token after Stream Chat said the one it had expired', async () => {
     const { socket } = await connected();
 
