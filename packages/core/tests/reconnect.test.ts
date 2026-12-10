@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { AgentChat } from '../src/chat.js';
 import {
-  Client,
+  StreamAgents,
   ConfigurationError,
   Dispatch,
   Session,
@@ -131,11 +131,15 @@ function connections(session: Session): ConnectionState[] {
 
 describe('Session reconnecting', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local', maxRetries: 0 });
+    api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+      maxRetries: 0,
+    });
     router.serve('POST', '/v1/agents/sessions', { status: 201, body: LIVE });
     router.serve('GET', '/v1/agents/sessions/sess_1', { body: LIVE });
     router.serve('POST', '/v1/agents/sessions/sess_1/stop', { status: 204 });
@@ -948,7 +952,7 @@ describe('Session reconnecting', () => {
   });
 
   it("refuses say from a page before sending anything, since the router lets only a backend put words in the agent's mouth", async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       maxRetries: 0,
@@ -1848,11 +1852,15 @@ describe('Session reconnecting', () => {
 
 describe('AgentChat reconnecting', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local', maxRetries: 0 });
+    api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+      maxRetries: 0,
+    });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: { ...LIVE, conversation_id: '' },
@@ -1966,11 +1974,11 @@ describe('AgentChat reconnecting', () => {
 
 describe('Dispatch reconnecting', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -2041,7 +2049,10 @@ describe('a state read with useStateStore', () => {
   });
 
   it("reads where a worker's socket is", async () => {
-    const api = new Client({ url: router.url, customerId: 'local' });
+    const api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
     const dispatch = new Dispatch({ client: api }).onCall(() => undefined);
     function Banner() {
       const { connection } = useStateStore(dispatch.state, connected);
@@ -2063,7 +2074,7 @@ describe('a state read with useStateStore', () => {
   });
 
   it("reads where a session's socket is", async () => {
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       customerId: 'local',
       maxRetries: 0,

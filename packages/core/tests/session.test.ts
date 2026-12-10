@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   CallNotHeldError,
-  Client,
+  StreamAgents,
   ConfigurationError,
   EventsOverrunError,
   RouterError,
@@ -44,11 +44,11 @@ import {
 
 describe('Socket', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {
@@ -137,7 +137,7 @@ describe('Socket', () => {
 
   /** A socket whose close is delivered once `later` resolves, dropped by the router. */
   async function dropped(later: () => Promise<void>): Promise<Socket> {
-    const backend = new Client({
+    const backend = new StreamAgents({
       url: router.url,
       customerId: 'local',
       webSocket: closingLate(later),
@@ -228,11 +228,11 @@ describe('Socket', () => {
 
 describe('Session', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -328,7 +328,10 @@ describe('Session', () => {
   });
 
   it('stops the session in the backend when the socket cannot be watched', async () => {
-    const unwatchable = new Client({ url: router.url, customerId: 'local' });
+    const unwatchable = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
     router.serve('POST', '/v1/agents/sessions/sess_1/stop', { status: 204 });
     await router.stop();
 
@@ -1544,7 +1547,7 @@ describe('Session', () => {
   });
 
   it('says which code the socket closed with when the close comes a turn after the error, as in a browser', async () => {
-    const late = new Client({
+    const late = new StreamAgents({
       url: router.url,
       customerId: 'local',
       webSocket: closingLate(
@@ -1961,7 +1964,7 @@ describe('Session', () => {
       });
 
       it('refuses a call the conversation shows waiting for somebody else, and sends nothing', async () => {
-        const page = new Client({
+        const page = new StreamAgents({
           url: router.url,
           customerId: 'local',
           apiKey: 'vak_live_x',
@@ -3293,7 +3296,7 @@ describe('Session', () => {
   });
 
   it('refuses a chat client the app connected as somebody else', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3333,7 +3336,7 @@ describe('Session', () => {
   // stream-chat 10 names the connected user `userId`, and keeps `userID` only as a deprecated
   // alias of it.
   it('refuses a chat client connected as somebody else when it names the user as userId', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3396,7 +3399,7 @@ describe('Session', () => {
 
   it('names the entry point to import when chat was never opted into', async () => {
     // Each test file runs in its own process, and this one never imports the chat entry.
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3426,7 +3429,7 @@ describe('Session', () => {
   });
 
   it('tries chat again after it failed, rather than failing the same way for good', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3491,7 +3494,7 @@ describe('Session', () => {
     }
     registerChat(Chat);
     registerVideo(Video as VideoConstructor);
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3548,7 +3551,7 @@ describe('Session', () => {
   // Opened before anybody signed in, as a local router allows, the session is nobody's: whoever
   // signs in first does not inherit it.
   it('lets go of a session opened before anybody signed in once somebody does', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3609,7 +3612,7 @@ describe('Session', () => {
     }
     registerChat(Chat);
     registerVideo(Video as VideoConstructor);
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3657,7 +3660,7 @@ describe('Session', () => {
   });
 
   it('tries the call again after opening it failed, so a failed join can be retried', async () => {
-    const page = new Client({
+    const page = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -3735,7 +3738,10 @@ describe('Session', () => {
 
   it('takes a typed question back out when the app could not give the token it needed, which the router never acted on', async () => {
     let asked = 0;
-    const page = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const page = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await page.setUser('john', async () => {
       asked += 1;
       if (asked > 1) {
@@ -3766,7 +3772,7 @@ describe('Session', () => {
     await gone.stop();
     const shown: string[] = [];
     const responses = new Responses(
-      new Client({ url, customerId: 'local', maxRetries: 0 }),
+      new StreamAgents({ url, customerId: 'local', maxRetries: 0 }),
       'sess_1',
       (text) => {
         shown.push(text);
@@ -3803,7 +3809,7 @@ describe('Session', () => {
   function showing(url: string): { responses: Responses; shown: string[] } {
     const shown: string[] = [];
     const responses = new Responses(
-      new Client({ url, customerId: 'local', maxRetries: 0 }),
+      new StreamAgents({ url, customerId: 'local', maxRetries: 0 }),
       'sess_1',
       (text) => {
         shown.push(text);
@@ -3860,7 +3866,11 @@ describe('Session', () => {
     const secure = router.url.replace(/^http:/, 'https:');
     const shown: string[] = [];
     const responses = new Responses(
-      new Client({ url: secure, customerId: 'local', maxRetries: 0 }),
+      new StreamAgents({
+        url: secure,
+        customerId: 'local',
+        maxRetries: 0,
+      }),
       'sess_1',
       (text) => {
         shown.push(text);
@@ -4029,11 +4039,11 @@ describe('Session', () => {
 
 describe('Regenerate, edit and branches', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {

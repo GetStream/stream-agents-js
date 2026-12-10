@@ -8,7 +8,12 @@ import { StreamChat } from 'stream-chat';
 
 import '../../src/chat.js';
 import '../../src/video.js';
-import { Client, Dispatch, Session, type ChatClient } from '../../src/index.js';
+import {
+  StreamAgents,
+  Dispatch,
+  Session,
+  type ChatClient,
+} from '../../src/index.js';
 import {
   close,
   conversationModel,
@@ -90,15 +95,15 @@ describe(
         : 'INTEGRATION_ROUTER_KEY and INTEGRATION_ROUTER_SECRET are not set',
   },
   () => {
-    const backend = new Client({
+    const backend = new StreamAgents({
       url: keyedURL,
       apiKey: routerKey,
       apiSecret: routerSecret,
     });
-    let device: Client;
+    let device: StreamAgents;
 
     before(async () => {
-      device = new Client({ url: keyedURL, apiKey: routerKey });
+      device = new StreamAgents({ url: keyedURL, apiKey: routerKey });
       const id = uniqueId('device');
       await device.setUser(
         { id },
@@ -209,22 +214,26 @@ describe(
     // and has no secret to take.
     const stream = new StreamClient(streamKey, streamSecret);
     const users: string[] = [];
-    const opened: { api: Client; id: string }[] = [];
-    const backend = new Client({ url: localURL, customerId });
+    const opened: { api: StreamAgents; id: string }[] = [];
+    const backend = new StreamAgents({ url: localURL, customerId });
     /** The agent a page opens its sessions under: a device names no model and no agent id. */
     const agent = uniqueId('integration-agent');
     let agentId = '';
 
     /** A client as a page builds it: the router by customer id, Stream as the user. */
-    async function asUser(): Promise<{ api: Client; id: string }> {
+    async function asUser(): Promise<{ api: StreamAgents; id: string }> {
       const id = uniqueId('person');
       users.push(id);
-      const api = new Client({ url: localURL, customerId, apiKey: streamKey });
+      const api = new StreamAgents({
+        url: localURL,
+        customerId,
+        apiKey: streamKey,
+      });
       await api.setUser({ id }, await signToken({ user_id: id }, streamSecret));
       return { api, id };
     }
 
-    async function open(api: Client): Promise<Session> {
+    async function open(api: StreamAgents): Promise<Session> {
       const session = await Session.open(api, { agent });
       opened.push({ api, id: session.id });
       return session;

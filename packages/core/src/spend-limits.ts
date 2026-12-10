@@ -1,5 +1,5 @@
 import { checkCategory, checkTeam } from './backend.js';
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 import { amountOf, type Amount } from './usd.js';
 
@@ -96,9 +96,9 @@ const PAGE = 200;
  * ```
  */
 export class SpendLimits {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client) {
+  constructor(client: StreamAgents) {
     this.client = client;
   }
 

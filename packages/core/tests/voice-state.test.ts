@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { AgentSessionState } from '../src/chat.js';
-import { Client, Tools } from '../src/index.js';
+import { StreamAgents, Tools } from '../src/index.js';
 import { VoiceState, type VoiceStateValue } from '../src/video.js';
 import { TestRouter, type Connection } from './router.js';
 import { QUERY_PATH, channelPage, chatClient, until } from './stream-chat.js';
@@ -96,14 +96,18 @@ function refunds(): Tools {
 
 describe('VoiceState', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let log: string[];
   let calls: FakeCall[];
   let closing: (() => Promise<void>)[];
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local', maxRetries: 0 });
+    api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+      maxRetries: 0,
+    });
     router.serve('POST', SESSIONS, { status: 201, body: WRITTEN });
     router.serve('POST', VOICE, { body: ON_CALL });
     router.serve('DELETE', VOICE, { body: WRITTEN });

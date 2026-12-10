@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   Backend,
-  Client,
+  StreamAgents,
   ConfigurationError,
   RouterError,
   Socket,
@@ -44,7 +44,10 @@ describe('a token function', () => {
       body: { id: 'sess_1' },
     });
     const tokens = counting();
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await api.setUser('jlahey', tokens.source);
 
     for (let i = 0; i < 3; i += 1) {
@@ -64,7 +67,10 @@ describe('a token function', () => {
     });
     let asked = 0;
     let release: (token: string) => void = () => {};
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await api.setUser('jlahey', () => {
       asked += 1;
       return new Promise<string>((resolve) => (release = resolve));
@@ -87,7 +93,10 @@ describe('a token function', () => {
         : { body: { id: 'sess_1' } },
     );
     const tokens = counting();
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await api.setUser('jlahey', tokens.source);
 
     const session = await api.get('/v1/agents/sessions/{id}', {
@@ -112,7 +121,10 @@ describe('a token function', () => {
       body: { error: { message: 'not a token of this app' } },
     });
     const tokens = counting();
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await api.setUser('jlahey', tokens.source);
 
     await assert.rejects(
@@ -129,7 +141,10 @@ describe('a token function', () => {
   });
 
   it('is not sent again for somebody else when another user is set while it is refused', async () => {
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     router.serve('POST', '/v1/agents/sessions', () => {
       // Bob signs in while Ada's request is on its way back refused.
       void api.setUser('bob', async () => 'bob-token');
@@ -152,7 +167,10 @@ describe('a token function', () => {
   });
 
   it('is sent again when the same user is set again with a new token while it is refused', async () => {
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     router.serve('GET', '/v1/agents/sessions/sess_1', (request) => {
       if (request.headers['authorization'] === 'Bearer first') {
         void api.setUser('ada', async () => 'second');
@@ -178,7 +196,10 @@ describe('a token function', () => {
       status: 401,
       body: {},
     });
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await api.setUser('jlahey', 'token-for-jim');
 
     await assert.rejects(
@@ -196,7 +217,7 @@ describe('a token function', () => {
       body: {},
     });
     const tokens = counting();
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       customerId: 'local',
       apiKey: 'vak_live_x',
@@ -239,7 +260,7 @@ describe('a token function', () => {
         : { body: { id: 'sess_1' } },
     );
     const tokens = counting();
-    const api = new Client({
+    const api = new StreamAgents({
       url: router.url,
       apiKey: 'vak_live_x',
       authenticate: true,
@@ -268,7 +289,10 @@ describe('a token function', () => {
         : { body: { id: 'sess_1' } },
     );
     const tokens = counting();
-    const api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    const api = new StreamAgents({
+      url: router.url,
+      apiKey: 'vak_live_x',
+    });
     await api.setUser('jlahey', tokens.source);
     await api.backend.headers();
 
@@ -479,7 +503,7 @@ describe('a token function', () => {
 
 describe('a guest from a store', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
   let stored: string;
   const store: GuestStore = {
     read: () => stored || undefined,
@@ -494,7 +518,7 @@ describe('a guest from a store', () => {
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, apiKey: 'vak_live_x' });
+    api = new StreamAgents({ url: router.url, apiKey: 'vak_live_x' });
     stored = JSON.stringify({
       id: 'g1',
       token: 'old',

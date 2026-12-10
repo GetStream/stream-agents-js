@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { Client, RouterError } from '../src/index.js';
+import { StreamAgents, RouterError } from '../src/index.js';
 import { TestRouter } from './router.js';
 
 describe('RouterError', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
   });
 
   afterEach(async () => {

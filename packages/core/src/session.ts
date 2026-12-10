@@ -1,7 +1,7 @@
 import { StateStore } from '@stream-io/state-store';
 
 import { followRewinds, heldIds, pruneRewound } from './branches.js';
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import {
   ConfigurationError,
   EventsOverrunError,
@@ -433,7 +433,7 @@ export class Session {
   /** Gives the channel back the `stopAIResponse` Stream Chat gave it. */
   private detachStop: (() => void) | undefined;
   private videoPeer: Promise<SessionVideo> | undefined;
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   private readonly tools: Tools | undefined;
   /**
    * The functions `addTools` gave this session after it opened, by name, each in the `Tools` it
@@ -498,7 +498,7 @@ export class Session {
   private closing: Promise<void> | undefined;
 
   private constructor(
-    client: Client,
+    client: StreamAgents,
     created: Schemas['Session'],
     // Its socket, how it is dialled to be opened later (`start: false`), or neither (`watch: false`).
     watched: (Dialling & { socket?: Socket }) | undefined,
@@ -579,7 +579,7 @@ export class Session {
    * in writing.
    */
   static async open(
-    client: Client,
+    client: StreamAgents,
     request: Schemas['CreateSessionRequest'],
     options: SessionOptions = {},
   ): Promise<Session> {
@@ -592,7 +592,7 @@ export class Session {
 
   /** @internal Watches a newly created session, stopping it if watching fails. */
   static async startWatching(
-    client: Client,
+    client: StreamAgents,
     created: Schemas['Session'],
     options: SessionOptions = {},
   ): Promise<Session> {
@@ -615,7 +615,7 @@ export class Session {
    * the same thing afterwards: one socket, one tool runner, one way of being closed.
    */
   static async watching(
-    client: Client,
+    client: StreamAgents,
     created: Schemas['Session'],
     options: SessionOptions = {},
   ): Promise<Session> {
@@ -637,7 +637,7 @@ export class Session {
    * it. For `sessions.attach(id, { start: false })`.
    */
   static unstarted(
-    client: Client,
+    client: StreamAgents,
     created: Schemas['Session'],
     options: SessionOptions = {},
     resume?: Schemas['ResumeSessionRequest'],
@@ -2764,7 +2764,7 @@ export class Session {
  * voice is on or not.
  */
 export class Voice {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   private readonly sessionId: string;
   private readonly describing: () => (session: Schemas['Session']) => void;
   private readonly settled: (on: boolean) => Promise<void>;
@@ -2781,7 +2781,7 @@ export class Voice {
    * `settled` waits for the state to say what the answer did.
    */
   constructor(
-    client: Client,
+    client: StreamAgents,
     sessionId: string,
     describing: () => (session: Schemas['Session']) => void,
     settled: (on: boolean) => Promise<void> = async () => undefined,
@@ -3120,7 +3120,7 @@ function dialling(id: string, options: SessionOptions): Dialling {
 
 /** Opens the socket, giving up after the dial timeout, or when `stopping` aborts. */
 async function dial(
-  client: Client,
+  client: StreamAgents,
   how: Dialling,
   stopping?: AbortSignal,
 ): Promise<Socket> {

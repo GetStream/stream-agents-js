@@ -15,7 +15,7 @@ import {
   type CameraTrackSampler,
   cameraTrackSampler,
 } from './frames.js';
-import type { Client } from './client.js';
+import type { StreamAgents } from './client.js';
 import type { AgentHandle } from './handle.js';
 import { publishChanged } from './publish.js';
 import { Session } from './session.js';
@@ -193,7 +193,7 @@ export class VoiceSession {
    * that runs them. Leaving stops that watcher and leaves the session running; `end` closes it.
    */
   static async attach(
-    client: Client,
+    client: StreamAgents,
     sessionId: string,
     options: { readonly interim?: boolean } = {},
   ): Promise<VoiceSession> {
@@ -215,7 +215,7 @@ export class VoiceSession {
 
   /** `attach`, under the name the Swift and Kotlin SDKs give it. */
   static resume(
-    client: Client,
+    client: StreamAgents,
     sessionId: string,
     options: { readonly interim?: boolean } = {},
   ): Promise<VoiceSession> {

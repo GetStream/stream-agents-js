@@ -115,7 +115,7 @@ that changes this package adds a changeset (`yarn changeset` at the repository r
 **Release** workflow (`release.yml`), run by hand from `main`, versions, publishes and tags the
 packages that have pending changesets. The package is released only as 0.x.y: a breaking change is a
 `minor`, everything else a `patch`. When the core's version leaves this package's peer range,
-Changesets releases this package too. Tags are `@stream-io/stream-agents-react-native@<version>`. `prepublishOnly` builds
-`dist/`, so the core's `dist/` is built first (`yarn build:libs` builds both in order). See
+Changesets releases this package too. Tags are `@stream-io/stream-agents-react-native@<version>`. The Release
+workflow builds `dist/` after the versions are set (`yarn build:libs`, the core first), then publishes. See
 [CONTRIBUTING.md](../../CONTRIBUTING.md) for the details.
 The podspec names that tag as its source.

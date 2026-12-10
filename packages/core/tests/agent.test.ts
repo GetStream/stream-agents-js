@@ -14,7 +14,7 @@ import { inspect } from 'node:util';
 
 import {
   Agent,
-  Client,
+  StreamAgents,
   ConfigurationError,
   Edge,
   daytona,
@@ -46,11 +46,11 @@ const session = {
 
 describe('Agent', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', { status: 201, body: session });
   });
 

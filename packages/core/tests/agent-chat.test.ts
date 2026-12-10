@@ -12,7 +12,7 @@ import {
   type AgentTransportRequest,
 } from '../src/chat.js';
 import {
-  Client,
+  StreamAgents,
   RouterError,
   Session,
   type Schemas,
@@ -1438,11 +1438,11 @@ describe('agentChatTransport', () => {
 
 describe('AgentChat over an incognito session', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     // An incognito session keeps no channel, so it has no conversation_id.
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,

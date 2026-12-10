@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   Agent,
   Backend,
-  Client,
+  StreamAgents,
   ConfigurationError,
   Dispatch,
   RouterError,
@@ -37,11 +37,15 @@ const row: Schemas['Session'] = {
 
 describe('production hardening', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local', maxRetries: 0 });
+    api = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+      maxRetries: 0,
+    });
     router.serve('POST', '/v1/agents/sessions', { body: row });
     router.serve('GET', '/v1/agents/sessions/session-1', { body: row });
     router.serve('POST', '/v1/agents/sessions/session-1/stop', { status: 204 });
@@ -191,8 +195,14 @@ describe('production hardening', () => {
   });
 
   it('refuses two hosted clients whose tool names would select the wrong implementation', () => {
-    const first = new Client({ url: router.url, customerId: 'local' });
-    const second = new Client({ url: router.url, customerId: 'local' });
+    const first = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
+    const second = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
     first.tools.register({
       name: 'lookup',
       description: 'First lookup',
@@ -208,8 +218,14 @@ describe('production hardening', () => {
   });
 
   it('also refuses hosted tool collisions introduced after hosting', async () => {
-    const first = new Client({ url: router.url, customerId: 'local' });
-    const second = new Client({ url: router.url, customerId: 'local' });
+    const first = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
+    const second = new StreamAgents({
+      url: router.url,
+      customerId: 'local',
+    });
     first.tools.register({
       name: 'lookup',
       description: 'First lookup',
@@ -310,7 +326,7 @@ describe('production hardening', () => {
   });
 
   it('retries a safe request whose response body was truncated', async () => {
-    const retrying = new Client({
+    const retrying = new StreamAgents({
       url: router.url,
       customerId: 'local',
       maxRetries: 1,
@@ -358,7 +374,7 @@ describe('production hardening', () => {
   });
 
   it('reports malformed JSON with request context without retrying an invalid response', async () => {
-    const retrying = new Client({
+    const retrying = new StreamAgents({
       url: router.url,
       customerId: 'local',
       maxRetries: 2,

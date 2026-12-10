@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   CameraFrames,
-  Client,
+  StreamAgents,
   NoFrames,
   Session,
   Tools,
@@ -95,11 +95,11 @@ describe('CameraFrames', () => {
 
 describe('get_video_frames', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {

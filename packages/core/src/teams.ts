@@ -1,5 +1,5 @@
 import { checkTeam } from './backend.js';
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 import { ConfigurationError, RouterError } from './errors/index.js';
 import type { LimitInterval, SpendLimits } from './spend-limits.js';
 import { amountOf, type Amount } from './usd.js';
@@ -30,10 +30,10 @@ export interface TeamLimitTarget {
  * ```
  */
 export class Teams {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
   private readonly limits: SpendLimits;
 
-  constructor(client: Client, limits: SpendLimits) {
+  constructor(client: StreamAgents, limits: SpendLimits) {
     this.client = client;
     this.limits = limits;
   }

@@ -1,4 +1,4 @@
-import type { Client, Schemas } from './client.js';
+import type { StreamAgents, Schemas } from './client.js';
 
 /** Which of the user's tasks to list. A filter left out is not applied. */
 export interface ScheduledTaskQuery {
@@ -32,9 +32,9 @@ export interface ScheduledTaskQuery {
  * ```
  */
 export class ScheduledTasks {
-  private readonly client: Client;
+  private readonly client: StreamAgents;
 
-  constructor(client: Client) {
+  constructor(client: StreamAgents) {
     this.client = client;
   }
 

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import { Client, RouterError, type AgentHandle } from '../../src/index.js';
+import {
+  StreamAgents,
+  RouterError,
+  type AgentHandle,
+} from '../../src/index.js';
 import {
   close,
   conversationModel,
@@ -24,7 +28,7 @@ const customerId =
   process.env['LOCAL_ACCELERATION_CUSTOMER_ID'] ?? 'support-local';
 
 describe('the local router', { skip: await unreachable(url) }, () => {
-  const api = new Client({ url, customerId });
+  const api = new StreamAgents({ url, customerId });
   const opened: string[] = [];
   let model = '';
   /** An agent this router actually has configured, which is what a name resolves against. */

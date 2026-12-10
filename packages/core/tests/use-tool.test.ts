@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { createElement } from 'react';
 
-import { Client, Session, Tools, type Tool } from '../src/index.js';
+import { StreamAgents, Session, Tools, type Tool } from '../src/index.js';
 import { offerTool, useTool } from '../src/react.js';
 import { mounted } from './mounted.js';
 import { TestRouter, type Connection, type Received } from './router.js';
@@ -77,7 +77,7 @@ describe('useTool', () => {
 
   async function open(tools?: Tools): Promise<void> {
     const opening = Session.open(
-      new Client({ url: router.url, customerId: 'local' }),
+      new StreamAgents({ url: router.url, customerId: 'local' }),
       { start_voice: true },
       tools ? { tools } : {},
     );

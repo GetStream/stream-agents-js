@@ -7,7 +7,7 @@ import { activeToolCalls } from '../src/agent-messages.js';
 import type { AIToolCall } from '../src/agent-session-state.js';
 import type { Turn } from '../src/conversation.js';
 import {
-  Client,
+  StreamAgents,
   Session,
   toolCallTitle,
   turnToolCalls,
@@ -199,11 +199,11 @@ const picked = ({ toolCalls }: SessionState) => ({ toolCalls });
 
 describe('session.state and session.on', () => {
   let router: TestRouter;
-  let api: Client;
+  let api: StreamAgents;
 
   beforeEach(async () => {
     router = await TestRouter.start();
-    api = new Client({ url: router.url, customerId: 'local' });
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
