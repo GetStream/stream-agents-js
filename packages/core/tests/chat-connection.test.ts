@@ -256,6 +256,52 @@ describe('ChatConnection', () => {
     );
   });
 
+  it("deletes a user's messages in their channel, or in every channel when the event names none", async () => {
+    const by = (id: string, second: number, user: string) => ({
+      ...message(id, second),
+      user: { id: user },
+    });
+    router.serve(
+      'POST',
+      QUERY,
+      page([by('a1', 1, 'agent'), by('j1', 2, 'john'), by('m1', 3, 'mary')]),
+    );
+    router.serve(
+      'POST',
+      '/api/v2/chat/channels/agent/aside/query',
+      page([by('j2', 1, 'john'), by('m2', 2, 'mary')]),
+    );
+    const { connection, socket } = await connected();
+    const kept = connection.channel('agent', 'kept');
+    const aside = connection.channel('agent', 'aside');
+    await kept.watch(30);
+    await aside.watch(30);
+
+    socket.send({
+      type: 'user.messages.deleted',
+      cid: CID,
+      user: { id: 'mary' },
+      created_at: '2026-01-01T00:01:00Z',
+    });
+    await until(
+      () => kept.state.getLatestValue().messages[2]?.['type'] === 'deleted',
+    );
+    assert.equal(
+      kept.state.getLatestValue().messages[2]?.['deleted_at'],
+      '2026-01-01T00:01:00Z',
+    );
+    assert.equal(aside.state.getLatestValue().messages[1]?.['type'], 'regular');
+
+    socket.send({
+      type: 'user.messages.deleted',
+      user: { id: 'john' },
+      hard_delete: true,
+    });
+    await until(() => ids(aside).length === 1);
+    assert.deepEqual(ids(kept), ['a1', 'm1']);
+    assert.deepEqual(ids(aside), ['m2']);
+  });
+
   it('takes in what arrived while a page was on its way, over what the page brought', async () => {
     const live: { socket?: Connection } = {};
     router.serve('POST', QUERY, async () => {

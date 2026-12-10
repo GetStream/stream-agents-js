@@ -537,6 +537,11 @@ export class ChatConnection {
     }
     if (event.cid) {
       this.channels.get(event.cid)?.received(event);
+    } else if (event.type === 'user.messages.deleted') {
+      // Without a channel, the user's messages went from every one.
+      for (const channel of [...this.channels.values()]) {
+        channel.received(event);
+      }
     }
   }
 }
@@ -756,6 +761,16 @@ export class ChatChannel {
           this.replaceMessages(placed(state.messages, message, false));
         }
         return;
+      case 'user.messages.deleted':
+        this.replaceMessages(
+          withoutUserMessages(
+            state.messages,
+            event['user'],
+            event['hard_delete'] === true,
+            event['created_at'],
+          ),
+        );
+        return;
       case 'channel.truncated':
         this.state.partialNext({ messages: [], hasOlder: false });
         return;
@@ -792,6 +807,52 @@ function placed(
     insertAt -= 1;
   }
   return [...messages.slice(0, insertAt), message, ...messages.slice(insertAt)];
+}
+
+/**
+ * `messages` without those `user` wrote: gone when `hard`, else shown as deleted at `deletedAt`,
+ * as are the quotes of them.
+ */
+function withoutUserMessages(
+  messages: readonly ChatMessage[],
+  user: unknown,
+  hard: boolean,
+  deletedAt: unknown,
+): readonly ChatMessage[] {
+  const userId = (user as { id?: unknown } | undefined)?.id;
+  if (typeof userId !== 'string') {
+    return messages;
+  }
+  const theirs = (message: unknown) =>
+    (message as { user?: { id?: unknown } } | undefined)?.user?.id === userId;
+  const deleted = (message: ChatMessage): ChatMessage =>
+    message['type'] === 'deleted'
+      ? message
+      : {
+          ...message,
+          attachments: [],
+          type: 'deleted',
+          deleted_at: deletedAt ?? new Date().toISOString(),
+        };
+  let changed = false;
+  const next: ChatMessage[] = [];
+  for (const message of messages) {
+    if (theirs(message)) {
+      changed = true;
+      if (!hard) {
+        next.push(deleted(message));
+      }
+      continue;
+    }
+    const quoted = message['quoted_message'];
+    if (isMessage(quoted) && theirs(quoted)) {
+      changed = true;
+      next.push({ ...message, quoted_message: deleted(quoted) });
+      continue;
+    }
+    next.push(message);
+  }
+  return changed ? next : messages;
 }
 
 function sorted(messages: ChatMessage[]): ChatMessage[] {
