@@ -23,6 +23,8 @@ jobs:
     environment: npm-release
     permissions:
       contents: write # push the version commit, the tags and the GitHub releases
+      pull-requests: write # comment on the pull requests a release includes
+      issues: write # comment on the issues they closed, and label both `released`
       id-token: write # npm trusted publishing (OIDC), which also signs provenance
     steps:
       - uses: actions/checkout@v7
@@ -43,10 +45,9 @@ jobs:
         run: yarn changeset status --verbose
 
       # `changeset version` + the 0.x guard + lockfile refresh.
+      # Changelog entries read their pull request from `git log`, so this
+      # makes no GitHub API calls.
       - name: Version packages
-        env:
-          # @changesets/changelog-github looks up the PR and author of each changeset.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: yarn release:version
 
       - name: Show the version changes
@@ -93,18 +94,7 @@ jobs:
             exit 0
           fi
           git push origin --tags
-          for tag in $tags; do
-            pkg="${tag%@*}"
-            version="${tag##*@}"
-            dir=$(yarn workspaces list --json | node -e '
-              const name = process.argv[1];
-              const lines = require("fs").readFileSync(0, "utf8").trim().split("\n");
-              const ws = lines.map((l) => JSON.parse(l)).find((w) => w.name === name);
-              if (ws) console.log(ws.location);
-            ' "$pkg")
-            notes=$(awk -v v="$version" '
-              /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
-              found { print }
-            ' "$dir/CHANGELOG.md" 2>/dev/null || true)
-            gh release create "$tag" --title "$tag" --notes "${notes:-Release $tag}" --latest=false
-          done
+          # One release per tag, its notes from the package's CHANGELOG.md, then
+          # a comment on each pull request it includes and the issues they closed.
+          # shellcheck disable=SC2086 # one argument per tag
+          node scripts/release/github-release.mts $tags

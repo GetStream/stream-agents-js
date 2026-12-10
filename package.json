@@ -20,12 +20,12 @@
     "lint:ci:all": "eslint --max-warnings=0 --cache . && prettier --check .",
     "changeset": "changeset",
     "changeset:check": "changeset status --since=origin/main --output=changeset-status.json && node scripts/release/check-changeset-coverage.mts --plan changeset-status.json --since origin/main && node scripts/release/assert-zero-major.mts --plan changeset-status.json",
-    "release:version": "changeset version && node scripts/release/assert-zero-major.mts && yarn install --mode=update-lockfile",
+    "release:version": "changeset version && node scripts/release/format-changelog.mts && node scripts/release/assert-zero-major.mts && yarn install --mode=update-lockfile",
     "release:publish": "changeset publish"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.1.0",
+    "@changesets/types": "^7.1.0",
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
     "eslint-plugin-import": "^2.32.0",

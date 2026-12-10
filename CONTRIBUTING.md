@@ -73,9 +73,9 @@ Releases are cut by hand with the **Release** workflow (`.github/workflows/relea
 
 1. Run it with **dry run** on (the default). It shows the pending release plan and the version and changelog changes, and publishes nothing.
 2. Run it again with **dry run** off. It:
-   1. runs `changeset version` (bumps versions, writes changelogs, deletes the consumed changesets) and the 0.x guard,
+   1. runs `changeset version` (bumps versions, writes changelogs, deletes the consumed changesets) and the 0.x guard. Each changelog entry is filed by its pull request's Conventional Commits title: `feat` under Features, `fix` under Bug Fixes, `perf` under Performance Improvements, anything else under Other Changes, and a `minor` changeset under BREAKING CHANGES,
    2. commits `chore(release): version packages` to `main`,
    3. publishes the bumped packages to npm with `changeset publish` (Yarn rewrites `workspace:` ranges; npm trusted publishing with provenance, no token),
-   4. pushes a `<package>@<version>` tag and creates a GitHub release for each published package.
+   4. pushes a `<package>@<version>` tag and creates a GitHub release for each published package, then comments on the pull requests the release includes and the issues they closed, and labels them `released`.
 
 The workflow needs the `npm-release` environment, an npm trusted-publisher entry for `release.yml` on each package, and permission to push to `main`.
