@@ -290,11 +290,22 @@ export class ChatConnection {
         this.transport.request(url, { ...init, signal: controller.signal }),
         deadline,
       ]);
-      const answer = (await Promise.race([
-        response.json().catch(() => ({})),
+      const answer: unknown = await Promise.race([
+        response.json().catch(() => undefined),
         deadline,
-      ])) as Record<string, unknown>;
-      return { response, answer };
+      ]);
+      if (isRecord(answer)) {
+        return { response, answer };
+      }
+      if (response.ok) {
+        // Taken as an empty answer, it would read as a channel with no messages.
+        throw new ChatRequestError(
+          response.status,
+          undefined,
+          'Stream Chat sent an answer that could not be read',
+        );
+      }
+      return { response, answer: {} };
     } finally {
       clearTimeout(timer);
     }
@@ -774,9 +785,14 @@ export class ChatChannel {
         { state: true, watch, presence: false, messages },
         { watch },
       );
-      const fetched = Array.isArray(answer['messages'])
-        ? (answer['messages'] as unknown[]).filter(isMessage)
-        : [];
+      if (!Array.isArray(answer['messages'])) {
+        throw new ChatRequestError(
+          200,
+          undefined,
+          'Stream Chat sent a channel without its messages',
+        );
+      }
+      const fetched = (answer['messages'] as unknown[]).filter(isMessage);
       return {
         page: sorted(fetched.filter(shownInChannel)),
         fetched: fetched.length,
@@ -982,6 +998,10 @@ function refusedForGood(cause: unknown): cause is ChatRequestError {
     cause.status < 500 &&
     cause.status !== 429
   );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isMessage(value: unknown): value is ChatMessage {

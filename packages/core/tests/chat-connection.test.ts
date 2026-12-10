@@ -450,6 +450,30 @@ describe('ChatConnection', () => {
     assert.equal(channel.initialized, false);
   });
 
+  it('keeps what it holds when an answer comes back that is not a page of the channel', async () => {
+    router.serve(
+      'POST',
+      QUERY,
+      (_request, calls) =>
+        [
+          page([message('m1', 1)]),
+          { status: 200, text: '<html>a proxy</html>' },
+          { status: 200, body: { duration: '1ms' } },
+        ][calls] ?? page([]),
+    );
+    const { connection } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(30);
+
+    await assert.rejects(channel.watch(30), (error: Error) => {
+      assert.ok(error instanceof ChatRequestError);
+      assert.equal(error.status, 200);
+      return true;
+    });
+    await assert.rejects(channel.watch(30), ChatRequestError);
+    assert.deepEqual(ids(channel), ['m1']);
+  });
+
   it('rejects a request Stream Chat refused, with its status and code', async () => {
     router.serve('POST', QUERY, {
       status: 403,
