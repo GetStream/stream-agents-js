@@ -1,0 +1,41 @@
+{
+  "name": "@stream-io/react-assistant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test-ci": "yarn test"
+  },
+  "dependencies": {
+    "@a2ui/react": "0.15.0",
+    "@a2ui/web_core": "0.15.0",
+    "@openuidev/react-headless": "0.18.1",
+    "@openuidev/react-lang": "1.0.2",
+    "@openuidev/react-ui": "0.18.1",
+    "@stream-io/state-store": "^1.4.0",
+    "@stream-io/stream-agents": "workspace:*",
+    "@stream-io/stream-agents-react": "workspace:*",
+    "@stream-io/video-client": "^1.68.1",
+    "leaflet": "^1.9.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "stream-chat": "^10.6.0",
+    "use-sync-external-store": "^1.7.0",
+    "zod": "^4.6.7",
+    "zustand": "^4.5.7"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "happy-dom": "^21.0.4",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

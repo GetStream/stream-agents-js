@@ -36,12 +36,52 @@ jobs:
 
       - run: yarn install --immutable
       - run: yarn lint:ci:all
-      - run: yarn typecheck:all
-      - run: yarn test:scripts
-      - run: yarn test:ci:all
+
+      # Before typecheck and tests: the views and the sample apps read the
+      # core's built dist/ (its types and, for Metro, its JavaScript).
       - run: yarn build:all
         env:
           NODE_ENV: production
+
+      - run: yarn typecheck:all
+      - run: yarn test:scripts
+      - run: yarn test:ci:all
+
+      # The views' public API, as their built declarations resolve it, against
+      # the recorded api.snapshot.txt (`yarn api:snapshot` updates it).
+      - run: yarn api:check
+
+      # Bundles a React Native sample with Metro and Hermes, which catches what
+      # only the build of the views shows (they ship TypeScript source).
+      - name: Bundle the React Native sample
+        working-directory: sample-apps/react-native/react-native-assistant
+        run: yarn expo export --platform ios --output-dir "$RUNNER_TEMP/react-native-export"
+
+  stream-chat:
+    name: Core tests with stream-chat ${{ matrix.major }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The core's peer range: the oldest supported major and the newest 10.
+        major: [9, 10]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - run: yarn install --immutable
+
+      # Swaps in the newest stream-chat of that major and installs only the
+      # core; the changed package.json and yarn.lock are thrown away with the run.
+      - run: scripts/use-stream-chat.sh ${{ matrix.major }}
+        working-directory: packages/core
+
+      - run: yarn test
+        working-directory: packages/core
 
   changesets:
     name: Changeset

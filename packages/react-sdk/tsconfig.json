@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "declaration": true,
+    // Checked against the core's source, as its own examples are, rather than a build that may
+    // not be there.
+    "paths": {
+      "@stream-io/stream-agents": ["../core/src/index.ts"],
+      "@stream-io/stream-agents/chat": ["../core/src/chat.ts"],
+      "@stream-io/stream-agents/react": ["../core/src/react.ts"],
+      "@stream-io/stream-agents/react/a2ui": ["../core/src/react/a2ui.ts"],
+      "@stream-io/stream-agents/react/a2ui-engine": [
+        "../core/src/react/a2ui-engine.ts"
+      ],
+      "@stream-io/stream-agents/video": ["../core/src/video.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"]
+}

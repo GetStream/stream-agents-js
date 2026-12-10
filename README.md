@@ -10,14 +10,23 @@ The official JavaScript, React and React Native SDKs for [Stream Agents](https:/
 | `@stream-io/stream-agents-react`        | `packages/react-sdk`        | React components and hooks                         |
 | `@stream-io/stream-agents-react-native` | `packages/react-native-sdk` | React Native components, hooks and native modules  |
 
-The packages are being moved into this repository. Until they land, the table above describes the target layout.
+## Sample apps
+
+| App                      | Folder                                            | Shows                                         |
+| ------------------------ | ------------------------------------------------- | --------------------------------------------- |
+| `travel-support-js`      | `sample-apps/node/travel-support-js`              | A text agent from Node.js, with the core      |
+| `react-assistant`        | `sample-apps/react/react-assistant`               | The web assistant, with the React SDK         |
+| `react-native-assistant` | `sample-apps/react-native/react-native-assistant` | The same assistant, with the React Native SDK |
+| `crew-assistant`         | `sample-apps/react-native/crew-assistant`         | A shift assistant for restaurant crews        |
+
+The agents and backends these apps talk to live in [GetStream/Agents](https://github.com/GetStream/Agents); each app's README says how to run them.
 
 ## Repository layout
 
 ```
 packages/      the SDKs, plus shared private tooling (typescript-config)
 sample-apps/   example apps, grouped by platform: sample-apps/<platform>/<app>
-scripts/       repository scripts (release guards)
+scripts/       repository scripts (release guards, API snapshots)
 .changeset/    pending changesets and the Changesets config
 ```
 
