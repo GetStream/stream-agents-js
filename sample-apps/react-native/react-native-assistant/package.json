@@ -1,5 +1,5 @@
 {
-  "name": "react-native-assistant",
+  "name": "@stream-io/react-native-assistant",
   "version": "1.0.1",
   "private": true,
   "main": "expo-router/entry",

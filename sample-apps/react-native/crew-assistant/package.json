@@ -1,5 +1,5 @@
 {
-  "name": "crew-assistant-app",
+  "name": "@stream-io/crew-assistant-app",
   "version": "1.0.0",
   "private": true,
   "main": "expo-router/entry",

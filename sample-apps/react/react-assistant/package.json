@@ -1,5 +1,5 @@
 {
-  "name": "react-assistant",
+  "name": "@stream-io/react-assistant",
   "private": true,
   "type": "module",
   "scripts": {
