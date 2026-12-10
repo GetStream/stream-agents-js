@@ -34,13 +34,13 @@ Which one a deployment uses is a property of the deployment rather than a choice
 | `apiKey` + `token`       | A browser                                               | the conversations that user owns |
 
 ```ts
-import { Client } from '@stream-io/stream-agents';
+import { StreamAgents } from '@stream-io/stream-agents';
 
 // On your own server, with STREAM_API_KEY and STREAM_API_SECRET in the environment.
-const api = new Client();
+const api = new StreamAgents();
 
 // In a browser, with a token your backend minted for this user.
-const api = new Client({
+const api = new StreamAgents({
   apiKey: 'vak_live_…',
   token: () => fetch('/api/token').then((r) => r.text()),
 });
@@ -68,7 +68,7 @@ it. A self-hosted deployment in `api_key` mode, or behind Stream's proxy, passes
 `authenticate: true`, or sets `STREAM_ACCELERATION_AUTHENTICATE`:
 
 ```ts
-const api = new Client({
+const api = new StreamAgents({
   url: 'https://agents.example.com',
   authenticate: true,
 });
@@ -77,7 +77,7 @@ const api = new Client({
 A router running locally with nothing in front of it is reached by customer id:
 
 ```ts
-const api = new Client({
+const api = new StreamAgents({
   url: 'http://localhost:8080',
   customerId: 'examples',
 });
@@ -202,9 +202,9 @@ of a dollar the router counts in, and never built from a fractional number: `USD
 `USD.cents(1250)`, or `USD.parse("12.50")` (a string of dollars is taken anywhere an amount is).
 
 ```ts
-import { Client, USD } from '@stream-io/stream-agents';
+import { StreamAgents, USD } from '@stream-io/stream-agents';
 
-const api = new Client(); // STREAM_API_KEY and STREAM_API_SECRET: server side only
+const api = new StreamAgents(); // STREAM_API_KEY and STREAM_API_SECRET: server side only
 await api.spendLimits.create({
   subject: 'organization',
   interval: 'monthly',
@@ -257,7 +257,7 @@ await api.teams.setLimit('finance', {
 
 // Work counted under the team: one session, or everything a client does.
 const session = await api.agent('docs').sessions.create({ team: 'finance' });
-const finance = new Client({ team: 'finance' });
+const finance = new StreamAgents({ team: 'finance' });
 
 // Count user-42's week from now. Nothing is refunded.
 await api.spendLimits.reset({
@@ -699,7 +699,7 @@ run for any session, including one a browser opened, where the session's own pro
 reach what the tool needs:
 
 ```ts
-const client = new Client();
+const client = new StreamAgents();
 client.tools.register({
   name: 'lookup',
   description: 'Look up an order',
@@ -1668,9 +1668,9 @@ session's lines its id:
 A level and a sink can be set for every scope at once, through `default`, or for one scope:
 
 ```ts
-import { Client, agentsLoggerSystem } from '@stream-io/stream-agents';
+import { StreamAgents, agentsLoggerSystem } from '@stream-io/stream-agents';
 
-new Client({
+new StreamAgents({
   logOptions: {
     default: { level: 'warn' },
     'agents:dispatch': { level: 'info' },
@@ -1796,8 +1796,9 @@ everything else a `patch`. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for the 
 It publishes with npm trusted publishing, so there is no token: npmjs.com trusts GitHub Actions
 for `GetStream/stream-agents-js`, workflow `release.yml`.
 
-`prepublishOnly` runs `npm run build`: Vite (`vite.config.ts`) builds `dist/`, one module per
-source file, and `tsc` writes the declarations beside them. The build writes the version in
-`package.json`, which `changeset version` has just set, into `VERSION`, the release every request
-from Node names in its `User-Agent`. The source names it `__SDK_VERSION__`; run through `tsc`
-alone, as the tests and examples are, `VERSION` is `0.0.0-development`.
+The Release workflow builds the packages after `changeset version` has set their versions, then
+publishes them (Yarn runs no `prepublishOnly`). Vite (`vite.config.ts`) builds `dist/`, one
+module per source file, and `tsc` writes the declarations beside them. The build writes the
+version in `package.json` into `VERSION`, the release every request from Node names in its
+`User-Agent`. The source names it `__SDK_VERSION__`; run through `tsc` alone, as the tests and
+examples are, `VERSION` is `0.0.0-development`.
