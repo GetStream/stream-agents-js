@@ -302,6 +302,32 @@ describe('ChatConnection', () => {
     assert.deepEqual(ids(aside), ['m2']);
   });
 
+  it('publishes a page once, with what arrived while it was on its way already taken in', async () => {
+    const live: { socket?: Connection } = {};
+    router.serve('POST', QUERY, async () => {
+      live.socket?.send({
+        type: 'message.new',
+        cid: CID,
+        message: message('m2', 2),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return page([message('m1', 1)]);
+    });
+    const opened = await connected();
+    live.socket = opened.socket;
+    const channel = opened.connection.channel('agent', 'kept');
+    const published: string[][] = [];
+    channel.state.subscribe(({ initialized, messages }) => {
+      if (initialized) {
+        published.push(messages.map(({ id }) => id));
+      }
+    });
+
+    await channel.watch(30);
+
+    assert.deepEqual(published, [['m1', 'm2']]);
+  });
+
   it('drops what a truncation cut off and shows its system message, or drops everything without a cutoff', async () => {
     router.serve(
       'POST',

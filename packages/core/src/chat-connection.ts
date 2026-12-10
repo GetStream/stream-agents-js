@@ -639,12 +639,14 @@ export class ChatChannel {
     if (generation !== this.generation || !messages || this.disposed) {
       return;
     }
-    this.state.next({
-      messages: messages.page,
-      hasOlder: messages.fetched >= limit,
-      initialized: true,
-    });
-    this.replay(messages.missed);
+    // Published once, with what arrived meanwhile taken in, so nothing shows the page without it.
+    this.state.next(
+      messages.missed.reduce(taken, {
+        messages: messages.page,
+        hasOlder: messages.fetched >= limit,
+        initialized: true,
+      }),
+    );
   }
 
   /** Reads the page before the oldest message held. */
@@ -658,13 +660,18 @@ export class ChatChannel {
     if (generation !== this.generation || !messages || this.disposed) {
       return;
     }
-    const { messages: held } = this.state.getLatestValue();
-    const ids = new Set(held.map(({ id }) => id));
-    this.state.partialNext({
-      messages: [...messages.page.filter(({ id }) => !ids.has(id)), ...held],
-      hasOlder: messages.fetched >= limit,
-    });
-    this.replay(messages.missed);
+    const state = this.state.getLatestValue();
+    const ids = new Set(state.messages.map(({ id }) => id));
+    this.state.next(
+      messages.missed.reduce(taken, {
+        ...state,
+        messages: [
+          ...messages.page.filter(({ id }) => !ids.has(id)),
+          ...state.messages,
+        ],
+        hasOlder: messages.fetched >= limit,
+      }),
+    );
   }
 
   /** Drops the messages `ids` from what is held, as a rewind hides them. */
@@ -744,80 +751,77 @@ export class ChatChannel {
     }
   }
 
-  private replaceMessages(messages: readonly ChatMessage[]): void {
-    if (messages !== this.state.getLatestValue().messages) {
-      this.state.partialNext({ messages });
-    }
-  }
-
-  /** Plays the events that arrived during a read again, over what the read brought. */
-  private replay(missed: readonly ChatEvent[]): void {
-    for (const event of missed) {
-      this.apply(event);
-    }
-  }
-
+  /** Takes `event` in, publishing what it changed. */
   private apply(event: ChatEvent): void {
     const state = this.state.getLatestValue();
-    if (!state.initialized) {
-      return;
+    const next = taken(state, event);
+    if (next !== state) {
+      this.state.next(next);
     }
-    const message = event.message;
-    switch (event.type) {
-      case 'message.new':
-      case 'message.updated':
-      case 'message.undeleted':
-        if (message && isMessage(message) && shownInChannel(message)) {
-          this.replaceMessages(
+  }
+}
+
+/** `state` with `event` taken in: the same object when it changed nothing. */
+function taken(state: ChatChannelState, event: ChatEvent): ChatChannelState {
+  if (!state.initialized) {
+    return state;
+  }
+  const withMessages = (messages: readonly ChatMessage[]) =>
+    messages === state.messages ? state : { ...state, messages };
+  const message = event.message;
+  switch (event.type) {
+    case 'message.new':
+    case 'message.updated':
+    case 'message.undeleted':
+      return message && isMessage(message) && shownInChannel(message)
+        ? withMessages(
             placed(state.messages, message, event.type === 'message.new'),
-          );
-        }
-        return;
-      case 'message.deleted':
-        if (!message || !isMessage(message)) {
-          return;
-        }
-        if (event['hard_delete'] === true) {
-          this.removeMessages([message.id]);
-        } else {
-          this.replaceMessages(placed(state.messages, message, false));
-        }
-        return;
-      case 'user.messages.deleted':
-        this.replaceMessages(
-          withoutUserMessages(
-            state.messages,
-            event['user'],
-            event['hard_delete'] === true,
-            event['created_at'],
-          ),
-        );
-        return;
-      case 'channel.truncated': {
-        // Only what was written before its cutoff goes, or everything when it has none.
-        const cutoff = millisecondsOf(
-          (event['channel'] as { truncated_at?: unknown } | undefined)
-            ?.truncated_at,
-        );
-        const kept = Number.isFinite(cutoff)
-          ? state.messages.filter(
-              (held) => !(millisecondsOf(held['created_at']) < cutoff),
-            )
-          : [];
-        this.state.partialNext({
-          // The system message that says so.
-          messages:
-            message && isMessage(message) && shownInChannel(message)
-              ? placed(kept, message, true)
-              : kept,
-          hasOlder:
-            kept.length === state.messages.length ? state.hasOlder : false,
-        });
-        return;
+          )
+        : state;
+    case 'message.deleted':
+      if (!message || !isMessage(message)) {
+        return state;
       }
-      default:
-        return;
+      return withMessages(
+        event['hard_delete'] === true
+          ? state.messages.some(({ id }) => id === message.id)
+            ? state.messages.filter(({ id }) => id !== message.id)
+            : state.messages
+          : placed(state.messages, message, false),
+      );
+    case 'user.messages.deleted':
+      return withMessages(
+        withoutUserMessages(
+          state.messages,
+          event['user'],
+          event['hard_delete'] === true,
+          event['created_at'],
+        ),
+      );
+    case 'channel.truncated': {
+      // Only what was written before its cutoff goes, or everything when it has none.
+      const cutoff = millisecondsOf(
+        (event['channel'] as { truncated_at?: unknown } | undefined)
+          ?.truncated_at,
+      );
+      const kept = Number.isFinite(cutoff)
+        ? state.messages.filter(
+            (held) => !(millisecondsOf(held['created_at']) < cutoff),
+          )
+        : [];
+      return {
+        ...state,
+        // The system message that says so.
+        messages:
+          message && isMessage(message) && shownInChannel(message)
+            ? placed(kept, message, true)
+            : kept,
+        hasOlder:
+          kept.length === state.messages.length ? state.hasOlder : false,
+      };
     }
+    default:
+      return state;
   }
 }
 
