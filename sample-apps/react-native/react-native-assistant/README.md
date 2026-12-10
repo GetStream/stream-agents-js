@@ -67,15 +67,11 @@ imports to the app's copies.
 
 `yarn test` runs the tests and `yarn typecheck` checks the types.
 
-To run it against a local checkout of the chat SDK, start Metro with `STREAM_CHAT_RN_DIR` set to
-that checkout: `STREAM_CHAT_RN_DIR=~/Projects/stream-chat-react-native yarn expo start`. Metro then
-reads `stream-chat-expo` and `stream-chat-react-native-core` from its source, and SDK changes
-reload in the app. Native changes to the SDK still need an install and a rebuild.
-
 The chat runs on the agent's own model, as a call does: which model a session runs on is the
 backend's to choose, and the router refuses a device that names one. The chat's views come from
 `@stream-io/stream-agents-react-native`, whose native code (dictation) and Expo config plugin
-(`app.json`) come with it. `stream-chat-expo` is still the Stream Chat client and its providers.
+(`app.json`) come with it. The app uses no Stream Chat UI SDK: the SDK connects the chat client
+itself once `agents.setUser` has run.
 
 On iOS, if the app crashes at launch in `dyld` with a missing symbol, reinstall the pods without
 Expo's precompiled modules: `cd ios && EXPO_USE_PRECOMPILED_MODULES=0 pod install`, then build

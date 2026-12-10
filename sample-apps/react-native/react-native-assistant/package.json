@@ -44,11 +44,7 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
-    "react-native-teleport": "^1.2.2",
     "react-native-worklets": "0.13.0",
-    "stream-chat": "^10.6.0",
-    "stream-chat-expo": "10.4.0",
-    "stream-chat-react-native-core": "10.4.0",
     "use-sync-external-store": "^1.7.0",
     "victory-native": "^42.0.1"
   },
@@ -69,9 +65,6 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "moduleNameMapper": {
-      "^stream-chat$": "<rootDir>/node_modules/stream-chat/dist/cjs/index.browser.js"
-    },
     "resolver": "<rootDir>/jest.resolver.js",
     "testMatch": [
       "<rootDir>/tests/**/*.test.ts"

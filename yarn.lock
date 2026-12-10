@@ -4424,6 +4424,54 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@stream-io/crew-assistant-app@workspace:sample-apps/react-native/crew-assistant":
+  version: 0.0.0-use.local
+  resolution: "@stream-io/crew-assistant-app@workspace:sample-apps/react-native/crew-assistant"
+  dependencies:
+    "@a2ui/web_core": "npm:~0.15.0"
+    "@babel/plugin-transform-export-namespace-from": "npm:^7.29.17"
+    "@react-native-community/netinfo": "npm:12.0.1"
+    "@react-native/jest-preset": "npm:0.88.1"
+    "@react-native/metro-config": "npm:0.88.1"
+    "@shopify/react-native-skia": "npm:^2.14.0"
+    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/stream-agents": "workspace:*"
+    "@stream-io/stream-agents-react-native": "workspace:*"
+    "@types/jest": "npm:30.0.0"
+    "@types/react": "npm:~19.3.3"
+    babel-preset-expo: "npm:~58.0.0"
+    expo: "npm:^58.0.8"
+    expo-audio: "npm:58.0.12"
+    expo-clipboard: "npm:~58.0.3"
+    expo-constants: "npm:~58.0.11"
+    expo-image-manipulator: "npm:~58.0.14"
+    expo-image-picker: "npm:~58.0.10"
+    expo-linking: "npm:~58.0.12"
+    expo-router: "npm:~58.0.18"
+    expo-speech: "npm:~58.0.3"
+    jest: "npm:~30.5.2"
+    jest-expo: "npm:~58.0.14"
+    patch-package: "npm:^8.0.1"
+    react: "npm:19.3.1"
+    react-dom: "npm:19.3.1"
+    react-native: "npm:0.88.1"
+    react-native-gesture-handler: "npm:~3.4.0"
+    react-native-keyboard-controller: "npm:1.22.9"
+    react-native-reanimated: "npm:4.7.1"
+    react-native-safe-area-context: "npm:~5.11.1"
+    react-native-screens: "npm:~4.30.1"
+    react-native-svg: "npm:15.16.0"
+    react-native-teleport: "npm:^1.2.2"
+    react-native-worklets: "npm:0.13.0"
+    stream-chat: "npm:^10.6.0"
+    stream-chat-expo: "npm:10.4.0"
+    stream-chat-react-native-core: "npm:10.4.0"
+    typescript: "npm:6.0.3"
+    use-sync-external-store: "npm:^1.7.0"
+    victory-native: "npm:^42.0.1"
+  languageName: unknown
+  linkType: soft
+
 "@stream-io/i18n@npm:^1.1.0":
   version: 1.1.0
   resolution: "@stream-io/i18n@npm:1.1.0"
@@ -4462,6 +4510,85 @@ __metadata:
   checksum: 10/92080eee62d6f1c2dcec059a57ecbc6b6746ed772fc5e6a5e31f4d1fa3070ee8c6dc9ead8c77c00b02ce55c8823a74ff0f23341f4991877f47cb0a4075bb7ed7
   languageName: node
   linkType: hard
+
+"@stream-io/react-assistant@workspace:sample-apps/react/react-assistant":
+  version: 0.0.0-use.local
+  resolution: "@stream-io/react-assistant@workspace:sample-apps/react/react-assistant"
+  dependencies:
+    "@a2ui/react": "npm:0.15.0"
+    "@a2ui/web_core": "npm:0.15.0"
+    "@openuidev/react-headless": "npm:0.18.1"
+    "@openuidev/react-lang": "npm:1.0.2"
+    "@openuidev/react-ui": "npm:0.18.1"
+    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/stream-agents": "workspace:*"
+    "@stream-io/stream-agents-react": "workspace:*"
+    "@stream-io/video-client": "npm:^1.68.1"
+    "@types/leaflet": "npm:^1.9.23"
+    "@types/node": "npm:22.20.7"
+    "@types/react": "npm:19.3.3"
+    "@types/react-dom": "npm:19.3.0"
+    "@vitejs/plugin-react": "npm:6.3.1"
+    happy-dom: "npm:^21.0.4"
+    leaflet: "npm:^1.9.4"
+    react: "npm:19.3.1"
+    react-dom: "npm:19.3.1"
+    stream-chat: "npm:^10.6.0"
+    typescript: "npm:7.0.2"
+    use-sync-external-store: "npm:^1.7.0"
+    vite: "npm:8.4.2"
+    vitest: "npm:5.1.2"
+    zod: "npm:^4.6.7"
+    zustand: "npm:^4.5.7"
+  languageName: unknown
+  linkType: soft
+
+"@stream-io/react-native-assistant@workspace:sample-apps/react-native/react-native-assistant":
+  version: 0.0.0-use.local
+  resolution: "@stream-io/react-native-assistant@workspace:sample-apps/react-native/react-native-assistant"
+  dependencies:
+    "@a2ui/web_core": "npm:~0.15.0"
+    "@babel/plugin-transform-export-namespace-from": "npm:^7.29.17"
+    "@config-plugins/react-native-webrtc": "npm:^15.0.2"
+    "@react-native-community/netinfo": "npm:12.0.1"
+    "@react-native/jest-preset": "npm:0.88.1"
+    "@react-native/metro-config": "npm:0.88.1"
+    "@shopify/react-native-skia": "npm:^2.14.0"
+    "@stream-io/react-native-webrtc": "npm:156.0.0"
+    "@stream-io/state-store": "npm:^1.4.0"
+    "@stream-io/stream-agents": "workspace:*"
+    "@stream-io/stream-agents-react-native": "workspace:*"
+    "@stream-io/video-client": "npm:^1.68.1"
+    "@stream-io/video-react-native-sdk": "npm:1.48.0"
+    "@types/jest": "npm:30.0.0"
+    "@types/react": "npm:~19.3.3"
+    babel-preset-expo: "npm:~58.0.0"
+    expo: "npm:^58.0.8"
+    expo-audio: "npm:~58.0.12"
+    expo-clipboard: "npm:~58.0.3"
+    expo-constants: "npm:~58.0.11"
+    expo-image-manipulator: "npm:~58.0.14"
+    expo-image-picker: "npm:~58.0.10"
+    expo-linking: "npm:~58.0.12"
+    expo-router: "npm:~58.0.18"
+    expo-video: "npm:~58.0.14"
+    jest: "npm:~30.5.2"
+    jest-expo: "npm:~58.0.14"
+    react: "npm:19.3.1"
+    react-dom: "npm:19.3.1"
+    react-native: "npm:0.88.1"
+    react-native-gesture-handler: "npm:~3.4.0"
+    react-native-keyboard-controller: "npm:1.22.9"
+    react-native-reanimated: "npm:4.7.1"
+    react-native-safe-area-context: "npm:~5.11.1"
+    react-native-screens: "npm:~4.30.1"
+    react-native-svg: "npm:15.16.0"
+    react-native-worklets: "npm:0.13.0"
+    typescript: "npm:6.0.3"
+    use-sync-external-store: "npm:^1.7.0"
+    victory-native: "npm:^42.0.1"
+  languageName: unknown
+  linkType: soft
 
 "@stream-io/react-native-webrtc@npm:156.0.0":
   version: 156.0.0
@@ -4521,7 +4648,6 @@ __metadata:
     react-syntax-highlighter: "npm:^16.1.2"
     react-test-renderer: "npm:19.3.1"
     simple-markdown: "npm:^0.7.3"
-    stream-chat: "npm:^10.6.0"
     typescript: "npm:~6.0.3"
     use-sync-external-store: "npm:^1.7.0"
     victory-native: "npm:^42.0.1"
@@ -4546,7 +4672,6 @@ __metadata:
     react-native-safe-area-context: ">=5.4.1"
     react-native-svg: ">=15.8.0"
     react-native-video: ">=6.18.0 <7.0.0"
-    stream-chat: ^9.0.0 || ^10.0.2
     use-sync-external-store: ^1.5.0
     victory-native: ">=41.0.0"
   peerDependenciesMeta:
@@ -4660,7 +4785,7 @@ __metadata:
     "@a2ui/web_core": ~0.15.0
     "@stream-io/video-client": ^1.0.0
     react: ">=18"
-    stream-chat: ^9.0.0 || ^10.0.2
+    stream-chat: ^10.0.2
     use-sync-external-store: ^1.5.0
   peerDependenciesMeta:
     "@a2ui/web_core":
@@ -4673,6 +4798,14 @@ __metadata:
       optional: true
     use-sync-external-store:
       optional: true
+  languageName: unknown
+  linkType: soft
+
+"@stream-io/travel-support-agent@workspace:sample-apps/node/travel-support-js":
+  version: 0.0.0-use.local
+  resolution: "@stream-io/travel-support-agent@workspace:sample-apps/node/travel-support-js"
+  dependencies:
+    "@stream-io/stream-agents": "workspace:*"
   languageName: unknown
   linkType: soft
 
@@ -6907,54 +7040,6 @@ __metadata:
   checksum: 10/ca670129b996022db664f3df56ab44584033d6c86ccc22c1abbb049f9257a5de1f83b2a7783dd17cb15d7633b0fa74606a58d36b5cad24be68f99b2d24b5af70
   languageName: node
   linkType: hard
-
-"crew-assistant-app@workspace:sample-apps/react-native/crew-assistant":
-  version: 0.0.0-use.local
-  resolution: "crew-assistant-app@workspace:sample-apps/react-native/crew-assistant"
-  dependencies:
-    "@a2ui/web_core": "npm:~0.15.0"
-    "@babel/plugin-transform-export-namespace-from": "npm:^7.29.17"
-    "@react-native-community/netinfo": "npm:12.0.1"
-    "@react-native/jest-preset": "npm:0.88.1"
-    "@react-native/metro-config": "npm:0.88.1"
-    "@shopify/react-native-skia": "npm:^2.14.0"
-    "@stream-io/state-store": "npm:^1.4.0"
-    "@stream-io/stream-agents": "workspace:*"
-    "@stream-io/stream-agents-react-native": "workspace:*"
-    "@types/jest": "npm:30.0.0"
-    "@types/react": "npm:~19.3.3"
-    babel-preset-expo: "npm:~58.0.0"
-    expo: "npm:^58.0.8"
-    expo-audio: "npm:58.0.12"
-    expo-clipboard: "npm:~58.0.3"
-    expo-constants: "npm:~58.0.11"
-    expo-image-manipulator: "npm:~58.0.14"
-    expo-image-picker: "npm:~58.0.10"
-    expo-linking: "npm:~58.0.12"
-    expo-router: "npm:~58.0.18"
-    expo-speech: "npm:~58.0.3"
-    jest: "npm:~30.5.2"
-    jest-expo: "npm:~58.0.14"
-    patch-package: "npm:^8.0.1"
-    react: "npm:19.3.1"
-    react-dom: "npm:19.3.1"
-    react-native: "npm:0.88.1"
-    react-native-gesture-handler: "npm:~3.4.0"
-    react-native-keyboard-controller: "npm:1.22.9"
-    react-native-reanimated: "npm:4.7.1"
-    react-native-safe-area-context: "npm:~5.11.1"
-    react-native-screens: "npm:~4.30.1"
-    react-native-svg: "npm:15.16.0"
-    react-native-teleport: "npm:^1.2.2"
-    react-native-worklets: "npm:0.13.0"
-    stream-chat: "npm:^10.6.0"
-    stream-chat-expo: "npm:10.4.0"
-    stream-chat-react-native-core: "npm:10.4.0"
-    typescript: "npm:6.0.3"
-    use-sync-external-store: "npm:^1.7.0"
-    victory-native: "npm:^42.0.1"
-  languageName: unknown
-  linkType: soft
 
 "cross-spawn@npm:^7.0.3, cross-spawn@npm:^7.0.6":
   version: 7.1.2
@@ -13438,38 +13523,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-assistant@workspace:sample-apps/react/react-assistant":
-  version: 0.0.0-use.local
-  resolution: "react-assistant@workspace:sample-apps/react/react-assistant"
-  dependencies:
-    "@a2ui/react": "npm:0.15.0"
-    "@a2ui/web_core": "npm:0.15.0"
-    "@openuidev/react-headless": "npm:0.18.1"
-    "@openuidev/react-lang": "npm:1.0.2"
-    "@openuidev/react-ui": "npm:0.18.1"
-    "@stream-io/state-store": "npm:^1.4.0"
-    "@stream-io/stream-agents": "workspace:*"
-    "@stream-io/stream-agents-react": "workspace:*"
-    "@stream-io/video-client": "npm:^1.68.1"
-    "@types/leaflet": "npm:^1.9.23"
-    "@types/node": "npm:22.20.7"
-    "@types/react": "npm:19.3.3"
-    "@types/react-dom": "npm:19.3.0"
-    "@vitejs/plugin-react": "npm:6.3.1"
-    happy-dom: "npm:^21.0.4"
-    leaflet: "npm:^1.9.4"
-    react: "npm:19.3.1"
-    react-dom: "npm:19.3.1"
-    stream-chat: "npm:^10.6.0"
-    typescript: "npm:7.0.2"
-    use-sync-external-store: "npm:^1.7.0"
-    vite: "npm:8.4.2"
-    vitest: "npm:5.1.2"
-    zod: "npm:^4.6.7"
-    zustand: "npm:^4.5.7"
-  languageName: unknown
-  linkType: soft
-
 "react-day-picker@npm:^9.5.1":
   version: 9.14.0
   resolution: "react-day-picker@npm:9.14.0"
@@ -13549,57 +13602,6 @@ __metadata:
   checksum: 10/886c037d18266e94750abbc00c6096435bccd4da5f2d1727984bcbdf83e9f2a5cc9a6b0eecfe6c30456dc26546fee41c7f6aecbf176e6d7453963df4abefd7df
   languageName: node
   linkType: hard
-
-"react-native-assistant@workspace:sample-apps/react-native/react-native-assistant":
-  version: 0.0.0-use.local
-  resolution: "react-native-assistant@workspace:sample-apps/react-native/react-native-assistant"
-  dependencies:
-    "@a2ui/web_core": "npm:~0.15.0"
-    "@babel/plugin-transform-export-namespace-from": "npm:^7.29.17"
-    "@config-plugins/react-native-webrtc": "npm:^15.0.2"
-    "@react-native-community/netinfo": "npm:12.0.1"
-    "@react-native/jest-preset": "npm:0.88.1"
-    "@react-native/metro-config": "npm:0.88.1"
-    "@shopify/react-native-skia": "npm:^2.14.0"
-    "@stream-io/react-native-webrtc": "npm:156.0.0"
-    "@stream-io/state-store": "npm:^1.4.0"
-    "@stream-io/stream-agents": "workspace:*"
-    "@stream-io/stream-agents-react-native": "workspace:*"
-    "@stream-io/video-client": "npm:^1.68.1"
-    "@stream-io/video-react-native-sdk": "npm:1.48.0"
-    "@types/jest": "npm:30.0.0"
-    "@types/react": "npm:~19.3.3"
-    babel-preset-expo: "npm:~58.0.0"
-    expo: "npm:^58.0.8"
-    expo-audio: "npm:~58.0.12"
-    expo-clipboard: "npm:~58.0.3"
-    expo-constants: "npm:~58.0.11"
-    expo-image-manipulator: "npm:~58.0.14"
-    expo-image-picker: "npm:~58.0.10"
-    expo-linking: "npm:~58.0.12"
-    expo-router: "npm:~58.0.18"
-    expo-video: "npm:~58.0.14"
-    jest: "npm:~30.5.2"
-    jest-expo: "npm:~58.0.14"
-    react: "npm:19.3.1"
-    react-dom: "npm:19.3.1"
-    react-native: "npm:0.88.1"
-    react-native-gesture-handler: "npm:~3.4.0"
-    react-native-keyboard-controller: "npm:1.22.9"
-    react-native-reanimated: "npm:4.7.1"
-    react-native-safe-area-context: "npm:~5.11.1"
-    react-native-screens: "npm:~4.30.1"
-    react-native-svg: "npm:15.16.0"
-    react-native-teleport: "npm:^1.2.2"
-    react-native-worklets: "npm:0.13.0"
-    stream-chat: "npm:^10.6.0"
-    stream-chat-expo: "npm:10.4.0"
-    stream-chat-react-native-core: "npm:10.4.0"
-    typescript: "npm:6.0.3"
-    use-sync-external-store: "npm:^1.7.0"
-    victory-native: "npm:^42.0.1"
-  languageName: unknown
-  linkType: soft
 
 "react-native-drawer-layout@npm:^4.2.12":
   version: 4.2.13
@@ -15511,14 +15513,6 @@ __metadata:
   checksum: 10/833a0e1044574da5790148fd17866d4ddaea89e022de50279967bcd6b28b4ce0d30d59eb3acf9702b60918975b3bad481400337e3a2e6326cffa5c77b874753d
   languageName: node
   linkType: hard
-
-"travel-support-agent@workspace:sample-apps/node/travel-support-js":
-  version: 0.0.0-use.local
-  resolution: "travel-support-agent@workspace:sample-apps/node/travel-support-js"
-  dependencies:
-    "@stream-io/stream-agents": "workspace:*"
-  languageName: unknown
-  linkType: soft
 
 "trim-lines@npm:^3.0.0":
   version: 3.0.1
