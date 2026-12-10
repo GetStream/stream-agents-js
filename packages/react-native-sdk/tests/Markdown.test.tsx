@@ -5,7 +5,12 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { StyleSheet, Text as RNText, View as RNView } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  Text as RNText,
+  View as RNView,
+} from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { primitives } from '../src/internal/tokens';
@@ -30,6 +35,14 @@ jest.mock(
   }),
   { virtual: true },
 );
+
+// Android's native text view, standing in as a view that shows what it was given.
+jest.mock('../src/native/PerfText', () => {
+  const { View } = require('react-native');
+  return {
+    PerfText: (props: object) => <View testID="perf-text" {...props} />,
+  };
+});
 
 // victory-native and Skia draw on a native canvas: these stand-ins show what they were given.
 jest.mock('@shopify/react-native-skia', () => ({
@@ -211,6 +224,33 @@ describe('AIMarkdown', () => {
     expect(screen.getByText('sql')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Copy'));
     expect(mockCopied).toEqual(['SELECT 1;']);
+  });
+
+  it('draws code with and without a language alike on Android, one line per row', () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      get: () => 'android',
+    });
+    try {
+      renderMarkdown('```py\nx = 1\ny = 2\n```\n\n```\nx = 1\ny = 2\n```', {}, [
+        aiCodePlugin(),
+      ]);
+
+      const [highlighted, plain] = screen.getAllByTestId('perf-text');
+      expect(highlighted?.props.text).toBe('x = 1\ny = 2');
+      expect(plain?.props.text).toBe('x = 1\ny = 2');
+      expect(plain?.props.ranges).toEqual([
+        expect.objectContaining({ start: 0, end: 11 }),
+      ]);
+      expect(plain?.props.fontSize).toBe(highlighted?.props.fontSize);
+      expect(plain?.props.lineHeight).toBe(highlighted?.props.lineHeight);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        get: () => os,
+      });
+    }
   });
 
   it('draws a mermaid pie chart with its legend instead of a code block', () => {

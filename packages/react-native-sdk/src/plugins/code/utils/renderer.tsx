@@ -10,12 +10,15 @@ import { createStyleObject } from 'react-syntax-highlighter/dist/esm/create-elem
 
 import { cssToRNTextStyle } from './converter';
 
-import { primitives } from '../../../internal/tokens';
+import {
+  CODE_FONT_SIZE,
+  androidCodeLineHeight,
+} from '../../../internal/codeText';
 import { AndroidNativeRenderer } from '../AndroidNativeRenderer';
 import type { RNSheet, RNStyle, SyntaxHighlighterStylesheet } from '../types';
 
 // Code reads at the footnote size.
-export const DEFAULT_FONT_SIZE = primitives.typographyFontSizeXs;
+export const DEFAULT_FONT_SIZE = CODE_FONT_SIZE;
 
 export const generateNewStylesheet = ({
   stylesheet,
@@ -139,7 +142,7 @@ export const nativeRenderer = ({
         defaultColor={defaultColor}
         fontFamily={fontFamily}
         fontSize={fontSize}
-        lineHeight={fontSize - 4}
+        lineHeight={androidCodeLineHeight(fontSize)}
       />
     ) : (
       rows.map((node, i) =>
