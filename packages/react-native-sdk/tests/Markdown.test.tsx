@@ -55,20 +55,36 @@ jest.mock('victory-native', () => {
   const Mark = () => null;
   return {
     Area: Mark,
-    Bar: Mark,
+    Bar: ({ barCount }: { barCount?: number }) => (
+      <View testID="victory-bar" barCount={barCount} />
+    ),
     CartesianChart: ({
+      children,
       data,
+      domainPadding,
+      xAxis,
       yKeys,
     }: {
+      children: (args: object) => unknown;
       data: Record<string, unknown>[];
+      domainPadding: unknown;
+      xAxis: unknown;
       yKeys: string[];
     }) => (
-      <View testID="victory-cartesian-chart">
+      <View
+        testID="victory-cartesian-chart"
+        domainPadding={domainPadding}
+        xAxis={xAxis}
+      >
         {data.map((row) => (
           <Text
             key={String(row.x)}
           >{`${String(row.x)}: ${yKeys.map((key) => row[key]).join(', ')}`}</Text>
         ))}
+        {children({
+          chartBounds: { bottom: 0, left: 0, right: 0, top: 0 },
+          points: Object.fromEntries(yKeys.map((key) => [key, []])),
+        })}
       </View>
     ),
     Line: Mark,
@@ -260,6 +276,39 @@ describe('AIMarkdown', () => {
     expect(screen.getByText('Dogs')).toBeTruthy();
     expect(screen.getByText('Cats')).toBeTruthy();
     expect(screen.queryByText('mermaid')).toBeNull();
+  });
+
+  it('lays bars out in equal slots of the width the chart is given, keeping long labels readable', () => {
+    const chart = JSON.stringify({
+      data: {
+        values: [
+          'Appetizer Pro',
+          'Application Hub',
+          'AppStream Studio Max',
+          'Approve',
+        ].map((app, index) => ({ app, downloads: index + 1 })),
+      },
+      encoding: { x: { field: 'app' }, y: { field: 'downloads' } },
+      mark: 'bar',
+    });
+    renderMarkdown('```json\n' + chart + '\n```', {}, CHARTS);
+
+    const cartesian = screen.getByTestId('victory-cartesian-chart');
+    fireEvent(cartesian.parent!, 'layout', {
+      nativeEvent: { layout: { height: 260, width: 330 } },
+    });
+
+    expect(screen.getByTestId('victory-bar').props.barCount).toBe(4);
+    // 300 of the width is the plot: four slots of 75, the outer bars' centres 37.5 in.
+    const { domainPadding, xAxis } = screen.getByTestId(
+      'victory-cartesian-chart',
+    ).props;
+    expect(domainPadding).toMatchObject({ left: 50, right: 50 });
+    expect(xAxis.labelRotate).toBe(90);
+    expect(xAxis.formatXLabel('Application Hub')).toBe('Application Hub');
+    expect(xAxis.formatXLabel('AppStream Studio Max')).toBe(
+      'AppStream Studi\u2026',
+    );
   });
 
   it('draws a vega-lite chart from a json block, one row a category, and keeps other JSON as code', () => {
