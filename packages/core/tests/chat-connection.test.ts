@@ -302,6 +302,36 @@ describe('ChatConnection', () => {
     assert.deepEqual(ids(aside), ['m2']);
   });
 
+  it('drops what a truncation cut off and shows its system message, or drops everything without a cutoff', async () => {
+    router.serve(
+      'POST',
+      QUERY,
+      page([message('m1', 1), message('m2', 2), message('m3', 3)]),
+    );
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(3);
+    assert.equal(channel.state.getLatestValue().hasOlder, true);
+
+    socket.send({
+      type: 'channel.truncated',
+      cid: CID,
+      channel: { cid: CID, truncated_at: '2026-01-01T00:00:02.500Z' },
+      message: { ...message('sys1', 4), type: 'system' },
+    });
+    await until(() => ids(channel).includes('sys1'));
+    assert.deepEqual(ids(channel), ['m3', 'sys1']);
+    assert.equal(channel.state.getLatestValue().hasOlder, false);
+
+    socket.send({
+      type: 'channel.truncated',
+      cid: CID,
+      message: { ...message('sys2', 5), type: 'system' },
+    });
+    await until(() => ids(channel).includes('sys2'));
+    assert.deepEqual(ids(channel), ['sys2']);
+  });
+
   it('takes in what arrived while a page was on its way, over what the page brought', async () => {
     const live: { socket?: Connection } = {};
     router.serve('POST', QUERY, async () => {

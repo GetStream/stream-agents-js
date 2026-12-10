@@ -793,9 +793,28 @@ export class ChatChannel {
           ),
         );
         return;
-      case 'channel.truncated':
-        this.state.partialNext({ messages: [], hasOlder: false });
+      case 'channel.truncated': {
+        // Only what was written before its cutoff goes, or everything when it has none.
+        const cutoff = millisecondsOf(
+          (event['channel'] as { truncated_at?: unknown } | undefined)
+            ?.truncated_at,
+        );
+        const kept = Number.isFinite(cutoff)
+          ? state.messages.filter(
+              (held) => !(millisecondsOf(held['created_at']) < cutoff),
+            )
+          : [];
+        this.state.partialNext({
+          // The system message that says so.
+          messages:
+            message && isMessage(message) && shownInChannel(message)
+              ? placed(kept, message, true)
+              : kept,
+          hasOlder:
+            kept.length === state.messages.length ? state.hasOlder : false,
+        });
         return;
+      }
       default:
         return;
     }
