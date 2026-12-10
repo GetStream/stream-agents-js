@@ -302,6 +302,28 @@ describe('ChatConnection', () => {
     assert.deepEqual(ids(aside), ['m2']);
   });
 
+  it('puts back a restored message where it belongs in what is held, and none from before it', async () => {
+    router.serve('POST', QUERY, page([message('m2', 2), message('m4', 4)]));
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(2);
+
+    socket.send({
+      type: 'message.undeleted',
+      cid: CID,
+      message: message('m1', 1),
+    });
+    socket.send({
+      type: 'message.undeleted',
+      cid: CID,
+      message: message('m3', 3),
+    });
+    await until(() => ids(channel).includes('m3'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.deepEqual(ids(channel), ['m2', 'm3', 'm4']);
+  });
+
   it('publishes a page once, with what arrived while it was on its way already taken in', async () => {
     const live: { socket?: Connection } = {};
     router.serve('POST', QUERY, async () => {

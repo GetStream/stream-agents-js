@@ -775,7 +775,14 @@ function taken(state: ChatChannelState, event: ChatEvent): ChatChannelState {
     case 'message.undeleted':
       return message && isMessage(message) && shownInChannel(message)
         ? withMessages(
-            placed(state.messages, message, event.type === 'message.new'),
+            placed(
+              state.messages,
+              message,
+              event.type === 'message.new' ||
+                // A restored message that is no longer held comes back if it falls among them.
+                (event.type === 'message.undeleted' &&
+                  fallsWithin(state, message)),
+            ),
           )
         : state;
     case 'message.deleted':
@@ -823,6 +830,17 @@ function taken(state: ChatChannelState, event: ChatEvent): ChatChannelState {
     default:
       return state;
   }
+}
+
+/** Whether `message` falls among the messages `state` holds: after the oldest, or all are held. */
+function fallsWithin(state: ChatChannelState, message: ChatMessage): boolean {
+  const oldest = state.messages[0];
+  return (
+    !state.hasOlder ||
+    (oldest !== undefined &&
+      millisecondsOf(message['created_at']) >=
+        millisecondsOf(oldest['created_at']))
+  );
 }
 
 /**
