@@ -1049,4 +1049,6 @@ const aiChartsPlugin: () => AIMarkdownPlugin
 
 ## @stream-io/stream-agents-react-native/plugins/code
 const AICodeHighlighter: ({ code, language, }: AICodeHighlighterProps) => React.JSX.Element
-const aiCodePlugin: () => AIMarkdownPlugin
+type AICodeHighlighterOptions = {…}
+    languages?: ReadonlyArray<unknown> | undefined
+const aiCodePlugin: (options?: AICodeHighlighterOptions) => AIMarkdownPlugin

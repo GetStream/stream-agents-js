@@ -41,6 +41,7 @@ declare module 'react-syntax-highlighter/dist/esm/prism-light' {
 
   const SyntaxHighlighter: ComponentType<SyntaxHighlighterProps> & {
     registerLanguage(name: string, language: unknown): void;
+    alias(name: string, aliases: string | readonly string[]): void;
   };
   export default SyntaxHighlighter;
 }

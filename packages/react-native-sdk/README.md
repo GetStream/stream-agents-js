@@ -211,7 +211,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
   </AIMarkdownPluginsProvider>;
   ```
 
-  `aiCodePlugin` needs `react-syntax-highlighter`, and `aiChartsPlugin` needs `@shopify/react-native-skia` and `victory-native` 42. A plugin of your own draws a language's blocks with a view, `{ codeBlocks: { mermaid: MyDiagram } }`, or highlights code, `{ highlighter: MyHighlighter }`.
+  `aiCodePlugin` needs `react-syntax-highlighter`, and `aiChartsPlugin` needs `@shopify/react-native-skia` and `victory-native` 42. `aiCodePlugin({ languages: [zig] })` highlights more languages, each a grammar from `react-syntax-highlighter/dist/esm/languages/prism/<language>`. A plugin of your own draws a language's blocks with a view, `{ codeBlocks: { mermaid: MyDiagram } }`, or highlights code, `{ highlighter: MyHighlighter }`.
 
 - **Video and audio in a reply's UI** play in place with `expo-video` or `react-native-video`, and `expo-audio` or `react-native-video`; without them each is a link that opens where the device plays it.
 - **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.

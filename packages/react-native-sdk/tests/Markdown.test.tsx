@@ -17,6 +17,7 @@ import {
 } from '../src/markdown/plugins';
 import { aiChartsPlugin } from '../src/plugins/charts';
 import { aiCodePlugin } from '../src/plugins/code';
+import zig from 'react-syntax-highlighter/dist/esm/languages/prism/zig';
 import { AgentThemeProvider } from '../src/theme';
 
 // What the app's clipboard package was given.
@@ -240,6 +241,36 @@ describe('AIMarkdown', () => {
     expect(screen.queryByText('const')).toBeNull();
 
     renderMarkdown('```js\nconst a = 1;\n```', {}, [aiCodePlugin()]);
+    expect(screen.getByText('const')).toBeTruthy();
+  });
+
+  it.each([
+    ['lua', 'local x = 1', 'local'],
+    ['scala', 'val x = 1', 'val'],
+    ['hs', 'module Main where', 'module'],
+    ['zsh', 'echo hi', 'echo'],
+    ['Python', 'def f(): pass', 'def'],
+    ['cobol', 'MOVE A TO B.', undefined],
+  ])('highlights %s with the code plugin', (language, code, keyword) => {
+    renderMarkdown('```' + language + '\n' + code + '\n```', {}, [
+      aiCodePlugin(),
+    ]);
+
+    if (keyword) {
+      expect(screen.getByText(keyword)).toBeTruthy();
+    } else {
+      expect(screen.getByText(code)).toBeTruthy();
+    }
+  });
+
+  it('highlights a language the app adds to the code plugin, and none it does not', () => {
+    renderMarkdown('```zig\nconst x = 1;\n```', {}, [aiCodePlugin()]);
+    expect(screen.getByText('const x = 1;')).toBeTruthy();
+    expect(screen.queryByText('const')).toBeNull();
+
+    renderMarkdown('```zig\nconst x = 1;\n```', {}, [
+      aiCodePlugin({ languages: [zig] }),
+    ]);
     expect(screen.getByText('const')).toBeTruthy();
   });
 

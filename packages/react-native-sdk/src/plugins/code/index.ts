@@ -12,15 +12,24 @@
  * ```
  *
  * Its own entry point so `react-syntax-highlighter` and the Prism languages it registers are
- * bundled only in an app that asked for them. Any other highlighter plugs in the same way:
+ * bundled only in an app that asked for them. More languages come in with
+ * `aiCodePlugin({ languages: [lua] })`, each a grammar from
+ * `react-syntax-highlighter/dist/esm/languages/prism/<language>`. Any other highlighter plugs in
+ * the same way:
  * `{ highlighter: MyHighlighter }`.
  */
 import type { AIMarkdownPlugin } from '../../index';
-import { AICodeHighlighter } from './AICodeHighlighter';
+import {
+  AICodeHighlighter,
+  type AICodeHighlighterOptions,
+  createAICodeHighlighter,
+} from './AICodeHighlighter';
 
-export { AICodeHighlighter };
+export { AICodeHighlighter, type AICodeHighlighterOptions };
 
 /** Highlights the code blocks that name a language, with Prism. */
-export const aiCodePlugin = (): AIMarkdownPlugin => ({
-  highlighter: AICodeHighlighter,
+export const aiCodePlugin = (
+  options?: AICodeHighlighterOptions,
+): AIMarkdownPlugin => ({
+  highlighter: createAICodeHighlighter(options),
 });
