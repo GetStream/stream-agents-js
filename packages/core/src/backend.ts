@@ -1,4 +1,5 @@
 import { ConfigurationError } from './errors/index.js';
+import { trimEnd } from './trim.js';
 
 /** Stream's hosted router in the nearest healthy region, which is where a client goes when nothing says otherwise. */
 export const DEFAULT_URL = 'https://accelerate.gcp.stream-io-api.com';
@@ -406,7 +407,7 @@ export class Backend {
     if (options.token && this.carriesCategories) {
       throw new ConfigurationError(CATEGORIES_BESIDE_TOKEN);
     }
-    this.url = routerUrl(options).replace(/\/+$/, '');
+    this.url = trimEnd(routerUrl(options), '/');
     this.appId =
       options.appId ??
       options.customerId ??

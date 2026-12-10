@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 const source = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 const read = (file: string): string => readFileSync(join(source, file), 'utf8');
 
+/** `text` matched literally inside a regular expression. */
+const escaped = (text: string): string =>
+  text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+
 /** The source files `entry` reaches through its imports, type-only ones included. */
 function reached(entry: string): Set<string> {
   const seen = new Set<string>();
@@ -16,7 +20,7 @@ function reached(entry: string): Set<string> {
     if (seen.has(file)) continue;
     seen.add(file);
     for (const [, path] of read(file).matchAll(
-      /from "(\.{1,2}\/[^"]+)\.js"/g,
+      /from ["'](\.{1,2}\/[^"']+)\.js["']/g,
     )) {
       const base = join(dirname(file), path!);
       queue.push(
@@ -29,16 +33,14 @@ function reached(entry: string): Set<string> {
 
 /** The files `entry` reaches that import `name`, or one of its subpaths. */
 function importing(entry: string, name: string): string[] {
-  const pattern = new RegExp(
-    `from "${name.replace(/[/.]/g, '\\$&')}(/[^"]*)?"`,
-  );
+  const pattern = new RegExp(`from ["']${escaped(name)}(/[^"']*)?["']`);
   return [...reached(entry)].filter((file) => pattern.test(read(file)));
 }
 
 /** A static import of `name` that loads it: any but `import type`. */
 const VALUE_IMPORT = (name: string) =>
   new RegExp(
-    `(?:^|\\n)(?:import|export)\\s+(?!type\\s)[^;]*?from "${name.replace(/[/.]/g, '\\$&')}(/[^"]*)?"`,
+    `(?:^|\\n)(?:import|export)\\s+(?!type\\s)[^;]*?from ["']${escaped(name)}(/[^"']*)?["']`,
   );
 
 /** The source files loading `entry` loads: its static imports and exports but types, followed. */
@@ -50,7 +52,7 @@ function loaded(entry: string): Set<string> {
     if (seen.has(file)) continue;
     seen.add(file);
     for (const [, path] of read(file).matchAll(
-      /(?:^|\n)(?:import|export)\s+(?!type\s)[^;]*?from "(\.{1,2}\/[^"]+)\.js"/g,
+      /(?:^|\n)(?:import|export)\s+(?!type\s)[^;]*?from ["'](\.{1,2}\/[^"']+)\.js["']/g,
     )) {
       const base = join(dirname(file), path!);
       queue.push(
@@ -79,7 +81,8 @@ describe('the modules each entry reaches', () => {
     for (const entry of ['index.ts', 'chat.ts', 'node.ts', 'video.ts']) {
       const offending = [...reached(entry)].filter(
         (file) =>
-          file.endsWith('.tsx') || /from "react(\/[^"]*)?"/.test(read(file)),
+          file.endsWith('.tsx') ||
+          /from ["']react(\/[^"']*)?["']/.test(read(file)),
       );
       assert.deepEqual(
         offending,

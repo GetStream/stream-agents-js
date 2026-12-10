@@ -11,6 +11,7 @@ import {
 import { Session, type AttachOptions, type SessionOptions } from './session.js';
 import { isLive } from './session-state.js';
 import { Tools } from './tools.js';
+import { trimEnd, trimStart } from './trim.js';
 import type { UIDeclaration } from './ui-catalog.js';
 import type { InboundCall, InboundMessage } from './inbound.js';
 
@@ -1026,9 +1027,9 @@ function validate(harness: Harness | undefined): void {
 
 /** Turns a name into something a call can be joined under. */
 export function userIdOf(name: string): string {
-  const id = name
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .replace(/^-+|-+$/g, '');
+  const id = trimEnd(
+    trimStart(name.toLowerCase().replace(/[^a-z0-9_-]/g, '-'), '-'),
+    '-',
+  );
   return id || 'vision-agent';
 }

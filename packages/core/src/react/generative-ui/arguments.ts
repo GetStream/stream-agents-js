@@ -33,8 +33,15 @@ export const aiUIDate = (text: string): Date | undefined => {
 
 /** `place_name` as `placeName`, the way the agent's snake_case reads in JavaScript. */
 export const aiUICamelCase = (key: string) => {
-  const [, leading = '', middle = '', trailing = ''] =
-    /^(_*)(.*?)(_*)$/.exec(key) ?? [];
+  // A key across lines is left as it is.
+  if (/[\n\r\u2028\u2029]/.test(key)) return key;
+  let start = 0;
+  while (key[start] === '_') start++;
+  let end = key.length;
+  while (end > start && key[end - 1] === '_') end--;
+  const leading = key.slice(0, start);
+  const middle = key.slice(start, end);
+  const trailing = key.slice(end);
   if (!middle.includes('_')) return key;
   const [first = '', ...rest] = middle.split('_').filter(Boolean);
   return (

@@ -1,23 +1,24 @@
 import type { ChartSpec, Datum } from '../types';
 import { colorFromLabel } from '../utils/generate-pie-colors';
+import { pieSliceOf, pieTitleOf } from './pieSlice';
 
 export const parseMermaidPie = (lines: string[]): ChartSpec => {
   let title: string | undefined;
   const data: Datum[] = [];
   const usedHues: number[] = [];
   for (const ln of lines.slice(1)) {
-    const t = ln.match(/^title\s+(.+)$/i);
+    const lineTitle = pieTitleOf(ln);
     // TODO: Check if this is correct ? We only have one group.
-    if (t && t[1]) {
-      title = t[1]?.trim();
+    if (lineTitle !== undefined) {
+      title = lineTitle;
       continue;
     }
-    const d = ln.match(/^(?:"([^"]+)"|([^"]+))\s*:\s*([+-]?\d+(?:\.\d+)?)/);
-    if (d) {
-      const label = (d[1] ?? d[2] ?? '').trim();
+    const slice = pieSliceOf(ln);
+    if (slice) {
+      const label = slice.label.trim();
       data.push({
         dimension: label,
-        value: Number(d[3]),
+        value: Number(slice.value),
         color: colorFromLabel(label, usedHues),
       });
     }

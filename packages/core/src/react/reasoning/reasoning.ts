@@ -22,7 +22,12 @@ export function headingsAsBold(paragraph: string): string {
   return paragraph
     .split('\n')
     .map((line) => {
-      const heading = /^ *#+\s*(.*)$/.exec(line)?.[1]?.trim();
+      const hashes = /^ *#+/.exec(line);
+      if (!hashes) return line;
+      const title = line.slice(hashes[0].length).replace(/^\s+/, '');
+      // A heading ends at the end of its line.
+      if (/[\r\u2028\u2029]/.test(title)) return line;
+      const heading = title.trim();
       return heading ? `**${heading}**` : line;
     })
     .join('\n');

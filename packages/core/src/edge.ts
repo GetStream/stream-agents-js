@@ -6,6 +6,7 @@ import {
   signToken,
 } from './backend.js';
 import { ConfigurationError, errorOf } from './errors/index.js';
+import { trimEnd } from './trim.js';
 
 /** Where Stream's API is. The video paths are served from the same host as chat's. */
 const STREAM_API = 'https://chat.stream-io-api.com';
@@ -59,11 +60,10 @@ export class Edge {
   constructor(options: EdgeOptions = {}) {
     this.apiKey = options.apiKey ?? env(API_KEY_ENV) ?? '';
     this.apiSecret = options.apiSecret ?? env(API_SECRET_ENV) ?? '';
-    this.monitorURL = (
-      options.monitorURL ??
-      env('EXAMPLE_BASE_URL') ??
-      DEFAULT_MONITOR_URL
-    ).replace(/\/+$/, '');
+    this.monitorURL = trimEnd(
+      options.monitorURL ?? env('EXAMPLE_BASE_URL') ?? DEFAULT_MONITOR_URL,
+      '/',
+    );
     this.fetchImpl = options.fetch ?? globalThis.fetch;
 
     if (!this.apiKey || !this.apiSecret) {
