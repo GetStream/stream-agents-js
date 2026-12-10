@@ -2,7 +2,10 @@ name: Release
 
 # Run by hand from `main`. Consumes the pending changesets, bumps versions and
 # changelogs, commits that to `main`, publishes the bumped packages to npm and
-# creates a git tag and GitHub release per published package.
+# tags them. The `announce` job then creates a GitHub release per tag and
+# comments on the pull requests and issues each release includes; it is a job
+# of its own so "Re-run failed jobs" repeats only it, with the tags the
+# release job pushed, instead of versioning again.
 on:
   workflow_dispatch:
     inputs:
@@ -22,8 +25,11 @@ jobs:
     # The npm trusted publisher accepts only a token minted in this environment.
     environment: npm-release
     permissions:
-      contents: write # push the version commit, the tags and the GitHub releases
+      contents: write # push the version commit and the tags
       id-token: write # npm trusted publishing (OIDC), which also signs provenance
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+      sha: ${{ steps.tags.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,10 +49,9 @@ jobs:
         run: yarn changeset status --verbose
 
       # `changeset version` + the 0.x guard + lockfile refresh.
+      # Changelog entries read their pull request from `git log`, so this
+      # makes no GitHub API calls.
       - name: Version packages
-        env:
-          # @changesets/changelog-github looks up the PR and author of each changeset.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: yarn release:version
 
       - name: Show the version changes
@@ -82,29 +87,45 @@ jobs:
       # Also runs when the publish step failed partway: the packages it did
       # publish are tagged locally and must still get their tag and release,
       # since a rerun finds them on npm and won't tag them again.
-      - name: Push tags and create GitHub releases
+      - name: Push tags
+        id: tags
         if: ${{ !inputs.dry_run && !cancelled() }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tags=$(git tag --points-at HEAD)
+          tags=$(git tag --points-at HEAD | tr '\n' ' ')
           if [ -z "$tags" ]; then
             echo "No new tags."
             exit 0
           fi
           git push origin --tags
-          for tag in $tags; do
-            pkg="${tag%@*}"
-            version="${tag##*@}"
-            dir=$(yarn workspaces list --json | node -e '
-              const name = process.argv[1];
-              const lines = require("fs").readFileSync(0, "utf8").trim().split("\n");
-              const ws = lines.map((l) => JSON.parse(l)).find((w) => w.name === name);
-              if (ws) console.log(ws.location);
-            ' "$pkg")
-            notes=$(awk -v v="$version" '
-              /^## / { if (found) exit; if ($2 == v) { found = 1; next } }
-              found { print }
-            ' "$dir/CHANGELOG.md" 2>/dev/null || true)
-            gh release create "$tag" --title "$tag" --notes "${notes:-Release $tag}" --latest=false
-          done
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  announce:
+    needs: release
+    if: ${{ !cancelled() && needs.release.outputs.tags != '' }}
+    runs-on: { group: github-public-amd64 }
+    permissions:
+      contents: write # create the GitHub releases
+      pull-requests: write # comment on the pull requests a release includes
+      issues: write # comment on the issues they closed, and label both `released`
+    steps:
+      # The version commit, for the CHANGELOG.md sections the notes come from.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # One release per tag, its notes from the package's CHANGELOG.md, then a
+      # comment on each pull request it includes and the issues they closed.
+      # Hidden markers make a rerun post only what is missing.
+      - name: Create GitHub releases and announce them
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAGS: ${{ needs.release.outputs.tags }}
+        run: |
+          # shellcheck disable=SC2086 # one argument per tag
+          node scripts/release/github-release.mts $TAGS
