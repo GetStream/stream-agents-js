@@ -373,6 +373,51 @@ describe('ChatConnection', () => {
     assert.equal(auth['token'], 'token-2');
   });
 
+  /** A connection whose second token waits for `release`, after its socket says the first expired and drops. */
+  async function refreshing() {
+    let release: (token: string) => void = () => undefined;
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+    });
+    open.push(connection);
+    let asked = 0;
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      asked++ === 0
+        ? Promise.resolve('token-1')
+        : new Promise<string>((resolve) => (release = resolve)),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
+    await opening;
+    socket.send({ type: 'connection.error', error: { code: 40 } });
+    socket.socket.close();
+    await until(() => asked === 2, 'no new token was asked for');
+    return { connection, release: (token: string) => release(token) };
+  }
+
+  it('dials nothing once signed out while a new token was on its way', async () => {
+    const { connection, release } = await refreshing();
+
+    await connection.disconnectUser();
+    release('token-2');
+
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
+  it('dials once when the app comes back while a new token is on its way', async () => {
+    const network = new TestNetworkSource();
+    setNetworkSource(network);
+    const { release } = await refreshing();
+
+    network.foreground();
+    release('token-2');
+
+    const again = await router.socket();
+    assert.equal((await again.next())['token'], 'token-2');
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
   it('tells a channel on screen when reading it again after a reconnect failed', async () => {
     router.serve('POST', QUERY, (_request, calls) =>
       calls === 0

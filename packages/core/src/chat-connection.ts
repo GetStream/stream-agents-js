@@ -133,9 +133,10 @@ export class ChatConnection {
     this.user = user;
     this.tokens = typeof tokens === 'string' ? async () => tokens : tokens;
     this.closed = false;
-    this.session += 1;
+    const session = ++this.session;
     try {
       this.token = await this.tokens();
+      this.stillOpen(session);
       try {
         await this.dial();
       } catch (cause) {
@@ -144,10 +145,14 @@ export class ChatConnection {
         }
         this.tokenExpired = false;
         await this.refreshToken();
+        this.stillOpen(session);
         await this.dial();
       }
     } catch (cause) {
-      await this.disconnectUser();
+      // A sign-out or another sign-in meanwhile owns the connection now.
+      if (session === this.session) {
+        await this.disconnectUser();
+      }
       throw cause;
     }
     this.stopNetwork = deviceNetwork.watch(() => this.wake());
@@ -242,6 +247,13 @@ export class ChatConnection {
           ? answer['message']
           : `Stream Chat answered ${response.status}`;
       throw new ChatRequestError(response.status, code, message);
+    }
+  }
+
+  /** Throws when the connection was closed, or signed in again, since `session` began. */
+  private stillOpen(session: number): void {
+    if (this.closed || session !== this.session) {
+      throw new Error('the chat connection was closed');
     }
   }
 
@@ -435,13 +447,20 @@ export class ChatConnection {
   }
 
   private async redial(): Promise<void> {
-    if (this.closed || this.socket) {
+    if (this.closed || this.socket || this.dialing) {
       return;
     }
+    const session = this.session;
+    // Taken for the whole attempt, token included, so a wake or a retry meanwhile dials nothing.
+    this.dialing = true;
     try {
       if (this.tokenExpired) {
         this.tokenExpired = false;
         await this.refreshToken();
+      }
+      if (this.closed || session !== this.session) {
+        this.dialing = false;
+        return;
       }
       await this.dial();
     } catch (cause) {
