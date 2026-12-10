@@ -396,6 +396,22 @@ describe('VoiceSession', () => {
     await voice.end();
   });
 
+  it('keeps the message of a camera failure that is not an Error', async () => {
+    const [voice] = await started();
+    await voice.join();
+    const rejection = { name: 'NotAllowedError', message: 'Permission denied' };
+    calls[0]!.camera.enable = async () => {
+      throw rejection;
+    };
+
+    await assert.rejects(voice.setCameraEnabled(true));
+    const failure = voice.state.getLatestValue().failure;
+    assert.ok(failure instanceof CallFailedError);
+    assert.equal(failure.message, 'Permission denied');
+    assert.equal(failure.cause, rejection);
+    await voice.end();
+  });
+
   it('turns the camera on with the back lens, and forgets what it showed when off', async () => {
     const [voice] = await started();
     await voice.join();
