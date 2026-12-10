@@ -1,5 +1,5 @@
 ---
-'@stream-io/stream-agents-react': minor
+'@stream-io/stream-agents-react': patch
 ---
 
 Charts and code highlighting are now opt-in plugins, so an app installs only what it uses, and the views no longer depend on `react-markdown` and its ~99 dependencies.
