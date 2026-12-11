@@ -110,8 +110,11 @@ export {
 
 export {
   AddAttachmentsButton,
+  ComposerDictationButton,
   type ComposerInputParams,
   type ComposerInputTrailingParams,
+  ComposerPrimaryButton,
+  type ComposerPrimaryButtonProps,
   DefaultMessageComposerFactory,
   type LeadingComposerParams,
   MessageComposer,
@@ -137,6 +140,14 @@ export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
 } from './composer/SelectedAttachmentsRow.js';
+export {
+  DictationView,
+  type DictationViewProps,
+} from './composer/DictationView.js';
+export {
+  VoiceWaveform,
+  type VoiceWaveformProps,
+} from './composer/VoiceWaveform.js';
 export {
   SpeechToTextButton,
   type SpeechToTextButtonProps,

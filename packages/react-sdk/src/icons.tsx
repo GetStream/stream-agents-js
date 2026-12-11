@@ -212,6 +212,15 @@ export const IconMicrophoneSolid = icon(
   />,
 );
 
+/** Voice mode: a few bars of a sound wave. */
+export const IconWaveform = icon(
+  'waveform',
+  <path
+    d="M2.5 8.75V11.25M5.625 6.25V13.75M8.75 3.125V16.875M11.875 6.875V13.125M15 5V15M17.5 8.75V11.25"
+    {...stroke}
+  />,
+);
+
 export const IconCopy = icon(
   'copy',
   <path

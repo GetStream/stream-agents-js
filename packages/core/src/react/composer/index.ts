@@ -1,6 +1,14 @@
 // What the React views share for the composer: its state, how it sends, its chat options, the
 // size photos go at, and dictation into the draft. The engines that listen stay per platform.
-export { type SpeechToTextError, useDictationDraft } from './dictation.js';
+export {
+  afterDraft,
+  DictationFlow,
+  type DictationFlowValue,
+  type DictationPhase,
+  type SpeechToTextError,
+  useDictationDraft,
+  useDictationFlow,
+} from './dictation.js';
 export {
   type ChatOptionsListProps,
   thinkHarderChatOptionWith,

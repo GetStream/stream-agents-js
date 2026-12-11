@@ -16,6 +16,14 @@ export const defaultAgentStrings = {
   speechRecognitionDenied:
     "Speech recognition isn't allowed. Check the browser's permissions.",
   recognizerUnavailable: "Speech recognition isn't available in this browser.",
+  cancelDictation: 'Cancel dictation',
+  transcribing: 'Transcribing…',
+  dictationLevel: 'Microphone level',
+
+  // The composer: its menu and its main button.
+  camera: 'Camera',
+  agentActions: 'Agent actions',
+  startVoice: 'Start voice mode',
 
   // Messages.
   imageLink: (description: string) => `Image: ${description}`,

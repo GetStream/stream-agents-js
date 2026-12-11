@@ -1,6 +1,6 @@
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
 import { act } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   defaultAgentStrings,
@@ -9,6 +9,11 @@ import {
   thinkHarderChatOption,
   useMessageComposerState,
 } from '../src/index.js';
+import {
+  installFakeSpeechRecognition,
+  latestRecognition,
+  uninstallFakeSpeechRecognition,
+} from './fakeSpeechRecognition.js';
 import { question, reply } from './fixtures.js';
 import {
   buttonsNamed,
@@ -383,5 +388,191 @@ describe('MessageComposer', () => {
       state.state.getLatestValue().messages.at(-1)?.attachments ?? [],
     ).toEqual([]);
     expect(composer.getSnapshot()).toMatchObject({ text: '', attachments: [] });
+  });
+});
+
+describe('MessageComposer main button and layout', () => {
+  it('offers voice mode while there is nothing to send, send once there is, and stop while the agent answers', () => {
+    const voice: string[] = [];
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const { container } = render(
+      <MessageComposer
+        onStartVoice={() => voice.push('voice')}
+        state={state}
+      />,
+    );
+    const input = container.querySelector('textarea')!;
+
+    click(byLabel(container, 'Start voice mode'));
+    expect(voice).toEqual(['voice']);
+    expect(queryByLabel(container, 'Send')).toBeUndefined();
+
+    typeInto(input, 'Hi');
+    expect(queryByLabel(container, 'Start voice mode')).toBeUndefined();
+    expect(byLabel(container, 'Send')).toHaveProperty('disabled', false);
+  });
+
+  it('keeps a send button that cannot be pressed while empty without voice mode', () => {
+    const { container } = setUp();
+    expect(queryByLabel(container, 'Start voice mode')).toBeUndefined();
+    expect(byLabel(container, 'Send')).toHaveProperty('disabled', true);
+  });
+
+  it('sits on one line, and puts the text across the composer with files or a second line', () => {
+    const composer = new MessageComposerState();
+    const { container, input } = setUp(undefined, composer);
+    const form = container.querySelector('form')!;
+    expect(form.dataset.layout).toBe('inline');
+
+    typeInto(input, 'One');
+    expect(form.dataset.layout).toBe('inline');
+    typeInto(input, 'One\nTwo');
+    expect(form.dataset.layout).toBe('stacked');
+    typeInto(input, '');
+    expect(form.dataset.layout).toBe('inline');
+
+    act(() =>
+      composer.addFiles([new File(['x'], 'a.png', { type: 'image/png' })]),
+    );
+    expect(form.dataset.layout).toBe('stacked');
+  });
+
+  it('shows its plus as a close button while its menu is open', () => {
+    const composer = new MessageComposerState({
+      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+    });
+    const { container } = setUp(undefined, composer);
+    const plus = byLabel(container, 'Add attachments');
+    expect(plus.title).toBe('Add attachments');
+
+    click(plus);
+    expect(plus.title).toBe('Close');
+    expect(
+      plus.classList.contains('str-agents__message-composer__add--close'),
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('.str-agents__chat-options__group')
+        ?.getAttribute('aria-label'),
+    ).toBe('Agent actions');
+  });
+});
+
+describe('MessageComposer on a phone', () => {
+  const realMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  it('offers the camera before the photos, in a menu even without chat options', () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    const { container } = setUp();
+    const camera = container.querySelector<HTMLInputElement>(
+      'input[capture="environment"]',
+    );
+    expect(camera?.accept).toBe('image/*');
+    const opened: string[] = [];
+    camera!.addEventListener('click', (event) => {
+      event.preventDefault();
+      opened.push('camera');
+    });
+
+    click(byLabel(container, 'Add attachments'));
+    const items = [...container.querySelectorAll('[role="menuitem"]')].map(
+      (item) => item.textContent,
+    );
+    expect(items).toEqual(['Camera', 'Photos']);
+
+    click(buttonsNamed(container, 'Camera')[0]!);
+    expect(opened).toEqual(['camera']);
+    expect(container.querySelector('[role="menu"]')).toBeNull();
+  });
+});
+
+describe('MessageComposer dictation', () => {
+  beforeEach(() => installFakeSpeechRecognition());
+  afterEach(() => uninstallFakeSpeechRecognition());
+
+  const text = (container: HTMLElement) =>
+    container.querySelector('textarea')?.value;
+
+  it('turns into dictation, and puts what was said after what was typed once stopped', () => {
+    const { container, input } = setUp();
+    typeInto(input, 'Book a flight');
+
+    click(byLabel(container, 'Start dictation'));
+    expect(latestRecognition().continuous).toBe(true);
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(
+      container.querySelector('.str-agents__voice-waveform'),
+    ).not.toBeNull();
+
+    act(() => latestRecognition().hear(['to Ohrid', false]));
+    act(() => latestRecognition().hear(['to Ohrid', true]));
+    click(byLabel(container, 'Stop dictation'));
+
+    expect(text(container)).toBe('Book a flight to Ohrid');
+    expect(latestRecognition().stops).toBe(1);
+  });
+
+  it('says it is writing out what was said until the last of it is in', () => {
+    const { container } = setUp();
+    click(byLabel(container, 'Start dictation'));
+    act(() => latestRecognition().hear(['hello', false]));
+    const recognition = latestRecognition();
+    recognition.stop = () => {
+      recognition.stops += 1; // The browser ends a moment later.
+    };
+
+    click(byLabel(container, 'Stop dictation'));
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      'Transcribing…',
+    );
+    expect(byLabel(container, 'Send')).toHaveProperty('disabled', true);
+
+    act(() => recognition.onend?.());
+    expect(text(container)).toBe('hello');
+  });
+
+  it('drops what was said on cancel', () => {
+    const { container, input } = setUp();
+    typeInto(input, 'Draft');
+    click(byLabel(container, 'Start dictation'));
+    act(() => latestRecognition().hear(['never mind', true]));
+
+    click(byLabel(container, 'Cancel dictation'));
+
+    expect(latestRecognition().aborts).toBe(1);
+    expect(text(container)).toBe('Draft');
+  });
+
+  it('asks what was said when sent, once the last of it is in', () => {
+    const { container, state } = setUp();
+    click(byLabel(container, 'Start dictation'));
+    act(() => latestRecognition().hear(['What is on today', true]));
+
+    click(byLabel(container, 'Send'));
+
+    expect(asked(state)).toEqual(['What is on today']);
+    expect(text(container)).toBe('');
+  });
+
+  it('says so above the composer when the microphone is not allowed, until dismissed', () => {
+    const { container } = setUp();
+    click(byLabel(container, 'Start dictation'));
+    act(() => latestRecognition().fail('not-allowed'));
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      defaultAgentStrings.speechRecognitionDenied,
+    );
+    expect(container.querySelector('textarea')).not.toBeNull();
+
+    click(byLabel(container, 'Dismiss'));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

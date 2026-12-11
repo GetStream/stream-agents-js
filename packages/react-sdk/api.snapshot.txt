@@ -27,13 +27,16 @@ type AgentSessionViewProps = {…}
     ui?: AIUIHost | undefined
 type AgentStrings = {…}
     addAttachments: string
+    agentActions: string
     agentCantAnswer: string
     agentCantHear: string
     agentCantSpeak: string
     agentFailed: string
     allow: string
     answerNotSent: string
+    camera: string
     cancel: string
+    cancelDictation: string
     cancelEditing: string
     chart: (series: readonly string[]) => string
     chartLoading: string
@@ -48,6 +51,7 @@ type AgentStrings = {…}
     connectionFailedTitle: string
     copied: string
     copy: string
+    dictationLevel: string
     dismiss: string
     dontAllow: string
     edit: string
@@ -91,6 +95,7 @@ type AgentStrings = {…}
     sources: string
     speechRecognitionDenied: string
     startDictation: string
+    startVoice: string
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
@@ -108,6 +113,7 @@ type AgentStrings = {…}
     toolCallCancelled: string
     toolCallDeclined: string
     toolCallFailed: string
+    transcribing: string
     tryAgain: string
     unknownFileName: string
     unmuteMicrophone: string
@@ -389,23 +395,23 @@ const ComponentFactoryProvider: ({ children, componentFactory, }: { children?: R
 type ComposerAttachment = {…}
     file: File
     id: string
+const ComposerDictationButton: ({ disabled, onStartDictation, }: ComposerInputTrailingParams) => JSX.Element | null
 type ComposerEditing = {…}
     onSave: (text: string) => void
-type ComposerInputParams = {…}
-    composer: MessageComposerState
-    disabled: boolean
-    isAnswering: boolean
-    onSend: () => void
-    onStop: () => void
-    placeholder: string
-    trailing: ReactNode
-type ComposerInputTrailingParams = {…}
-    composer: MessageComposerState
-    disabled: boolean
+type ComposerInputParams = ComposerInputParams<MessageComposerState> & { readonly onStartVoice?: (() => void) | undefined; }
+type ComposerInputTrailingParams = ComposerInputTrailingParams<MessageComposerState> & { readonly onStartDictation?: (() => void) | undefined; }
 type ComposerPickerParams = {…}
     composer: MessageComposerState
     enableAttachments: boolean
     onPickPhotos: () => void
+    onTakePhoto?: (() => void) | undefined
+const ComposerPrimaryButton: ({ canSend, disabled, isAnswering: answering, onStartVoice, onStop, }: ComposerPrimaryButtonProps) => JSX.Element
+type ComposerPrimaryButtonProps = {…}
+    canSend: boolean
+    disabled?: boolean | undefined
+    isAnswering: boolean
+    onStartVoice?: (() => void) | undefined
+    onStop: () => void
 type ConnectionFailedParams = {…}
     failed: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; }
     onRetry: () => void
@@ -440,13 +446,16 @@ const DefaultAgentSessionComponentFactory: {…}
     UserMessage: ComponentType<UserMessageParams>
 const defaultAgentStrings: {…}
     addAttachments: string
+    agentActions: string
     agentCantAnswer: string
     agentCantHear: string
     agentCantSpeak: string
     agentFailed: string
     allow: string
     answerNotSent: string
+    camera: string
     cancel: string
+    cancelDictation: string
     cancelEditing: string
     chart: (series: readonly string[]) => string
     chartLoading: string
@@ -461,6 +470,7 @@ const defaultAgentStrings: {…}
     connectionFailedTitle: string
     copied: string
     copy: string
+    dictationLevel: string
     dismiss: string
     dontAllow: string
     edit: string
@@ -504,6 +514,7 @@ const defaultAgentStrings: {…}
     sources: string
     speechRecognitionDenied: string
     startDictation: string
+    startVoice: string
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
@@ -521,6 +532,7 @@ const defaultAgentStrings: {…}
     toolCallCancelled: string
     toolCallDeclined: string
     toolCallFailed: string
+    transcribing: string
     tryAgain: string
     unknownFileName: string
     unmuteMicrophone: string
@@ -546,6 +558,12 @@ type DefaultSessionFooterProps = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState
 const defineAIUIComponent: <Arguments>(definition: AIUIComponentDefinition, Component: ComponentType<AIUIComponentProps<Arguments>>) => AIUIComponent
+const DictationView: ({ onCancel, onSend, onStop, phase, }: DictationViewProps) => JSX.Element
+type DictationViewProps = {…}
+    onCancel: () => void
+    onSend: () => void
+    onStop: () => void
+    phase: 'transcribing' | 'dictating'
 const IconAIDevice: ({ className, ...props }: IconProps) => JSX.Element
 const IconAIHandRaised: ({ className, ...props }: IconProps) => JSX.Element
 const IconAIKey: ({ className, ...props }: IconProps) => JSX.Element
@@ -1063,6 +1081,7 @@ type IconProps = SVGProps<SVGSVGElement>
 const IconRefresh: ({ className, ...props }: IconProps) => JSX.Element
 const IconSend: ({ className, ...props }: IconProps) => JSX.Element
 const IconStopFill: ({ className, ...props }: IconProps) => JSX.Element
+const IconWaveform: ({ className, ...props }: IconProps) => JSX.Element
 const IconXmark: ({ className, ...props }: IconProps) => JSX.Element
 const IconXmarkSmall: ({ className, ...props }: IconProps) => JSX.Element
 function isAnswering: (status: ThinkingStatus) => boolean
@@ -1074,23 +1093,25 @@ type LeadingComposerParams = {…}
     expanded: boolean
     onTap: () => void
     opensMenu: boolean
-const MessageComposer: ({ chatOptions, className, composerFactory, composerState, disabled, enableAttachments, enableVoiceDictation, placeholder, state, }: MessageComposerProps) => JSX.Element
+const MessageComposer: ({ chatOptions, className, composerFactory, composerState, dictationLang, disabled, enableAttachments, enableVoiceDictation, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
 type MessageComposerFactory = {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
     ComposerPickerView: ComponentType<ComposerPickerParams>
     LeadingComposerView: ComponentType<LeadingComposerParams>
     TrailingComposerView: ComponentType<TrailingComposerParams>
-const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, onSend, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
-const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, }: ComposerPickerParams) => JSX.Element | null
+const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, onSend, onStartVoice, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
+const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
 type MessageComposerProps = {…}
     chatOptions?: ReadonlyArray<ChatOption> | undefined
     className?: string | undefined
     composerFactory?: Partial<MessageComposerFactory> | undefined
     composerState?: MessageComposerState | undefined
+    dictationLang?: string | undefined
     disabled?: boolean | undefined
     enableAttachments?: boolean | undefined
     enableVoiceDictation?: boolean | undefined
+    onStartVoice?: (() => void) | undefined
     placeholder?: string | undefined
     state: AgentSessionState
 class MessageComposerState: typeof MessageComposerState
@@ -1235,11 +1256,18 @@ type UserMessageParams = {…}
     message: AIMessage
     onEdit?: ((text: string) => void) | undefined
     text: string
-const useSpeechToText: ({ lang, onError, onTranscript, }?: UseSpeechToTextOptions) => { readonly isListening: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; }
+const useSpeechToText: ({ continuous, lang, onEnd, onError, onStart, onTranscript, }?: UseSpeechToTextOptions) => { readonly abort: () => void; readonly isListening: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; }
 type UseSpeechToTextOptions = {…}
+    continuous?: boolean | undefined
     lang?: string | undefined
+    onEnd?: (() => void) | undefined
     onError?: ((error: SpeechToTextError) => void) | undefined
+    onStart?: (() => void) | undefined
     onTranscript?: ((text: string) => void) | undefined
+const VoiceWaveform: ({ className, getLevel }: VoiceWaveformProps) => JSX.Element
+type VoiceWaveformProps = {…}
+    className?: string | undefined
+    getLevel?: (() => number | null) | undefined
 
 ## @stream-io/stream-agents-react/voice
 const CallAudio: ({ call }: { readonly call: Call; }) => JSX.Element

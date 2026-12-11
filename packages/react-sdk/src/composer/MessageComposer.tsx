@@ -6,8 +6,9 @@ import {
   isAnswering,
   statusShown,
   type TrailingComposerParams as CoreTrailingComposerParams,
+  type SpeechToTextError,
   useComposerSend,
-  useDictationDraft,
+  useDictationFlow,
   useIsomorphicLayoutEffect,
   useMessageComposerState,
   useStateStore,
@@ -21,9 +22,17 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
-import { IconPlus, IconSend, IconStopFill } from '../icons.js';
+import {
+  IconMicrophoneSolid,
+  IconPlus,
+  IconSend,
+  IconStopFill,
+  IconWaveform,
+  IconXmark,
+} from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useAgentStrings } from '../strings.js';
 import {
@@ -36,14 +45,15 @@ import {
   MessageComposerState,
 } from './MessageComposerState.js';
 import { photoSources } from './photos.js';
+import { DictationView } from './DictationView.js';
 import { SelectedAttachmentsRow } from './SelectedAttachmentsRow.js';
-import { SpeechToTextButton } from './SpeechToTextButton.js';
+import { useSpeechToText } from './useSpeechToText.js';
 
 /** What the `LeadingComposerView` slot renders: the button before the text, which opens the picker. */
 export type LeadingComposerParams = {
   /** Opens the picker, or the browser's file picker when photos are all it would offer. */
   readonly onTap: () => void;
-  /** Whether the picker is open. */
+  /** Whether the picker is open: its button then closes it, and shows so. */
   readonly expanded: boolean;
   /** Whether tapping opens the picker's menu, rather than the browser's file picker. */
   readonly opensMenu: boolean;
@@ -51,11 +61,21 @@ export type LeadingComposerParams = {
 };
 
 /** What the `ComposerInputView` slot renders: the text, with what goes in and beside it. */
-export type ComposerInputParams = CoreComposerInputParams<MessageComposerState>;
+export type ComposerInputParams =
+  CoreComposerInputParams<MessageComposerState> & {
+    /**
+     * Starts voice mode, offered on the main button while there is nothing to send. Without it,
+     * that button is a send button, which can't be pressed until there is something to send.
+     */
+    readonly onStartVoice?: (() => void) | undefined;
+  };
 
 /** What the `ComposerInputTrailingView` slot renders: the controls at the end of the text. */
 export type ComposerInputTrailingParams =
-  CoreComposerInputTrailingParams<MessageComposerState>;
+  CoreComposerInputTrailingParams<MessageComposerState> & {
+    /** Starts dictation, where the browser can listen: undefined where it can't. */
+    readonly onStartDictation?: (() => void) | undefined;
+  };
 
 /** What the `TrailingComposerView` slot renders: anything after the text. */
 export type TrailingComposerParams =
@@ -82,24 +102,103 @@ export const AddAttachmentsButton = ({
   opensMenu,
 }: LeadingComposerParams) => {
   const strings = useAgentStrings();
+  const closes = opensMenu && expanded;
   return (
     <button
       aria-expanded={opensMenu ? expanded : undefined}
       aria-haspopup={opensMenu ? 'menu' : undefined}
       aria-label={strings.addAttachments}
-      className="str-agents__message-composer__round-button"
+      className={cx(
+        'str-agents__message-composer__round-button',
+        'str-agents__message-composer__add',
+        closes && 'str-agents__message-composer__add--close',
+      )}
       disabled={disabled}
       onClick={onTap}
-      title={strings.addAttachments}
+      title={closes ? strings.close : strings.addAttachments}
       type="button"
     >
-      <IconPlus />
+      {closes ? <IconXmark /> : <IconPlus />}
+    </button>
+  );
+};
+
+export type ComposerPrimaryButtonProps = {
+  /** Whether the agent is answering: the button then stops it. */
+  readonly isAnswering: boolean;
+  /** Whether there is something to send. */
+  readonly canSend: boolean;
+  readonly onStop: () => void;
+  /** Starts voice mode, offered while there is nothing to send. */
+  readonly onStartVoice?: (() => void) | undefined;
+  readonly disabled?: boolean | undefined;
+};
+
+/**
+ * The composer's main button: stop while the agent answers, send while there is something to
+ * send, and otherwise voice mode where it is offered, else a send button that can't be pressed.
+ * Send submits the form around it.
+ */
+export const ComposerPrimaryButton = ({
+  canSend,
+  disabled = false,
+  isAnswering: answering,
+  onStartVoice,
+  onStop,
+}: ComposerPrimaryButtonProps) => {
+  const strings = useAgentStrings();
+  const className = cx(
+    'str-agents__message-composer__round-button',
+    'str-agents__message-composer__primary',
+  );
+  if (answering) {
+    return (
+      <button
+        aria-label={strings.stopGenerating}
+        className={cx(className, 'str-agents__message-composer__primary--stop')}
+        onClick={onStop}
+        title={strings.stopGenerating}
+        type="button"
+      >
+        <IconStopFill />
+      </button>
+    );
+  }
+  if (!canSend && onStartVoice && !disabled) {
+    return (
+      <button
+        aria-label={strings.startVoice}
+        className={cx(
+          className,
+          'str-agents__message-composer__primary--voice',
+        )}
+        onClick={onStartVoice}
+        title={strings.startVoice}
+        type="button"
+      >
+        <IconWaveform />
+      </button>
+    );
+  }
+  return (
+    <button
+      aria-label={strings.send}
+      className={cx(
+        className,
+        'str-agents__message-composer__send',
+        canSend && 'str-agents__message-composer__round-button--active',
+      )}
+      disabled={!canSend}
+      title={strings.send}
+      type="submit"
+    >
+      <IconSend />
     </button>
   );
 };
 
 /** The tallest the text grows to, in pixels, before it scrolls. */
-const TEXT_INPUT_MAX_HEIGHT = 200;
+const TEXT_INPUT_MAX_HEIGHT = 172;
 
 /** Makes a text input as tall as its lines, measured from one line so it shrinks again too. */
 const fitToLines = (element: HTMLTextAreaElement) => {
@@ -108,16 +207,20 @@ const fitToLines = (element: HTMLTextAreaElement) => {
 };
 
 /**
- * Where the person writes, as tall as its lines up to a limit, with the files they picked above
- * it, the way to ask they chose, and the send button, which stops the agent while it answers.
- * Enter sends, Shift+Enter starts a new line, and Enter while an input method is still composing
- * a character does neither.
+ * Where the person writes, as tall as its lines up to a limit, with the files they picked, the way
+ * to ask they chose, and the main button: send, stop while the agent answers, or voice mode while
+ * there is nothing to send. Enter sends, Shift+Enter starts a new line, and Enter while an input
+ * method is still composing a character does neither.
+ *
+ * Its parts are laid out by the composer around it, on one line or, once there is more to show,
+ * with the files above the text and the buttons below.
  */
 export const MessageComposerInputView = ({
   composer,
   disabled,
   isAnswering: answering,
   onSend,
+  onStartVoice,
   onStop,
   placeholder,
   trailing,
@@ -177,58 +280,55 @@ export const MessageComposerInputView = ({
           />
         </div>
       )}
-      <div className="str-agents__message-composer__input-row">
-        <textarea
-          aria-label={strings.composerInput}
-          autoComplete="off"
-          className="str-agents__message-composer__text-input"
-          disabled={disabled}
-          name="message"
-          onChange={(event) => composer.setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={placeholder}
-          ref={input}
-          rows={1}
-          value={text}
-        />
+      <textarea
+        aria-label={strings.composerInput}
+        autoComplete="off"
+        className="str-agents__message-composer__text-input"
+        disabled={disabled}
+        name="message"
+        onChange={(event) => composer.setText(event.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder={placeholder}
+        ref={input}
+        rows={1}
+        value={text}
+      />
+      <div className="str-agents__message-composer__actions">
         {trailing}
-        {answering ? (
-          <button
-            aria-label={strings.stopGenerating}
-            className="str-agents__message-composer__round-button str-agents__message-composer__round-button--stop"
-            onClick={onStop}
-            title={strings.stopGenerating}
-            type="button"
-          >
-            <IconStopFill />
-          </button>
-        ) : (
-          <button
-            aria-label={strings.send}
-            className={cx(
-              'str-agents__message-composer__round-button',
-              'str-agents__message-composer__send',
-              canSend && 'str-agents__message-composer__round-button--active',
-            )}
-            disabled={!canSend}
-            title={strings.send}
-            type="submit"
-          >
-            <IconSend />
-          </button>
-        )}
+        <ComposerPrimaryButton
+          canSend={canSend}
+          disabled={disabled}
+          isAnswering={answering}
+          onStartVoice={onStartVoice}
+          onStop={onStop}
+        />
       </div>
     </div>
   );
 };
 
-/** The dictation button, which adds what the person says after what they typed. */
-const ComposerDictationButton = ({
-  composer,
+/** The dictation button, where the browser can listen: it turns the composer to dictation. */
+export const ComposerDictationButton = ({
   disabled,
-}: ComposerInputTrailingParams) => (
-  <SpeechToTextButton disabled={disabled} {...useDictationDraft(composer)} />
-);
+  onStartDictation,
+}: ComposerInputTrailingParams) => {
+  const strings = useAgentStrings();
+  if (!onStartDictation) {
+    return null;
+  }
+  return (
+    <button
+      aria-label={strings.startDictation}
+      className="str-agents__message-composer__round-button"
+      disabled={disabled}
+      onClick={onStartDictation}
+      title={strings.startDictation}
+      type="button"
+    >
+      <IconMicrophoneSolid />
+    </button>
+  );
+};
 
 const Nothing = () => null;
 
@@ -267,6 +367,13 @@ export type MessageComposerProps = {
   readonly enableAttachments?: boolean | undefined;
   /** Whether the person can dictate, where the browser can listen. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
+  /** The language dictation listens for, such as `es-ES`. The page's, else `en-US`, by default. */
+  readonly dictationLang?: string | undefined;
+  /**
+   * Starts voice mode: given, the main button offers it while there is nothing to send, as a
+   * waveform. Voice and text share the conversation, so what is said there shows here.
+   */
+  readonly onStartVoice?: (() => void) | undefined;
   /**
    * The ways to ask the picker offers, such as `thinkHarderChatOption(strings)`. Unless given,
    * those of `composerState`, which has none of its own.
@@ -292,19 +399,62 @@ const hiddenFileInput: CSSProperties = {
   width: '1px',
 };
 
+const COARSE_POINTER = '(pointer: coarse)';
+
+const subscribeToPointer = (onChange: () => void) => {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    return () => undefined;
+  }
+  const query = window.matchMedia(COARSE_POINTER);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+
+/** Whether the main pointer is a finger, as on a phone, whose browser can take a photo. */
+const useCoarsePointer = () =>
+  useSyncExternalStore(
+    subscribeToPointer,
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(COARSE_POINTER).matches,
+    () => false,
+  );
+
+/** Below this width, in pixels, the composer puts its buttons under the text once there is any. */
+const NARROW_WIDTH = 480;
+
+// Errors that need no word: dictation cancelled, or nothing said.
+const QUIET_ERRORS: readonly SpeechToTextError[] = ['aborted', 'no-speech'];
+const DENIED_ERRORS: readonly SpeechToTextError[] = [
+  'not-allowed',
+  'service-not-allowed',
+];
+
 /**
  * Where the person writes to the agent: the counterpart of iOS's `MessageComposer`. It asks what
  * they write, trimmed, with the photos they picked and the reasoning effort of the way to ask they
- * chose, and while the agent answers its send button stops it.
+ * chose, and while the agent answers its main button stops it. With `onStartVoice`, the main
+ * button starts voice mode while there is nothing to send.
+ *
+ * It sits on one line until there is more to show (files, a second line of text, or any text in
+ * a narrow composer), then puts the files above the text and the buttons below it. Dictating
+ * turns it into cancel, the microphone's level, stop and send, and what was said goes into the
+ * text once dictation stops.
  */
 export const MessageComposer = ({
   chatOptions,
   className,
   composerFactory,
   composerState,
+  dictationLang,
   disabled = false,
   enableAttachments = true,
   enableVoiceDictation = true,
+  onStartVoice,
   placeholder,
   state,
 }: MessageComposerProps) => {
@@ -320,9 +470,17 @@ export const MessageComposer = ({
   );
   const { status } = useStateStore(state.state, statusShown);
   const answering = isAnswering(status);
-  const { chatOptions: offered, pickerShown } =
-    useMessageComposerState(composer);
+  const {
+    attachments,
+    chatOptions: offered,
+    pickerShown,
+    text,
+  } = useMessageComposerState(composer);
+  const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const coarsePointer = useCoarsePointer();
+  const camera = enableAttachments && coarsePointer;
 
   useIsomorphicLayoutEffect(() => {
     if (chatOptions) {
@@ -334,13 +492,75 @@ export const MessageComposer = ({
   // button is a stop button meanwhile.
   const send = useComposerSend(state, composer, filesAsPhotos, disabled);
 
+  // Dictation: what is said goes into the text once it stops, or is asked at once on send.
+  const { flow, value: dictation } = useDictationFlow(composer, send);
+  const speech = useSpeechToText({
+    continuous: true,
+    lang: dictationLang,
+    onEnd: () => flow.ended(),
+    onError: (error) => {
+      flow.failed(error);
+      if (!QUIET_ERRORS.includes(error) && !DENIED_ERRORS.includes(error)) {
+        console.error(`Dictation stopped: ${error}`);
+      }
+    },
+    onStart: () => flow.started(),
+    onTranscript: (heard) => flow.heard(heard),
+  });
+  // Support is known only in the browser: wait for mount so server and hydration markup match.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const canDictate =
+    enableVoiceDictation && mounted && speech.isSupported && !disabled;
+  const denied =
+    dictation.error !== undefined && DENIED_ERRORS.includes(dictation.error);
+
+  // On one line, or the text across the composer with the buttons below it.
+  const [narrow, setNarrow] = useState(false);
+  const [wrapped, setWrapped] = useState(false);
+  useEffect(() => {
+    const element = form.current;
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() =>
+      setNarrow(element.clientWidth > 0 && element.clientWidth < NARROW_WIDTH),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  // Once the text runs to a second line it stays across the composer until it is emptied, rather
+  // than going back to one line as the wider text fits again.
+  useIsomorphicLayoutEffect(() => {
+    if (text === '') {
+      setWrapped(false);
+      return;
+    }
+    const input = form.current?.querySelector<HTMLTextAreaElement>(
+      '.str-agents__message-composer__text-input',
+    );
+    if (!input || typeof getComputedStyle === 'undefined') {
+      return;
+    }
+    const line = parseFloat(getComputedStyle(input).lineHeight);
+    if (line > 0 && input.scrollHeight > line * 1.5) {
+      setWrapped(true);
+    }
+  }, [text]);
+  const stacked =
+    attachments.length > 0 ||
+    text.includes('\n') ||
+    (text !== '' && (narrow || wrapped));
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     send();
   };
 
   const pickPhotos = () => fileInput.current?.click();
+  const takePhoto = () => cameraInput.current?.click();
   const hasPicker = enableAttachments || offered.length > 0;
+  const opensMenu = offered.length > 0 || camera;
   const {
     ComposerInputTrailingView,
     ComposerInputView,
@@ -349,28 +569,33 @@ export const MessageComposer = ({
     TrailingComposerView,
   } = factory;
 
+  const addFiles = (input: HTMLInputElement) => {
+    composer.addFiles(input.files ?? []);
+    // So the same file can be picked again.
+    input.value = '';
+  };
+
   return (
     <form
       className={cx('str-agents__message-composer__form', className)}
+      data-layout={
+        dictation.phase !== 'idle' ? 'inline' : stacked ? 'stacked' : 'inline'
+      }
       onSubmit={onSubmit}
+      ref={form}
     >
-      {hasPicker && (
-        <div className="str-agents__chat-options">
-          <LeadingComposerView
-            disabled={disabled}
-            expanded={pickerShown}
-            onTap={() =>
-              offered.length
-                ? composer.setPickerShown(!pickerShown)
-                : pickPhotos()
-            }
-            opensMenu={offered.length > 0}
-          />
-          <ComposerPickerView
-            composer={composer}
-            enableAttachments={enableAttachments}
-            onPickPhotos={pickPhotos}
-          />
+      {denied && (
+        <div className="str-agents__message-composer__notice" role="alert">
+          <span>{strings.speechRecognitionDenied}</span>
+          <button
+            aria-label={strings.dismiss}
+            className="str-agents__message-composer__notice-dismiss"
+            onClick={() => flow.dismissError()}
+            title={strings.dismiss}
+            type="button"
+          >
+            <IconXmark />
+          </button>
         </div>
       )}
       {enableAttachments && (
@@ -380,34 +605,87 @@ export const MessageComposer = ({
           className="str-agents__message-composer__file-input"
           disabled={disabled}
           multiple
-          onChange={(event) => {
-            const input = event.currentTarget;
-            composer.addFiles(input.files ?? []);
-            // So the same file can be picked again.
-            input.value = '';
-          }}
+          onChange={(event) => addFiles(event.currentTarget)}
           ref={fileInput}
           style={hiddenFileInput}
           tabIndex={-1}
           type="file"
         />
       )}
-      <ComposerInputView
-        composer={composer}
-        disabled={disabled}
-        isAnswering={answering}
-        onSend={send}
-        onStop={() => state.interrupt()}
-        placeholder={placeholder ?? strings.composerPlaceholder}
-        trailing={
-          enableVoiceDictation ? (
-            <ComposerInputTrailingView
-              composer={composer}
-              disabled={disabled}
-            />
-          ) : null
-        }
-      />
+      {camera && (
+        <input
+          accept="image/*"
+          aria-hidden
+          capture="environment"
+          className="str-agents__message-composer__file-input"
+          disabled={disabled}
+          onChange={(event) => addFiles(event.currentTarget)}
+          ref={cameraInput}
+          style={hiddenFileInput}
+          tabIndex={-1}
+          type="file"
+        />
+      )}
+      {dictation.phase !== 'idle' ? (
+        <DictationView
+          onCancel={() => {
+            flow.cancel();
+            speech.abort();
+          }}
+          onSend={() => {
+            flow.send();
+            speech.stop();
+          }}
+          onStop={() => {
+            flow.stop();
+            speech.stop();
+          }}
+          phase={dictation.phase}
+        />
+      ) : (
+        <>
+          {hasPicker && (
+            <div className="str-agents__chat-options">
+              <LeadingComposerView
+                disabled={disabled}
+                expanded={pickerShown}
+                onTap={() =>
+                  opensMenu
+                    ? composer.setPickerShown(!pickerShown)
+                    : pickPhotos()
+                }
+                opensMenu={opensMenu}
+              />
+              <ComposerPickerView
+                composer={composer}
+                enableAttachments={enableAttachments}
+                onPickPhotos={pickPhotos}
+                onTakePhoto={camera ? takePhoto : undefined}
+              />
+            </div>
+          )}
+          <ComposerInputView
+            composer={composer}
+            disabled={disabled}
+            isAnswering={answering}
+            onSend={send}
+            onStartVoice={onStartVoice}
+            onStop={() => state.interrupt()}
+            placeholder={placeholder ?? strings.composerPlaceholder}
+            trailing={
+              enableVoiceDictation ? (
+                <ComposerInputTrailingView
+                  composer={composer}
+                  disabled={disabled}
+                  onStartDictation={
+                    canDictate ? () => speech.start() : undefined
+                  }
+                />
+              ) : null
+            }
+          />
+        </>
+      )}
       <div className="str-agents__message-composer__trailing">
         <TrailingComposerView composer={composer} />
       </div>
