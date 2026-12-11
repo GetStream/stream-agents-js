@@ -16,7 +16,7 @@
     "@a2ui/web_core": "~0.15.0",
     "@react-native-community/netinfo": "12.0.1",
     "@shopify/react-native-skia": "^2.14.0",
-    "@stream-io/state-store": "^1.4.0",
+    "@stream-io/state-store": "^1.4.1",
     "@stream-io/stream-agents": "workspace:*",
     "@stream-io/stream-agents-react-native": "workspace:*",
     "@types/jest": "30.0.0",

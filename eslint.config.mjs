@@ -5,19 +5,6 @@ import pluginReact from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import importPlugin from 'eslint-plugin-import';
 
-// Imports no package may make: React's own `useSyncExternalStore` replaces the shim, and the
-// core's `useStateStore` the binding that needs it.
-const bannedEverywhere = [
-  {
-    name: 'use-sync-external-store',
-    message: "Use React's own useSyncExternalStore.",
-  },
-  {
-    name: '@stream-io/state-store/react-bindings',
-    message: 'Use useStateStore from @stream-io/stream-agents/react.',
-  },
-];
-
 // The React views' plugins (`src/plugins/<plugin>/`) are opt-in entries over optional peers:
 // the SDK never reaches into one, and one reaches the SDK only through its public entry.
 const REACT_PLUGINS = 'packages/react-sdk/src/plugins/**';
@@ -98,13 +85,6 @@ export default [
     },
   },
   {
-    files: ['packages/**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
-    ignores: ['packages/react-sdk/src/**'],
-    rules: {
-      'no-restricted-imports': ['error', { paths: bannedEverywhere }],
-    },
-  },
-  {
     files: ['packages/react-sdk/src/**/*.{ts,tsx}'],
     ignores: [REACT_PLUGINS],
     rules: {
@@ -114,7 +94,6 @@ export default [
         'error',
         {
           paths: [
-            ...bannedEverywhere,
             ...pluginPeers.map((name) => ({
               name,
               message: 'Only a plugin under src/plugins/ may use its peer.',
@@ -147,7 +126,6 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: bannedEverywhere,
           patterns: [
             {
               regex: '^\\.\\./\\.\\./(?!index\\.js$)',

@@ -15,7 +15,7 @@
     "@openuidev/react-headless": "0.18.1",
     "@openuidev/react-lang": "1.0.2",
     "@openuidev/react-ui": "0.18.1",
-    "@stream-io/state-store": "^1.4.0",
+    "@stream-io/state-store": "^1.4.1",
     "@stream-io/stream-agents": "workspace:*",
     "@stream-io/stream-agents-react": "workspace:*",
     "@stream-io/video-client": "^1.68.1",

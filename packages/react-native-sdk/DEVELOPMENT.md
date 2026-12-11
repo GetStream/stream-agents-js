@@ -59,7 +59,7 @@ Five runtime dependencies, each for something the views draw that React Native h
 | Package                    | Range (locked)     | Licence | Why                                                                                         |
 | -------------------------- | ------------------ | ------- | ------------------------------------------------------------------------------------------- |
 | `@legendapp/list`          | `^3.9.2` (3.9.2)   | MIT     | The message list: virtualised, with keyboard-aware scrolling and rows that keep their place |
-| `@stream-io/state-store`   | `^1.4.0` (1.4.0)   | MIT     | The dictation store (`dictationStore`), as the core's stores are                            |
+| `@stream-io/state-store`   | `^1.4.1` (1.4.1)   | MIT     | The dictation store (`dictationStore`), as the core's stores are                            |
 | `simple-markdown`          | `^0.7.3` (0.7.3)   | MIT     | A reply is Markdown; it parses it into native views                                         |
 | `linkifyjs`                | `^4.4.0` (4.4.0)   | MIT     | Finds the web and email addresses a reply writes without a link                             |
 | `react-syntax-highlighter` | `^16.1.0` (16.1.2) | MIT     | Highlights code blocks, one language at a time                                              |
