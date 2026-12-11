@@ -440,6 +440,7 @@ function stepCallOf(
       status,
       title,
       summary,
+      messageField(step, 'arguments') ?? undefined,
     );
     authorization = authorizationOf(
       id,
@@ -469,6 +470,7 @@ function approvalOf(
   status: AIToolCallStatus,
   title: string,
   summary: string | undefined,
+  args: unknown,
 ): AIToolApproval | undefined {
   // A question with no title asks nothing.
   const askedTitle = asked && stringOf(asked['title']);
@@ -480,6 +482,7 @@ function approvalOf(
       reason: nonBlank(stringOf(asked['reason'])),
       allowTitle: stringOf(asked['allow_title']),
       declineTitle: stringOf(asked['decline_title']),
+      arguments: args,
       decision: stringOf(asked['decision']),
       isSending: false,
       failed: false,
@@ -495,6 +498,7 @@ function approvalOf(
     reason: undefined,
     allowTitle: undefined,
     declineTitle: undefined,
+    arguments: args,
     decision: undefined,
     isSending: false,
     failed: false,

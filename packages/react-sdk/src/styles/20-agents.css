@@ -114,7 +114,7 @@
 .str-agents__session-footer__retry:focus-visible,
 .str-agents__session-footer__dismiss:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 .str-agents__session-footer {
@@ -179,7 +179,7 @@
 }
 .str-agents__sources__link:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 .str-agents__sources__title {
   overflow: hidden;

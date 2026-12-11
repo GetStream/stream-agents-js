@@ -99,7 +99,7 @@
 
 .str-agents__ui-button:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 .str-agents__ui-button:disabled {

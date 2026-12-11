@@ -8,6 +8,8 @@ import type {
 } from '../src/agent-session-state.js';
 import {
   approvalLines,
+  isLongToolArguments,
+  toolArgumentsText,
   ConnectorSignInError,
   coreAgentStrings,
   isConnectorSignInStatus,
@@ -209,6 +211,29 @@ describe('approvalLines', () => {
     assert.deepEqual(approvalLines(approval()), [
       'Books SKP to AMS on 12 May for €240.',
     ]);
+  });
+});
+
+describe('toolArgumentsText', () => {
+  it('shows what a call sends as indented JSON, from an object or the JSON string the model wrote', () => {
+    const indented = '{\n  "city": "Amsterdam",\n  "days": 3\n}';
+    assert.equal(toolArgumentsText({ city: 'Amsterdam', days: 3 }), indented);
+    assert.equal(toolArgumentsText('{"city":"Amsterdam","days":3}'), indented);
+  });
+
+  it('shows nothing for a call with no arguments, and text that is not JSON as it is', () => {
+    for (const none of [undefined, null, '', {}, '{}', 'null']) {
+      assert.equal(toolArgumentsText(none), undefined, JSON.stringify(none));
+    }
+    assert.equal(toolArgumentsText('rm -rf /tmp/cache'), 'rm -rf /tmp/cache');
+    assert.equal(toolArgumentsText([1, 2]), '[\n  1,\n  2\n]');
+  });
+
+  it('folds away arguments over 280 characters or 6 lines', () => {
+    assert.equal(isLongToolArguments('x'.repeat(280)), false);
+    assert.equal(isLongToolArguments('x'.repeat(281)), true);
+    assert.equal(isLongToolArguments('a\nb\nc\nd\ne\nf'), false);
+    assert.equal(isLongToolArguments('a\nb\nc\nd\ne\nf\ng'), true);
   });
 });
 

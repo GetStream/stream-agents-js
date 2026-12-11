@@ -229,6 +229,42 @@ describe('AIPendingMessageTracker', () => {
     assert.equal(copied[1]?.id, entries[1]?.id);
   });
 
+  it('takes no older question for the copy of an edit first seen once the edited one is gone', () => {
+    const tracker = new AIPendingMessageTracker();
+    const history = [user('u1', 'Hello'), reply('a1', 'Hi!')];
+    entriesOf(tracker, [
+      ...history,
+      user('u2', 'Plan my day'),
+      reply('a2', 'Sure.'),
+    ]);
+    // An edit branches: the edited question and its reply go as soon as the edit is answered,
+    // which can be before its question on its way is first seen.
+    const whilePending = entriesOf(tracker, [
+      ...history,
+      pending('p', 'Plan my week'),
+    ]);
+    const onItsWay = whilePending.at(-1)?.id;
+    assert.deepEqual(
+      whilePending.map((entry) => entry.message?.id ?? 'on its way'),
+      ['u1', 'a1', 'on its way'],
+    );
+
+    // Read as the copy, u1 would take the row's key, and its copy would have it too.
+    for (const entries of [
+      entriesOf(tracker, [
+        ...history,
+        user('u3', 'Plan my week'),
+        pending('p', 'Plan my week'),
+      ]),
+      entriesOf(tracker, [...history, user('u3', 'Plan my week')]),
+    ]) {
+      const ids = entries.map((entry) => entry.id);
+      assert.equal(new Set(ids).size, ids.length, `unique keys: ${ids}`);
+      assert.deepEqual(ids, ['u1', 'a1', onItsWay]);
+      assert.equal(entries.at(-1)?.message?.id, 'u3');
+    }
+  });
+
   it('takes no question from before it mounted for the copy of one already on its way', () => {
     const entries = entriesOf(new AIPendingMessageTracker(), [
       user('u1', 'Hello'),

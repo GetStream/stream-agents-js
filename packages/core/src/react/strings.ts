@@ -73,6 +73,7 @@ export const coreAgentStrings = {
   toolCallDeclined: 'Declined',
   allow: 'Allow',
   dontAllow: "Don't Allow",
+  whatItSends: 'What it sends',
   answerNotSent: "Your answer couldn't be sent. Try again.",
   connect: 'Connect',
   connectingAccount: 'Connecting…',
