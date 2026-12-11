@@ -81,6 +81,8 @@ describe('SuggestionsView', () => {
 
     pointer(group, 'pointerover', 'mouse');
     expect(group.hasAttribute('data-open')).toBe(true);
+    // It keeps the stack's height, so what is around it stays where it is.
+    expect(group.style.height).not.toBe('');
     expect(cards().every((card) => !card.hasAttribute('data-depth'))).toBe(
       true,
     );
@@ -89,6 +91,7 @@ describe('SuggestionsView', () => {
     click(cards()[1]!);
     expect(asked).toEqual(['Summarise my inbox']);
     expect(group.hasAttribute('data-open')).toBe(false);
+    expect(group.style.height).toBe('');
   });
 
   it('opens on a first tap, asks on the next, and closes on a tap beside it', () => {
