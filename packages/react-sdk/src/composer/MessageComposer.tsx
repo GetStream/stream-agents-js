@@ -542,8 +542,12 @@ export const MessageComposer = ({
     if (!input || typeof getComputedStyle === 'undefined') {
       return;
     }
-    const line = parseFloat(getComputedStyle(input).lineHeight);
-    if (line > 0 && input.scrollHeight > line * 1.5) {
+    const style = getComputedStyle(input);
+    const line = parseFloat(style.lineHeight);
+    const padding =
+      (parseFloat(style.paddingTop) || 0) +
+      (parseFloat(style.paddingBottom) || 0);
+    if (line > 0 && input.scrollHeight - padding > line * 1.5) {
       setWrapped(true);
     }
   }, [text]);

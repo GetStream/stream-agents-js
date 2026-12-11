@@ -437,6 +437,24 @@ describe('MessageComposer main button and layout', () => {
     expect(form.dataset.layout).toBe('stacked');
   });
 
+  it('counts a line of text that wraps, not the padding around it', () => {
+    const { container, input } = setUp();
+    const form = container.querySelector('form')!;
+    let height = 32;
+    Object.defineProperty(input, 'scrollHeight', { get: () => height });
+    Object.assign(input.style, {
+      lineHeight: '20px',
+      paddingTop: '6px',
+      paddingBottom: '6px',
+    });
+
+    typeInto(input, 'One line, padded');
+    expect(form.dataset.layout).toBe('inline');
+    height = 52;
+    typeInto(input, 'One line, padded, that runs on to a second');
+    expect(form.dataset.layout).toBe('stacked');
+  });
+
   it('shows its plus as a close button while its menu is open', () => {
     const composer = new MessageComposerState({
       chatOptions: [thinkHarderChatOption(defaultAgentStrings)],

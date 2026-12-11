@@ -319,6 +319,9 @@
     var(--str-agents__accent-error) 80%,
     var(--str-agents__text-primary)
   );
+  /* Derived again here: a value derived in :root is resolved there, in the light theme's. */
+  --str-agents__system-caret: var(--str-agents__accent-primary);
+  --str-agents__composer-bg: var(--str-agents__background-core-elevation-1);
   --str-agents__remove-control-bg: var(--str-agents__base-white);
   --str-agents__remove-control-border: var(--str-agents__base-black);
   --str-agents__remove-control-icon: var(--str-agents__base-black);
