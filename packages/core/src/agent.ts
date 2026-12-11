@@ -186,6 +186,9 @@ export interface Declaration {
   ui?: UIDeclaration;
 }
 
+/** What `connection` says for a user connection, where each user signs in with their own account. */
+const USER_CONNECTION = 'user';
+
 /** One connector an agent binds, as agent.yaml names it. */
 export interface ConnectorDeclaration {
   /** The alias the model sees its tools under. */
@@ -195,8 +198,9 @@ export interface ConnectorDeclaration {
   /** Tool names or `path.Match` patterns. Left out means every tool. */
   tools?: string[];
   /**
-   * The id, or the one label, of an app connection to always use. Left out, each session
-   * uses the caller's own.
+   * `user` for a user connection, where each user signs in with their own account, or the id,
+   * or the one label, of an app connection to always use. Left out is a user connection too,
+   * sent as `user` is. An app connection labelled `user` is named by its id.
    */
   connection?: string;
   required?: boolean;
@@ -755,7 +759,7 @@ export class Agent {
           ? {}
           : { require_approval: entry.requireApproval }),
         connection:
-          entry.connection === undefined
+          entry.connection === undefined || entry.connection === USER_CONNECTION
             ? { type: 'session' }
             : {
                 type: 'fixed',
