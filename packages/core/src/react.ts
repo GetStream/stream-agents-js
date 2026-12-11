@@ -12,9 +12,9 @@
  * const { turns, activity } = useStateStore(session.state, shown);
  * ```
  *
- * Without a selector it answers the whole state, shown again on every change. It runs on React's
- * own `useSyncExternalStore`, so an app needs no shim, and takes a selector declared outside the
- * component or memoised.
+ * Without a selector it answers the whole state, shown again on every change. It is
+ * `@stream-io/state-store`'s own, re-exported here, on React's own `useSyncExternalStore`, so an
+ * app needs no shim. It takes a selector declared outside the component or memoised.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,7 +30,7 @@ import {
   type AgentTransport,
 } from './agent-chat-transport.js';
 import type { Turn } from './conversation.js';
-import { useStateStore } from './react/state-store.js';
+import { useStateStore } from '@stream-io/state-store/react-bindings';
 import type { AgentHandle } from './handle.js';
 import type { Session, SessionEvent } from './session.js';
 import type { CreateSessionOptions } from './sessions.js';

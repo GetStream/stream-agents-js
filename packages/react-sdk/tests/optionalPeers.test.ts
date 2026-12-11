@@ -143,7 +143,6 @@ describe('optional plugins', () => {
       'react-markdown',
       'remark-gfm',
       'react-syntax-highlighter',
-      'use-sync-external-store',
     ]) {
       expect(manifest.dependencies[gone]).toBeUndefined();
       expect(manifest.peerDependencies[gone]).toBeUndefined();

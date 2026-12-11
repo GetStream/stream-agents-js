@@ -59,7 +59,7 @@
   },
   "dependencies": {
     "@legendapp/list": "^3.9.2",
-    "@stream-io/state-store": "^1.4.0",
+    "@stream-io/state-store": "^1.4.1",
     "linkifyjs": "^4.4.0",
     "react-syntax-highlighter": "^16.1.2",
     "simple-markdown": "^0.7.3"

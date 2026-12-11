@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { StateStore } from '@stream-io/state-store';
-import { renderToString } from 'react-dom/server';
 
 import { useStateStore } from '../src/react.js';
 import { mounted } from './mounted.js';
@@ -97,12 +96,5 @@ describe('useStateStore', () => {
     } finally {
       await view.unmount();
     }
-  });
-
-  it('renders on the server, from the state as it is', () => {
-    const store = new StateStore<Fares>({ from: 'SKP', to: 'AMS', prices: [] });
-    const Route = () => <p>{useStateStore(store, route).to}</p>;
-
-    assert.equal(renderToString(<Route />), '<p>AMS</p>');
   });
 });

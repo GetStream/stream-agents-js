@@ -80,7 +80,7 @@
   },
   "dependencies": {
     "@stream-io/logger": "^2.1.0",
-    "@stream-io/state-store": "^1.4.0"
+    "@stream-io/state-store": "^1.4.1"
   },
   "devDependencies": {
     "@a2ui/web_core": "~0.15.0",
