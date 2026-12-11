@@ -119,6 +119,7 @@ type AgentStrings = {…}
     voiceSpeaking: string
     voiceThinking: string
     voiceWorkingOn: (skills: readonly string[]) => string
+    whatItSends: string
 const AgentStringsProvider: ({ children, strings, }: AgentStringsProviderProps) => JSX.Element
 type AgentStringsProviderProps = {…}
     children?: ReactNode
@@ -531,6 +532,7 @@ const defaultAgentStrings: {…}
     voiceSpeaking: string
     voiceThinking: string
     voiceWorkingOn: (skills: readonly string[]) => string
+    whatItSends: string
 const DefaultMessageComposerFactory: {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>

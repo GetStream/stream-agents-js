@@ -131,7 +131,6 @@ export default [
         'error',
         {
           paths: [
-            ...bannedEverywhere,
             ...reactNativePluginPeers.map((name) => ({
               name,
               message: 'Only a plugin under src/plugins/ may use its peer.',

@@ -4,6 +4,42 @@ import type {
 } from '../../agent-session-state.js';
 import type { CoreAgentStrings } from '../strings.js';
 
+/**
+ * A call's arguments as a person reads them (`AIToolApproval.arguments`): JSON, indented two
+ * spaces, or undefined when there are none. A string is read as JSON, and shown as it is when it
+ * isn't JSON.
+ */
+export function toolArgumentsText(args: unknown): string | undefined {
+  if (args === undefined || args === null || args === '') {
+    return undefined;
+  }
+  if (typeof args === 'string') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(args);
+    } catch {
+      return args;
+    }
+    return toolArgumentsText(parsed);
+  }
+  if (typeof args === 'object' && Object.keys(args).length === 0) {
+    return undefined;
+  }
+  try {
+    return JSON.stringify(args, null, 2);
+  } catch {
+    return String(args);
+  }
+}
+
+/**
+ * Whether a call's arguments, as `toolArgumentsText` shows them, are long enough that a card
+ * starts with them folded away: over 280 characters or 6 lines.
+ */
+export function isLongToolArguments(text: string): boolean {
+  return text.length > 280 || text.split('\n').length > 6;
+}
+
 /** What an approval card says under its title: the agent's reason, as a sentence, then what allowing the call shares. */
 export function approvalLines(approval: AIToolApproval): string[] {
   const lines: string[] = [];

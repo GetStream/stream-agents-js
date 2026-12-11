@@ -88,6 +88,7 @@ function approvalStep(id: string, more: Record<string, unknown> = {}) {
     name: 'delete_file',
     status: 'awaiting_approval',
     approval: { title: 'Delete the file?', message: "It can't be undone." },
+    arguments: { path: 'notes.txt' },
     ...more,
   };
 }
@@ -505,6 +506,7 @@ describe('AgentSessionState', () => {
       'a step waiting for somebody else asks nothing here',
     );
     assert.equal(call('mine')?.approval?.title, 'Delete the file?');
+    assert.deepEqual(call('mine')?.approval?.arguments, { path: 'notes.txt' });
 
     conversation.decideTool('forged', true);
     conversation.decideTool('theirs', true);

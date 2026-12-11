@@ -89,6 +89,8 @@ export function voiceToolApprovalOf(approval: {
   readonly request: {
     readonly id: string;
     readonly reason: string;
+    /** The call's arguments, a JSON object encoded as a string. */
+    readonly arguments?: string | undefined;
     readonly approval: {
       readonly title: string;
       readonly message?: string | undefined;
@@ -107,6 +109,7 @@ export function voiceToolApprovalOf(approval: {
     reason: request.reason || undefined,
     allowTitle: request.approval.allowTitle,
     declineTitle: request.approval.declineTitle,
+    arguments: request.arguments || undefined,
     decision: undefined,
     isSending,
     failed,

@@ -117,6 +117,7 @@ type AgentStrings = {…}
     voiceSpeaking: string
     voiceThinking: string
     voiceWorkingOn: (skills: readonly string[]) => string
+    whatItSends: string
 const AgentStringsProvider: ({ children, strings, }: AgentStringsProviderProps) => JSX.Element
 type AgentStringsProviderProps = {…}
     children?: ReactNode
@@ -578,6 +579,7 @@ const defaultAgentStrings: {…}
     voiceSpeaking: string
     voiceThinking: string
     voiceWorkingOn: (skills: readonly string[]) => string
+    whatItSends: string
 const defaultAgentTheme: {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }

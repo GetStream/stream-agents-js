@@ -65,6 +65,12 @@ export type AIToolApproval = {
   readonly allowTitle: string | undefined;
   /** The router's label for the button that declines it, or undefined for the view's own. */
   readonly declineTitle: string | undefined;
+  /**
+   * What the call will send, as the agent wrote it, so nothing is allowed blind: `toolArgumentsText`
+   * shows it to a person. The router shows arguments of up to 512 bytes; longer ones it sums up in
+   * `message` instead, and a call it shows none for leaves this undefined.
+   */
+  readonly arguments?: unknown;
   /** How the person answered, once the reply says they did. An open set. */
   readonly decision: 'allowed' | 'declined' | (string & {}) | undefined;
   readonly isSending: boolean;
