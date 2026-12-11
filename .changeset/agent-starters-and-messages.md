@@ -1,7 +1,7 @@
 ---
-'@stream-io/stream-agents-react': minor
-'@stream-io/stream-agents-react-native': minor
-'@stream-io/stream-agents': minor
+'@stream-io/stream-agents-react': patch
+'@stream-io/stream-agents-react-native': patch
+'@stream-io/stream-agents': patch
 ---
 
 Starters, pictures and failures follow the Agent design.

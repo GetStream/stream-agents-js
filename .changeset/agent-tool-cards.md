@@ -1,5 +1,5 @@
 ---
-'@stream-io/stream-agents-react': minor
+'@stream-io/stream-agents-react': patch
 '@stream-io/stream-agents': patch
 ---
 
