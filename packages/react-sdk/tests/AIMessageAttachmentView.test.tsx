@@ -213,6 +213,10 @@ describe('AIMessageAttachmentView lightbox', () => {
       cancelable: true,
       metaKey: true,
     });
+    // The browser would open the link in a new tab: the test page stays put.
+    document.addEventListener('click', (event) => event.preventDefault(), {
+      once: true,
+    });
     act(() => {
       link.dispatchEvent(modified);
     });

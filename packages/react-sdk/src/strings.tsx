@@ -41,6 +41,24 @@ export const defaultAgentStrings = {
   footnotes: 'Footnotes',
   footnoteBack: (label: string) => `Back to reference ${label}`,
 
+  // The agent's question in the middle of its work.
+  needsInput: 'Needs your input',
+  yourAnswer: 'Your answer',
+  skip: 'Skip',
+  youAnswered: (answer: string) => `You answered: ${answer}`,
+  questionSkipped: 'You skipped this question.',
+  questionExpired: 'No longer waiting for an answer.',
+
+  // The agent's plan.
+  plan: 'Plan',
+  planProgress: (done: number, total: number) => `${done} of ${total} done`,
+  planStepStatus: (status: string) =>
+    ({
+      done: 'Done',
+      in_progress: 'In progress',
+      skipped: 'Skipped',
+    })[status] ?? 'Not started',
+
   // Voice.
   voiceAgent: (state: string) => `Voice agent: ${state}`,
 };

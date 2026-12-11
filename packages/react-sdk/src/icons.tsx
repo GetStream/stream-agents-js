@@ -221,6 +221,12 @@ export const IconWaveform = icon(
   />,
 );
 
+/** A step not yet started: a dashed circle. */
+export const IconCircleDashed = icon(
+  'circle-dashed',
+  <circle cx="10" cy="10" r="7.25" strokeDasharray="2.5 2.4" {...stroke} />,
+);
+
 export const IconCopy = icon(
   'copy',
   <path

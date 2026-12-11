@@ -159,6 +159,19 @@ export {
   type ToolUser,
   type ToolsOptions,
 } from './tools.js';
+export {
+  type AskedQuestion,
+  type PlanItem,
+  type PlanItemStatus,
+  type TaskPlan,
+  TaskPlans,
+  type TaskPlansValue,
+  type UserAnswer,
+  type UserQuestion,
+  type UserQuestionKind,
+  UserQuestions,
+  type UserQuestionsValue,
+} from './client-cards.js';
 
 export { LiveReasoning } from './reasoning.js';
 export {

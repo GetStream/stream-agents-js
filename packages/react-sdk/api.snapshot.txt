@@ -14,6 +14,7 @@ type AgentSessionComponentFactory = {…}
     ReplyActions: ComponentType<ReplyActionsParams>
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
+    ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
     TopBar: ComponentType<{ readonly hasMessages: boolean; }>
     UserMessage: ComponentType<UserMessageParams>
 const AgentSessionView: ({ componentFactory, ...props }: AgentSessionViewProps) => JSX.Element
@@ -67,6 +68,7 @@ type AgentStrings = {…}
     imageLink: (description: string) => string
     loadingOlderMessages: string
     muteMicrophone: string
+    needsInput: string
     nextSuggestion: string
     nextVersion: string
     notConnected: string
@@ -78,8 +80,13 @@ type AgentStrings = {…}
     outOfCreditMessage: string
     outOfCreditTitle: string
     photos: string
+    plan: string
+    planProgress: (done: number, total: number) => string
+    planStepStatus: (status: string) => string
     previousSuggestion: string
     previousVersion: string
+    questionExpired: string
+    questionSkipped: string
     rateNegative: string
     ratePositive: string
     recognizerUnavailable: string
@@ -97,6 +104,7 @@ type AgentStrings = {…}
     signInCouldntOpen: string
     signInDidntComplete: string
     signInExpired: string
+    skip: string
     sources: string
     speechRecognitionDenied: string
     startDictation: string
@@ -134,10 +142,16 @@ type AgentStrings = {…}
     voiceThinking: string
     voiceWorkingOn: (skills: readonly string[]) => string
     whatItSends: string
+    youAnswered: (answer: string) => string
+    yourAnswer: string
 const AgentStringsProvider: ({ children, strings, }: AgentStringsProviderProps) => JSX.Element
 type AgentStringsProviderProps = {…}
     children?: ReactNode
     strings: Partial<AgentStrings>
+const AgentTaskList: ({ className, items }: AgentTaskListProps) => JSX.Element
+type AgentTaskListProps = {…}
+    className?: string | undefined
+    items: ReadonlyArray<PlanItem>
 const AI_UI_ACTION_MAX_BYTES: number
 const AIBranchSwitcher: ({ className, count, index, onNext, onPrevious, }: AIBranchSwitcherProps) => JSX.Element | null
 type AIBranchSwitcherProps = BranchSwitch & { readonly className?: string | undefined; }
@@ -455,6 +469,7 @@ const DefaultAgentSessionComponentFactory: {…}
     ReplyActions: ComponentType<ReplyActionsParams>
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
+    ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
     TopBar: ComponentType<{ readonly hasMessages: boolean; }>
     UserMessage: ComponentType<UserMessageParams>
 const defaultAgentStrings: {…}
@@ -499,6 +514,7 @@ const defaultAgentStrings: {…}
     imageLink: (description: string) => string
     loadingOlderMessages: string
     muteMicrophone: string
+    needsInput: string
     nextSuggestion: string
     nextVersion: string
     notConnected: string
@@ -510,8 +526,13 @@ const defaultAgentStrings: {…}
     outOfCreditMessage: string
     outOfCreditTitle: string
     photos: string
+    plan: string
+    planProgress: (done: number, total: number) => string
+    planStepStatus: (status: string) => string
     previousSuggestion: string
     previousVersion: string
+    questionExpired: string
+    questionSkipped: string
     rateNegative: string
     ratePositive: string
     recognizerUnavailable: string
@@ -529,6 +550,7 @@ const defaultAgentStrings: {…}
     signInCouldntOpen: string
     signInDidntComplete: string
     signInExpired: string
+    skip: string
     sources: string
     speechRecognitionDenied: string
     startDictation: string
@@ -566,6 +588,8 @@ const defaultAgentStrings: {…}
     voiceThinking: string
     voiceWorkingOn: (skills: readonly string[]) => string
     whatItSends: string
+    youAnswered: (answer: string) => string
+    yourAnswer: string
 const DefaultMessageComposerFactory: {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
@@ -599,6 +623,7 @@ const IconCamera: ({ className, ...props }: IconProps) => JSX.Element
 const IconCheckmark: ({ className, ...props }: IconProps) => JSX.Element
 const IconChevronLeft: ({ className, ...props }: IconProps) => JSX.Element
 const IconChevronRight: ({ className, ...props }: IconProps) => JSX.Element
+const IconCircleDashed: ({ className, ...props }: IconProps) => JSX.Element
 const IconCopy: ({ className, ...props }: IconProps) => JSX.Element
 const IconEdit: ({ className, ...props }: IconProps) => JSX.Element
 const IconExclamationCircleFill: ({ className, ...props }: IconProps) => JSX.Element
@@ -1171,6 +1196,13 @@ type MessageListProps = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState
     ui?: AIUIHost | undefined
+const NeedsInputCard: ({ answer, className, expired, onAnswer, question, }: NeedsInputCardProps) => JSX.Element
+type NeedsInputCardProps = {…}
+    answer?: UserAnswer | undefined
+    className?: string | undefined
+    expired?: boolean | undefined
+    onAnswer: (answer: UserAnswer) => void
+    question: UserQuestion
 const OfflineBanner: ({ onRetry }: OfflineBannerProps) => JSX.Element
 type OfflineBannerProps = {…}
     onRetry: () => void
@@ -1238,6 +1270,7 @@ const StreamingReasoningView: ({ className, footnote, maxExpandedHeight, ...prop
 type StreamingReasoningViewProps = Omit<ReasoningStateProps, 'stepKey'> & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; readonly className?: string | undefined; }
 const SuggestionsView: ({ className, onSuggestionTap, suggestions, }: SuggestionsViewProps) => JSX.Element | null
 type SuggestionsViewProps = SuggestionsViewProps & { readonly className?: string | undefined; }
+const taskPlanViews: (plans: TaskPlans, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
 const thinkHarderChatOption: (strings: AgentStrings, reasoningEffort?: string) => ChatOption
 const ToolApprovalCard: ({ approval, className, onDecide, }: ToolApprovalCardProps) => JSX.Element
 type ToolApprovalCardProps = {…}
@@ -1261,6 +1294,9 @@ type ToolCallsPanelProps = {…}
     onRetryAuthorization?: ((call: AIToolCall) => void) | undefined
     showToolCalls?: boolean | undefined
     toolCalls: ReadonlyArray<AIToolCall>
+type ToolViewParams = {…}
+    actions: ToolCallActions
+    call: AIToolCall
 type TrailingComposerParams = {…}
     composer: MessageComposerState
 function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
@@ -1277,6 +1313,7 @@ type UserMessageParams = {…}
     message: AIMessage
     onEdit?: ((text: string) => void) | undefined
     text: string
+const userQuestionViews: (questions: UserQuestions, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
 const useSpeechToText: ({ continuous, lang, onEnd, onError, onStart, onTranscript, }?: UseSpeechToTextOptions) => { readonly abort: () => void; readonly isListening: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; }
 type UseSpeechToTextOptions = {…}
     continuous?: boolean | undefined
@@ -1303,6 +1340,7 @@ const DefaultVoiceViewFactory: {…}
 function phaseLabel: (phase: VoicePhase, strings: { readonly voiceConnecting: string; readonly voiceReady: string; readonly voiceListening: string; readonly voiceThinking: string; readonly voiceSpeaking: string; readonly voiceWorkingOn: (skills: readonly string[]) => string; }) => string
 function troubleText: (context: string, strings: { readonly agentCantHear: string; readonly agentCantAnswer: string; readonly agentCantSpeak: string; readonly agentFailed: string; }) => string
 const useAudioLevel: (stream: MediaStream | null | undefined) => () => number | null
+const useVoiceSwitch: (state: AgentSessionState) => { readonly voice: VoiceState | undefined; readonly isVoiceShown: boolean; readonly start: () => void; readonly end: () => void; }
 function visualizationState: (phase: VoicePhase) => VoiceAgentState
 type VoiceAgentState = 'connecting' | 'thinking' | 'idle' | 'listening' | 'speaking'
 const VoiceCaptions: ({ caption, className }: VoiceCaptionsProps) => JSX.Element

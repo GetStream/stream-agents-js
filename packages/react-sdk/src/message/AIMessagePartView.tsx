@@ -32,12 +32,23 @@ export const AIToolCallPartView = ({
   call,
   showToolCalls,
 }: AIToolCallPartViewProps) => {
-  const { ToolAuthorization } = useComponentFactory();
+  const { ToolAuthorization, ToolViews } = useComponentFactory();
+  // A tool with a view of its own shows it, in place of its row.
+  const ToolView = Object.hasOwn(ToolViews, call.name)
+    ? ToolViews[call.name]
+    : undefined;
   const { question, retry, showsRow, signIn } = toolPartView(
     call,
     actions,
     showToolCalls,
   );
+  if (ToolView) {
+    return (
+      <div className="str-agents__message-part__tool">
+        <ToolView actions={actions} call={call} />
+      </div>
+    );
+  }
   return (
     <div className="str-agents__message-part__tool">
       {retry ? (

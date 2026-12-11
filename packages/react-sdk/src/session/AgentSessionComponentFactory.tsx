@@ -1,3 +1,4 @@
+import type { AIToolCall } from '@stream-io/stream-agents/chat';
 import type {
   AIReplyActions,
   AssistantMessageParams,
@@ -6,6 +7,7 @@ import type {
   OtherPartParams,
   ReplyActionsParams,
   ToolAuthorizationParams,
+  ToolCallActions,
   UserMessageParams,
 } from '@stream-io/stream-agents/react';
 import {
@@ -52,6 +54,12 @@ export type {
   UserMessageParams,
 };
 
+/** What a view of the `ToolViews` slot renders: one call to its tool, in place of the call's row. */
+export type ToolViewParams = {
+  readonly call: AIToolCall;
+  readonly actions: ToolCallActions;
+};
+
 /** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
 export type ConnectionFailedParams = SessionErrorStateProps;
 
@@ -81,6 +89,12 @@ export type AgentSessionComponentFactory = {
   readonly ReplyActions: ComponentType<ReplyActionsParams>;
   readonly ToolAuthorization: ComponentType<ToolAuthorizationParams>;
   readonly OtherPart: ComponentType<OtherPartParams>;
+  /**
+   * Views of their own for some tools' calls, by the tool's name, shown in place of the call's
+   * row: such as `userQuestionViews(questions)` for the agent's questions and
+   * `taskPlanViews(plans)` for its plan. None by default.
+   */
+  readonly ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>;
 };
 
 const Nothing = () => null;
@@ -127,6 +141,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
       />
     ),
     OtherPart: Nothing,
+    ToolViews: Object.freeze({}),
   });
 
 const ComponentFactoryContext = createContext<

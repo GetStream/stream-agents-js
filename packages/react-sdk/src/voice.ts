@@ -30,6 +30,7 @@ export type {
   VoiceVisualizationProps,
 } from './voice/types.js';
 export { useAudioLevel } from './voice/useAudioLevel.js';
+export { useVoiceSwitch } from './voice/useVoiceSwitch.js';
 export { CallAudio } from './voice/CallAudio.js';
 
 // What this package hands on from the views' shared core.

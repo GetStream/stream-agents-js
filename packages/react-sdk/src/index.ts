@@ -9,6 +9,7 @@ export {
   type AgentSessionComponentFactory,
   ComponentFactoryProvider,
   type ConnectionFailedParams,
+  type ToolViewParams,
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
 } from './session/AgentSessionComponentFactory.js';
@@ -67,6 +68,16 @@ export {
   AIToolCallView,
   type AIToolCallViewProps,
 } from './tools/AIToolCallView.js';
+export {
+  NeedsInputCard,
+  type NeedsInputCardProps,
+  userQuestionViews,
+} from './tools/NeedsInputCard.js';
+export {
+  AgentTaskList,
+  type AgentTaskListProps,
+  taskPlanViews,
+} from './tools/AgentTaskList.js';
 export {
   ToolApprovalCard,
   type ToolApprovalCardProps,
