@@ -465,6 +465,7 @@ export const SuggestionsView = ({
         if (!finished) return;
         pickedIndex.value = -1;
         othersStacked.value = false;
+        scrollY.value = 0;
         runOnJS(settle)();
       });
     }
@@ -477,6 +478,7 @@ export const SuggestionsView = ({
     pickedIndex,
     progress,
     ready,
+    scrollY,
     settle,
   ]);
 
