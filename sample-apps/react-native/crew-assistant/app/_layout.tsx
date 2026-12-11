@@ -8,6 +8,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import {
+  type AIMarkdownPlugin,
+  AIMarkdownPluginsProvider,
+} from '@stream-io/stream-agents-react-native';
+import { aiChartsPlugin } from '@stream-io/stream-agents-react-native/plugins/charts';
+import { aiCodePlugin } from '@stream-io/stream-agents-react-native/plugins/code';
 import { router } from 'expo-router';
 import { Drawer } from 'expo-router/drawer';
 
@@ -21,6 +27,13 @@ import { AppProvider } from '../contexts/AppContext';
 import { MenuDrawer } from '../screens/MenuDrawer';
 
 LogBox.ignoreAllLogs();
+
+// Charts and highlighted code in replies: each plugin brings its own libraries, which an app
+// installs only for what it shows.
+const markdownPlugins: readonly AIMarkdownPlugin[] = [
+  aiChartsPlugin(),
+  aiCodePlugin(),
+];
 
 const isMessageAIGenerated = (message: LocalMessage) =>
   !!message.custom?.ai_generated;
@@ -40,33 +53,35 @@ export default function Layout() {
       <KeyboardProvider>
         <AppProvider client={chatClient}>
           <GestureHandlerRootView style={styles.container}>
-            <OverlayProvider>
-              <Chat
-                client={chatClient}
-                isMessageAIGenerated={isMessageAIGenerated}
-              >
-                <Drawer
-                  drawerContent={MenuDrawer}
-                  screenOptions={{ drawerStyle: { width: 300 } }}
+            <AIMarkdownPluginsProvider plugins={markdownPlugins}>
+              <OverlayProvider>
+                <Chat
+                  client={chatClient}
+                  isMessageAIGenerated={isMessageAIGenerated}
                 >
-                  <Drawer.Screen
-                    name={'index'}
-                    options={{
-                      headerRight: TeamLeadButton,
-                      title: 'Crew',
-                    }}
-                  />
-                  <Drawer.Screen
-                    name={'leader'}
-                    options={{ title: 'Team lead view' }}
-                  />
-                  <Drawer.Screen
-                    name={'equipment'}
-                    options={{ headerShown: false, title: 'Equipment' }}
-                  />
-                </Drawer>
-              </Chat>
-            </OverlayProvider>
+                  <Drawer
+                    drawerContent={MenuDrawer}
+                    screenOptions={{ drawerStyle: { width: 300 } }}
+                  >
+                    <Drawer.Screen
+                      name={'index'}
+                      options={{
+                        headerRight: TeamLeadButton,
+                        title: 'Crew',
+                      }}
+                    />
+                    <Drawer.Screen
+                      name={'leader'}
+                      options={{ title: 'Team lead view' }}
+                    />
+                    <Drawer.Screen
+                      name={'equipment'}
+                      options={{ headerShown: false, title: 'Equipment' }}
+                    />
+                  </Drawer>
+                </Chat>
+              </OverlayProvider>
+            </AIMarkdownPluginsProvider>
           </GestureHandlerRootView>
         </AppProvider>
       </KeyboardProvider>

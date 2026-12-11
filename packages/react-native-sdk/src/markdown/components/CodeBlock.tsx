@@ -1,13 +1,12 @@
-import React, { type PropsWithChildren, useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Pressable, type PressableProps, Text, View } from 'react-native';
 import { useStableCallback } from '@stream-io/stream-agents/react';
 
 import { setClipboardString } from '../../internal/clipboard';
 import { primitives } from '../../internal/tokens';
 import { useAgentStrings } from '../../strings';
-import { AIChart } from '../charts/AIChart';
 import { MarkdownReactiveScrollView } from '../MarkdownReactiveScrollView';
-import { SyntaxHighlighter } from '../syntax-highlighting/SyntaxHighlighter';
+import { useMarkdownPlugins } from '../plugins';
 import type { MarkdownComponentProps, RuleRenderFunction } from '../types';
 
 export const CodeBlockCopyButton = ({
@@ -30,16 +29,6 @@ export const CodeBlockCopyButton = ({
   );
 };
 
-const CHART_LANGUAGES = new Set([
-  'chart',
-  'chartjs',
-  'echarts',
-  'highcharts',
-  'json',
-  'vega-lite',
-  'vegalite',
-]);
-
 const areEqual = (prev: MarkdownComponentProps, next: MarkdownComponentProps) =>
   prev.node.content === next.node.content;
 
@@ -47,22 +36,15 @@ export const CodeBlock = React.memo(function CodeBlockView({
   styles,
   node,
 }: MarkdownComponentProps) {
-  const text = useMemo(() => node.content?.trim(), [node.content]);
+  const text = useMemo(() => node.content?.trim() ?? '', [node.content]);
+  const language = node.lang ?? '';
+  const { codeBlocks, highlighter: Highlighter } = useMarkdownPlugins();
 
   const copyText = useStableCallback(() => {
     if (setClipboardString) {
       setClipboardString(text);
     }
   });
-
-  const CodeTag = useCallback(
-    ({ children }: PropsWithChildren) => (
-      <View style={styles.codeBlockContainer}>
-        <Text style={styles.codeBlock}>{children}</Text>
-      </View>
-    ),
-    [styles],
-  );
 
   // Copied with the app's clipboard package; without one, there is nothing to offer.
   const CodeBlockHeader = useCallback(
@@ -75,36 +57,31 @@ export const CodeBlock = React.memo(function CodeBlockView({
     [styles, node.lang, copyText],
   );
 
-  const CodeBlockWrapper = useCallback(
-    ({ children }: PropsWithChildren) => (
-      <View style={styles.codeBlockWrapper}>
-        <CodeBlockHeader />
-        <MarkdownReactiveScrollView>{children}</MarkdownReactiveScrollView>
-      </View>
-    ),
-    [CodeBlockHeader, styles.codeBlockWrapper],
+  const code = (
+    <View style={styles.codeBlockWrapper}>
+      <CodeBlockHeader />
+      <MarkdownReactiveScrollView>
+        <View style={styles.codeBlockContainer}>
+          <Text style={styles.codeBlock}>
+            {Highlighter && language ? (
+              <Highlighter code={text} language={language} />
+            ) : (
+              text
+            )}
+          </Text>
+        </View>
+      </MarkdownReactiveScrollView>
+    </View>
   );
 
-  const highlighted = (
-    <SyntaxHighlighter
-      language={node.lang}
-      highlighter={'prism'}
-      CodeTag={CodeTag}
-      PreTag={CodeBlockWrapper}
-    >
-      {text}
-    </SyntaxHighlighter>
-  );
-
-  // A chart's block is drawn as the chart, and stays code when it is none this draws.
-  if (
-    node.lang === 'mermaid' ||
-    (node.lang && CHART_LANGUAGES.has(node.lang.toLowerCase()))
-  ) {
-    return <AIChart data={text} fallback={highlighted} language={node.lang} />;
+  // A block in a language a plugin draws, such as a chart, is drawn by it, with the code to fall
+  // back on when it can't.
+  const BlockView = language ? codeBlocks[language.toLowerCase()] : undefined;
+  if (BlockView) {
+    return <BlockView data={text} fallback={code} language={language} />;
   }
 
-  return highlighted;
+  return code;
 }, areEqual);
 
 export const renderCodeBlock: RuleRenderFunction = ({

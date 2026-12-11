@@ -6,12 +6,25 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import {
+  type AIMarkdownPlugin,
+  AIMarkdownPluginsProvider,
+} from '@stream-io/stream-agents-react-native';
+import { aiChartsPlugin } from '@stream-io/stream-agents-react-native/plugins/charts';
+import { aiCodePlugin } from '@stream-io/stream-agents-react-native/plugins/code';
 import { Drawer } from 'expo-router/drawer';
 
 import { BrandProvider } from '../components/Brand';
 import { AppProvider } from '../contexts/AppContext';
 
 import { MenuDrawer } from '../screens/MenuDrawer';
+
+// Charts and highlighted code in replies: each plugin brings its own libraries, which an app
+// installs only for what it shows.
+const markdownPlugins: readonly AIMarkdownPlugin[] = [
+  aiChartsPlugin(),
+  aiCodePlugin(),
+];
 
 export default function Layout() {
   return (
@@ -20,12 +33,14 @@ export default function Layout() {
         <AppProvider>
           <BrandProvider>
             <GestureHandlerRootView style={styles.container}>
-              <Drawer
-                drawerContent={MenuDrawer}
-                screenOptions={{ drawerStyle: { width: 300 } }}
-              >
-                <Drawer.Screen name={'index'} />
-              </Drawer>
+              <AIMarkdownPluginsProvider plugins={markdownPlugins}>
+                <Drawer
+                  drawerContent={MenuDrawer}
+                  screenOptions={{ drawerStyle: { width: 300 } }}
+                >
+                  <Drawer.Screen name={'index'} />
+                </Drawer>
+              </AIMarkdownPluginsProvider>
             </GestureHandlerRootView>
           </BrandProvider>
         </AppProvider>

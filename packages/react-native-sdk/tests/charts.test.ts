@@ -1,12 +1,12 @@
-import { parseMermaid } from '../src/markdown/charts/mermaid/parser';
-import { formatTimeLabel } from '../src/markdown/charts/utils/format-time-label';
+import { parseMermaid } from '../src/plugins/charts/mermaid/parser';
+import { formatTimeLabel } from '../src/plugins/charts/utils/format-time-label';
 import {
   colorFromLabel,
   hashLabel,
   xorshift32,
-} from '../src/markdown/charts/utils/generate-pie-colors';
-import { parseJsonChart } from '../src/markdown/charts/utils/parse-json-chart';
-import { parseVegaLiteSpec } from '../src/markdown/charts/vega-lite/schema';
+} from '../src/plugins/charts/utils/generate-pie-colors';
+import { parseJsonChart } from '../src/plugins/charts/utils/parse-json-chart';
+import { parseVegaLiteSpec } from '../src/plugins/charts/vega-lite/schema';
 
 describe('chart parsers', () => {
   describe('parseMermaid', () => {

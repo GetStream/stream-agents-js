@@ -12,7 +12,6 @@ export type SyntaxHighlighterStylesheet = NonNullable<
 export type ExtraSyntaxHighlighterProps = {
   fontFamily?: string | undefined;
   fontSize?: number | undefined;
-  highlighter?: 'highlightjs' | 'prism' | undefined;
 };
 
 export type NativeSyntaxHighlighterProps = SyntaxHighlighterProps &

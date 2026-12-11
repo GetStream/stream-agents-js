@@ -12,22 +12,15 @@ import { cssToRNTextStyle } from './converter';
 
 import { primitives } from '../../../internal/tokens';
 import { AndroidNativeRenderer } from '../AndroidNativeRenderer';
-import type {
-  NativeSyntaxHighlighterProps,
-  RNSheet,
-  RNStyle,
-  SyntaxHighlighterStylesheet,
-} from '../types';
+import type { RNSheet, RNStyle, SyntaxHighlighterStylesheet } from '../types';
 
 // Code reads at the footnote size.
 export const DEFAULT_FONT_SIZE = primitives.typographyFontSizeXs;
 
 export const generateNewStylesheet = ({
   stylesheet,
-  highlighter,
 }: {
   stylesheet: SyntaxHighlighterStylesheet;
-  highlighter: NativeSyntaxHighlighterProps['highlighter'];
 }) => {
   const sheet = Array.isArray(stylesheet) ? stylesheet[0] : stylesheet;
 
@@ -41,11 +34,7 @@ export const generateNewStylesheet = ({
     {},
   );
 
-  const topLevel = (
-    highlighter === 'prism'
-      ? transformedStyle['pre[class*="language-"]']
-      : transformedStyle.hljs
-  ) as RNStyle;
+  const topLevel = transformedStyle['pre[class*="language-"]'] as RNStyle;
 
   const defaultColor = (topLevel && topLevel.color) || '#000';
 

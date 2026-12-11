@@ -4,10 +4,10 @@ import { Platform, StyleSheet, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { RendererNode } from 'react-syntax-highlighter';
 
-import { SyntaxHighlighter } from '../src/markdown/syntax-highlighting/SyntaxHighlighter';
-import { cssToRNTextStyle } from '../src/markdown/syntax-highlighting/utils/converter';
-import { flattenRowsToTextAndColorRanges } from '../src/markdown/syntax-highlighting/utils/flatten-nodes';
-import { generateNewStylesheet } from '../src/markdown/syntax-highlighting/utils/renderer';
+import { SyntaxHighlighter } from '../src/plugins/code/SyntaxHighlighter';
+import { cssToRNTextStyle } from '../src/plugins/code/utils/converter';
+import { flattenRowsToTextAndColorRanges } from '../src/plugins/code/utils/flatten-nodes';
+import { generateNewStylesheet } from '../src/plugins/code/utils/renderer';
 
 // Android's native text view, standing in as a view that shows what it was given.
 jest.mock('../src/native/PerfText', () => {
@@ -61,7 +61,6 @@ describe('SyntaxHighlighter', () => {
 
   it('flattens highlighted rows into one text, merging neighbouring runs of one colour into one range', () => {
     const { defaultColor, transformedStyle } = generateNewStylesheet({
-      highlighter: 'prism',
       stylesheet: {
         'pre[class*="language-"]': { color: '#111111' },
         keyword: { color: '#ff0000' },
@@ -104,7 +103,7 @@ describe('SyntaxHighlighter', () => {
   it('renders each token as its own nested Text on iOS', () => {
     setPlatform('ios');
     renderInGestureRoot(
-      <SyntaxHighlighter highlighter="prism" language="javascript">
+      <SyntaxHighlighter language="javascript">
         {'const a = 1;'}
       </SyntaxHighlighter>,
     );
@@ -113,30 +112,38 @@ describe('SyntaxHighlighter', () => {
     expect(screen.queryByTestId('perf-text')).toBeNull();
   });
 
-  it('highlights with highlight.js by default, whose theme sets keywords in bold', () => {
+  it.each(['ts', 'py', 'sh', 'kt', 'yml'])(
+    'highlights a language named by its alias, %s',
+    (language) => {
+      setPlatform('ios');
+      renderInGestureRoot(
+        <SyntaxHighlighter language={language}>
+          {'const answer = 42'}
+        </SyntaxHighlighter>,
+      );
+
+      expect(
+        screen
+          .UNSAFE_getAllByType(Text)
+          .some((node) => StyleSheet.flatten(node.props.style)?.color),
+      ).toBe(true);
+      expect(screen.UNSAFE_getAllByType(Text).length).toBeGreaterThan(2);
+    },
+  );
+
+  it('shows a language it does not highlight as its text, in one run', () => {
     setPlatform('ios');
     renderInGestureRoot(
-      <SyntaxHighlighter language="javascript">
-        {'const a = 1;'}
-      </SyntaxHighlighter>,
+      <SyntaxHighlighter language="cobol">{'MOVE A TO B.'}</SyntaxHighlighter>,
     );
 
-    // Tokenized: the keyword is its own text node, inside a span styled by the highlight.js default
-    // theme (`hljs-keyword` is bold).
-    expect(screen.getByText('const')).toBeTruthy();
-    expect(
-      screen
-        .UNSAFE_getAllByType(Text)
-        .some(
-          (node) => StyleSheet.flatten(node.props.style)?.fontWeight === 'bold',
-        ),
-    ).toBe(true);
+    expect(screen.getByText('MOVE A TO B.')).toBeTruthy();
   });
 
   it('renders the whole block as one native text on Android, with its colours', () => {
     setPlatform('android');
     renderInGestureRoot(
-      <SyntaxHighlighter highlighter="prism" language="javascript">
+      <SyntaxHighlighter language="javascript">
         {'const a = 1;'}
       </SyntaxHighlighter>,
     );

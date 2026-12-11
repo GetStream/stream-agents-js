@@ -11,10 +11,7 @@ export type AIChartProps = {
   data: string;
   /** The code block's language: `mermaid` for a Mermaid chart, else the text is read as JSON. */
   language?: string | undefined;
-  /**
-   * What shows when the text is not a chart this draws, or the app has no `victory-native` and
-   * `@shopify/react-native-skia`: the block as code, in a reply.
-   */
+  /** What shows when the text is not a chart this draws: the block as code, in a reply. */
   fallback?: ReactNode;
   height?: number;
   width?: number;
@@ -35,8 +32,7 @@ export const chartSpecOf = (
 
 /**
  * A chart from a code block, drawn with `victory-native` on Skia: a Vega-Lite bar, line, area,
- * point or arc chart, or a Mermaid pie. `fallback` when the text is no such chart, or the app has
- * neither library.
+ * point or arc chart, or a Mermaid pie. `fallback` when the text is no such chart.
  */
 export const AIChart = ({
   data,
@@ -45,11 +41,8 @@ export const AIChart = ({
   language,
   width,
 }: AIChartProps) => {
-  const spec = useMemo(
-    () => (chartLibraries ? chartSpecOf(data, language) : undefined),
-    [data, language],
-  );
-  if (!chartLibraries || !spec) {
+  const spec = useMemo(() => chartSpecOf(data, language), [data, language]);
+  if (!spec) {
     return <>{fallback}</>;
   }
   return (
