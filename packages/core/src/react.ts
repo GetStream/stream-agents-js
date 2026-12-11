@@ -49,6 +49,8 @@ export * from './react/tools/index.js';
 export * from './react/generative-ui/index.js';
 export * from './react/composer/index.js';
 export * from './react/voice/index.js';
+// The live level of a microphone, for a composer's dictation waveform as for a call's visuals.
+export { AudioLevel } from './voice-presence.js';
 
 const EMPTY_TURNS: readonly Turn[] = Object.freeze([]);
 const turnsOf = ({ turns }: SessionState) => ({ turns });

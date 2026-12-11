@@ -20,6 +20,7 @@ import type { Call } from '@stream-io/video-client';
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 
 import { latestCallUITurn, type ChatScreen } from './chatScreen';
+import { questions } from './deviceTools';
 import { CameraIcon, CameraOffIcon, CloseIcon } from './icons';
 import { useStore } from './store';
 import { ChatScreenContext, tripComponents } from './tripComponents';
@@ -77,6 +78,7 @@ export function VoiceMode({
           className="voice-view"
           listeningColors={PERSON_COLORS}
           onHangUp={() => screen.hangUp()}
+          questions={questions}
           viewFactory={VOICE_VIEWS}
           voice={voice}
         />

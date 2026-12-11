@@ -9,6 +9,7 @@ export {
   type AgentSessionComponentFactory,
   ComponentFactoryProvider,
   type ConnectionFailedParams,
+  type ToolViewParams,
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
 } from './session/AgentSessionComponentFactory.js';
@@ -46,6 +47,10 @@ export {
   safeAttachmentUrl,
 } from './message/AIMessageAttachmentView.js';
 export {
+  AttachmentLightbox,
+  type AttachmentLightboxProps,
+} from './message/AttachmentLightbox.js';
+export {
   AIReplyActionsView,
   type AIReplyActionsViewProps,
 } from './message/AIReplyActionsView.js';
@@ -63,6 +68,16 @@ export {
   AIToolCallView,
   type AIToolCallViewProps,
 } from './tools/AIToolCallView.js';
+export {
+  NeedsInputCard,
+  type NeedsInputCardProps,
+  userQuestionViews,
+} from './tools/NeedsInputCard.js';
+export {
+  AgentTaskList,
+  type AgentTaskListProps,
+  taskPlanViews,
+} from './tools/AgentTaskList.js';
 export {
   ToolApprovalCard,
   type ToolApprovalCardProps,
@@ -110,8 +125,11 @@ export {
 
 export {
   AddAttachmentsButton,
+  ComposerDictationButton,
   type ComposerInputParams,
   type ComposerInputTrailingParams,
+  ComposerPrimaryButton,
+  type ComposerPrimaryButtonProps,
   DefaultMessageComposerFactory,
   type LeadingComposerParams,
   MessageComposer,
@@ -137,6 +155,14 @@ export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
 } from './composer/SelectedAttachmentsRow.js';
+export {
+  DictationView,
+  type DictationViewProps,
+} from './composer/DictationView.js';
+export {
+  VoiceWaveform,
+  type VoiceWaveformProps,
+} from './composer/VoiceWaveform.js';
 export {
   SpeechToTextButton,
   type SpeechToTextButtonProps,

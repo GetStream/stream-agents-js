@@ -43,7 +43,8 @@ export type AIToolCallViewProps = {
 
 /**
  * One tool call: what it does, how it is going, and how long it ran, ticking while it runs and
- * fixed once it is done.
+ * fixed once it is done. A failed one says it didn't complete, with what went wrong behind
+ * "Details".
  */
 export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
   const strings = useAgentStrings();
@@ -51,7 +52,15 @@ export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
   const waiting = isToolCallWaiting(part);
   const running = !finished && !waiting;
   const elapsedMs = useToolCallElapsed(part);
-  const detail = toolCallDetail(part, strings);
+  // A failure says so plainly, with what went wrong behind a disclosure for whoever wants it.
+  // A call the person declined says so, as `toolCallDetail` has it, whatever its status.
+  const failure =
+    part.status === 'failed' && part.approval?.decision !== 'declined'
+      ? part.detail
+      : undefined;
+  const detail = failure
+    ? strings.toolCallFailed
+    : toolCallDetail(part, strings);
   return (
     <div
       className={cx(
@@ -74,6 +83,14 @@ export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
         <span className="str-agents__tool-call__title">{part.title}</span>
         {detail && (
           <span className="str-agents__tool-call__detail">{detail}</span>
+        )}
+        {failure && (
+          <details className="str-agents__tool-call__failure">
+            <summary>{strings.toolCallFailureDetails}</summary>
+            <span className="str-agents__tool-call__failure-text">
+              {failure}
+            </span>
+          </details>
         )}
       </span>
       {elapsedMs !== undefined && (

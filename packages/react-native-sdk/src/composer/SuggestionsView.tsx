@@ -1,4 +1,7 @@
-import type { SuggestionsViewProps } from '@stream-io/stream-agents/react';
+import {
+  suggestionCard,
+  type SuggestionsViewProps,
+} from '@stream-io/stream-agents/react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { primitives } from '../internal/tokens';
@@ -27,11 +30,11 @@ export const SuggestionsView = ({
       style={[styles.container, theme?.container]}
       testID="ai-suggestions"
     >
-      {suggestions.map((suggestion) => (
+      {suggestions.map(suggestionCard).map((card, index) => (
         <Pressable
           accessibilityRole="button"
-          key={suggestion}
-          onPress={() => onSuggestionTap(suggestion)}
+          key={`${index}:${card.title}`}
+          onPress={() => onSuggestionTap(card.prompt)}
           style={({ pressed }) => [
             styles.item,
             { backgroundColor: theme?.background, opacity: pressed ? 0.7 : 1 },
@@ -42,7 +45,7 @@ export const SuggestionsView = ({
             numberOfLines={2}
             style={[styles.itemText, { color: theme?.text }, theme?.itemText]}
           >
-            {suggestion}
+            {card.title}
           </Text>
         </Pressable>
       ))}

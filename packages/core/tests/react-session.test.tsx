@@ -32,6 +32,7 @@ import {
   useReplyWriting,
   useSessionFooter,
 } from '../src/react.js';
+import { RouterError } from '../src/errors/router-error.js';
 import { coreAgentStrings } from '../src/react/strings.js';
 import { AIPendingMessageTracker } from '../src/react/session/entries.js';
 import { unrenderedActiveToolCalls } from '../src/react/session/footer.js';
@@ -976,6 +977,39 @@ describe("the session's footer", () => {
       {
         message: coreAgentStrings.offlineMessage,
         title: coreAgentStrings.offlineTitle,
+      },
+    );
+  });
+
+  it("says a spend limit refused the session, rather than the router's words", () => {
+    const refused = (status: number, code: string | undefined) => ({
+      cause: new RouterError(status, 'POST /v1/sessions', 'Payment required', {
+        code,
+      }),
+      kind: 'failed' as const,
+      message: 'Payment required',
+      isOffline: false,
+    });
+    const outOfCredit = {
+      message: coreAgentStrings.outOfCreditMessage,
+      title: coreAgentStrings.outOfCreditTitle,
+    };
+    assert.deepEqual(
+      sessionFailureText(refused(402, 'spend_limit_reached'), coreAgentStrings),
+      outOfCredit,
+    );
+    assert.deepEqual(
+      sessionFailureText(
+        refused(402, 'system_limit_reached'),
+        coreAgentStrings,
+      ),
+      outOfCredit,
+    );
+    assert.deepEqual(
+      sessionFailureText(refused(403, 'forbidden'), coreAgentStrings),
+      {
+        message: 'Payment required',
+        title: coreAgentStrings.connectionFailedTitle,
       },
     );
   });

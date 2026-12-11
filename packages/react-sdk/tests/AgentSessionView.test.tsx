@@ -1,4 +1,5 @@
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -83,6 +84,32 @@ describe('AgentSessionView', () => {
         .messages.map(({ role, text }) => ({ role, text })),
     ).toEqual([{ role: 'user', text: 'Where is my order?' }]);
     expect(container.querySelector('.str-agents__suggestions')).toBeNull();
+  });
+
+  it('puts the suggestions away while a photo is attached, and back when it is removed', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const { container } = render(
+      <AgentSessionView state={state} suggestions={['Where is my order?']} />,
+    );
+    expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
+
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'receipt.png', { type: 'image/png' })],
+    });
+    act(() => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await waitFor(() =>
+      expect(container.querySelector('.str-agents__suggestions')).toBeNull(),
+    );
+
+    click(
+      byLabel(container, defaultAgentStrings.removeAttachment('receipt.png')),
+    );
+    expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
   });
 
   it('asks a suggestion with the reasoning effort of the way to ask picked in the composer', () => {

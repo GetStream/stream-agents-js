@@ -1,12 +1,11 @@
-import { AgentSessionState } from '@stream-io/stream-agents/chat';
+import {
+  useDictationDraft,
+  useMessageComposerState,
+} from '@stream-io/stream-agents/react';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  MessageComposer,
-  MessageComposerState,
-  SpeechToTextButton,
-} from '../src/index.js';
+import { MessageComposerState, SpeechToTextButton } from '../src/index.js';
 import {
   FakeSpeechRecognition,
   installFakeSpeechRecognition,
@@ -15,13 +14,22 @@ import {
 } from './fakeSpeechRecognition.js';
 import { byLabel, click, queryByLabel, render, typeInto } from './render.js';
 
-const composerIn = (composer = new MessageComposerState()) => {
-  const { container, rerender } = render(
-    <MessageComposer
-      composerState={composer}
-      state={AgentSessionState.preview({ messages: [], reply: null })}
-    />,
+// A text with the button beside it, which dictates into it as it hears.
+const DictatedText = ({ composer }: { composer: MessageComposerState }) => {
+  const { text } = useMessageComposerState(composer);
+  return (
+    <>
+      <textarea
+        onChange={(event) => composer.setText(event.target.value)}
+        value={text}
+      />
+      <SpeechToTextButton {...useDictationDraft(composer)} />
+    </>
   );
+};
+
+const composerIn = (composer = new MessageComposerState()) => {
+  const { container, rerender } = render(<DictatedText composer={composer} />);
   return {
     container,
     composer,

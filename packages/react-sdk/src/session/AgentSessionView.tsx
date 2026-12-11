@@ -1,7 +1,9 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
+  type SuggestionItem,
   useAgentSessionView,
+  useMessageComposerState,
 } from '@stream-io/stream-agents/react';
 import { useState } from 'react';
 
@@ -22,8 +24,11 @@ export type AgentSessionViewProps = {
    * the formats it writes. Keep one host per conversation, for as long as it shows.
    */
   readonly ui?: AIUIHost | undefined;
-  /** Starters offered while the conversation is empty. Picking one asks it with the way to ask picked in the composer. */
-  readonly suggestions?: readonly string[] | undefined;
+  /**
+   * Starters offered while the conversation is empty and nothing is attached in the composer.
+   * Picking one asks it with the way to ask picked in the composer.
+   */
+  readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
   readonly showToolCalls?: boolean | undefined;
   /** What the person can do with the messages, such as `["regenerate", "rate", "edit"]`: none by default. */
@@ -54,6 +59,8 @@ const SessionBody = ({
     isOffline,
     retry,
   } = useAgentSessionView(state, composerState);
+  // A picked photo is the start of a question of the person's own, so the starters step aside.
+  const { attachments } = useMessageComposerState(composerState);
   const body = (() => {
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
@@ -79,7 +86,7 @@ const SessionBody = ({
             </div>
           )}
         </div>
-        {suggestions.length > 0 && !hasMessages && (
+        {suggestions.length > 0 && !hasMessages && !attachments.length && (
           <factory.SuggestionsView
             onSuggestionTap={askSuggestion}
             suggestions={suggestions}

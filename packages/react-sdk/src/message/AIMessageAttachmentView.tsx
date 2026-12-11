@@ -7,10 +7,13 @@ import {
   attachmentDisplayName,
 } from '@stream-io/stream-agents/react';
 
+import { useState } from 'react';
+
 import { IconFile } from '../icons.js';
 import { safeAttachmentUrl } from '../internal/urls.js';
 import { cx } from '../internal/utils.js';
 import { useAgentStrings } from '../strings.js';
+import { AttachmentLightbox } from './AttachmentLightbox.js';
 
 export { safeAttachmentUrl } from '../internal/urls.js';
 
@@ -22,8 +25,9 @@ export type AIMessageAttachmentViewProps = {
 };
 
 /**
- * An attachment on a message: a picture as a thumbnail that opens it, a sound or a video with its
- * player, and a file with its name, type and size.
+ * An attachment on a message: a picture as a thumbnail that opens it full size over the page (or,
+ * as a link, in a new tab), a sound or a video with its player, and a file with its name, type and
+ * size.
  */
 export const AIMessageAttachmentView = ({
   attachment,
@@ -31,6 +35,7 @@ export const AIMessageAttachmentView = ({
   role = 'assistant',
 }: AIMessageAttachmentViewProps) => {
   const strings = useAgentStrings();
+  const [enlarged, setEnlarged] = useState(false);
   const url = safeAttachmentUrl(attachment.url);
   const name = attachmentDisplayName(attachment, strings, url);
   const classes = cx(
@@ -41,18 +46,41 @@ export const AIMessageAttachmentView = ({
   );
   if (url && attachment.kind === 'image') {
     return (
-      <a
-        className={classes}
-        href={url}
-        rel="noopener noreferrer"
-        target="_blank"
-      >
-        <img
-          alt={name}
-          className="str-agents__message-attachment__image"
-          src={url}
-        />
-      </a>
+      <>
+        <a
+          className={classes}
+          href={url}
+          onClick={(event) => {
+            // A plain click shows it here; with a modifier, the browser opens the link.
+            if (
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            ) {
+              return;
+            }
+            event.preventDefault();
+            setEnlarged(true);
+          }}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <img
+            alt={name}
+            className="str-agents__message-attachment__image"
+            src={url}
+          />
+        </a>
+        {enlarged && (
+          <AttachmentLightbox
+            name={name}
+            onClose={() => setEnlarged(false)}
+            url={url}
+          />
+        )}
+      </>
     );
   }
   if (url && attachment.kind === 'audio') {

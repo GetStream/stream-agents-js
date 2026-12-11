@@ -16,14 +16,41 @@ export const defaultAgentStrings = {
   speechRecognitionDenied:
     "Speech recognition isn't allowed. Check the browser's permissions.",
   recognizerUnavailable: "Speech recognition isn't available in this browser.",
+  cancelDictation: 'Cancel dictation',
+  transcribing: 'Transcribing…',
+  dictationLevel: 'Microphone level',
+
+  // The composer: its menu and its main button.
+  camera: 'Camera',
+  agentActions: 'Agent actions',
+  startVoice: 'Start voice mode',
 
   // Messages.
   imageLink: (description: string) => `Image: ${description}`,
+  openOriginal: 'Open original',
   editMessage: 'Edit message',
   save: 'Save',
   chartLoading: 'Loading chart…',
   footnotes: 'Footnotes',
   footnoteBack: (label: string) => `Back to reference ${label}`,
+
+  // The agent's question in the middle of its work.
+  needsInput: 'Needs your input',
+  yourAnswer: 'Your answer',
+  skip: 'Skip',
+  youAnswered: (answer: string) => `You answered: ${answer}`,
+  questionSkipped: 'You skipped this question.',
+  questionExpired: 'No longer waiting for an answer.',
+
+  // The agent's plan.
+  plan: 'Plan',
+  planProgress: (done: number, total: number) => `${done} of ${total} done`,
+  planStepStatus: (status: string) =>
+    ({
+      done: 'Done',
+      in_progress: 'In progress',
+      skipped: 'Skipped',
+    })[status] ?? 'Not started',
 
   // Voice.
   voiceAgent: (state: string) => `Voice agent: ${state}`,

@@ -48,8 +48,14 @@
   justify-content: center;
   pointer-events: none;
 }
-.str-agents__session > .str-agents__message-composer__form,
 .str-agents__session > .str-agents__suggestions {
+  margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-md);
+}
+/* The composer floats at the foot of the conversation, no wider than the Wide composer. */
+.str-agents__session > .str-agents__message-composer__form {
+  align-self: center;
+  width: calc(100% - 2 * var(--str-agents__spacing-md));
+  max-width: var(--str-agents__composer-max-width);
   margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-md);
 }
 
@@ -93,6 +99,7 @@
   align-items: center;
   gap: var(--str-agents__spacing-sm);
   padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
+  border-radius: var(--str-agents__radius-banner);
   background-color: var(--str-agents__background-core-surface-default);
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
@@ -206,74 +213,650 @@
   gap: var(--str-agents__spacing-sm);
 }
 
-/* The composer: the picker's button, the text with what is picked above it, and its buttons. */
+/* The composer: a floating pill, on one line, or (data-layout="stacked") with the files picked
+   above the text and its buttons below. The default input view's parts are laid out here, with
+   the picker's button, as the pill's own: its box is `display: contents`. */
 .str-agents__message-composer__form {
   position: relative;
-  flex-direction: row;
-  flex-grow: 0;
-  align-items: flex-end;
-  gap: var(--str-agents__spacing-xs);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--str-agents__spacing-xxs);
   padding: var(--str-agents__spacing-xs);
-  background-color: var(--str-agents__background-core-elevation-1);
+  border-radius: var(--str-agents__radius-composer);
+  background-color: var(--str-agents__composer-bg);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+  color: var(--str-agents__text-primary);
+  caret-color: var(--str-agents__system-caret);
+}
+.str-agents__message-composer__form[data-layout='stacked'] {
+  row-gap: var(--str-agents__spacing-xs);
 }
 .str-agents__message-composer__input {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--str-agents__spacing-xs);
+  display: contents;
+}
+/* An app's own input view keeps its box, where the text goes. */
+.str-agents__message-composer__form
+  > :not(.str-agents__chat-options, .str-agents__message-composer__trailing) {
+  order: 3;
+  flex: 1 1 0;
   min-width: 0;
 }
-.str-agents__message-composer__input-row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--str-agents__spacing-xxs);
-  /* Its buttons sit on the middle line of a control as tall as the tallest beside the text. */
-  padding-block: calc((var(--str-agents__composer-control-size) - 2rem) / 2);
+.str-agents__message-composer__form .str-agents__attachment-preview {
+  order: 0;
+  flex-basis: 100%;
 }
-/* The views before and after the text are each a control tall and centre what they hold, so a
-   bigger view (an app's own button) sits on the same middle line as the text and the round
-   buttons, and stays at the foot of the composer once the text runs to more lines. */
-.str-agents__message-composer__form .str-agents__chat-options,
+.str-agents__message-composer__form .str-agents__chat-options {
+  order: 1;
+}
+.str-agents__message-composer__chips {
+  display: flex;
+  order: 2;
+  flex-wrap: wrap;
+  gap: var(--str-agents__spacing-xs);
+}
+.str-agents__message-composer__form .str-agents__message-composer__text-input {
+  order: 3;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.str-agents__message-composer__actions {
+  display: flex;
+  order: 4;
+  align-items: center;
+  gap: var(--str-agents__spacing-xxs);
+}
 .str-agents__message-composer__trailing {
   display: flex;
+  order: 5;
   align-items: center;
-  height: var(--str-agents__composer-control-size);
 }
 .str-agents__message-composer__trailing:empty {
   display: none;
 }
-/* As specific as the ported rule's `all: unset`, which would otherwise reset these and leave a
-   one-line input at the foot of the row, below the middle of the buttons beside it. */
-.str-agents__message-composer__form .str-agents__message-composer__text-input {
-  align-self: center;
+.str-agents__message-composer__form[data-layout='stacked']
+  .str-agents__message-composer__text-input {
+  order: 1;
+  flex-basis: 100%;
+}
+.str-agents__message-composer__form[data-layout='stacked']
+  .str-agents__chat-options {
+  order: 2;
+}
+.str-agents__message-composer__form[data-layout='stacked']
+  .str-agents__message-composer__chips {
+  order: 3;
+}
+.str-agents__message-composer__form[data-layout='stacked']
+  .str-agents__message-composer__actions {
+  margin-inline-start: auto;
+}
+
+/* The text: 16/20, a control tall on one line, scrolling past its limit. */
+.str-agents__message-composer__text-input {
+  box-sizing: border-box;
+  min-height: var(--str-agents__composer-control-size);
+  max-height: 172px;
+  margin: 0;
+  padding: 6px var(--str-agents__spacing-xxs);
+  border: 0;
+  background: transparent;
   color: var(--str-agents__text-primary);
+  font: inherit;
+  font-size: var(--str-agents__typography-font-size-md);
+  line-height: 20px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  resize: none;
+  caret-color: var(--str-agents__system-caret);
+}
+.str-agents__message-composer__text-input:focus,
+.str-agents__message-composer__text-input:focus-visible {
+  outline: none;
 }
 .str-agents__message-composer__text-input::placeholder {
   color: var(--str-agents__text-tertiary);
 }
-.str-agents__message-composer__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--str-agents__spacing-xs);
+
+/* The round buttons: 32 across, with a press target of 48. */
+.str-agents__message-composer__round-button {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--str-agents__composer-control-size);
+  height: var(--str-agents__composer-control-size);
+  border-radius: var(--str-agents__radius-full);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+  transition: background-color 0.1s ease-in-out;
 }
-.str-agents__message-composer__form
-  .str-agents__message-composer__round-button--active {
+.str-agents__message-composer__round-button::after {
+  content: '';
+  position: absolute;
+  inset: calc(
+    (
+        var(--str-agents__composer-control-size) -
+          var(--str-agents__button-hit-target-min-height)
+      ) /
+      2
+  );
+}
+.str-agents__message-composer__round-button svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__message-composer__round-button:hover:not(:disabled) {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__message-composer__round-button:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__message-composer__round-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.str-agents__message-composer__add--close {
+  background-color: var(--str-agents__button-secondary-bg);
+}
+/* The main button: send, stop or voice mode, in the accent. */
+.str-agents__message-composer__primary {
   background-color: var(--str-agents__button-primary-bg);
   color: var(--str-agents__button-primary-text-on-accent);
 }
-.str-agents__message-composer__form
-  .str-agents__message-composer__round-button--active:hover:not(:disabled) {
+.str-agents__message-composer__primary:hover:not(:disabled) {
   background-color: var(--str-agents__button-primary-bg);
   opacity: 0.88;
 }
+.str-agents__message-composer__primary:disabled {
+  background-color: var(--str-agents__background-utility-disabled);
+  color: var(--str-agents__text-disabled);
+  opacity: 1;
+}
+
+/* The files picked: square thumbnails that wrap, each with a remove control on its corner. */
+.str-agents__attachment-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--str-agents__spacing-xs);
+  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xxs) 0;
+}
+.str-agents__attachment-preview:empty {
+  display: none;
+}
+.str-agents__attachment-preview__item {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  width: 10rem;
+  height: 4rem;
+  padding: var(--str-agents__spacing-xs);
+  border: 1px solid var(--str-agents__border-core-default);
+  border-radius: var(--str-agents__attachment-radius);
+}
+.str-agents__attachment-preview__item:has(
+  > .str-agents__attachment-preview__image
+) {
+  width: 4rem;
+  padding: 0;
+  border: 0;
+}
+.str-agents__attachment-preview__image {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--str-agents__attachment-radius);
+  object-fit: cover;
+}
+.str-agents__attachment-preview__delete-button {
+  all: unset;
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  inset-inline-end: -6px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--str-agents__remove-control-border);
+  border-radius: var(--str-agents__radius-full);
+  background-color: var(--str-agents__remove-control-bg);
+  color: var(--str-agents__remove-control-icon);
+  cursor: pointer;
+}
+.str-agents__attachment-preview__delete-button::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.str-agents__attachment-preview__delete-button svg {
+  width: 12px;
+  height: 12px;
+}
+.str-agents__attachment-preview__delete-button:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__attachment-preview__item-content {
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xxs);
+  width: 100%;
+}
+.str-agents__attachment-preview__item-content > svg {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+}
+.str-agents__attachment-preview__file-metadata {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  width: 0;
+}
+.str-agents__attachment-preview__file-name {
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-agents__attachment-preview__file-size {
+  color: var(--str-agents__text-secondary);
+  font-size: 0.625rem;
+}
+
+/* The picker: a menu over the plus, of 40-tall rows, the agent's actions after a divider. */
+.str-agents__chat-options {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
 .str-agents__chat-options__list {
   position: absolute;
+  z-index: 1;
   bottom: calc(100% + var(--str-agents__spacing-xs));
   inset-inline-start: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+  max-width: min(22rem, 90vw);
+  padding: var(--str-agents__spacing-xxs);
+  border-radius: var(--str-agents__radius-menu);
+  background-color: var(--str-agents__composer-bg);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+}
+.str-agents__chat-options__group {
+  display: flex;
+  flex-direction: column;
+}
+.str-agents__chat-options__divider {
+  height: 1px;
+  margin: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs);
+  background-color: var(--str-agents__border-core-default);
+}
+.str-agents__chat-options__item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-sm);
+  min-height: 40px;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-md);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+}
+.str-agents__chat-options__item:hover,
+.str-agents__chat-options__item:focus-visible {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__chat-options__item:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__chat-options__item[aria-checked='true'] {
+  background-color: var(--str-agents__background-utility-selected);
+}
+.str-agents__chat-options__item-icon {
+  display: inline-flex;
+}
+.str-agents__chat-options__item-icon svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__chat-options__item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.str-agents__chat-options__item-title {
+  font-size: var(--str-agents__typography-font-size-sm);
+  line-height: 20px;
+}
+.str-agents__chat-options__item-description {
+  color: var(--str-agents__text-secondary);
+  font-size: 0.8125rem;
+}
+/* The way to ask picked: a chip beside the plus. */
+.str-agents__chat-options__chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--str-agents__button-visual-height-sm);
+  padding: 0 0.25rem 0 0.625rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: var(--str-agents__background-utility-selected);
+  color: var(--str-agents__accent-primary);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: 500;
+}
+.str-agents__chat-options__chip-icon {
+  display: inline-flex;
+}
+.str-agents__chat-options__chip-icon svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__chat-options__chip-remove {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--str-agents__radius-full);
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.1s ease-in-out;
+}
+.str-agents__chat-options__chip-remove svg {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.str-agents__chat-options__chip-remove:hover:not(:disabled) {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__chat-options__chip-remove:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+/* Dictation: cancel, the microphone's level, stop and send; then a note while it writes out. */
+.str-agents__dictation {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--str-agents__spacing-xxs);
+  min-width: 0;
+}
+.str-agents__dictation__waveform {
+  flex: 1;
+  margin-inline: var(--str-agents__spacing-xs);
+}
+.str-agents__dictation__status {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  padding-inline: var(--str-agents__spacing-xs);
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-sm);
+}
+.str-agents__dictation__spinner {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+  animation: str-agents__spin 0.9s linear infinite;
+}
+.str-agents__voice-waveform {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 24px;
+  overflow: hidden;
+}
+.str-agents__voice-waveform__bar {
+  flex: none;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background-color: currentColor;
+  transform: scaleY(0.1);
+  transition: transform 0.07s linear;
+}
+
+/* A word above the composer, such as that the microphone isn't allowed. */
+.str-agents__message-composer__notice {
+  position: absolute;
+  bottom: calc(100% + var(--str-agents__spacing-xs));
+  inset-inline: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-lg);
+  background-color: var(--str-agents__composer-bg);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+  font-size: var(--str-agents__typography-font-size-sm);
+}
+.str-agents__message-composer__notice > span {
+  flex: 1;
+}
+.str-agents__message-composer__notice-dismiss {
+  all: unset;
+  display: inline-flex;
+  padding: var(--str-agents__spacing-xxs);
+  border-radius: var(--str-agents__radius-full);
+  cursor: pointer;
+}
+.str-agents__message-composer__notice-dismiss svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__message-composer__notice-dismiss:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__voice-waveform__bar {
+    transition: none;
+  }
+  .str-agents__dictation__spinner {
+    animation-duration: 2.7s;
+  }
 }
 
 /* The A2UI library's own hooks, which the A2UI styles read. */
 :where(.str-agents__a2ui) {
   --a2ui-border-width: 1px;
   --a2ui-icon-size: 1.5rem;
+}
+
+/* Read by a screen reader, not shown. */
+.str-agents__visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* The agent's question in the middle of its work: a card, then a receipt of the answer. */
+.str-agents__needs-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--str-agents__spacing-xs);
+  max-width: 32rem;
+  padding: var(--str-agents__spacing-md);
+  border-radius: var(--str-agents__radius-card);
+  background-color: var(--str-agents__composer-bg);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+}
+.str-agents__needs-input__header {
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  color: var(--str-agents__accent-primary);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: 500;
+}
+.str-agents__needs-input__icon {
+  display: inline-flex;
+}
+.str-agents__needs-input__icon svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__needs-input__question {
+  margin: 0;
+  color: var(--str-agents__text-primary);
+  font-weight: 600;
+}
+.str-agents__needs-input__receipt {
+  margin: 0;
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-sm);
+}
+.str-agents__needs-input__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--str-agents__spacing-sm);
+}
+.str-agents__needs-input__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--str-agents__spacing-xs);
+}
+.str-agents__needs-input__option {
+  all: unset;
+  box-sizing: border-box;
+  min-height: var(--str-agents__button-visual-height-sm);
+  padding: 0.375rem var(--str-agents__spacing-sm);
+  border: 1px solid var(--str-agents__border-core-default);
+  border-radius: var(--str-agents__radius-full);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+  font-size: var(--str-agents__typography-font-size-sm);
+}
+.str-agents__needs-input__option:hover {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__needs-input__option[aria-pressed='true'] {
+  border-color: var(--str-agents__accent-primary);
+  background-color: color-mix(
+    in srgb,
+    var(--str-agents__accent-primary) 12%,
+    transparent
+  );
+}
+.str-agents__needs-input__option:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__needs-input__text {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
+  border: 1px solid var(--str-agents__border-core-default);
+  border-radius: var(--str-agents__radius-lg);
+  background: transparent;
+  color: var(--str-agents__text-primary);
+  font: inherit;
+  resize: vertical;
+  caret-color: var(--str-agents__system-caret);
+}
+.str-agents__needs-input__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--str-agents__spacing-xs);
+}
+
+/* The agent's plan, as a checklist. */
+.str-agents__task-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--str-agents__spacing-xs);
+  max-width: 32rem;
+  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
+  border: 1px solid var(--str-agents__border-core-default);
+  border-radius: var(--str-agents__radius-card);
+}
+.str-agents__task-list__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--str-agents__spacing-sm);
+}
+.str-agents__task-list__title {
+  font-weight: 600;
+}
+.str-agents__task-list__progress {
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-sm);
+}
+.str-agents__task-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--str-agents__spacing-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.str-agents__task-list__item {
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  font-size: var(--str-agents__typography-font-size-sm);
+  line-height: 20px;
+}
+.str-agents__task-list__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--str-agents__text-tertiary);
+}
+.str-agents__task-list__icon svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__task-list__item[data-status='in_progress']
+  .str-agents__task-list__icon {
+  color: var(--str-agents__accent-primary);
+  animation: str-agents__spin 0.9s linear infinite;
+}
+.str-agents__task-list__item[data-status='done'] .str-agents__task-list__icon {
+  color: var(--str-agents__accent-primary);
+}
+.str-agents__task-list__item[data-status='done'] .str-agents__task-list__text,
+.str-agents__task-list__item[data-status='skipped']
+  .str-agents__task-list__text {
+  color: var(--str-agents__text-secondary);
+}
+.str-agents__task-list__item[data-status='skipped']
+  .str-agents__task-list__text {
+  text-decoration: line-through;
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__task-list__item[data-status='in_progress']
+    .str-agents__task-list__icon {
+    animation-duration: 2.7s;
+  }
 }

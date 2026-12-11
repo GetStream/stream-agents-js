@@ -16,7 +16,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     fs: { allow: [searchForWorkspaceRoot(process.cwd())] },
-    // swift_assistant's backend answers no browser of another origin, so it is reached
+    // assistant's backend answers no browser of another origin, so it is reached
     // through this server instead.
     proxy: {
       '/backend': {

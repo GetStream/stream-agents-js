@@ -10,7 +10,10 @@ import {
   thinkHarderChatOptionWith,
   toggledChatOption,
   useComposerSend,
+  DictationFlow,
+  suggestionCard,
   useDictationDraft,
+  useDictationFlow,
   useMessageComposerState,
 } from '../src/react.js';
 import type { ImageSource } from '../src/responses.js';
@@ -274,6 +277,129 @@ describe('dictation into the draft', () => {
     view.current.onTranscript('tonight');
     assert.equal(composer.getSnapshot().text, 'Book a table for two tonight');
     await view.unmount();
+  });
+});
+
+describe('suggestionCard', () => {
+  it('makes a plain starter a card that asks its text, and a card ask its title unless it says otherwise', () => {
+    assert.deepEqual(suggestionCard('Plan my day'), {
+      title: 'Plan my day',
+      prompt: 'Plan my day',
+    });
+    assert.deepEqual(
+      suggestionCard({ title: 'Calendar', description: "Today's meetings" }),
+      {
+        title: 'Calendar',
+        description: "Today's meetings",
+        prompt: 'Calendar',
+      },
+    );
+    assert.equal(
+      suggestionCard({ title: 'Calendar', prompt: "What's on today?" }).prompt,
+      "What's on today?",
+    );
+  });
+});
+
+describe('useDictationFlow', () => {
+  it('writes into the composer it is given now, not the first one', async () => {
+    const first = new MessageComposerState<Photo>({ text: 'First' });
+    const second = new MessageComposerState<Photo>({ text: 'Second' });
+    const view = hooked(
+      (composer: MessageComposerState<Photo>) =>
+        useDictationFlow(composer, () => undefined),
+      first,
+    );
+    view.rerender(second);
+    const { flow } = view.current;
+    flow.started();
+    flow.heard('draft');
+    flow.stop();
+    flow.ended();
+    assert.equal(first.getSnapshot().text, 'First');
+    assert.equal(second.getSnapshot().text, 'Second draft');
+    await view.unmount();
+  });
+});
+
+describe('DictationFlow', () => {
+  const flowFor = (text = '') => {
+    const composer = new MessageComposerState<Photo>({ text });
+    const sent: string[] = [];
+    const flow = new DictationFlow(composer, () =>
+      sent.push(composer.getSnapshot().text),
+    );
+    return { composer, flow, sent };
+  };
+
+  it('keeps what was said out of the text until dictation ends, then puts it after what was typed', () => {
+    const { composer, flow } = flowFor('Remind me');
+    flow.started();
+    flow.heard('to call');
+    flow.heard('to call mum');
+    assert.equal(composer.getSnapshot().text, 'Remind me');
+    assert.equal(flow.getSnapshot().phase, 'dictating');
+    flow.stop();
+    assert.equal(flow.getSnapshot().phase, 'transcribing');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'Remind me to call mum');
+    assert.deepEqual(flow.getSnapshot(), {
+      phase: 'idle',
+      heard: '',
+      error: undefined,
+    });
+  });
+
+  it('keeps what was said when the recognizer stops on its own after a pause', () => {
+    const { composer, flow } = flowFor();
+    flow.started();
+    flow.heard('hello');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'hello');
+  });
+
+  it('drops what was said on cancel, keeping what was typed', () => {
+    const { composer, flow } = flowFor('Draft');
+    flow.started();
+    flow.heard('never mind');
+    flow.cancel();
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'Draft');
+    assert.equal(flow.getSnapshot().phase, 'idle');
+  });
+
+  it('asks once the last words are in when sent', () => {
+    const { flow, sent } = flowFor();
+    flow.started();
+    flow.heard('what is the weather');
+    flow.send();
+    assert.deepEqual(sent, []);
+    flow.ended();
+    assert.deepEqual(sent, ['what is the weather']);
+  });
+
+  it('keeps the error, writes and sends nothing when the recognizer is refused', () => {
+    const { composer, flow, sent } = flowFor('typed');
+    flow.started();
+    flow.send();
+    flow.failed('not-allowed');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'typed');
+    assert.deepEqual(sent, []);
+    assert.equal(flow.getSnapshot().error, 'not-allowed');
+    flow.started();
+    assert.equal(flow.getSnapshot().error, undefined);
+  });
+
+  it('keeps the words heard before an error cut dictation short, and sends nothing', () => {
+    const { composer, flow, sent } = flowFor('typed');
+    flow.started();
+    flow.heard('two whole sentences');
+    flow.send();
+    flow.failed('network');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'typed two whole sentences');
+    assert.deepEqual(sent, []);
   });
 });
 

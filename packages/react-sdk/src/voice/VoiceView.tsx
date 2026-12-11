@@ -8,11 +8,20 @@ import {
   visualizationState,
   type VoiceVisual,
 } from '@stream-io/stream-agents/react';
+import {
+  openQuestion,
+  type UserQuestions,
+  type UserQuestionsValue,
+} from '@stream-io/stream-agents';
 import type { VoiceState } from '@stream-io/stream-agents/video';
 import { type ComponentType, useMemo } from 'react';
 
 import { cx } from '../internal/utils.js';
 import { useAgentStrings } from '../strings.js';
+import {
+  NeedsInputCard,
+  type NeedsInputCardProps,
+} from '../tools/NeedsInputCard.js';
 import {
   ToolCallsPanel,
   type ToolCallsPanelProps,
@@ -36,6 +45,8 @@ export type VoiceViewFactory = {
   /** The tools the agent calls in its latest answer, as the chat shows them. */
   readonly ToolCalls: ComponentType<ToolCallsPanelProps>;
   readonly ToolApproval: ComponentType<VoiceToolApprovalCardProps>;
+  /** A question the agent asks over the call, answered on a card: `NeedsInputCard`. */
+  readonly Question: ComponentType<NeedsInputCardProps>;
   readonly Captions: ComponentType<VoiceCaptionsProps>;
   readonly Controls: ComponentType<VoiceControlsProps>;
 };
@@ -48,6 +59,7 @@ export const DefaultVoiceViewFactory: VoiceViewFactory = Object.freeze({
   ToolApproval: (props: VoiceToolApprovalCardProps) => (
     <VoiceToolApprovalCard {...props} />
   ),
+  Question: (props: NeedsInputCardProps) => <NeedsInputCard {...props} />,
   Captions: (props: VoiceCaptionsProps) => <VoiceCaptions {...props} />,
   Controls: (props: VoiceControlsProps) => <VoiceControls {...props} />,
 });
@@ -69,6 +81,11 @@ export type VoiceViewProps = {
   readonly indicatorColors?: readonly string[] | undefined;
   /** The visual's colors while the person talks. */
   readonly listeningColors?: readonly string[] | undefined;
+  /**
+   * The questions the agent asks with `questions.tool()`: the one waiting for an answer shows on
+   * a card over the call, as it does in the chat's reply.
+   */
+  readonly questions?: UserQuestions | undefined;
   /** The views to change. The rest are `DefaultVoiceViewFactory`'s. */
   readonly viewFactory?: Partial<VoiceViewFactory> | undefined;
   /**
@@ -81,7 +98,7 @@ export type VoiceViewProps = {
 
 /**
  * A spoken conversation with an agent: its glow or wave, moving with whoever talks, what it is
- * doing, the tools it calls, the captions, a tool's question, and the buttons to start, mute and
+ * doing, the tools it calls, the captions, a tool's question, a question the agent asks, and the buttons to start, mute and
  * hang up. It plays the agent too. The counterpart of iOS's `VoiceView`.
  *
  * ```tsx
@@ -94,6 +111,7 @@ export const VoiceView = ({
   indicatorColors,
   listeningColors,
   onHangUp,
+  questions,
   viewFactory,
   visual = 'glow',
   voice,
@@ -151,6 +169,9 @@ export const VoiceView = ({
           }
         />
       )}
+      {questions && (
+        <OpenQuestion questions={questions} View={factory.Question} />
+      )}
       <factory.Captions caption={isCallJoined ? caption : undefined} />
       <factory.Controls
         canMute={isCallJoined}
@@ -167,5 +188,30 @@ export const VoiceView = ({
       />
       {call && <CallAudio call={call} />}
     </div>
+  );
+};
+
+const openSelector = ({ asked }: UserQuestionsValue) => ({
+  open: openQuestion(asked),
+});
+
+const OpenQuestion = ({
+  questions,
+  View,
+}: {
+  readonly questions: UserQuestions;
+  readonly View: ComponentType<NeedsInputCardProps>;
+}) => {
+  const { open } = useStateStore(questions.state, openSelector);
+  if (!open) {
+    return null;
+  }
+  return (
+    <View
+      className="str-agents__voice-question"
+      key={open.callId}
+      onAnswer={(answer) => questions.answer(open.callId, answer)}
+      question={open.question}
+    />
   );
 };

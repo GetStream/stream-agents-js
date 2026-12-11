@@ -49,12 +49,24 @@ export type UseSpeechToTextOptions = {
   readonly onTranscript?: ((text: string) => void) | undefined;
   /** Called when dictation fails or can't start, with the browser's error code. */
   readonly onError?: ((error: SpeechToTextError) => void) | undefined;
+  /** Called as the browser starts listening. */
+  readonly onStart?: (() => void) | undefined;
+  /** Called once the browser stops listening, after the last of what it heard. */
+  readonly onEnd?: (() => void) | undefined;
+  /**
+   * Whether it keeps listening through pauses until stopped, rather than stopping after one
+   * phrase. False by default.
+   */
+  readonly continuous?: boolean | undefined;
 };
 
 /** Dictation with the browser's `SpeechRecognition`, where it has one. */
 export const useSpeechToText = ({
+  continuous = false,
   lang,
+  onEnd,
   onError,
+  onStart,
   onTranscript,
 }: UseSpeechToTextOptions = {}) => {
   const [isListening, setIsListening] = useState(false);
@@ -62,6 +74,8 @@ export const useSpeechToText = ({
     onTranscript?.(text),
   );
   const emitError = useStableCallback((error: string) => onError?.(error));
+  const emitStart = useStableCallback(() => onStart?.());
+  const emitEnd = useStableCallback(() => onEnd?.());
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const isSupported = !!speechRecognition();
   const language =
@@ -81,18 +95,29 @@ export const useSpeechToText = ({
     recognition.lang = language || 'en-US';
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
-    recognition.continuous = false;
+    recognition.continuous = continuous;
     recognition.onresult = (event) => {
       let text = '';
       for (const result of Array.from(event.results)) {
         const transcript = result[0]?.transcript ?? '';
-        text = result.isFinal ? transcript : text + transcript;
+        if (continuous) {
+          // Each phrase heard through the pauses is a result of its own: all of them, in order.
+          text = [text, transcript.trim()].filter(Boolean).join(' ');
+        } else {
+          text = result.isFinal ? transcript : text + transcript;
+        }
       }
       emitTranscript(text);
     };
     recognition.onerror = (event) => emitError(event.error);
-    recognition.onend = () => setIsListening(false);
-    recognition.onstart = () => setIsListening(true);
+    recognition.onend = () => {
+      setIsListening(false);
+      emitEnd();
+    };
+    recognition.onstart = () => {
+      setIsListening(true);
+      emitStart();
+    };
     return () => {
       recognition.onresult = null;
       recognition.onerror = null;
@@ -103,7 +128,7 @@ export const useSpeechToText = ({
       // Its `onend` is gone, so the abort can't say it stopped listening.
       setIsListening(false);
     };
-  }, [emitError, emitTranscript, language]);
+  }, [continuous, emitEnd, emitError, emitStart, emitTranscript, language]);
 
   const start = useStableCallback(() => {
     if (!recognitionRef.current || isListening) {
@@ -120,5 +145,11 @@ export const useSpeechToText = ({
       recognitionRef.current.stop();
     }
   });
-  return { isListening, isSupported, start, stop } as const;
+  // Stops listening and drops what was heard since the last result.
+  const abort = useStableCallback(() => {
+    if (recognitionRef.current && isListening) {
+      recognitionRef.current.abort();
+    }
+  });
+  return { abort, isListening, isSupported, start, stop } as const;
 };

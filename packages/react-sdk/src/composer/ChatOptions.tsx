@@ -5,9 +5,14 @@ import {
   toggledChatOption,
   useMessageComposerState,
 } from '@stream-io/stream-agents/react';
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
-import { IconAIReasoning, IconImage, IconXmarkSmall } from '../icons.js';
+import {
+  IconAIReasoning,
+  IconCamera,
+  IconImage,
+  IconXmarkSmall,
+} from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { type AgentStrings, useAgentStrings } from '../strings.js';
 import type { MessageComposerState } from './MessageComposerState.js';
@@ -61,16 +66,40 @@ export type ComposerPickerParams = {
   readonly enableAttachments: boolean;
   /** Opens the browser's file picker for photos. */
   readonly onPickPhotos: () => void;
+  /** Opens the camera to take a photo, where the browser can: undefined where it can't. */
+  readonly onTakePhoto?: (() => void) | undefined;
 };
 
+type AttachItemProps = {
+  readonly icon: ReactNode;
+  readonly title: string;
+  readonly onSelect: () => void;
+};
+
+const AttachItem = ({ icon, onSelect, title }: AttachItemProps) => (
+  <button
+    className="str-agents__chat-options__item"
+    onClick={onSelect}
+    role="menuitem"
+    type="button"
+  >
+    <span className="str-agents__chat-options__item-icon">{icon}</span>
+    <span className="str-agents__chat-options__item-text">
+      <span className="str-agents__chat-options__item-title">{title}</span>
+    </span>
+  </button>
+);
+
 /**
- * The menu of the composer's leading button: photos, then the ways to ask. Picking a way to ask
- * again takes it back. Escape or a click outside closes it.
+ * The menu of the composer's leading button: the camera where the browser can take a photo, the
+ * photos, then the ways to ask as the agent's actions. Picking a way to ask again takes it back.
+ * Escape or a click outside closes it.
  */
 export const MessageComposerPickerView = ({
   composer,
   enableAttachments,
   onPickPhotos,
+  onTakePhoto,
 }: ComposerPickerParams) => {
   const strings = useAgentStrings();
   const { chatOptions, pickerShown, selectedChatOption } =
@@ -125,35 +154,51 @@ export const MessageComposerPickerView = ({
       ref={menu}
       role="menu"
     >
+      {onTakePhoto && (
+        <AttachItem
+          icon={<IconCamera />}
+          onSelect={() => {
+            composer.setPickerShown(false);
+            onTakePhoto();
+          }}
+          title={strings.camera}
+        />
+      )}
       {enableAttachments && (
-        <button
-          className="str-agents__chat-options__item"
-          onClick={() => {
+        <AttachItem
+          icon={<IconImage />}
+          onSelect={() => {
             composer.setPickerShown(false);
             onPickPhotos();
           }}
-          role="menuitem"
-          type="button"
-        >
-          <span className="str-agents__chat-options__item-icon">
-            <IconImage />
-          </span>
-          <span className="str-agents__chat-options__item-text">
-            <span className="str-agents__chat-options__item-title">
-              {strings.photos}
-            </span>
-          </span>
-        </button>
+          title={strings.photos}
+        />
       )}
-      <ChatOptionsList
-        onSelect={(option) =>
-          composer.selectChatOption(
-            toggledChatOption(selectedChatOption, option),
-          )
-        }
-        options={chatOptions}
-        selectedId={selectedChatOption?.id}
-      />
+      {chatOptions.length > 0 && (
+        <>
+          {(enableAttachments || onTakePhoto) && (
+            <div
+              className="str-agents__chat-options__divider"
+              role="separator"
+            />
+          )}
+          <div
+            aria-label={strings.agentActions}
+            className="str-agents__chat-options__group"
+            role="group"
+          >
+            <ChatOptionsList
+              onSelect={(option) =>
+                composer.selectChatOption(
+                  toggledChatOption(selectedChatOption, option),
+                )
+              }
+              options={chatOptions}
+              selectedId={selectedChatOption?.id}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 };
