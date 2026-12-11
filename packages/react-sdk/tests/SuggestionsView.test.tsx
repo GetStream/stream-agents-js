@@ -1,8 +1,9 @@
 import { RouterError } from '@stream-io/stream-agents';
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { SessionErrorState, SuggestionsView } from '../src/index.js';
-import { byLabel, click, keyDown, queryByLabel, render } from './render.js';
+import { click, keyDown, queryByLabel, render } from './render.js';
 
 const front = (container: HTMLElement) =>
   container.querySelector<HTMLButtonElement>('.str-agents__suggestions__item')!;
@@ -40,39 +41,80 @@ describe('SuggestionsView', () => {
     expect(asked).toEqual(['List my meetings for today']);
   });
 
-  it('stacks several, bringing the next to the front with its arrows or the arrow keys', () => {
+  const starters = ['Plan my day', 'Summarise my inbox', 'Draft a reply'];
+  const setUp = () => {
     const asked: string[] = [];
-    const { container } = render(
+    const view = render(
       <SuggestionsView
         onSuggestionTap={(prompt) => asked.push(prompt)}
-        suggestions={['Plan my day', 'Summarise my inbox', 'Draft a reply']}
+        suggestions={starters}
       />,
     );
-    const group = container.querySelector('.str-agents__suggestions')!;
+    const group = view.container.querySelector<HTMLElement>(
+      '.str-agents__suggestions',
+    )!;
+    const cards = () => [
+      ...view.container.querySelectorAll<HTMLButtonElement>(
+        '.str-agents__suggestions__item',
+      ),
+    ];
+    return { ...view, asked, cards, group };
+  };
+  const pointer = (element: Element, type: string, pointerType: string) =>
+    act(() => {
+      element.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType }),
+      );
+    });
+
+  it('stacks several, with only the front card in reach, and opens into all of them under the pointer', () => {
+    const { asked, cards, group } = setUp();
     expect(group.getAttribute('data-count')).toBe('3');
-    expect(front(container).getAttribute('aria-label')).toBe(
-      'Plan my day, 1 of 3',
+    expect(group.hasAttribute('data-open')).toBe(false);
+    expect(cards().map((card) => card.getAttribute('data-depth'))).toEqual([
+      '0',
+      '1',
+      '2',
+    ]);
+    expect(cards()[1]!.getAttribute('aria-hidden')).toBe('true');
+    expect(cards()[1]!.tabIndex).toBe(-1);
+
+    pointer(group, 'pointerover', 'mouse');
+    expect(group.hasAttribute('data-open')).toBe(true);
+    expect(cards().every((card) => !card.hasAttribute('data-depth'))).toBe(
+      true,
     );
 
-    click(byLabel(container, 'Next suggestion'));
-    expect(front(container).textContent).toBe('Summarise my inbox');
-    click(byLabel(container, 'Previous suggestion'));
-    click(byLabel(container, 'Previous suggestion'));
-    expect(front(container).textContent).toBe('Draft a reply');
+    pointer(cards()[1]!, 'pointerdown', 'mouse');
+    click(cards()[1]!);
+    expect(asked).toEqual(['Summarise my inbox']);
+    expect(group.hasAttribute('data-open')).toBe(false);
+  });
 
-    const card = front(container);
-    card.focus();
-    keyDown(card, { key: 'ArrowRight' });
-    expect(front(container).textContent).toBe('Plan my day');
-    // The same card, still focused, so the arrow keys keep turning the deck.
-    expect(front(container)).toBe(card);
-    expect(document.activeElement).toBe(card);
-    keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
-    expect(front(container).textContent).toBe('Summarise my inbox');
-    keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
+  it('opens on a first tap, asks on the next, and closes on a tap beside it', () => {
+    const { asked, cards, group } = setUp();
+    pointer(cards()[0]!, 'pointerdown', 'touch');
+    click(cards()[0]!);
+    expect(asked).toEqual([]);
+    expect(group.hasAttribute('data-open')).toBe(true);
 
-    click(front(container));
-    expect(asked).toEqual(['Plan my day']);
+    pointer(document.body, 'pointerdown', 'touch');
+    expect(group.hasAttribute('data-open')).toBe(false);
+
+    pointer(cards()[0]!, 'pointerdown', 'touch');
+    click(cards()[0]!);
+    pointer(cards()[2]!, 'pointerdown', 'touch');
+    click(cards()[2]!);
+    expect(asked).toEqual(['Draft a reply']);
+  });
+
+  it('opens as the keyboard reaches it, and closes on Escape', () => {
+    const { cards, group } = setUp();
+    act(() => cards()[0]!.focus());
+    expect(group.hasAttribute('data-open')).toBe(true);
+    expect(cards()[1]!.tabIndex).toBe(0);
+    keyDown(cards()[0]!, { key: 'Escape' });
+    expect(group.hasAttribute('data-open')).toBe(false);
   });
 });
 

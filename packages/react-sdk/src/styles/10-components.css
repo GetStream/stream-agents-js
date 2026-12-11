@@ -1762,55 +1762,95 @@
 .str-agents__typing-indicator__dot:nth-child(3) {
   animation-delay: 0.4s;
 }
-/* The starters: a stack of cards, the one in front with up to two peeking out beneath it. */
+/* The starters: a stack of cards, the one in front with up to two peeking out beneath it, that
+   opens into a grid of all of them (data-open). */
 .str-agents__suggestions {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--str-agents__spacing-xs);
   padding: var(--str-agents__spacing-xxs);
 }
 .str-agents__suggestions__deck {
-  position: relative;
+  display: grid;
   isolation: isolate;
   width: min(100%, 32rem);
 }
-.str-agents__suggestions[data-count='2'] .str-agents__suggestions__deck {
+.str-agents__suggestions[data-count='2']:not([data-open])
+  .str-agents__suggestions__deck {
   padding-bottom: 6px;
 }
-.str-agents__suggestions[data-count='3'] .str-agents__suggestions__deck {
+.str-agents__suggestions[data-count='3']:not([data-open])
+  .str-agents__suggestions__deck {
   padding-bottom: 12px;
 }
-.str-agents__suggestions__deck::before,
-.str-agents__suggestions__deck::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  display: none;
-  height: 2rem;
-  border-radius: var(--str-agents__radius-card);
-  background-color: var(--str-agents__composer-bg);
-  box-shadow: var(--str-agents__shadow-elevation-2);
+/* Stacked: every card in one cell, the ones behind smaller and lower, only their edge showing. */
+.str-agents__suggestions__item[data-depth] {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s ease-out;
 }
-.str-agents__suggestions__deck::before {
-  bottom: 6px;
-  inset-inline: 12px;
+.str-agents__suggestions__item[data-depth='0'] {
+  z-index: 3;
+}
+.str-agents__suggestions__item[data-depth='1'] {
+  z-index: 2;
+  transform: translateY(6px) scale(0.95);
   opacity: 0.8;
+  pointer-events: none;
 }
-.str-agents__suggestions__deck::after {
-  z-index: -2;
-  bottom: 0;
-  inset-inline: 24px;
+.str-agents__suggestions__item[data-depth='2'] {
+  z-index: 1;
+  transform: translateY(12px) scale(0.9);
   opacity: 0.6;
+  pointer-events: none;
 }
-.str-agents__suggestions[data-count='2'] .str-agents__suggestions__deck::before,
-.str-agents__suggestions[data-count='3'] .str-agents__suggestions__deck::before,
-.str-agents__suggestions[data-count='3'] .str-agents__suggestions__deck::after {
-  display: block;
+.str-agents__suggestions__item[data-depth='3'] {
+  visibility: hidden;
 }
-.str-agents__suggestions[data-count='2']
-  .str-agents__suggestions__deck::before {
-  bottom: 0;
+.str-agents__suggestions__item[data-depth='1'] > *,
+.str-agents__suggestions__item[data-depth='2'] > * {
+  visibility: hidden;
+}
+/* Open: all of them, two across where they fit, coming out of the stack one after another. */
+.str-agents__suggestions[data-open] .str-agents__suggestions__deck {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--str-agents__spacing-xs);
+  width: 100%;
+  max-width: var(--str-agents__composer-max-width);
+}
+.str-agents__suggestions[data-open][data-count='1']
+  .str-agents__suggestions__deck {
+  width: min(100%, 32rem);
+}
+.str-agents__suggestions[data-open] .str-agents__suggestions__item {
+  animation: str-agents__suggestion-in 0.18s ease-out both;
+}
+.str-agents__suggestions[data-open]
+  .str-agents__suggestions__item:nth-child(2) {
+  animation-delay: 30ms;
+}
+.str-agents__suggestions[data-open]
+  .str-agents__suggestions__item:nth-child(3) {
+  animation-delay: 60ms;
+}
+.str-agents__suggestions[data-open]
+  .str-agents__suggestions__item:nth-child(n + 4) {
+  animation-delay: 90ms;
+}
+@keyframes str-agents__suggestion-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__suggestions__item[data-depth] {
+    transition: none;
+  }
+  .str-agents__suggestions[data-open] .str-agents__suggestions__item {
+    animation: none;
+  }
 }
 .str-agents__suggestions__item {
   all: unset;
@@ -1875,34 +1915,6 @@
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.str-agents__suggestions__nav {
-  display: flex;
-  gap: var(--str-agents__spacing-xxs);
-}
-.str-agents__suggestions__nav-button {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--str-agents__radius-full);
-  color: var(--str-agents__text-secondary);
-  cursor: pointer;
-}
-.str-agents__suggestions__nav-button svg {
-  width: var(--str-agents__icon-size-sm);
-  height: var(--str-agents__icon-size-sm);
-}
-.str-agents__suggestions__nav-button:hover {
-  background-color: var(--str-agents__background-utility-hover);
-  color: var(--str-agents__text-primary);
-}
-.str-agents__suggestions__nav-button:focus-visible {
-  outline: 2px solid var(--str-agents__border-utility-focused);
-  outline-offset: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .str-agents__typing-indicator__dot {

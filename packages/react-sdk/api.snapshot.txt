@@ -69,7 +69,6 @@ type AgentStrings = {…}
     loadingOlderMessages: string
     muteMicrophone: string
     needsInput: string
-    nextSuggestion: string
     nextVersion: string
     notConnected: string
     notNow: string
@@ -83,7 +82,6 @@ type AgentStrings = {…}
     plan: string
     planProgress: (done: number, total: number) => string
     planStepStatus: (status: string) => string
-    previousSuggestion: string
     previousVersion: string
     questionExpired: string
     questionSkipped: string
@@ -112,9 +110,7 @@ type AgentStrings = {…}
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
-    suggestionOf: (title: string, position: number, count: number) => string
     suggestions: string
-    suggestionsCarousel: string
     talk: string
     thinkHarder: string
     thinkHarderDescription: string
@@ -515,7 +511,6 @@ const defaultAgentStrings: {…}
     loadingOlderMessages: string
     muteMicrophone: string
     needsInput: string
-    nextSuggestion: string
     nextVersion: string
     notConnected: string
     notNow: string
@@ -529,7 +524,6 @@ const defaultAgentStrings: {…}
     plan: string
     planProgress: (done: number, total: number) => string
     planStepStatus: (status: string) => string
-    previousSuggestion: string
     previousVersion: string
     questionExpired: string
     questionSkipped: string
@@ -558,9 +552,7 @@ const defaultAgentStrings: {…}
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
-    suggestionOf: (title: string, position: number, count: number) => string
     suggestions: string
-    suggestionsCarousel: string
     talk: string
     thinkHarder: string
     thinkHarderDescription: string
