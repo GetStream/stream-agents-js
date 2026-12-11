@@ -2,7 +2,10 @@ import type {
   AgentSessionStateValue,
   ToolPart,
 } from '@stream-io/stream-agents/chat';
-import { useStateStore } from '@stream-io/stream-agents/react';
+import {
+  useMessageComposerState,
+  useStateStore,
+} from '@stream-io/stream-agents/react';
 import {
   AIReplyActionsView,
   AIUIHost,
@@ -113,6 +116,8 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
   const bar = useRef<HTMLDivElement>(null);
   const { ui, unsent } = useGeneratedUI(screen);
   const [composer] = useState(() => new MessageComposerState());
+  // A picked photo starts a question of the person's own, so the starters step aside.
+  const { attachments } = useMessageComposerState(composer);
 
   useEffect(() => {
     const element = bar.current;
@@ -152,7 +157,7 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
       />
       {/* The conversation fades away under the composer, rather than stopping at a hairline. */}
       <div className="composer-bar" ref={bar}>
-        {isWelcoming && (
+        {isWelcoming && !attachments.length && (
           <SuggestionsView
             onSuggestionTap={(text) => state.createResponse(text)}
             suggestions={STARTERS}

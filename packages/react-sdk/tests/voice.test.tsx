@@ -1,4 +1,7 @@
-import type { ToolApprovalRequest } from '@stream-io/stream-agents';
+import {
+  type ToolApprovalRequest,
+  UserQuestions,
+} from '@stream-io/stream-agents';
 import { VoiceState } from '@stream-io/stream-agents/video';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -398,6 +401,41 @@ describe('VoiceView', () => {
 
     const quiet = render(<VoiceView voice={VoiceState.preview()} />).container;
     expect(quiet.querySelector('.str-agents__voice__tool-calls')).toBeNull();
+  });
+
+  it('shows the question the agent waits on over the call, and puts it away once answered', async () => {
+    const questions = new UserQuestions();
+    const answered = Promise.resolve(
+      questions.tool().run(
+        {
+          question: 'Which cuisine?',
+          kind: 'single_choice',
+          options: ['Thai', 'Italian'],
+        },
+        {
+          id: 'q1',
+          turnId: 't1',
+          signal: new AbortController().signal,
+        } as never,
+      ),
+    );
+    const { container } = render(
+      <VoiceView questions={questions} voice={VoiceState.preview()} />,
+    );
+
+    const card = container.querySelector('.str-agents__voice-question');
+    expect(card?.textContent).toContain('Which cuisine?');
+    click(buttonsNamed(container, 'Italian')[0]!);
+
+    await expect(answered).resolves.toBeTruthy();
+    await waitFor(() =>
+      expect(container.querySelector('.str-agents__voice-question')).toBeNull(),
+    );
+    expect(questions.state.getLatestValue().asked['q1']?.answer).toEqual({
+      skipped: false,
+      choices: ['Italian'],
+      text: undefined,
+    });
   });
 
   it('offers no call to start once its voice can start none', () => {

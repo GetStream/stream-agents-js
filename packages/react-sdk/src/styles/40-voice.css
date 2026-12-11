@@ -59,7 +59,8 @@
   overflow-y: auto;
 }
 
-.str-agents__voice-tool-approval {
+.str-agents__voice-tool-approval,
+.str-agents__voice-question {
   width: min(480px, 100%);
 }
 

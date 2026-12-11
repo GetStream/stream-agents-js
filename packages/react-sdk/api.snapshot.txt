@@ -1326,6 +1326,7 @@ const DefaultVoiceViewFactory: {…}
     Captions: ComponentType<VoiceCaptionsProps>
     Controls: ComponentType<VoiceControlsProps>
     Indicator: ComponentType<VoiceIndicatorProps>
+    Question: ComponentType<NeedsInputCardProps>
     ToolApproval: ComponentType<VoiceToolApprovalCardProps>
     ToolCalls: ComponentType<ToolCallsPanelProps>
     TopBar: ComponentType
@@ -1368,11 +1369,12 @@ type VoiceToolApprovalCardProps = {…}
     approval: VoiceToolApproval
     className?: string | undefined
     onDecide: (allowed: boolean) => void
-const VoiceView: ({ autoStart, className, indicatorColors, listeningColors, onHangUp, viewFactory, visual, voice, }: VoiceViewProps) => JSX.Element
+const VoiceView: ({ autoStart, className, indicatorColors, listeningColors, onHangUp, questions, viewFactory, visual, voice, }: VoiceViewProps) => JSX.Element
 type VoiceViewFactory = {…}
     Captions: ComponentType<VoiceCaptionsProps>
     Controls: ComponentType<VoiceControlsProps>
     Indicator: ComponentType<VoiceIndicatorProps>
+    Question: ComponentType<NeedsInputCardProps>
     ToolApproval: ComponentType<VoiceToolApprovalCardProps>
     ToolCalls: ComponentType<ToolCallsPanelProps>
     TopBar: ComponentType
@@ -1382,6 +1384,7 @@ type VoiceViewProps = {…}
     indicatorColors?: ReadonlyArray<string> | undefined
     listeningColors?: ReadonlyArray<string> | undefined
     onHangUp?: (() => void) | undefined
+    questions?: UserQuestions | undefined
     viewFactory?: Partial<VoiceViewFactory> | undefined
     visual?: VoiceVisual | undefined
     voice: VoiceState
