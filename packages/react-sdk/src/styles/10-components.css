@@ -1776,6 +1776,8 @@
 }
 .str-agents__suggestions__deck {
   display: grid;
+  /* One column no wider than the deck, so a long line ends in an ellipsis rather than widening it. */
+  grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
   width: min(100%, 32rem);
 }
