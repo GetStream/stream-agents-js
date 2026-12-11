@@ -93,6 +93,7 @@
   align-items: center;
   gap: var(--str-agents__spacing-sm);
   padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
+  border-radius: var(--str-agents__radius-banner);
   background-color: var(--str-agents__background-core-surface-default);
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);

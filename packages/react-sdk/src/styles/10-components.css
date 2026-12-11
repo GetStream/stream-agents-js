@@ -1277,7 +1277,7 @@
   gap: 0.75rem;
   padding: 0.75rem;
   border: 1px solid var(--str-agents__border-core-subtle);
-  border-radius: 1rem;
+  border-radius: var(--str-agents__radius-card);
   background-color: var(--str-agents__background-core-surface-card);
   color: var(--str-agents__text-primary);
   font-size: var(--str-agents__typography-font-size-sm);
@@ -1658,7 +1658,7 @@
 }
 .str-agents__user-message__bubble {
   padding: 0.625rem 1rem;
-  border-radius: 1.25rem;
+  border-radius: var(--str-agents__radius-user-bubble);
   background-color: var(--str-agents__chat-bg-outgoing);
   color: var(--str-agents__chat-text-outgoing);
   overflow-wrap: anywhere;

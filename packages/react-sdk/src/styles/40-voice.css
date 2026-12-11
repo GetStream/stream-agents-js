@@ -77,7 +77,7 @@
   margin: 0;
   padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
   overflow: hidden;
-  border-radius: var(--str-agents__radius-md);
+  border-radius: var(--str-agents__radius-caption-band);
   background: var(--str-agents__background-core-surface-strong);
   color: var(--str-agents__text-primary);
   font-weight: 500;

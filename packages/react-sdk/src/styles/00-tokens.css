@@ -185,6 +185,31 @@
   --str-agents__syntax-whitespace: hsla(220, 14%, 30%, 0.15);
   /* This package's own, not Stream's: how tall the composer's controls are, a round button. */
   --str-agents__composer-control-size: 2rem;
+  /* The SDK Design System's Agent tokens, by their Figma names: the floating composer, its
+     controls, the picked attachments' remove control and the caret. */
+  --str-agents__system-caret: var(--str-agents__accent-primary);
+  --str-agents__icon-size-sm: 16px;
+  --str-agents__icon-size-md: 20px;
+  --str-agents__button-visual-height-sm: 32px;
+  --str-agents__button-hit-target-min-height: 48px;
+  --str-agents__composer-bg: var(--str-agents__background-core-elevation-1);
+  --str-agents__composer-radius-floating: 24px;
+  --str-agents__composer-max-width: 960px;
+  --str-agents__attachment-radius: var(--str-agents__radius-lg);
+  --str-agents__remove-control-bg: var(--str-agents__base-black);
+  --str-agents__remove-control-border: var(--str-agents__base-white);
+  --str-agents__remove-control-icon: var(--str-agents__base-white);
+  --str-agents__shadow-elevation-2:
+    0 6px 16px 0 rgba(0, 0, 0, 0.06), 0 2px 4px 0 rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+  --str-agents__shadow-elevation-3: 0 4px 12px 0 rgba(0, 0, 0, 0.16);
+  /* The shapes a brand changes: override one to square a corner or round it more. */
+  --str-agents__radius-composer: var(--str-agents__composer-radius-floating);
+  --str-agents__radius-user-bubble: 20px;
+  --str-agents__radius-card: var(--str-agents__radius-xl);
+  --str-agents__radius-banner: 0px;
+  --str-agents__radius-caption-band: var(--str-agents__radius-md);
+  --str-agents__radius-menu: var(--str-agents__radius-lg);
 }
 
 :where(.str-agents__theme-dark) {
@@ -271,7 +296,8 @@
   --str-agents__accent-primary: var(--str-agents__brand-400);
   --str-agents__button-primary-bg: var(--str-agents__accent-primary);
   --str-agents__button-primary-text: var(--str-agents__brand-500);
-  --str-agents__button-primary-text-on-accent: var(--str-agents__chrome-0);
+  /* White on the accent in both themes, as the SDK Design System has it. */
+  --str-agents__button-primary-text-on-accent: var(--str-agents__base-white);
   --str-agents__button-secondary-bg: var(
     --str-agents__background-core-surface-default
   );
@@ -293,4 +319,11 @@
     var(--str-agents__accent-error) 80%,
     var(--str-agents__text-primary)
   );
+  --str-agents__remove-control-bg: var(--str-agents__base-white);
+  --str-agents__remove-control-border: var(--str-agents__base-black);
+  --str-agents__remove-control-icon: var(--str-agents__base-black);
+  --str-agents__shadow-elevation-2:
+    0 6px 16px 0 rgba(0, 0, 0, 0.12), 0 2px 4px 0 rgba(0, 0, 0, 0.22),
+    0 0 0 1px rgba(255, 255, 255, 0.25);
+  --str-agents__shadow-elevation-3: 0 4px 12px 0 rgba(0, 0, 0, 0.48);
 }
