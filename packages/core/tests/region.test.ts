@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   StreamAgents,
   ConfigurationError,
   DEFAULT_URL,
+  RouterError,
   type BackendOptions,
 } from '../src/index.js';
 import { TestRouter, type Received } from './router.js';
@@ -129,6 +131,155 @@ describe('Regional clients', () => {
     assert.equal(api.backend.userId, 'jean');
     await listConfigs(api);
     assert.equal(router.last.headers['authorization'], 'Bearer user-token');
+  });
+});
+
+describe('A refusal for the wrong region', () => {
+  const EUROPE = 'https://accelerate-europe-west4.gcp.stream-io-api.com';
+
+  /** A client of an app of its own whose requests are answered by host, with no network. */
+  function hostedApp(
+    answer: (host: string) => Response,
+    options: BackendOptions = {},
+  ): { api: StreamAgents; sent: URL[] } {
+    const sent: URL[] = [];
+    const api = new StreamAgents({
+      apiKey: `key-${randomUUID()}`,
+      token: 'user-token',
+      ...options,
+      fetch: async (input) => {
+        const url = new URL(
+          input instanceof Request ? input.url : input.toString(),
+        );
+        sent.push(url);
+        return answer(url.host);
+      },
+    });
+    return { api, sent };
+  }
+
+  /** The router's refusal of an app kept in another region, as `shardhandover.go` writes it. */
+  function refusal(named: string, status = 403, code = 'wrong_region') {
+    return Response.json(
+      { error: { message: 'refused', type: 'permission', code, doc_url: '' } },
+      { status, headers: { 'Stream-Region-URL': named } },
+    );
+  }
+
+  const configs = () => Response.json([]);
+
+  async function refused(
+    api: StreamAgents,
+    status = 403,
+    code = 'wrong_region',
+  ) {
+    await assert.rejects(
+      api.get('/v1/agents/configs'),
+      (error: unknown) =>
+        error instanceof RouterError &&
+        error.status === status &&
+        error.code === code,
+    );
+  }
+
+  it('sends the request once to the region named and keeps it for the app', async () => {
+    const { api, sent } = hostedApp((host) =>
+      host === DEFAULT_HOST ? refusal(`https://${REGIONAL_HOST}`) : configs(),
+    );
+
+    await api.get('/v1/agents/configs');
+    assert.deepEqual(
+      sent.map((url) => url.host),
+      [DEFAULT_HOST, REGIONAL_HOST],
+    );
+    assert.equal(sent[1]?.search, sent[0]?.search);
+
+    await api.get('/v1/agents/configs');
+    assert.equal(sent.at(-1)?.host, REGIONAL_HOST);
+    assert.equal(
+      new URL(await api.backend.socketURL('/v1/agents/sessions/s1/events'))
+        .host,
+      REGIONAL_HOST,
+    );
+    const sameApp = new StreamAgents({
+      apiKey: api.backend.apiKey,
+      token: 'user-token',
+    });
+    assert.equal(sameApp.backend.routerUrl, regionUrl('us-east4'));
+  });
+
+  it('hands the refusal back to a client set to a region', async () => {
+    const { api, sent } = hostedApp(() => refusal(`https://${REGIONAL_HOST}`), {
+      region: 'europe-west4',
+    });
+
+    await refused(api);
+    assert.equal(sent.length, 1);
+  });
+
+  it('follows only a region of the hosted router', async () => {
+    for (const named of [
+      `https://${REGIONAL_HOST}:8443`,
+      `https://${REGIONAL_HOST}/v1`,
+      `https://user@${REGIONAL_HOST}`,
+      `http://${REGIONAL_HOST}`,
+      `https://${REGIONAL_HOST}.example.com`,
+      'https://accelerate-us-east4.example.com',
+      DEFAULT_URL,
+      '',
+    ]) {
+      const { api, sent } = hostedApp(() => refusal(named));
+
+      await refused(api);
+      assert.deepEqual(
+        sent.map((url) => url.host),
+        [DEFAULT_HOST],
+        named,
+      );
+    }
+  });
+
+  it('follows no other refusal', async () => {
+    for (const [status, code] of [
+      [401, 'unauthenticated'],
+      [403, 'forbidden'],
+    ] as const) {
+      const { api, sent } = hostedApp(() =>
+        refusal(`https://${REGIONAL_HOST}`, status, code),
+      );
+
+      await refused(api, status, code);
+      assert.ok(sent.every((url) => url.host === DEFAULT_HOST));
+    }
+  });
+
+  it('hands a second refusal back and keeps nothing', async () => {
+    const { api, sent } = hostedApp((host) =>
+      refusal(host === DEFAULT_HOST ? `https://${REGIONAL_HOST}` : EUROPE),
+    );
+
+    await refused(api);
+    assert.deepEqual(
+      sent.map((url) => url.host),
+      [DEFAULT_HOST, REGIONAL_HOST],
+    );
+    assert.equal(api.backend.routerUrl, DEFAULT_URL);
+  });
+
+  it('hands back a refusal from the kept region', async () => {
+    let regionRefuses = false;
+    const { api, sent } = hostedApp((host) => {
+      if (host === DEFAULT_HOST) {
+        return refusal(`https://${REGIONAL_HOST}`);
+      }
+      return regionRefuses ? refusal(EUROPE) : configs();
+    });
+    await api.get('/v1/agents/configs');
+    regionRefuses = true;
+
+    await refused(api);
+    assert.equal(sent.at(-1)?.host, REGIONAL_HOST);
+    assert.equal(api.backend.routerUrl, regionUrl('us-east4'));
   });
 });
 

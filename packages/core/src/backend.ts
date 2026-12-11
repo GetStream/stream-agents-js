@@ -172,6 +172,23 @@ function hosted(url: string): boolean {
   return REGION.test(url.slice(REGION_PREFIX.length, -REGION_SUFFIX.length));
 }
 
+/**
+ * The region each app was sent to by a 403 `wrong_region`, by API key, for as long as the
+ * process runs: every client of the app on `DEFAULT_URL` goes there from then on.
+ */
+const keptRegions = new Map<string, string>();
+
+/**
+ * The region a refusal names in `Stream-Region-URL`, when it is exactly a URL `regionUrl` makes,
+ * and otherwise undefined: the request sent there carries the app's token.
+ *
+ * @internal
+ */
+export function regionNamedBy(response: Response): string | undefined {
+  const named = response.headers.get('Stream-Region-URL');
+  return named && named !== DEFAULT_URL && hosted(named) ? named : undefined;
+}
+
 /** A token the SDK was handed, or a function that fetches a fresh one. */
 export type TokenSource = string | (() => string | Promise<string>);
 
@@ -811,6 +828,26 @@ export class Backend {
   }
 
   /**
+   * Where requests and sockets go: the region a 403 `wrong_region` sent this app to, or `url`.
+   *
+   * @internal
+   */
+  get routerUrl(): string {
+    return (
+      (this.url === DEFAULT_URL && keptRegions.get(this.apiKey)) || this.url
+    );
+  }
+
+  /**
+   * Sends every later request and socket of this app to `region`.
+   *
+   * @internal
+   */
+  keepRegion(region: string): void {
+    keptRegions.set(this.apiKey, region);
+  }
+
+  /**
    * The WebSocket URL for a path on the router, including `?api_key=` when authenticated.
    */
   async socketURL(
@@ -818,7 +855,7 @@ export class Backend {
     query: Record<string, string> = {},
   ): Promise<string> {
     this.assertCredentialed();
-    const url = new URL(this.url.replace(/^http/, 'ws') + path);
+    const url = new URL(this.routerUrl.replace(/^http/, 'ws') + path);
     for (const [name, value] of Object.entries(query)) {
       url.searchParams.set(name, value);
     }

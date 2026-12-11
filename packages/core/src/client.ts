@@ -2,6 +2,8 @@ import { StateStore } from '@stream-io/state-store';
 
 import {
   Backend,
+  DEFAULT_URL,
+  regionNamedBy,
   type BackendOptions,
   type StreamUser,
   type TokenSource,
@@ -550,7 +552,7 @@ export class StreamAgents {
     const retryable =
       idempotent ??
       (method === 'get' || method === 'put' || method === 'delete');
-    const url = new URL(this.backend.url + fill(template, path));
+    const url = new URL(this.backend.routerUrl + fill(template, path));
     for (const [name, value] of Object.entries({
       ...this.backend.query(),
       ...query,
@@ -633,6 +635,7 @@ export class StreamAgents {
 
     let retries = 0;
     let refreshed = false;
+    let movedTo: string | undefined;
     while (true) {
       let response: Response;
       try {
@@ -649,6 +652,28 @@ export class StreamAgents {
         retries += 1;
         resending?.();
         continue;
+      }
+
+      // An app kept in one geography whose request came in through another is refused before the
+      // router does anything, naming the app's region: the request is sent there once, and the
+      // region kept for every later request and socket once it takes one. Only from the nearest
+      // region, and only to a region's URL, since the request carries the app's token.
+      const refused = await wrongRegion(response, operation);
+      if (movedTo !== undefined) {
+        if (!refused) {
+          this.backend.keepRegion(movedTo);
+        }
+      } else if (
+        refused &&
+        this.backend.url === DEFAULT_URL &&
+        url.origin === DEFAULT_URL
+      ) {
+        movedTo = regionNamedBy(response);
+        if (movedTo !== undefined) {
+          url.host = new URL(movedTo).host;
+          await response.body?.cancel();
+          continue;
+        }
       }
 
       // A 401 is the token having expired more often than anything else, so a token function
@@ -782,6 +807,17 @@ const NEVER_CONNECTED: ReadonlySet<string> = new Set([
 
 /** The prefixes of Node's codes for a TLS handshake that failed, before any request went over it. */
 const HANDSHAKE_FAILED = ['ERR_SSL_', 'ERR_TLS_'];
+
+/** Whether a response is the router's 403 `wrong_region`, read from a copy so the body stays. */
+async function wrongRegion(
+  response: Response,
+  operation: string,
+): Promise<boolean> {
+  return (
+    response.status === 403 &&
+    (await errorOf(response.clone(), operation)).code === 'wrong_region'
+  );
+}
 
 /** Whether a failed fetch never opened its connection, so the router cannot have seen it. */
 function neverConnected(cause: unknown): boolean {
