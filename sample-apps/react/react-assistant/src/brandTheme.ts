@@ -58,6 +58,13 @@ export function applyBrandProfile(id: BrandProfileId): void {
   root.style.setProperty('--str-agents__accent-primary', profile.accent);
   root.style.setProperty('--str-agents__text-link', profile.accent);
   root.style.setProperty('--str-agents__button-primary-bg', profile.accent);
+  // And the brand's shapes: its cards' corners, the floating composer's and the question bubble's
+  // a little rounder, as Stream's defaults are.
+  const radius = profile.radiusPx;
+  root.style.setProperty('--str-agents__radius-card', `${radius}px`);
+  root.style.setProperty('--str-agents__radius-menu', `${radius}px`);
+  root.style.setProperty('--str-agents__radius-composer', `${radius + 8}px`);
+  root.style.setProperty('--str-agents__radius-user-bubble', `${radius + 4}px`);
 }
 
 export function useBrandProfile(): [

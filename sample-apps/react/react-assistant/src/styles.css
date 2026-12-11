@@ -443,8 +443,13 @@ button {
 .composer-bar > * {
   position: relative;
   pointer-events: auto;
-  /* As tall as the talk button, so the text and the composer's buttons line up with it. */
-  --str-agents__composer-control-size: 40px;
+}
+
+/* The composer floats in the column, no wider than the SDK's Wide composer. */
+.composer-bar > .str-agents__message-composer__form {
+  align-self: center;
+  width: 100%;
+  max-width: var(--str-agents__composer-max-width);
 }
 
 /* The conversation fades out under the composer, in the column it is in. */
@@ -466,22 +471,6 @@ button {
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--surface);
-}
-
-.round-button {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border: none;
-  border-radius: 50%;
-  background: var(--surface);
-  display: grid;
-  place-items: center;
-}
-
-.round-button.talk {
-  background: var(--accent);
-  color: white;
 }
 
 .welcome {

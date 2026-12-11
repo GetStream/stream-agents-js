@@ -1,4 +1,4 @@
-import { Tools } from '@stream-io/stream-agents';
+import { TaskPlans, Tools, UserQuestions } from '@stream-io/stream-agents';
 import { z } from 'zod';
 
 import { isoDay, parseDay } from './dates';
@@ -16,6 +16,12 @@ import { addReminder, remindersOn } from './reminders';
  * reply's step in a chat or on a card over a call. A permission the browser needs is asked for
  * the first time a tool needs it.
  */
+/** The questions Juno asks in the middle of its work, answered on a card in its reply. */
+export const questions = new UserQuestions();
+
+/** Juno's plan for work of several steps, shown as a checklist in its reply. */
+export const plans = new TaskPlans();
+
 export function deviceTools(): Tools {
   return new Tools()
     .register({
@@ -113,7 +119,9 @@ export function deviceTools(): Tools {
         await sendEmail(to, subject, body);
         return `Sent "${subject}" to ${to} from their Gmail.`;
       },
-    });
+    })
+    .register(questions.tool())
+    .register(plans.tool());
 }
 
 /** The date, time and timezone, which a model in a data centre has no way to know. */

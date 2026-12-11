@@ -8,33 +8,74 @@ import {
   AIUIHost,
   aiUIActionJSON,
   AssistantMessageItem,
+  DefaultSessionEmptyState,
   isAnswering,
   MessageComposer,
   MessageComposerState,
   MessageList,
   SuggestionsView,
+  taskPlanViews,
+  userQuestionViews,
   type AgentSessionComponentFactory,
   type AssistantMessageParams,
   type ChatOption,
-  type MessageComposerFactory,
   type MessageListActions,
 } from '@stream-io/stream-agents-react';
+import type { Suggestion } from '@stream-io/stream-agents/react';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Assistant } from './assistant';
 import type { ChatScreen } from './chatScreen';
+import { plans, questions } from './deviceTools';
 import { messageOf } from './errors';
 import { useStore } from './store';
 import { ChatScreenContext, tripComponents } from './tripComponents';
 
-const STARTERS = [
-  "What's on my calendar today?",
-  'Remind me to call mum at 6pm',
-  'Plan a weekend in Lisbon',
-  'What should I cook tonight?',
+const STARTERS: readonly Suggestion[] = [
+  {
+    title: "What's on my calendar today?",
+    description: "List today's meetings with their times",
+    icon: <StarterIcon d="M4 7h16M8 3v4M16 3v4M5 5h14v15H5z" />,
+  },
+  {
+    title: 'Remind me to call mum at 6pm',
+    description: 'A reminder with an alert when it is due',
+    icon: (
+      <StarterIcon d="M12 8v4l2.5 2.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />
+    ),
+  },
+  {
+    title: 'Plan a weekend in Lisbon',
+    description: 'Where to stay, eat and wander, day by day',
+    icon: (
+      <StarterIcon d="M12 21s-6-5.5-6-11a6 6 0 1 1 12 0c0 5.5-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
+    ),
+  },
+  {
+    title: 'What should I cook tonight?',
+    description: "Ideas from what's quick and in season",
+    icon: (
+      <StarterIcon d="M5 11h14a7 7 0 0 1-14 0zM8 7c0-1.5 1-2 1-3M12 7c0-1.5 1-2 1-3M16 7c0-1.5 1-2 1-3" />
+    ),
+  },
 ];
+
+/** A starter's icon: a line drawing on Stream's 24 grid. */
+function StarterIcon({ d }: { d: string }) {
+  return (
+    <svg aria-hidden height="20" viewBox="0 0 24 24" width="20">
+      <path
+        d={d}
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
 
 /** The composer's way to ask with more time to reason. */
 export const THINK_HARDER: ChatOption = {
@@ -134,8 +175,8 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
         )}
         <MessageComposer
           chatOptions={CHAT_OPTIONS}
-          composerFactory={COMPOSER}
           composerState={composer}
+          onStartVoice={() => void screen.talk()}
           state={state}
         />
       </div>
@@ -230,36 +271,23 @@ function Empty() {
     (connection.kind === 'idle' || connection.kind === 'connecting')
   )
     return <LoadingConversation />;
-  return screen?.incognito ? <IncognitoWelcome /> : <Welcome />;
+  return screen?.incognito ? (
+    <IncognitoWelcome />
+  ) : (
+    <DefaultSessionEmptyState />
+  );
 }
 
 const connectionOf = ({ connection }: AgentSessionStateValue) => ({
   connection,
 });
 
-/** The way into voice mode, after the text. */
-function TalkButton() {
-  const screen = useContext(ChatScreenContext);
-  return (
-    <button
-      aria-label="Talk to Juno"
-      className="round-button talk"
-      onClick={() => void screen?.talk()}
-      type="button"
-    >
-      <WaveformIcon />
-    </button>
-  );
-}
-
 const COMPONENTS: Partial<AgentSessionComponentFactory> = {
   AssistantMessage: JunoReply,
   EmptyView: Empty,
   ReplyActions: AIReplyActionsView,
-};
-
-const COMPOSER: Partial<MessageComposerFactory> = {
-  TrailingComposerView: TalkButton,
+  // Juno's questions and plans, on cards of their own in its replies.
+  ToolViews: { ...userQuestionViews(questions), ...taskPlanViews(plans) },
 };
 
 /** Where a conversation's messages will be, while it opens: the shape of a question and its answer. */
@@ -281,22 +309,6 @@ function LoadingConversation() {
   );
 }
 
-function Welcome() {
-  const hour = new Date().getHours();
-  const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
-  return (
-    <div className="welcome">
-      <div className="welcome-icon" aria-hidden>
-        ✦
-      </div>
-      <h2>
-        Good {part}, {Assistant.user.name}
-      </h2>
-      <p>Ask me anything, show me a photo, or tap the waveform to talk.</p>
-    </div>
-  );
-}
-
 /** What an incognito chat shows before anything is said: what it keeps, which is nothing. */
 function IncognitoWelcome() {
   return (
@@ -310,19 +322,5 @@ function IncognitoWelcome() {
         from it.
       </p>
     </div>
-  );
-}
-
-export function WaveformIcon() {
-  return (
-    <svg aria-hidden height="18" viewBox="0 0 24 24" width="18">
-      <path
-        d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="2"
-      />
-    </svg>
   );
 }
