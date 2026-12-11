@@ -12,8 +12,13 @@ import type { ReactNode } from 'react';
 export const defaultAgentStrings = {
   ...coreAgentStrings,
 
-  // The composer.
+  // The composer: its menu, its main button and dictation.
   camera: 'Camera',
+  startVoice: 'Start voice mode',
+  cancelDictation: 'Cancel dictation',
+  transcribing: 'Transcribing…',
+  speechRecognitionDenied:
+    "Dictation isn't allowed. Allow the microphone and speech recognition in Settings.",
 
   // Messages.
   unsupportedStep: "A step this app version can't show",

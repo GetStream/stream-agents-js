@@ -12,7 +12,7 @@ export type DictationStoreState = {
   error?: DictationError | null;
   /**
    * Who started the current dictation, as passed to `useDictation`, or `null`. Lets a consumer
-   * such as `SpeechToTextButton` pick up only the transcripts meant for it.
+   * such as `MessageComposer` pick up only the transcripts meant for it.
    */
   source?: string | null;
 };

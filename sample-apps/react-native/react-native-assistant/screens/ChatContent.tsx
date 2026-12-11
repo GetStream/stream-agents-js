@@ -1,10 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Platform,
   Pressable,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -68,20 +66,8 @@ const ComposerArea = ({
       ? connection.message
       : undefined;
 
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = useMemo(
-    () => ({
-      ...safeAreaInsets,
-      bottom:
-        safeAreaInsets.bottom +
-        (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) * 2 : 0),
-    }),
-    [safeAreaInsets],
-  );
-
   return (
     <MessageComposer
-      bottomSheetInsets={insets}
       chatOptions={chatOptions}
       composerFactory={COMPOSER}
       composerState={composer}
@@ -177,9 +163,11 @@ const COMPONENTS: Partial<AgentSessionComponentFactory> = {
 
 /** The open conversation, as its `AgentSessionState` has it. */
 const ConversationView = ({
+  bottomInset,
   composer,
   conversation,
 }: {
+  bottomInset: number;
   composer: MessageComposerState;
   conversation: Conversation;
 }) => {
@@ -221,6 +209,7 @@ const ConversationView = ({
       {isOffline ? <OfflineBanner onRetry={() => state.retry()} /> : null}
       <MessageList
         actions={ACTIONS}
+        bottomInset={bottomInset}
         componentFactory={COMPONENTS}
         composerState={composer}
         state={state}
@@ -239,16 +228,27 @@ const OpenConversation = ({
   failure: string | undefined;
 }) => {
   const [composer] = useState(() => new MessageComposerState());
+  const [composerHeight, setComposerHeight] = useState(0);
   return (
-    <>
+    <View style={styles.conversation}>
       {/* The keyboard is the SDK's: the conversation makes room for it, the composer rides it. */}
-      <ConversationView composer={composer} conversation={conversation} />
-      <ComposerArea
+      <ConversationView
+        bottomInset={composerHeight}
         composer={composer}
         conversation={conversation}
-        failure={failure}
       />
-    </>
+      <View
+        onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
+        pointerEvents="box-none"
+        style={styles.composer}
+      >
+        <ComposerArea
+          composer={composer}
+          conversation={conversation}
+          failure={failure}
+        />
+      </View>
+    </View>
   );
 };
 
@@ -282,6 +282,8 @@ export const ChatContent = () => {
 
 const styles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: '#fcfcfc' },
+  conversation: { flex: 1 },
+  composer: { bottom: 0, end: 0, position: 'absolute', start: 0 },
   emptyContainer: {
     flex: 1,
     width: '100%',

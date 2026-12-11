@@ -10,10 +10,8 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -103,20 +101,8 @@ const ComposerArea = ({
       ? connection.message
       : undefined;
 
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = useMemo(
-    () => ({
-      ...safeAreaInsets,
-      bottom:
-        safeAreaInsets.bottom +
-        (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) * 2 : 0),
-    }),
-    [safeAreaInsets],
-  );
-
   return (
     <MessageComposer
-      bottomSheetInsets={insets}
       composerFactory={COMPOSER}
       enableVoiceDictation={false}
       header={

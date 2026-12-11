@@ -34,7 +34,7 @@ const selector = ({ isRecording }: DictationStoreState) => ({
 export type UseDictationOptions = {
   /**
    * Who is dictating, stored as the dictation store's `source` when dictation starts. A
-   * `SpeechToTextButton` only passes on dictation whose source is its own, so dictation started
+   * `MessageComposer` only passes on dictation whose source is its own, so dictation started
    * elsewhere (a voice mode, say) leaves the composer's text alone.
    */
   source?: string;
