@@ -109,6 +109,20 @@ describe('generateMarkdownText', () => {
     );
   });
 
+  it('keeps the indentation in a code block after a lone backtick or double backtick code', () => {
+    for (const before of ['A lone ` here', 'Run `` a`b `` then']) {
+      expect(
+        generateMarkdownText(before + '\n```python\nif x:\n    y()\n```\n'),
+      ).toContain('if x:\n    y()');
+    }
+  });
+
+  it('keeps the indentation in a code block still streaming in', () => {
+    expect(generateMarkdownText('Here:\n```python\nif x:\n    y()')).toContain(
+      'if x:\n    y()',
+    );
+  });
+
   it('parses links and emails, ignoring markdown links', () => {
     expect(
       parseLinksFromText('a getstream.io b [x](https://example.com) c me@x.io'),

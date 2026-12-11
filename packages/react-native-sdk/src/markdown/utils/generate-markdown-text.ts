@@ -167,20 +167,19 @@ export const generateMarkdownText = (text?: string) => {
   const LIST_START_RE =
     /^[ \t]*(?:> ?)*?(?:[*+-]|\d+\.)(?: |\t)(?:\[(?: |x|X)\] )?/;
 
-  resultText = resultText.replace(
-    // 1) fenced code blocks (``` <some code here> ```)
-    // 2) inline code (`…`)
-    // 3) newline followed by 2 or more spaces/tabs
-    /(```[\s\S]*?```|`[^`]*?`)|\n([ \t]{2,})/g,
-    (match, code, spaces, offset, full) => {
-      // Code spans and fences are returned untouched.
-      if (code) return code;
-
-      const after = full.slice(offset + match.length);
-
-      return LIST_START_RE.test(after) ? `\n${spaces}` : '\n';
-    },
-  );
+  resultText = splitCode(resultText)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(
+            /\n([ \t]{2,})/g,
+            (match, spaces: string, offset: number) =>
+              LIST_START_RE.test(part.slice(offset + match.length))
+                ? `\n${spaces}`
+                : '\n',
+          ),
+    )
+    .join('');
 
   // A blank line before each fence makes the parser treat it as a separate block, which code blocks
   // inside list items need. The renderer cleans up the closing state of the code block.
