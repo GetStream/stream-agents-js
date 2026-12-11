@@ -134,8 +134,8 @@ export const flattenRowsToTextAndColorRanges = (
     const offset = fullText.length;
     fullText += text;
 
-    // Rows are joined by an uncolored newline.
-    if (rowIndex < rows.length - 1) {
+    // Rows are joined by an uncolored newline, unless the row ends with its own, as Prism's do.
+    if (rowIndex < rows.length - 1 && !text.endsWith('\n')) {
       fullText += '\n';
     }
 

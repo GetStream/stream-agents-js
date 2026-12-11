@@ -48,6 +48,81 @@ describe('generateMarkdownText', () => {
     expect(result).toContain('def f():\n    return 1');
   });
 
+  it('leaves links in inline code and code blocks as they are', () => {
+    const result = generateMarkdownText(
+      'See `https://example.com/a` and https://example.com/c\n```python\nurl = "https://example.com/b"\n```',
+    );
+    expect(result).toContain(
+      'See `https://example.com/a` and [https://example.com/c](https://example.com/c)',
+    );
+    expect(result).toContain('url = "https://example.com/b"\n');
+  });
+
+  it('leaves links in a code block still streaming in as they are', () => {
+    expect(
+      generateMarkdownText(
+        '```json\n{ "$schema": "https://vega.github.io/schema"',
+      ),
+    ).toBe('```json\n{ "$schema": "https://vega.github.io/schema"```');
+  });
+
+  it('leaves links in inline code opened and closed by more than one backtick as they are', () => {
+    expect(generateMarkdownText('Run `` curl https://x.com/a `` now')).toBe(
+      'Run `` curl https://x.com/a `` now',
+    );
+    expect(generateMarkdownText('Type `` a`b `` at https://x.com/c')).toBe(
+      'Type `` a`b `` at [https://x.com/c](https://x.com/c)',
+    );
+  });
+
+  it('links outside code and not inside a later fence when a lone backtick comes first', () => {
+    const result = generateMarkdownText(
+      'A lone ` here, then https://x.com/a\n```\nfetch("https://x.com/b")\n```',
+    );
+    expect(result).toContain('then [https://x.com/a](https://x.com/a)');
+    expect(result).toContain('fetch("https://x.com/b")');
+  });
+
+  it('ends inline code at a line opening a fence', () => {
+    const result = generateMarkdownText(
+      'An open ` tick\n```\nfetch("https://x.com/b")\n```\nthen https://x.com/a and `',
+    );
+    expect(result).toContain('fetch("https://x.com/b")');
+    expect(result).toContain('then [https://x.com/a](https://x.com/a) and `');
+  });
+
+  it('ends inline code at a blank line', () => {
+    expect(
+      generateMarkdownText(
+        'An open ` tick\n\nthen https://x.com/a and a `close`',
+      ),
+    ).toBe(
+      'An open ` tick\n\nthen [https://x.com/a](https://x.com/a) and a `close`',
+    );
+  });
+
+  it('takes three backticks in the middle of a line for inline code, not a fence to the end', () => {
+    expect(
+      generateMarkdownText('Type ``` to open a block, see https://x.com/a'),
+    ).toBe(
+      'Type ``` to open a block, see [https://x.com/a](https://x.com/a)```',
+    );
+  });
+
+  it('keeps the indentation in a code block after a lone backtick or double backtick code', () => {
+    for (const before of ['A lone ` here', 'Run `` a`b `` then']) {
+      expect(
+        generateMarkdownText(before + '\n```python\nif x:\n    y()\n```\n'),
+      ).toContain('if x:\n    y()');
+    }
+  });
+
+  it('keeps the indentation in a code block still streaming in', () => {
+    expect(generateMarkdownText('Here:\n```python\nif x:\n    y()')).toContain(
+      'if x:\n    y()',
+    );
+  });
+
   it('parses links and emails, ignoring markdown links', () => {
     expect(
       parseLinksFromText('a getstream.io b [x](https://example.com) c me@x.io'),

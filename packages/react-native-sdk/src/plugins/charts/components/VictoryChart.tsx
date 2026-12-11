@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { PieLegend } from './PieLegend';
@@ -32,6 +32,14 @@ export type VictoryChartProps = {
 
 const DEFAULT_HEIGHT = 260;
 const DEFAULT_WIDTH = 225;
+/** Room the y axis' labels take, left of the plot. */
+const Y_AXIS_WIDTH = 30;
+/** The share of each bar's slot left empty between bars. */
+const BAR_GAP = 0.33;
+/** The most characters an x label shows before it is cut. */
+const MAX_LABEL_LENGTH = 16;
+/** About how wide one character of an axis label is, against its font size. */
+const CHARACTER_WIDTH = 0.6;
 
 export const VictoryChart = (props: VictoryChartProps) => {
   const {
@@ -44,6 +52,8 @@ export const VictoryChart = (props: VictoryChartProps) => {
   const { Area, Bar, CartesianChart, Line, Pie, PolarChart, Scatter } =
     libraries.victory;
   const font = fontOf(libraries.skia);
+  // The chart fills its row: bars are laid out on the width it was given room for.
+  const [laidOutWidth, setLaidOutWidth] = useState<number>();
 
   if (spec.type === 'pie') {
     if (!spec?.data.length) return null;
@@ -95,7 +105,12 @@ export const VictoryChart = (props: VictoryChartProps) => {
 
   const visibleBars = table.length;
 
-  const estimatedBarWidth = (width - 30 - visibleBars * 2) / visibleBars;
+  // Each bar sits in the middle of an equal slot, so the outer ones keep clear of the plot's edges.
+  const plotWidth = (laidOutWidth ?? width) - Y_AXIS_WIDTH;
+  const slotWidth = plotWidth / Math.max(visibleBars, 1);
+  // The padding victory-native stretches the x domain by, which puts the outer points half a slot in.
+  const edgePadding =
+    visibleBars > 1 ? plotWidth / (2 * (visibleBars - 1)) : slotWidth / 2;
 
   const maxTickCharCount = spec.isTemporalDim
     ? 3
@@ -104,10 +119,13 @@ export const VictoryChart = (props: VictoryChartProps) => {
           typeof entry.x === 'string' ? entry.x.length : String(entry.x).length,
         ),
       );
+  const labelLength = Math.min(maxTickCharCount, MAX_LABEL_LENGTH);
+  const charWidth = primitives.typographyFontSizeXxs * CHARACTER_WIDTH;
 
-  // A time axis is labelled short (`29 Oct`, `13:45`), so it is never turned on its side.
+  // A label wider than its slot is turned on its side. A time axis is labelled short (`29 Oct`,
+  // `13:45`), so it never is.
   const hasLongLabels =
-    (visibleBars > 4 ? maxTickCharCount > 1 : maxTickCharCount > 5) &&
+    labelLength * charWidth > slotWidth &&
     !spec.isNumericDim &&
     !spec.isTemporalDim;
   const times = spec.isTemporalDim
@@ -119,15 +137,18 @@ export const VictoryChart = (props: VictoryChartProps) => {
   const lowestValue = minY < 0 ? minY - 20 : 0;
 
   return (
-    <View style={{ height, width: '100%', marginTop: 12 }}>
+    <View
+      style={{ height, width: '100%', marginTop: 12 }}
+      onLayout={({ nativeEvent }) => setLaidOutWidth(nativeEvent.layout.width)}
+    >
       <CartesianChart
         data={table}
         xKey={'x'}
         yKeys={yKeys}
         domain={{ y: [lowestValue] }}
         domainPadding={{
-          left: estimatedBarWidth * 0.8,
-          right: estimatedBarWidth * 0.8,
+          left: edgePadding,
+          right: edgePadding,
           top: 20,
         }}
         xAxis={{
@@ -136,8 +157,8 @@ export const VictoryChart = (props: VictoryChartProps) => {
             if (spec.isTemporalDim) return formatTimeLabel(label, timeSpan);
             const parsedLabel =
               (typeof label === 'number' ? String(label) : label) ?? '';
-            if (hasLongLabels && parsedLabel.length > 4) {
-              return `${parsedLabel.slice(0, 3)}...`;
+            if (parsedLabel.length > MAX_LABEL_LENGTH) {
+              return `${parsedLabel.slice(0, MAX_LABEL_LENGTH - 1)}\u2026`;
             }
             return parsedLabel;
           },
@@ -146,7 +167,6 @@ export const VictoryChart = (props: VictoryChartProps) => {
           labelOffset: hasLongLabels ? 0 : 2,
         }}
         yAxis={[{ font }]}
-        padding={{ bottom: hasLongLabels ? 2 * maxTickCharCount + 12 : 0 }}
       >
         {({ points, chartBounds }) => (
           <>
@@ -160,10 +180,11 @@ export const VictoryChart = (props: VictoryChartProps) => {
                       key={yk}
                       chartBounds={chartBounds}
                       points={pts}
-                      innerPadding={0.33}
+                      barCount={visibleBars}
+                      innerPadding={BAR_GAP}
                       roundedCorners={{
-                        topLeft: estimatedBarWidth * 0.2,
-                        topRight: estimatedBarWidth * 0.2,
+                        topLeft: slotWidth * 0.2,
+                        topRight: slotWidth * 0.2,
                       }}
                     >
                       <LinearGradient

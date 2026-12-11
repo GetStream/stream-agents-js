@@ -16,6 +16,14 @@ const RETRY_BASE_MS = 500;
 const RETRY_MAX_MS = 15_000;
 /** Stream Chat's error code for an expired token. */
 const TOKEN_EXPIRED = 40;
+const CONNECT_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 30_000;
+/** The events after which a channel is no longer the user's to read. */
+const LEAVES_CHANNEL = new Set([
+  'channel.deleted',
+  'notification.channel_deleted',
+  'notification.removed_from_channel',
+]);
 /** The close code of a socket closed on purpose. */
 const CLOSED_NORMALLY = 1000;
 
@@ -50,6 +58,10 @@ export interface ChatTransport {
 export interface ChatConnectionOptions {
   /** Stream Chat's base URL, for a test or a proxy. */
   baseURL?: string;
+  /** How long Stream Chat has to accept a socket before it is given up on, in milliseconds. */
+  connectTimeoutMs?: number;
+  /** How long Stream Chat has to answer a request before it fails, in milliseconds. */
+  requestTimeoutMs?: number;
 }
 
 interface Subscription {
@@ -83,6 +95,8 @@ export class ChatConnection {
   private readonly apiKey: string;
   private readonly transport: ChatTransport;
   private readonly baseURL: string;
+  private readonly connectTimeoutMs: number;
+  private readonly requestTimeoutMs: number;
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly channels = new Map<string, ChatChannel>();
 
@@ -97,6 +111,10 @@ export class ChatConnection {
   private connected = deferred<string>();
   private dialing = false;
   private closed = false;
+  /** Bumped by each sign-in and sign-out, so what a request brings after either is dropped. */
+  private session = 0;
+  /** Why Stream Chat refused the user for good: nothing is dialled until they sign in again. */
+  private refusal: Error | undefined;
   private attempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -113,6 +131,8 @@ export class ChatConnection {
     this.apiKey = apiKey;
     this.transport = transport;
     this.baseURL = (options.baseURL ?? CHAT_URL).replace(/\/+$/, '');
+    this.connectTimeoutMs = options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
+    this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /** Who the connection is as. */
@@ -131,8 +151,11 @@ export class ChatConnection {
     this.user = user;
     this.tokens = typeof tokens === 'string' ? async () => tokens : tokens;
     this.closed = false;
+    this.refusal = undefined;
+    const session = ++this.session;
     try {
       this.token = await this.tokens();
+      this.stillOpen(session);
       try {
         await this.dial();
       } catch (cause) {
@@ -141,10 +164,14 @@ export class ChatConnection {
         }
         this.tokenExpired = false;
         await this.refreshToken();
+        this.stillOpen(session);
         await this.dial();
       }
     } catch (cause) {
-      await this.disconnectUser();
+      // A sign-out or another sign-in meanwhile owns the connection now.
+      if (session === this.session) {
+        await this.disconnectUser();
+      }
       throw cause;
     }
     this.stopNetwork = deviceNetwork.watch(() => this.wake());
@@ -153,6 +180,7 @@ export class ChatConnection {
   /** Closes the socket for good. Requests still waiting for one reject. */
   async disconnectUser(): Promise<void> {
     this.closed = true;
+    this.session += 1;
     this.stopNetwork?.();
     this.stopNetwork = undefined;
     clearTimeout(this.retryTimer);
@@ -191,7 +219,11 @@ export class ChatConnection {
     body: Record<string, unknown>,
     options: { watch?: boolean } = {},
   ): Promise<Record<string, unknown>> {
+    const session = this.session;
     for (let attempt = 0; ; attempt++) {
+      if (this.closed || session !== this.session) {
+        throw new Error('the chat connection was closed');
+      }
       const params = new URLSearchParams({
         api_key: this.apiKey,
         user_id: this.userId ?? '',
@@ -200,7 +232,7 @@ export class ChatConnection {
         params.set('connection_id', await this.whenConnected());
       }
       const token = this.token ?? (await this.refreshToken());
-      const response = await this.transport.request(
+      const { response, answer } = await this.answer(
         `${this.baseURL}${path}?${params.toString()}`,
         {
           method: 'POST',
@@ -213,10 +245,9 @@ export class ChatConnection {
           body: JSON.stringify(body),
         },
       );
-      const answer = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
+      if (session !== this.session) {
+        throw new Error('the chat connection was closed');
+      }
       if (response.ok) {
         return answer;
       }
@@ -234,10 +265,66 @@ export class ChatConnection {
     }
   }
 
+  /**
+   * Sends one request and reads its answer, failing once Stream Chat took longer than
+   * `requestTimeoutMs` for both, whether or not the transport heeds the abort.
+   */
+  private async answer(
+    url: string,
+    init: RequestInit,
+  ): Promise<{ response: Response; answer: Record<string, unknown> }> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(
+          new Error(
+            `Stream Chat did not answer within ${this.requestTimeoutMs} ms`,
+          ),
+        );
+      }, this.requestTimeoutMs);
+    });
+    try {
+      const response = await Promise.race([
+        this.transport.request(url, { ...init, signal: controller.signal }),
+        deadline,
+      ]);
+      const answer: unknown = await Promise.race([
+        response.json().catch(() => undefined),
+        deadline,
+      ]);
+      if (isRecord(answer)) {
+        return { response, answer };
+      }
+      if (response.ok) {
+        // Taken as an empty answer, it would read as a channel with no messages.
+        throw new ChatRequestError(
+          response.status,
+          undefined,
+          'Stream Chat sent an answer that could not be read',
+        );
+      }
+      return { response, answer: {} };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Throws when the connection was closed, or signed in again, since `session` began. */
+  private stillOpen(session: number): void {
+    if (this.closed || session !== this.session) {
+      throw new Error('the chat connection was closed');
+    }
+  }
+
   /** The id of the socket that is up, once one is. */
   private whenConnected(): Promise<string> {
     if (this.closed) {
       return Promise.reject(new Error('the chat connection was closed'));
+    }
+    if (this.refusal) {
+      return Promise.reject(this.refusal);
     }
     return this.connectionId !== undefined
       ? Promise.resolve(this.connectionId)
@@ -265,17 +352,35 @@ export class ChatConnection {
     this.socket = socket;
     return new Promise<void>((resolve, reject) => {
       let accepted = false;
+      let gaveUp = false;
       const fail = (error: Error) => {
-        this.dialing = false;
+        clearTimeout(deadline);
         if (accepted) {
           if (socket === this.socket) {
             this.dropped(error);
           }
           return;
         }
+        // Once: the close of a socket given up on must not end a dial that came after it.
+        if (gaveUp) {
+          return;
+        }
+        gaveUp = true;
+        this.dialing = false;
         this.stopSocket(socket);
         reject(error);
       };
+      // From the socket's creation: one that never opens, or that Stream Chat never answers,
+      // must not hold the connection for ever.
+      const deadline = setTimeout(
+        () =>
+          fail(
+            new Error(
+              `Stream Chat did not accept the socket within ${this.connectTimeoutMs} ms`,
+            ),
+          ),
+        this.connectTimeoutMs,
+      );
       socket.addEventListener('open', () => {
         socket.send(
           JSON.stringify({
@@ -312,6 +417,7 @@ export class ChatConnection {
             return;
           }
           accepted = true;
+          clearTimeout(deadline);
           this.dialing = false;
           this.attempts = 0;
           this.connectionId = String(data['connection_id'] ?? '');
@@ -387,7 +493,12 @@ export class ChatConnection {
   }
 
   private scheduleRetry(): void {
-    if (this.closed || this.dialing || this.retryTimer !== undefined) {
+    if (
+      this.closed ||
+      this.refusal ||
+      this.dialing ||
+      this.retryTimer !== undefined
+    ) {
       return;
     }
     if (deviceNetwork.offline()) {
@@ -406,7 +517,7 @@ export class ChatConnection {
 
   /** The network came back, or the page was shown again: dial now if the socket is not up. */
   private wake(): void {
-    if (this.closed || this.dialing) {
+    if (this.closed || this.refusal || this.dialing) {
       return;
     }
     if (this.socket && this.watchdog.quiet()) {
@@ -424,18 +535,29 @@ export class ChatConnection {
   }
 
   private async redial(): Promise<void> {
-    if (this.closed || this.socket) {
+    if (this.closed || this.socket || this.dialing) {
       return;
     }
+    const session = this.session;
+    // Taken for the whole attempt, token included, so a wake or a retry meanwhile dials nothing.
+    this.dialing = true;
     try {
       if (this.tokenExpired) {
         this.tokenExpired = false;
         await this.refreshToken();
       }
+      if (this.closed || session !== this.session) {
+        this.dialing = false;
+        return;
+      }
       await this.dial();
     } catch (cause) {
       this.dialing = false;
       this.socket = undefined;
+      if (refusedForGood(cause)) {
+        this.refuse(cause);
+        return;
+      }
       logger.debug(`the chat socket could not be opened (${described(cause)})`);
       this.scheduleRetry();
       return;
@@ -444,6 +566,16 @@ export class ChatConnection {
     for (const channel of this.channels.values()) {
       channel.recover();
     }
+  }
+
+  /** Stream Chat refused the user for good: stop dialling, and fail what waits for a socket. */
+  private refuse(error: Error): void {
+    logger.warn(`Stream Chat refused the chat socket (${described(error)})`);
+    this.refusal = error;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    this.connected.reject(error);
+    this.connected = deferred();
   }
 
   private dispatch(event: ChatEvent): void {
@@ -457,7 +589,18 @@ export class ChatConnection {
       }
     }
     if (event.cid) {
-      this.channels.get(event.cid)?.received(event);
+      const channel = this.channels.get(event.cid);
+      channel?.received(event);
+      if (channel && LEAVES_CHANNEL.has(event.type)) {
+        // Gone, or no longer the user's: never read again, and a later ask gets a new one.
+        channel.dispose();
+        this.channels.delete(event.cid);
+      }
+    } else if (event.type === 'user.messages.deleted') {
+      // Without a channel, the user's messages went from every one.
+      for (const channel of [...this.channels.values()]) {
+        channel.received(event);
+      }
     }
   }
 }
@@ -484,6 +627,7 @@ export class ChatChannel {
   private generation = 0;
   private pageSize = 30;
   private active = 0;
+  private disposed = false;
   private readonly failedListeners = new Set<(error: Error) => void>();
 
   constructor(connection: ChatConnection, type: string, id: string) {
@@ -539,15 +683,17 @@ export class ChatChannel {
     this.pageSize = limit;
     const generation = ++this.generation;
     const messages = await this.read({ limit }, true);
-    if (generation !== this.generation || !messages) {
+    if (generation !== this.generation || !messages || this.disposed) {
       return;
     }
-    this.state.next({
-      messages: messages.page,
-      hasOlder: messages.fetched >= limit,
-      initialized: true,
-    });
-    this.replay(messages.missed);
+    // Published once, with what arrived meanwhile taken in, so nothing shows the page without it.
+    this.state.next(
+      messages.missed.reduce(taken, {
+        messages: messages.page,
+        hasOlder: messages.fetched >= limit,
+        initialized: true,
+      }),
+    );
   }
 
   /** Reads the page before the oldest message held. */
@@ -558,16 +704,21 @@ export class ChatChannel {
     }
     const generation = this.generation;
     const messages = await this.read({ limit, id_lt: oldest }, false);
-    if (generation !== this.generation || !messages) {
+    if (generation !== this.generation || !messages || this.disposed) {
       return;
     }
-    const { messages: held } = this.state.getLatestValue();
-    const ids = new Set(held.map(({ id }) => id));
-    this.state.partialNext({
-      messages: [...messages.page.filter(({ id }) => !ids.has(id)), ...held],
-      hasOlder: messages.fetched >= limit,
-    });
-    this.replay(messages.missed);
+    const state = this.state.getLatestValue();
+    const ids = new Set(state.messages.map(({ id }) => id));
+    this.state.next(
+      messages.missed.reduce(taken, {
+        ...state,
+        messages: [
+          ...messages.page.filter(({ id }) => !ids.has(id)),
+          ...state.messages,
+        ],
+        hasOlder: messages.fetched >= limit,
+      }),
+    );
   }
 
   /** Drops the messages `ids` from what is held, as a rewind hides them. */
@@ -580,9 +731,15 @@ export class ChatChannel {
     }
   }
 
+  /** @internal Lets go of the channel: it takes in nothing more, and is never read again. */
+  dispose(): void {
+    this.disposed = true;
+    this.generation += 1;
+  }
+
   /** @internal Reads the channel again after the socket came back, if it is on screen. */
   recover(): void {
-    if (this.active === 0) {
+    if (this.active === 0 || this.disposed) {
       return;
     }
     this.watch().catch((cause: unknown) => {
@@ -595,6 +752,9 @@ export class ChatChannel {
 
   /** @internal One event of this channel from the socket. */
   received(event: ChatEvent): void {
+    if (this.disposed) {
+      return;
+    }
     for (const read of this.reads) {
       read.push(event);
     }
@@ -625,9 +785,14 @@ export class ChatChannel {
         { state: true, watch, presence: false, messages },
         { watch },
       );
-      const fetched = Array.isArray(answer['messages'])
-        ? (answer['messages'] as unknown[]).filter(isMessage)
-        : [];
+      if (!Array.isArray(answer['messages'])) {
+        throw new ChatRequestError(
+          200,
+          undefined,
+          'Stream Chat sent a channel without its messages',
+        );
+      }
+      const fetched = (answer['messages'] as unknown[]).filter(isMessage);
       return {
         page: sorted(fetched.filter(shownInChannel)),
         fetched: fetched.length,
@@ -638,52 +803,96 @@ export class ChatChannel {
     }
   }
 
-  private replaceMessages(messages: readonly ChatMessage[]): void {
-    if (messages !== this.state.getLatestValue().messages) {
-      this.state.partialNext({ messages });
-    }
-  }
-
-  /** Plays the events that arrived during a read again, over what the read brought. */
-  private replay(missed: readonly ChatEvent[]): void {
-    for (const event of missed) {
-      this.apply(event);
-    }
-  }
-
+  /** Takes `event` in, publishing what it changed. */
   private apply(event: ChatEvent): void {
     const state = this.state.getLatestValue();
-    if (!state.initialized) {
-      return;
-    }
-    const message = event.message;
-    switch (event.type) {
-      case 'message.new':
-      case 'message.updated':
-      case 'message.undeleted':
-        if (message && isMessage(message) && shownInChannel(message)) {
-          this.replaceMessages(
-            placed(state.messages, message, event.type === 'message.new'),
-          );
-        }
-        return;
-      case 'message.deleted':
-        if (!message || !isMessage(message)) {
-          return;
-        }
-        if (event['hard_delete'] === true) {
-          this.removeMessages([message.id]);
-        } else {
-          this.replaceMessages(placed(state.messages, message, false));
-        }
-        return;
-      case 'channel.truncated':
-        this.state.partialNext({ messages: [], hasOlder: false });
-        return;
-      default:
-        return;
+    const next = taken(state, event);
+    if (next !== state) {
+      this.state.next(next);
     }
   }
+}
+
+/** `state` with `event` taken in: the same object when it changed nothing. */
+function taken(state: ChatChannelState, event: ChatEvent): ChatChannelState {
+  if (!state.initialized) {
+    return state;
+  }
+  const withMessages = (messages: readonly ChatMessage[]) =>
+    messages === state.messages ? state : { ...state, messages };
+  const message = event.message;
+  switch (event.type) {
+    case 'message.new':
+    case 'message.updated':
+    case 'message.undeleted':
+      return message && isMessage(message) && shownInChannel(message)
+        ? withMessages(
+            placed(
+              state.messages,
+              message,
+              event.type === 'message.new' ||
+                // A restored message that is no longer held comes back if it falls among them.
+                (event.type === 'message.undeleted' &&
+                  fallsWithin(state, message)),
+            ),
+          )
+        : state;
+    case 'message.deleted':
+      if (!message || !isMessage(message)) {
+        return state;
+      }
+      return withMessages(
+        event['hard_delete'] === true
+          ? state.messages.some(({ id }) => id === message.id)
+            ? state.messages.filter(({ id }) => id !== message.id)
+            : state.messages
+          : placed(state.messages, message, false),
+      );
+    case 'user.messages.deleted':
+      return withMessages(
+        withoutUserMessages(
+          state.messages,
+          event['user'],
+          event['hard_delete'] === true,
+          event['created_at'],
+        ),
+      );
+    case 'channel.truncated': {
+      // Only what was written before its cutoff goes, or everything when it has none.
+      const cutoff = millisecondsOf(
+        (event['channel'] as { truncated_at?: unknown } | undefined)
+          ?.truncated_at,
+      );
+      const kept = Number.isFinite(cutoff)
+        ? state.messages.filter(
+            (held) => !(millisecondsOf(held['created_at']) < cutoff),
+          )
+        : [];
+      return {
+        ...state,
+        // The system message that says so.
+        messages:
+          message && isMessage(message) && shownInChannel(message)
+            ? placed(kept, message, true)
+            : kept,
+        hasOlder:
+          kept.length === state.messages.length ? state.hasOlder : false,
+      };
+    }
+    default:
+      return state;
+  }
+}
+
+/** Whether `message` falls among the messages `state` holds: after the oldest, or all are held. */
+function fallsWithin(state: ChatChannelState, message: ChatMessage): boolean {
+  const oldest = state.messages[0];
+  return (
+    !state.hasOlder ||
+    (oldest !== undefined &&
+      millisecondsOf(message['created_at']) >=
+        millisecondsOf(oldest['created_at']))
+  );
 }
 
 /**
@@ -715,6 +924,52 @@ function placed(
   return [...messages.slice(0, insertAt), message, ...messages.slice(insertAt)];
 }
 
+/**
+ * `messages` without those `user` wrote: gone when `hard`, else shown as deleted at `deletedAt`,
+ * as are the quotes of them.
+ */
+function withoutUserMessages(
+  messages: readonly ChatMessage[],
+  user: unknown,
+  hard: boolean,
+  deletedAt: unknown,
+): readonly ChatMessage[] {
+  const userId = (user as { id?: unknown } | undefined)?.id;
+  if (typeof userId !== 'string') {
+    return messages;
+  }
+  const theirs = (message: unknown) =>
+    (message as { user?: { id?: unknown } } | undefined)?.user?.id === userId;
+  const deleted = (message: ChatMessage): ChatMessage =>
+    message['type'] === 'deleted'
+      ? message
+      : {
+          ...message,
+          attachments: [],
+          type: 'deleted',
+          deleted_at: deletedAt ?? new Date().toISOString(),
+        };
+  let changed = false;
+  const next: ChatMessage[] = [];
+  for (const message of messages) {
+    if (theirs(message)) {
+      changed = true;
+      if (!hard) {
+        next.push(deleted(message));
+      }
+      continue;
+    }
+    const quoted = message['quoted_message'];
+    if (isMessage(quoted) && theirs(quoted)) {
+      changed = true;
+      next.push({ ...message, quoted_message: deleted(quoted) });
+      continue;
+    }
+    next.push(message);
+  }
+  return changed ? next : messages;
+}
+
 function sorted(messages: ChatMessage[]): ChatMessage[] {
   return messages
     .map((message, index) => ({
@@ -729,6 +984,24 @@ function sorted(messages: ChatMessage[]): ChatMessage[] {
 /** Whether a message is the channel's own rather than only a thread's. */
 function shownInChannel(message: ChatMessage): boolean {
   return !message['parent_id'] || message['show_in_channel'] === true;
+}
+
+/**
+ * Whether Stream Chat refused a socket in a way dialling again can't change: a client error
+ * other than an expired token, which a new one fixes, or too many requests, which waiting does.
+ */
+function refusedForGood(cause: unknown): cause is ChatRequestError {
+  return (
+    cause instanceof ChatRequestError &&
+    cause.code !== TOKEN_EXPIRED &&
+    cause.status >= 400 &&
+    cause.status < 500 &&
+    cause.status !== 429
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isMessage(value: unknown): value is ChatMessage {

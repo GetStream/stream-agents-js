@@ -36,7 +36,7 @@ export type AIMarkdownProps = {
   readonly imageUrl?: AIUIMediaURL | undefined;
 };
 
-/** Code shown plain: without a highlighter, while it loads, when it can't, or in no language. */
+/** Code shown plain: without a highlighter, while it loads, or when it can't. */
 const PlainCode = ({ code }: { code: string }) => (
   <pre className="str-agents__syntax-highlighter-pre">
     <code className="str-agents__syntax-highlighter-code">{code}</code>
@@ -53,20 +53,23 @@ const CodeBlock = ({
 }) => {
   const { codeBlocks, highlighter: Highlighter } = useMarkdownPlugins();
   const plain = <PlainCode code={code} />;
-  if (!language) {
-    return plain;
-  }
+  // Code in no language goes to the highlighter as plain text, so it shows as code in one does.
   const shown = Highlighter ? (
     <AIMarkdownLazyView fallback={plain} resetKey={code}>
-      <Highlighter code={code} language={language} />
+      <Highlighter code={code} language={language ?? 'text'} />
     </AIMarkdownLazyView>
   ) : (
     plain
   );
-  // The language is the agent's: one such as `constructor` must not find what every object has.
-  const View = Object.hasOwn(codeBlocks, language)
-    ? codeBlocks[language]
-    : undefined;
+  if (!language) {
+    return shown;
+  }
+  // The language is the agent's, in any case, such as `ChartJS`: one such as `constructor` must
+  // not find what every object has.
+  const key = Object.hasOwn(codeBlocks, language)
+    ? language
+    : language.toLowerCase();
+  const View = Object.hasOwn(codeBlocks, key) ? codeBlocks[key] : undefined;
   return View ? <View data={code} fallback={shown} /> : shown;
 };
 

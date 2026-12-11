@@ -100,6 +100,20 @@ describe('SyntaxHighlighter', () => {
     ]);
   });
 
+  it("joins rows that end with their own newline, as Prism's do, without a blank line between", () => {
+    const rows = [
+      [{ type: 'text', value: 'x = 1\n' }],
+      [{ type: 'text', value: 'y = 2' }],
+    ] as unknown as RendererNode[];
+
+    const { text } = flattenRowsToTextAndColorRanges(rows, {
+      defaultColor: '#000000',
+      stylesheet: {},
+    });
+
+    expect(text).toBe('x = 1\ny = 2');
+  });
+
   it('renders each token as its own nested Text on iOS', () => {
     setPlatform('ios');
     renderInGestureRoot(

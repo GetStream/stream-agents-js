@@ -173,6 +173,7 @@ export {
 export {
   RECONNECT_DEFAULTS,
   setNetworkSource,
+  setPlatformNetworkSource,
   type ConnectionState,
   type NetworkSource,
   type ReconnectOptions,

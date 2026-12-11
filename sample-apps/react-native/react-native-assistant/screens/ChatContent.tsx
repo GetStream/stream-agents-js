@@ -25,6 +25,7 @@ import {
   MessageComposerState,
   MessageList,
   type MessageListActions,
+  OfflineBanner,
   SuggestionsView,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
@@ -160,8 +161,9 @@ const Starters = ({
   );
 };
 
-const answeringSelector = ({ status }: AgentSessionStateValue) => ({
+const answeringSelector = ({ status, isOffline }: AgentSessionStateValue) => ({
   answering: isAnswering(status),
+  isOffline,
 });
 
 // Any reply can be written again and any question edited: the router keeps the earlier versions,
@@ -207,12 +209,16 @@ const ConversationView = ({
           ),
       }),
   );
-  const { answering } = useStateStore(state.state, answeringSelector);
+  const { answering, isOffline } = useStateStore(
+    state.state,
+    answeringSelector,
+  );
 
   // What the agent is doing while it runs skills shows under the latest turn, as does a question
-  // that failed, with a way to ask it again.
+  // that failed, with a way to ask it again. A line over it says when the device is offline.
   return (
     <AnsweringContext.Provider value={answering}>
+      {isOffline ? <OfflineBanner onRetry={() => state.retry()} /> : null}
       <MessageList
         actions={ACTIONS}
         componentFactory={COMPONENTS}

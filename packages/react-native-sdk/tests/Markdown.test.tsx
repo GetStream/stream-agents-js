@@ -5,7 +5,12 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
-import { StyleSheet, Text as RNText, View as RNView } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  Text as RNText,
+  View as RNView,
+} from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { primitives } from '../src/internal/tokens';
@@ -31,6 +36,14 @@ jest.mock(
   { virtual: true },
 );
 
+// Android's native text view, standing in as a view that shows what it was given.
+jest.mock('../src/native/PerfText', () => {
+  const { View } = require('react-native');
+  return {
+    PerfText: (props: object) => <View testID="perf-text" {...props} />,
+  };
+});
+
 // victory-native and Skia draw on a native canvas: these stand-ins show what they were given.
 jest.mock('@shopify/react-native-skia', () => ({
   LinearGradient: () => null,
@@ -42,20 +55,36 @@ jest.mock('victory-native', () => {
   const Mark = () => null;
   return {
     Area: Mark,
-    Bar: Mark,
+    Bar: ({ barCount }: { barCount?: number }) => (
+      <View testID="victory-bar" barCount={barCount} />
+    ),
     CartesianChart: ({
+      children,
       data,
+      domainPadding,
+      xAxis,
       yKeys,
     }: {
+      children: (args: object) => unknown;
       data: Record<string, unknown>[];
+      domainPadding: unknown;
+      xAxis: unknown;
       yKeys: string[];
     }) => (
-      <View testID="victory-cartesian-chart">
+      <View
+        testID="victory-cartesian-chart"
+        domainPadding={domainPadding}
+        xAxis={xAxis}
+      >
         {data.map((row) => (
           <Text
             key={String(row.x)}
           >{`${String(row.x)}: ${yKeys.map((key) => row[key]).join(', ')}`}</Text>
         ))}
+        {children({
+          chartBounds: { bottom: 0, left: 0, right: 0, top: 0 },
+          points: Object.fromEntries(yKeys.map((key) => [key, []])),
+        })}
       </View>
     ),
     Line: Mark,
@@ -187,6 +216,14 @@ describe('AIMarkdown', () => {
     expect(screen.getByText('after')).toBeTruthy();
   });
 
+  it('shows inline code as written, with no link or emphasis inside', () => {
+    renderMarkdown('open `https://example.com/a` or `**not_bold**`');
+
+    expect(screen.getByText('https://example.com/a')).toBeTruthy();
+    expect(screen.getByText('**not_bold**')).toBeTruthy();
+    expect(screen.queryByText('not_bold')).toBeNull();
+  });
+
   it('renders a code block with its language, and copies what it holds without the fence', () => {
     renderMarkdown('```js\nconst a = 1;\n```');
 
@@ -205,6 +242,33 @@ describe('AIMarkdown', () => {
     expect(mockCopied).toEqual(['SELECT 1;']);
   });
 
+  it('draws code with and without a language alike on Android, one line per row', () => {
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      get: () => 'android',
+    });
+    try {
+      renderMarkdown('```py\nx = 1\ny = 2\n```\n\n```\nx = 1\ny = 2\n```', {}, [
+        aiCodePlugin(),
+      ]);
+
+      const [highlighted, plain] = screen.getAllByTestId('perf-text');
+      expect(highlighted?.props.text).toBe('x = 1\ny = 2');
+      expect(plain?.props.text).toBe('x = 1\ny = 2');
+      expect(plain?.props.ranges).toEqual([
+        expect.objectContaining({ start: 0, end: 11 }),
+      ]);
+      expect(plain?.props.fontSize).toBe(highlighted?.props.fontSize);
+      expect(plain?.props.lineHeight).toBe(highlighted?.props.lineHeight);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        get: () => os,
+      });
+    }
+  });
+
   it('draws a mermaid pie chart with its legend instead of a code block', () => {
     renderMarkdown('```mermaid\npie\n"Dogs" : 3\n"Cats" : 2\n```', {}, CHARTS);
 
@@ -212,6 +276,39 @@ describe('AIMarkdown', () => {
     expect(screen.getByText('Dogs')).toBeTruthy();
     expect(screen.getByText('Cats')).toBeTruthy();
     expect(screen.queryByText('mermaid')).toBeNull();
+  });
+
+  it('lays bars out in equal slots of the width the chart is given, keeping long labels readable', () => {
+    const chart = JSON.stringify({
+      data: {
+        values: [
+          'Appetizer Pro',
+          'Application Hub',
+          'AppStream Studio Max',
+          'Approve',
+        ].map((app, index) => ({ app, downloads: index + 1 })),
+      },
+      encoding: { x: { field: 'app' }, y: { field: 'downloads' } },
+      mark: 'bar',
+    });
+    renderMarkdown('```json\n' + chart + '\n```', {}, CHARTS);
+
+    const cartesian = screen.getByTestId('victory-cartesian-chart');
+    fireEvent(cartesian.parent!, 'layout', {
+      nativeEvent: { layout: { height: 260, width: 330 } },
+    });
+
+    expect(screen.getByTestId('victory-bar').props.barCount).toBe(4);
+    // 300 of the width is the plot: four slots of 75, the outer bars' centres 37.5 in.
+    const { domainPadding, xAxis } = screen.getByTestId(
+      'victory-cartesian-chart',
+    ).props;
+    expect(domainPadding).toMatchObject({ left: 50, right: 50 });
+    expect(xAxis.labelRotate).toBe(90);
+    expect(xAxis.formatXLabel('Application Hub')).toBe('Application Hub');
+    expect(xAxis.formatXLabel('AppStream Studio Max')).toBe(
+      'AppStream Studi\u2026',
+    );
   });
 
   it('draws a vega-lite chart from a json block, one row a category, and keeps other JSON as code', () => {

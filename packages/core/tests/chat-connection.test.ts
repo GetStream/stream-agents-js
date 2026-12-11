@@ -256,6 +256,130 @@ describe('ChatConnection', () => {
     );
   });
 
+  it("deletes a user's messages in their channel, or in every channel when the event names none", async () => {
+    const by = (id: string, second: number, user: string) => ({
+      ...message(id, second),
+      user: { id: user },
+    });
+    router.serve(
+      'POST',
+      QUERY,
+      page([by('a1', 1, 'agent'), by('j1', 2, 'john'), by('m1', 3, 'mary')]),
+    );
+    router.serve(
+      'POST',
+      '/api/v2/chat/channels/agent/aside/query',
+      page([by('j2', 1, 'john'), by('m2', 2, 'mary')]),
+    );
+    const { connection, socket } = await connected();
+    const kept = connection.channel('agent', 'kept');
+    const aside = connection.channel('agent', 'aside');
+    await kept.watch(30);
+    await aside.watch(30);
+
+    socket.send({
+      type: 'user.messages.deleted',
+      cid: CID,
+      user: { id: 'mary' },
+      created_at: '2026-01-01T00:01:00Z',
+    });
+    await until(
+      () => kept.state.getLatestValue().messages[2]?.['type'] === 'deleted',
+    );
+    assert.equal(
+      kept.state.getLatestValue().messages[2]?.['deleted_at'],
+      '2026-01-01T00:01:00Z',
+    );
+    assert.equal(aside.state.getLatestValue().messages[1]?.['type'], 'regular');
+
+    socket.send({
+      type: 'user.messages.deleted',
+      user: { id: 'john' },
+      hard_delete: true,
+    });
+    await until(() => ids(aside).length === 1);
+    assert.deepEqual(ids(kept), ['a1', 'm1']);
+    assert.deepEqual(ids(aside), ['m2']);
+  });
+
+  it('puts back a restored message where it belongs in what is held, and none from before it', async () => {
+    router.serve('POST', QUERY, page([message('m2', 2), message('m4', 4)]));
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(2);
+
+    socket.send({
+      type: 'message.undeleted',
+      cid: CID,
+      message: message('m1', 1),
+    });
+    socket.send({
+      type: 'message.undeleted',
+      cid: CID,
+      message: message('m3', 3),
+    });
+    await until(() => ids(channel).includes('m3'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.deepEqual(ids(channel), ['m2', 'm3', 'm4']);
+  });
+
+  it('publishes a page once, with what arrived while it was on its way already taken in', async () => {
+    const live: { socket?: Connection } = {};
+    router.serve('POST', QUERY, async () => {
+      live.socket?.send({
+        type: 'message.new',
+        cid: CID,
+        message: message('m2', 2),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return page([message('m1', 1)]);
+    });
+    const opened = await connected();
+    live.socket = opened.socket;
+    const channel = opened.connection.channel('agent', 'kept');
+    const published: string[][] = [];
+    channel.state.subscribe(({ initialized, messages }) => {
+      if (initialized) {
+        published.push(messages.map(({ id }) => id));
+      }
+    });
+
+    await channel.watch(30);
+
+    assert.deepEqual(published, [['m1', 'm2']]);
+  });
+
+  it('drops what a truncation cut off and shows its system message, or drops everything without a cutoff', async () => {
+    router.serve(
+      'POST',
+      QUERY,
+      page([message('m1', 1), message('m2', 2), message('m3', 3)]),
+    );
+    const { connection, socket } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(3);
+    assert.equal(channel.state.getLatestValue().hasOlder, true);
+
+    socket.send({
+      type: 'channel.truncated',
+      cid: CID,
+      channel: { cid: CID, truncated_at: '2026-01-01T00:00:02.500Z' },
+      message: { ...message('sys1', 4), type: 'system' },
+    });
+    await until(() => ids(channel).includes('sys1'));
+    assert.deepEqual(ids(channel), ['m3', 'sys1']);
+    assert.equal(channel.state.getLatestValue().hasOlder, false);
+
+    socket.send({
+      type: 'channel.truncated',
+      cid: CID,
+      message: { ...message('sys2', 5), type: 'system' },
+    });
+    await until(() => ids(channel).includes('sys2'));
+    assert.deepEqual(ids(channel), ['sys2']);
+  });
+
   it('takes in what arrived while a page was on its way, over what the page brought', async () => {
     const live: { socket?: Connection } = {};
     router.serve('POST', QUERY, async () => {
@@ -300,6 +424,53 @@ describe('ChatConnection', () => {
         .map((request) => request.headers['authorization']),
       ['token-1', 'token-2'],
     );
+    assert.deepEqual(ids(channel), ['m1']);
+  });
+
+  it('gives up on a request Stream Chat does not answer in time', async () => {
+    router.serve('POST', QUERY, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return page([message('m1', 1)]);
+    });
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+      requestTimeoutMs: 200,
+    });
+    open.push(connection);
+    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
+    await opening;
+    const channel = connection.channel('agent', 'kept');
+
+    const started = Date.now();
+    await assert.rejects(channel.watch(30), /did not answer within 200 ms/);
+    assert.ok(Date.now() - started < 900, 'it waited for the answer');
+    assert.equal(channel.initialized, false);
+  });
+
+  it('keeps what it holds when an answer comes back that is not a page of the channel', async () => {
+    router.serve(
+      'POST',
+      QUERY,
+      (_request, calls) =>
+        [
+          page([message('m1', 1)]),
+          { status: 200, text: '<html>a proxy</html>' },
+          { status: 200, body: { duration: '1ms' } },
+        ][calls] ?? page([]),
+    );
+    const { connection } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(30);
+
+    await assert.rejects(channel.watch(30), (error: Error) => {
+      assert.ok(error instanceof ChatRequestError);
+      assert.equal(error.status, 200);
+      return true;
+    });
+    await assert.rejects(channel.watch(30), ChatRequestError);
     assert.deepEqual(ids(channel), ['m1']);
   });
 
@@ -362,6 +533,40 @@ describe('ChatConnection', () => {
     assert.deepEqual(failures, []);
   });
 
+  it('lets go of a channel that was deleted or that the user was removed from, reading it no more', async () => {
+    const ASIDE = '/api/v2/chat/channels/agent/aside/query';
+    router.serve('POST', QUERY, page([message('m1', 1)]));
+    router.serve('POST', ASIDE, page([]));
+    const { connection, socket } = await connected();
+    const kept = connection.channel('agent', 'kept');
+    const aside = connection.channel('agent', 'aside');
+    await kept.watch(30);
+    await aside.watch(30);
+    kept.activate();
+    aside.activate();
+    const heard: string[] = [];
+    kept.on('channel.deleted', (event) => heard.push(event.type));
+
+    socket.send({ type: 'channel.deleted', cid: CID });
+    socket.send({
+      type: 'notification.removed_from_channel',
+      cid: 'agent:aside',
+    });
+    socket.send({ type: 'message.new', cid: CID, message: message('m2', 2) });
+    await until(() => heard.length === 1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    socket.socket.close();
+    const again = await router.socket();
+    await again.next();
+    again.send({ type: 'connection.ok', connection_id: 'conn_2' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    assert.deepEqual(ids(kept), ['m1']);
+    assert.equal(router.requestsTo('POST', QUERY).length, 1);
+    assert.equal(router.requestsTo('POST', ASIDE).length, 1);
+    assert.notEqual(connection.channel('agent', 'kept'), kept);
+  });
+
   it('dials with a new token after Stream Chat said the one it had expired', async () => {
     const { socket } = await connected();
 
@@ -371,6 +576,101 @@ describe('ChatConnection', () => {
     const auth = await again.next();
 
     assert.equal(auth['token'], 'token-2');
+  });
+
+  /** A connection whose second token waits for `release`, after its socket says the first expired and drops. */
+  async function refreshing() {
+    let release: (token: string) => void = () => undefined;
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+    });
+    open.push(connection);
+    let asked = 0;
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      asked++ === 0
+        ? Promise.resolve('token-1')
+        : new Promise<string>((resolve) => (release = resolve)),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
+    await opening;
+    socket.send({ type: 'connection.error', error: { code: 40 } });
+    socket.socket.close();
+    await until(() => asked === 2, 'no new token was asked for');
+    return { connection, release: (token: string) => release(token) };
+  }
+
+  it('dials nothing once signed out while a new token was on its way', async () => {
+    const { connection, release } = await refreshing();
+
+    await connection.disconnectUser();
+    release('token-2');
+
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
+  it('dials once when the app comes back while a new token is on its way', async () => {
+    const network = new TestNetworkSource();
+    setNetworkSource(network);
+    const { release } = await refreshing();
+
+    network.foreground();
+    release('token-2');
+
+    const again = await router.socket();
+    assert.equal((await again.next())['token'], 'token-2');
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
+  it('gives up on a socket Stream Chat never accepts, rejecting the first and dialling again after a drop', async () => {
+    const quiet = new ChatConnection('key', transport, {
+      baseURL: router.url,
+      connectTimeoutMs: 200,
+    });
+    const first = quiet.connectUser({ id: 'john' }, 'token-1');
+    await (await router.socket()).next();
+    await assert.rejects(first, /did not accept/);
+
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+      connectTimeoutMs: 200,
+    });
+    open.push(connection);
+    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
+    await opening;
+    socket.socket.close();
+    const silent = await router.socket();
+    await silent.next();
+
+    const again = await router.socket();
+    assert.equal((await again.next())['token'], 'token-1');
+  });
+
+  it('stops dialling once Stream Chat refuses the user for good, failing what waited for a socket', async () => {
+    const network = new TestNetworkSource();
+    setNetworkSource(network);
+    router.serve('POST', QUERY, page([]));
+    const { connection, socket } = await connected();
+
+    socket.socket.close();
+    const again = await router.socket();
+    const waiting = connection.channel('agent', 'kept').watch(30);
+    await again.next();
+    again.send({
+      error: { code: 17, message: 'not allowed', StatusCode: 403 },
+    });
+
+    await assert.rejects(waiting, /not allowed/);
+    network.foreground();
+    assert.equal(await router.socketWithin(1500), undefined);
+    await assert.rejects(
+      connection.channel('agent', 'other').watch(30),
+      /not allowed/,
+    );
   });
 
   it('tells a channel on screen when reading it again after a reconnect failed', async () => {
@@ -409,6 +709,30 @@ describe('ChatConnection', () => {
       connection.channel('agent', 'kept').watch(30),
       /closed/,
     );
+  });
+
+  it('drops a page that lands after signing out, and reads nothing more once signed out', async () => {
+    let answer: () => void = () => undefined;
+    router.serve('POST', QUERY, async (_request, calls) => {
+      if (calls === 0) {
+        return page([message('m2', 2), message('m3', 3)]);
+      }
+      await new Promise<void>((resolve) => (answer = resolve));
+      return page([message('m1', 1)]);
+    });
+    const { connection } = await connected();
+    const channel = connection.channel('agent', 'kept');
+    await channel.watch(2);
+
+    const older = channel.loadOlder(2);
+    await until(() => router.requestsTo('POST', QUERY).length === 2);
+    await connection.disconnectUser();
+    answer();
+
+    await assert.rejects(older, /closed/);
+    assert.deepEqual(ids(channel), ['m2', 'm3']);
+    await assert.rejects(channel.loadOlder(2), /closed/);
+    assert.equal(router.requestsTo('POST', QUERY).length, 2);
   });
 
   it('hands every event to its listeners before the channel takes it in', async () => {

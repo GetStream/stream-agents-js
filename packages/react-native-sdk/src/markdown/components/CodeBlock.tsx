@@ -1,9 +1,19 @@
 import React, { useCallback, useMemo } from 'react';
-import { Pressable, type PressableProps, Text, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  type PressableProps,
+  processColor,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useStableCallback } from '@stream-io/stream-agents/react';
 
 import { setClipboardString } from '../../internal/clipboard';
+import { androidCodeLineHeight, CODE_FONT_SIZE } from '../../internal/codeText';
 import { primitives } from '../../internal/tokens';
+import { PerfText } from '../../native/PerfText';
 import { useAgentStrings } from '../../strings';
 import { MarkdownReactiveScrollView } from '../MarkdownReactiveScrollView';
 import { useMarkdownPlugins } from '../plugins';
@@ -28,6 +38,28 @@ export const CodeBlockCopyButton = ({
     </Pressable>
   );
 };
+
+/**
+ * Code with no highlighting. On Android it is drawn by the same native view as highlighted code,
+ * so every block in a reply has the same line spacing.
+ */
+const PlainCode = ({ code, color }: { code: string; color: unknown }) =>
+  Platform.OS === 'android' ? (
+    <PerfText
+      text={code}
+      ranges={[
+        {
+          start: 0,
+          end: code.length,
+          color: processColor(color as string) as number,
+        },
+      ]}
+      fontSize={CODE_FONT_SIZE}
+      lineHeight={androidCodeLineHeight(CODE_FONT_SIZE)}
+    />
+  ) : (
+    code
+  );
 
 const areEqual = (prev: MarkdownComponentProps, next: MarkdownComponentProps) =>
   prev.node.content === next.node.content;
@@ -66,7 +98,10 @@ export const CodeBlock = React.memo(function CodeBlockView({
             {Highlighter && language ? (
               <Highlighter code={text} language={language} />
             ) : (
-              text
+              <PlainCode
+                code={text}
+                color={StyleSheet.flatten(styles.codeBlock)?.color}
+              />
             )}
           </Text>
         </View>

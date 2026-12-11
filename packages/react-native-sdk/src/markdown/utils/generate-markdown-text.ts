@@ -62,6 +62,68 @@ export const parseLinksFromText = (input?: string): LinkInfo[] => {
   return result;
 };
 
+const FENCE_OPEN_RE = / {0,3}(`{3,}|~{3,})/y;
+// What ends inline code: the backtick run closing it, or the end of its paragraph (a blank line
+// or a line opening a fence).
+const INLINE_CODE_STOP_RE = /`+|\n[ \t]*\n|\n {0,3}(?:`{3}|~{3})/g;
+
+/** Where the fence opened at `start` ends: after its closing line, or at the end of `text`. */
+const fenceEnd = (text: string, start: number, fence: string) => {
+  const lineEnd = text.indexOf('\n', start);
+  if (lineEnd < 0) return text.length;
+  const close = new RegExp(
+    `\\n {0,3}${fence[0]}{${fence.length},}[ \\t]*(?=\\n|$)`,
+    'g',
+  );
+  close.lastIndex = lineEnd;
+  return close.exec(text) ? close.lastIndex : text.length;
+};
+
+/** Where the inline code opened by `run` backticks at `start` ends, or -1 when nothing closes it. */
+const inlineCodeEnd = (text: string, start: number, run: number) => {
+  INLINE_CODE_STOP_RE.lastIndex = start + run;
+  for (let match; (match = INLINE_CODE_STOP_RE.exec(text));) {
+    if (match[0][0] !== '`') return -1;
+    if (match[0].length === run) return INLINE_CODE_STOP_RE.lastIndex;
+  }
+  return -1;
+};
+
+/**
+ * `text` cut into what is code and what isn't, with the code at odd indexes: fences opened at the
+ * start of a line, closed or still streaming in, and inline code between backtick runs of the same
+ * length within a paragraph. Links are not made in code.
+ */
+const splitCode = (text: string) => {
+  const parts: string[] = [];
+  let plain = 0;
+  let index = 0;
+  while (index < text.length) {
+    FENCE_OPEN_RE.lastIndex = index;
+    const fence =
+      index === 0 || text[index - 1] === '\n' ? FENCE_OPEN_RE.exec(text) : null;
+    let end = -1;
+    if (fence?.[1]) {
+      end = fenceEnd(text, index, fence[1]);
+    } else if (text[index] === '`') {
+      let run = 1;
+      while (text[index + run] === '`') run++;
+      end = inlineCodeEnd(text, index, run);
+      if (end < 0) {
+        index += run;
+        continue;
+      }
+    } else {
+      index++;
+      continue;
+    }
+    parts.push(text.slice(plain, index), text.slice(index, end));
+    plain = index = end;
+  }
+  parts.push(text.slice(plain));
+  return parts;
+};
+
 export const generateMarkdownText = (text?: string) => {
   if (!text) {
     return null;
@@ -82,15 +144,22 @@ export const generateMarkdownText = (text?: string) => {
     }
     const raws = [...urlOf.keys()].sort((a, b) => b.length - a.length);
     const linkRegEx = new RegExp(raws.map(escapeRegExp).join('|'), 'g');
-    resultText = resultText.replace(
-      linkRegEx,
-      (raw: string, offset: number, full: string) =>
-        // A link right after `@` stays plain text, so a mention such as `@test.user@gmail.com`
-        // isn't a link.
-        full[offset - 1] === '@'
-          ? raw
-          : `[${truncate(raw, 200)}](${urlOf.get(raw) ?? raw})`,
-    );
+    resultText = splitCode(resultText)
+      .map((part, index) =>
+        // Odd parts are code, shown and copied as the model wrote it.
+        index % 2 === 1
+          ? part
+          : part.replace(
+              linkRegEx,
+              (raw: string, offset: number, full: string) =>
+                // A link right after `@` stays plain text, so a mention such as
+                // `@test.user@gmail.com` isn't a link.
+                full[offset - 1] === '@'
+                  ? raw
+                  : `[${truncate(raw, 200)}](${urlOf.get(raw) ?? raw})`,
+            ),
+      )
+      .join('');
   }
 
   // Collapses indentation after a newline, except in code and before a list item (a `-`, `*`, `+`
@@ -98,20 +167,19 @@ export const generateMarkdownText = (text?: string) => {
   const LIST_START_RE =
     /^[ \t]*(?:> ?)*?(?:[*+-]|\d+\.)(?: |\t)(?:\[(?: |x|X)\] )?/;
 
-  resultText = resultText.replace(
-    // 1) fenced code blocks (``` <some code here> ```)
-    // 2) inline code (`…`)
-    // 3) newline followed by 2 or more spaces/tabs
-    /(```[\s\S]*?```|`[^`]*?`)|\n([ \t]{2,})/g,
-    (match, code, spaces, offset, full) => {
-      // Code spans and fences are returned untouched.
-      if (code) return code;
-
-      const after = full.slice(offset + match.length);
-
-      return LIST_START_RE.test(after) ? `\n${spaces}` : '\n';
-    },
-  );
+  resultText = splitCode(resultText)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(
+            /\n([ \t]{2,})/g,
+            (match, spaces: string, offset: number) =>
+              LIST_START_RE.test(part.slice(offset + match.length))
+                ? `\n${spaces}`
+                : '\n',
+          ),
+    )
+    .join('');
 
   // A blank line before each fence makes the parser treat it as a separate block, which code blocks
   // inside list items need. The renderer cleans up the closing state of the code block.

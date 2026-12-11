@@ -71,6 +71,66 @@ describe('Conversation', () => {
     expect(started).toEqual([]);
   });
 
+  it('leaves nothing in the drawer when its question could not be sent', async () => {
+    const { deps, open, sessions } = router(undefined, { failsAsking: true });
+    const started: string[] = [];
+    const conversation = conversationWith(undefined, deps, (id) =>
+      started.push(id),
+    );
+    open();
+
+    conversation.state.createResponse('Plan a weekend in Lisbon');
+    await until(() => shown(conversation).status.kind === 'error');
+    conversation.leave();
+    await until(() => sessions[0]?.deleted === 1);
+
+    expect(started).toEqual([]);
+  });
+
+  it('keeps a new conversation left while its question is on its way, and names it once it lands', async () => {
+    const { deps, land, open, sessions } = router(undefined, {
+      holdsQuestions: true,
+    });
+    const started: string[] = [];
+    const conversation = conversationWith(undefined, deps, (id) =>
+      started.push(id),
+    );
+    open();
+
+    conversation.state.createResponse('Plan a weekend in Lisbon');
+    await until(() => sessions.length === 1);
+    await settle();
+    conversation.leave();
+    await settle();
+    expect(sessions[0]?.detached).toBe(0);
+
+    land();
+    await until(() => sessions[0]!.detached > 0);
+    expect(sessions[0]?.asked).toHaveLength(1);
+    expect(sessions[0]?.deleted).toBe(0);
+    expect(started).toEqual(['new-1']);
+  });
+
+  it('leaves nothing in the drawer when a question on its way as it was left then fails', async () => {
+    const { deps, land, open, sessions } = router(undefined, {
+      failsAsking: true,
+      holdsQuestions: true,
+    });
+    const started: string[] = [];
+    const conversation = conversationWith(undefined, deps, (id) =>
+      started.push(id),
+    );
+    open();
+
+    conversation.state.createResponse('Plan a weekend in Lisbon');
+    await until(() => sessions.length === 1);
+    await settle();
+    conversation.leave();
+    land();
+    await until(() => sessions[0]?.deleted === 1);
+    expect(started).toEqual([]);
+  });
+
   it('shows a conversation from the drawer, never names it again, and keeps it on leaving', async () => {
     const { asked, deps, open, sessions } = router(new FakeChannel(EARLIER));
     const started: string[] = [];
