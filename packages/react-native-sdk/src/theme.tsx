@@ -104,6 +104,10 @@ export type AgentTheme = {
       declineButton?: ViewStyle;
       declineButtonText?: TextStyle;
       failure?: TextStyle;
+      argumentsToggle?: ViewStyle;
+      argumentsLabel?: TextStyle;
+      argumentsPanel?: ViewStyle;
+      argumentsText?: TextStyle;
     };
     authorizationCard?: {
       container?: ViewStyle;
@@ -403,6 +407,10 @@ export const defaultAgentTheme: AgentTheme = {
       declineButton: {},
       declineButtonText: {},
       failure: {},
+      argumentsToggle: {},
+      argumentsLabel: {},
+      argumentsPanel: {},
+      argumentsText: {},
     },
     authorizationCard: {
       container: {},

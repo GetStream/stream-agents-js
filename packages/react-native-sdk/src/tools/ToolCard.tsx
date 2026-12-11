@@ -25,6 +25,7 @@ type ToolCardStyles = {
 export const ToolCard = ({
   actions,
   busy,
+  children,
   failure,
   lines,
   outcome,
@@ -35,6 +36,8 @@ export const ToolCard = ({
   /** The buttons, or nothing once the card is answered. */
   readonly actions: ReactNode;
   readonly busy: boolean;
+  /** What the card adds after its lines and outcome, before the buttons. */
+  readonly children?: ReactNode;
   /** The alert under the buttons, when the answer couldn't be sent. */
   readonly failure: string | undefined;
   readonly lines: readonly string[];
@@ -73,6 +76,7 @@ export const ToolCard = ({
           {outcome}
         </Text>
       ) : null}
+      {children}
       {actions ? (
         <View style={styles.actions}>
           {actions}
