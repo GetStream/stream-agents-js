@@ -112,6 +112,7 @@ export {
 
 export {
   AddAttachmentsButton,
+  ComposerDictationButton,
   type ComposerInputParams,
   type ComposerInputTrailingParams,
   DefaultMessageComposerFactory,
@@ -139,11 +140,23 @@ export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
 } from './composer/SelectedAttachmentsRow';
-export { SuggestionsView } from './composer/SuggestionsView';
+export {
+  DictationView,
+  type DictationViewProps,
+} from './composer/DictationView';
+export {
+  VoiceWaveform,
+  type VoiceWaveformProps,
+} from './composer/VoiceWaveform';
 export {
   SpeechToTextButton,
   type SpeechToTextButtonProps,
 } from './composer/SpeechToTextButton';
+export {
+  type ComposerDictation,
+  useComposerDictation,
+} from './composer/useComposerDictation';
+export { SuggestionsView } from './composer/SuggestionsView';
 
 export * from './dictation';
 

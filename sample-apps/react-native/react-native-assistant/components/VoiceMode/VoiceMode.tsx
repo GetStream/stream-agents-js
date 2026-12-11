@@ -23,7 +23,6 @@ import {
   VoiceState,
   type VoiceStateValue,
 } from '@stream-io/stream-agents/video';
-import { useAgentTheme } from '@stream-io/stream-agents-react-native';
 import {
   VoiceControls,
   type VoiceControlsProps,
@@ -299,7 +298,7 @@ const VoiceIcon = ({ color, size }: { color: string; size: number }) => (
 export const VoiceMode = () => {
   const { conversation } = useAppContext();
   const [open, setOpen] = useState(false);
-  const size = useAgentTheme().composer.inputPillHeight;
+  const size = 48;
   const close = useCallback(() => setOpen(false), []);
 
   return (

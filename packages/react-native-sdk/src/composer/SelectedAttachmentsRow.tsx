@@ -1,17 +1,16 @@
 import { isImageAttachment } from '@stream-io/stream-agents/react';
-import { useMemo } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { Close } from '../internal/icons/Close';
+import { XmarkSmallIcon } from '../internal/icons/ComposerIcons';
+import { POP_IN, POP_OUT, SETTLE } from '../internal/motion';
+import { primitives } from '../internal/tokens';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
 import { useAgentStrings } from '../strings';
 import { useAgentTheme } from '../theme';
 import type { ComposerAttachment } from './MessageComposerState';
+
+const THUMBNAIL = 72;
 
 // An attachment without a type is a photo, as the pickers give them.
 const isImage = (attachment: ComposerAttachment) =>
@@ -23,8 +22,9 @@ export type SelectedAttachmentsRowProps = {
 };
 
 /**
- * The photos picked for the next question as thumbnails, scrolling sideways, and any other file
- * with its name, type and size, each with a button that removes it.
+ * The photos picked for the next question as thumbnails, in a row that scrolls sideways when
+ * they don't fit, and any other file with its name, type and size. Each has a control on its
+ * corner that removes it.
  */
 export const SelectedAttachmentsRow = ({
   attachments,
@@ -32,15 +32,15 @@ export const SelectedAttachmentsRow = ({
 }: SelectedAttachmentsRowProps) => {
   const strings = useAgentStrings();
   const {
-    colors: { white },
     composer: {
-      mediaPreviewContentContainerStyle,
-      mediaPreviewImage,
-      mediaPreviewRemoveButton,
-      mediaPreviewStyle,
+      attachmentImage,
+      attachmentRemoveButton,
+      attachments: attachmentsStyle,
+      removeControlBackground,
+      removeControlBorder,
+      removeControlIcon,
     },
   } = useAgentTheme();
-  const styles = useStyles();
 
   if (!attachments.length) {
     return null;
@@ -48,12 +48,11 @@ export const SelectedAttachmentsRow = ({
 
   return (
     <ScrollView
-      contentContainerStyle={[
-        styles.mediaPreviewContentContainerStyle,
-        mediaPreviewContentContainerStyle,
-      ]}
-      horizontal={true}
-      style={[styles.mediaPreviewStyle, mediaPreviewStyle]}
+      horizontal
+      keyboardShouldPersistTaps="handled"
+      showsHorizontalScrollIndicator={false}
+      style={[styles.strip, attachmentsStyle]}
+      testID="ai-composer-attachments"
     >
       {attachments.map((attachment) => {
         const name =
@@ -61,22 +60,21 @@ export const SelectedAttachmentsRow = ({
           (isImage(attachment) ? strings.image : strings.unknownFileName);
         return (
           <Animated.View
-            entering={FadeIn.duration(150)}
-            exiting={FadeOut.duration(150)}
+            entering={POP_IN}
+            exiting={POP_OUT}
             key={attachment.id}
-            layout={LinearTransition.duration(150)}
+            layout={SETTLE}
+            style={styles.slot}
           >
             {isImage(attachment) ? (
               <Image
                 accessibilityLabel={name}
-                height={100}
                 source={{ uri: attachment.uri }}
-                style={[styles.mediaPreviewImage, mediaPreviewImage]}
-                width={100}
+                style={[styles.image, attachmentImage]}
               />
             ) : (
               // Anything else, such as a video, can't show in an `Image`, so it shows as a file.
-              <View style={styles.mediaPreviewFile}>
+              <View style={styles.file}>
                 <AIMessageAttachmentView
                   attachment={{
                     extraData: {},
@@ -93,14 +91,24 @@ export const SelectedAttachmentsRow = ({
             <Pressable
               accessibilityLabel={strings.removeAttachment(name)}
               accessibilityRole="button"
-              hitSlop={8}
               onPress={() => onRemove(attachment.id)}
-              style={[
-                styles.mediaPreviewRemoveButton,
-                mediaPreviewRemoveButton,
+              style={({ pressed }) => [
+                styles.removeTarget,
+                { opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Close pathFill={white} />
+              <View
+                style={[
+                  styles.removeControl,
+                  {
+                    backgroundColor: removeControlBackground,
+                    borderColor: removeControlBorder,
+                  },
+                  attachmentRemoveButton,
+                ]}
+              >
+                <XmarkSmallIcon color={removeControlIcon ?? '#FFFFFF'} />
+              </View>
             </Pressable>
           </Animated.View>
         );
@@ -109,31 +117,36 @@ export const SelectedAttachmentsRow = ({
   );
 };
 
-const useStyles = () => {
-  const { colors } = useAgentTheme();
-
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        mediaPreviewStyle: {
-          width: '100%',
-        },
-        mediaPreviewContentContainerStyle: { flexGrow: 1, paddingBottom: 8 },
-        mediaPreviewImage: { borderRadius: 12, marginRight: 8 },
-        mediaPreviewFile: {
-          height: 100,
-          justifyContent: 'center',
-          marginRight: 8,
-          width: 220,
-        },
-        mediaPreviewRemoveButton: {
-          position: 'absolute',
-          top: 8,
-          right: 12,
-          backgroundColor: colors.overlay,
-          borderRadius: 24,
-        },
-      }),
-    [colors.overlay],
-  );
-};
+const styles = StyleSheet.create({
+  file: {
+    height: THUMBNAIL,
+    justifyContent: 'center',
+    width: 220,
+  },
+  image: {
+    borderColor: 'rgba(26, 27, 37, 0.1)',
+    borderRadius: primitives.radiusLg,
+    borderWidth: 1,
+    height: THUMBNAIL,
+    width: THUMBNAIL,
+  },
+  removeControl: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 2,
+    height: 20,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    width: 20,
+  },
+  removeTarget: {
+    alignItems: 'flex-end',
+    end: 0,
+    height: 48,
+    position: 'absolute',
+    top: 0,
+    width: 48,
+  },
+  slot: { padding: primitives.spacingXxs },
+  strip: { flexGrow: 0 },
+});

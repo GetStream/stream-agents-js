@@ -129,6 +129,14 @@ public class StreamAgentsDictationModule: NSObject {
             return
         }
 
+        if isAudioPermissionDenied() {
+            emitError(
+                ERROR_NO_PERMISSION,
+                message: "Microphone or speech recognition permission not granted."
+            )
+            return
+        }
+
         emitState(STATE_STARTING)
 
         // Runtime configuration derived from options.
@@ -467,6 +475,16 @@ public class StreamAgentsDictationModule: NSObject {
         let micAllowed = AVAudioSession.sharedInstance().recordPermission == .granted
         let speechAllowed = SFSpeechRecognizer.authorizationStatus() == .authorized
         return micAllowed && speechAllowed
+    }
+
+    /**
+     * Returns `true` if the person has already refused the microphone or speech recognition, or
+     * either is restricted, so asking again would not show a prompt.
+     */
+    private func isAudioPermissionDenied() -> Bool {
+        let micDenied = AVAudioSession.sharedInstance().recordPermission == .denied
+        let speechStatus = SFSpeechRecognizer.authorizationStatus()
+        return micDenied || speechStatus == .denied || speechStatus == .restricted
     }
 
     /**

@@ -66,6 +66,7 @@ const themeOf = ({ accent, cornerRadius }: Brand) => ({
     colors: { accent },
     input: { borderRadius: cornerRadius / 2 },
   },
+  composer: { backdrop: '#fcfcfc' },
 });
 
 /**

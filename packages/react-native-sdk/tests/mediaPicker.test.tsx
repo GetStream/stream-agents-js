@@ -6,7 +6,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Modal } from 'react-native';
 
 import { MessageComposer } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
@@ -89,27 +88,27 @@ const setUp = (enableAttachments?: boolean) => {
   return { composer, state };
 };
 
-const openSheet = async () => {
-  await act(async () => {
-    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
-  });
-};
+const openMenu = () =>
+  fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
 
-// The sheet slides away before its modal goes.
-const sheetClosed = () =>
-  waitFor(() =>
-    expect(screen.UNSAFE_getByType(Modal).props.visible).toBe(false),
+// The menu closes as the picker opens; what it gives comes once the picker has closed.
+const pick = async (item: 'Camera' | 'Photos') => {
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: item }));
+  });
+  await waitFor(() =>
+    expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
   );
+};
 
 describe('MessageComposer with a photo picker', () => {
   // Defect: picked photos not added to the composer, or read without their bytes, which leaves
   // only a local file URL the router can't reach.
-  it('adds the photos picked from the library with their bytes, closes the sheet once the picker has, and asks with them', async () => {
+  it('adds the photos picked from the library with their bytes, closes the menu, and asks with them', async () => {
     const { composer, state } = setUp();
 
-    await openSheet();
-    fireEvent.press(screen.getByRole('button', { name: 'Photos' }));
-    await sheetClosed();
+    openMenu();
+    await pick('Photos');
 
     expect(composer.getSnapshot().attachments).toEqual([
       expect.objectContaining({
@@ -132,21 +131,19 @@ describe('MessageComposer with a photo picker', () => {
     );
   });
 
-  // Defect: a camera the person may not use leaves the sheet open, or adds an empty photo; a photo
+  // Defect: a camera the person may not use leaves the menu open, or adds an empty photo; a photo
   // it takes has no name to show or remove it by.
   it("adds nothing when the camera isn't allowed, and a named photo once it is", async () => {
     const { composer } = setUp();
     fakePicker().camera = { canAskAgain: false, granted: false };
 
-    await openSheet();
-    fireEvent.press(screen.getByRole('button', { name: 'Camera' }));
-    await sheetClosed();
+    openMenu();
+    await pick('Camera');
     expect(composer.getSnapshot().attachments).toEqual([]);
 
     fakePicker().camera = { canAskAgain: true, granted: true };
-    await openSheet();
-    fireEvent.press(screen.getByRole('button', { name: 'Camera' }));
-    await sheetClosed();
+    openMenu();
+    await pick('Camera');
 
     expect(composer.getSnapshot().attachments).toEqual([
       expect.objectContaining({

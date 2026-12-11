@@ -36,6 +36,7 @@ type AgentStrings = {…}
     answerNotSent: string
     camera: string
     cancel: string
+    cancelDictation: string
     cancelEditing: string
     chart: (series: readonly string[]) => string
     chatOptions: string
@@ -89,7 +90,9 @@ type AgentStrings = {…}
     signInDidntComplete: string
     signInExpired: string
     sources: string
+    speechRecognitionDenied: string
     startDictation: string
+    startVoice: string
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
@@ -108,6 +111,7 @@ type AgentStrings = {…}
     toolCallDeclined: string
     toolCallFailed: string
     toolCallFailureDetails: string
+    transcribing: string
     tryAgain: string
     unknownFileName: string
     unmuteMicrophone: string
@@ -130,14 +134,13 @@ type AgentTheme = {…}
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
     colors: { accent_blue: string; accent_red: string; black: string; code_block: string; grey: string; grey_neutral: string; grey_dark: string; grey_gainsboro: string; grey_whisper: string; overlay: string; transparent: string; white: string; white_smoke: string; shimmer: string; }
-    composer: { container: ViewStyle; containerRow: ViewStyle; inputPillHeight: number; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachIcon: TextStyle; mediaPreviewStyle: ViewStyle; mediaPreviewContentContainerStyle: ViewStyle; mediaPreviewImage: ImageStyle; mediaPreviewRemoveButton: ViewStyle; micIcon: ViewStyle; sendIcon: ViewStyle; stopGeneratingIcon: ViewStyle; iconButton: ViewStyle; }
+    composer: { background?: string; border?: string; text?: string; placeholder?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
     icons?: Partial<AIIcons>
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphCenter: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
-    sheet: { contentContainer: ViewStyle; quickActionsCard: ViewStyle; divider: ViewStyle; quickAction: ViewStyle; quickActionLabel: TextStyle; }
     suggestions?: { background?: string; text?: string; container?: ViewStyle; content?: ViewStyle; item?: ViewStyle; itemText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const AgentThemeProvider: ({ children, style, theme, }: AgentThemeProviderProps) => React.JSX.Element
@@ -440,21 +443,16 @@ type ComposerAttachment = {…}
     size?: number | undefined
     uri: string
     width?: number | undefined
+type ComposerDictation = {…}
+    cancel: () => void
+    start: () => void
+    stop: () => void
+const ComposerDictationButton: ({ disabled, onStartDictation, }: ComposerInputTrailingParams) => JSX.Element | null
 type ComposerEditing = {…}
     onSave: (text: string) => void
-type ComposerInputParams = {…}
-    composer: MessageComposerState
-    disabled: boolean
-    isAnswering: boolean
-    onSend: () => void
-    onStop: () => void
-    placeholder: string
-    trailing: ReactNode
-type ComposerInputTrailingParams = {…}
-    composer: MessageComposerState
-    disabled: boolean
+type ComposerInputParams = ComposerInputParams<MessageComposerState> & { readonly leading: ReactNode; readonly onStartVoice?: (() => void) | undefined; }
+type ComposerInputTrailingParams = ComposerInputTrailingParams<MessageComposerState> & { readonly onStartDictation?: (() => void) | undefined; }
 type ComposerPickerParams = {…}
-    bottomInset: number
     composer: MessageComposerState
     enableAttachments: boolean
     onPickPhotos: () => Promise<void>
@@ -501,6 +499,7 @@ const defaultAgentStrings: {…}
     answerNotSent: string
     camera: string
     cancel: string
+    cancelDictation: string
     cancelEditing: string
     chart: (series: readonly string[]) => string
     chatOptions: string
@@ -554,7 +553,9 @@ const defaultAgentStrings: {…}
     signInDidntComplete: string
     signInExpired: string
     sources: string
+    speechRecognitionDenied: string
     startDictation: string
+    startVoice: string
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
@@ -573,6 +574,7 @@ const defaultAgentStrings: {…}
     toolCallDeclined: string
     toolCallFailed: string
     toolCallFailureDetails: string
+    transcribing: string
     tryAgain: string
     unknownFileName: string
     unmuteMicrophone: string
@@ -591,14 +593,13 @@ const defaultAgentTheme: {…}
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
     colors: { accent_blue: string; accent_red: string; black: string; code_block: string; grey: string; grey_neutral: string; grey_dark: string; grey_gainsboro: string; grey_whisper: string; overlay: string; transparent: string; white: string; white_smoke: string; shimmer: string; }
-    composer: { container: ViewStyle; containerRow: ViewStyle; inputPillHeight: number; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachIcon: TextStyle; mediaPreviewStyle: ViewStyle; mediaPreviewContentContainerStyle: ViewStyle; mediaPreviewImage: ImageStyle; mediaPreviewRemoveButton: ViewStyle; micIcon: ViewStyle; sendIcon: ViewStyle; stopGeneratingIcon: ViewStyle; iconButton: ViewStyle; }
+    composer: { background?: string; border?: string; text?: string; placeholder?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
     icons?: Partial<AIIcons>
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphCenter: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
-    sheet: { contentContainer: ViewStyle; quickActionsCard: ViewStyle; divider: ViewStyle; quickAction: ViewStyle; quickActionLabel: TextStyle; }
     suggestions?: { background?: string; text?: string; container?: ViewStyle; content?: ViewStyle; item?: ViewStyle; itemText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const defaultAIIcons: {…}
@@ -657,6 +658,13 @@ type DictationStoreState = {…}
     source?: string | null
     state: DictationStateValue
     transcript: string
+const DictationView: ({ level, onCancel, onSend, onStop, phase, }: DictationViewProps) => JSX.Element
+type DictationViewProps = {…}
+    level: SharedValue<number | null>
+    onCancel: () => void
+    onSend: () => void
+    onStop: () => void
+    phase: 'transcribing' | 'dictating'
 function isAnswering: (status: ThinkingStatus) => boolean
 const isDictationAvailable: () => boolean
 const isPublicWebURL: (url: string) => boolean
@@ -665,6 +673,7 @@ type LeadingComposerParams = {…}
     disabled: boolean
     expanded: boolean
     onTap: () => void
+    opensMenu: boolean
 type MarkdownRules = {…}
     Array?: { readonly [x: string]: ArrayNodeOutput<any> | undefined; readonly react?: ArrayNodeOutput<ReactElements>; readonly html?: ArrayNodeOutput<string>; }
     autolink?: { readonly order?: number; readonly match?: MatchFunction; readonly quality?: (capture: Capture, state: State, prevCapture: string) => number; readonly parse?: SingleNodeParseFunction; readonly react?: ReactNodeOutput | null; readonly html?: HtmlNodeOutput | null; }
@@ -747,26 +756,27 @@ type MarkdownStyle<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSe
     url?: TextStyle
     view?: ViewStyle
 const mergeAgentTheme: (style: DeepPartial<AgentTheme> | undefined, theme?: AgentTheme) => AgentTheme
-const MessageComposer: ({ bottomSheetInsets, chatOptions, composerFactory, composerState, disabled, enableAttachments, enableVoiceDictation, header, images, keyboardOffset, placeholder, state, }: MessageComposerProps) => JSX.Element
+const MessageComposer: ({ chatOptions, composerFactory, composerState, dictationLanguage, disabled, enableAttachments, enableVoiceDictation, header, images, keyboardOffset, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
 type MessageComposerFactory = {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
     ComposerPickerView: ComponentType<ComposerPickerParams>
     LeadingComposerView: ComponentType<LeadingComposerParams>
     TrailingComposerView: ComponentType<TrailingComposerParams>
-const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, onSend, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
-const MessageComposerPickerView: ({ bottomInset, composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element
+const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, leading, onSend, onStartVoice, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
+const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
 type MessageComposerProps = {…}
-    bottomSheetInsets?: { readonly bottom: number; } | undefined
     chatOptions?: ReadonlyArray<ChatOption> | undefined
     composerFactory?: Partial<MessageComposerFactory> | undefined
     composerState?: MessageComposerState | undefined
+    dictationLanguage?: string | undefined
     disabled?: boolean | undefined
     enableAttachments?: boolean | undefined
     enableVoiceDictation?: boolean | undefined
     header?: ReactNode
     images?: ((attachments: readonly ComposerAttachment[]) => Promise<ImageSource[]>) | undefined
     keyboardOffset?: number | undefined
+    onStartVoice?: (() => void) | undefined
     placeholder?: string | undefined
     state: AgentSessionState
 class MessageComposerState: typeof MessageComposerState
@@ -851,7 +861,7 @@ function setNetworkSource: (source: NetworkSource | undefined) => void
 const SourcesRow: ({ sources }: SourcesRowProps) => JSX.Element | null
 type SourcesRowProps = {…}
     sources: ReadonlyArray<SourcePart>
-const SpeechToTextButton: (props: SpeechToTextButtonProps) => React.JSX.Element | null
+const SpeechToTextButton: (props: SpeechToTextButtonProps) => JSX.Element | null
 type SpeechToTextButtonProps = {…}
     disabled?: boolean | undefined
     lang?: string | undefined
@@ -906,6 +916,7 @@ const useAIIcons: () => AIIcons
 const useAIUIEntrance: () => { scope: (children: ReactNode) => React.JSX.Element; style: ({ transformOrigin: string; } | AnimatedStyleHandle<{ opacity: number; } | { filter?: { blur: number; }[]; opacity: number; transform: ({ translateY: number; scale?: never; } | { scale: number; translateY?: never; })[]; }>)[]; }
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 const useComponentFactory: () => AgentSessionComponentFactory
+const useComposerDictation: <A extends { id: string; }>(flow: DictationFlow<A>, { enabled, lang }: { enabled: boolean; lang?: string | undefined; }) => ComposerDictation | undefined
 const useDictation: (defaultOptions?: DictationStartOptions, { source }?: UseDictationOptions) => { start: (override?: DictationStartOptions) => Promise<void>; stop: () => void; toggle: () => void; cancel: () => void; }
 const useDictationAudioLevel: () => SharedValue<number | null>
 type UseDictationOptions = {…}
@@ -926,6 +937,10 @@ type UserMessageParams = {…}
     message: AIMessage
     onEdit?: ((text: string) => void) | undefined
     text: string
+const VoiceWaveform: ({ color, level }: VoiceWaveformProps) => JSX.Element
+type VoiceWaveformProps = {…}
+    color: string
+    level: SharedValue<number | null>
 
 ## @stream-io/stream-agents-react-native/voice
 const DEFAULT_LISTENING_COLORS: ReadonlyArray<string>

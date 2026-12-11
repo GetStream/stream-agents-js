@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Image, Modal, Pressable, Text } from 'react-native';
+import { Image, Pressable, Text } from 'react-native';
 
 import { thinkHarderChatOption } from '../src/composer/ChatOptions';
 import {
@@ -42,18 +42,15 @@ const setUp = (props: Partial<MessageComposerProps> = {}) => {
   return { ...utils, composer, state };
 };
 
-// The "+" opens the sheet once the keyboard has closed, which settles a moment later.
-const openSheet = async () => {
-  await act(async () => {
-    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
-  });
-};
+const openMenu = () =>
+  fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
 
-// The sheet slides away before its modal goes.
-const sheetClosed = () =>
+const menuClosed = () =>
   waitFor(() =>
-    expect(screen.UNSAFE_getByType(Modal).props.visible).toBe(false),
+    expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
   );
+
+const sendButton = () => screen.getByRole('button', { name: 'Send' });
 
 describe('MessageComposer', () => {
   // Defect: text sent untrimmed, or the draft left in the box after it was asked.
@@ -68,12 +65,14 @@ describe('MessageComposer', () => {
   });
 
   // Defect: a send button for an empty or blank draft, which would ask nothing.
-  it('offers no send button while the text is empty or only spaces', () => {
-    setUp();
+  it("can't send while the text is empty or only spaces", () => {
+    const { state } = setUp();
 
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
     fireEvent.changeText(input(), '   \n  ');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(sendButton());
+    expect(asked(state)).toEqual([]);
   });
 
   // Defect: a question sent while the agent answers, or a stop button that doesn't stop it.
@@ -97,23 +96,19 @@ describe('MessageComposer', () => {
   });
 
   // Defect: the way to ask dropped after one question, or a chip that can't take it back.
-  it('keeps the way to ask picked across questions, closes the sheet on picking, and takes it back', async () => {
+  it('keeps the way to ask picked across questions, closes the menu on picking, and takes it back', async () => {
     const { composer, state } = setUp({
       chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
     });
 
-    await openSheet();
+    openMenu();
     expect(
-      screen.getByText('Takes longer, for a more thorough answer.'),
+      screen.getByRole('radio', { checked: false, name: 'Think harder' }),
     ).toBeTruthy();
-    expect(screen.getByRole('radio', { checked: false })).toBeTruthy();
     fireEvent.press(screen.getByRole('radio'));
-    await sheetClosed();
+    await menuClosed();
 
     expect(composer.getSnapshot().pickerShown).toBe(false);
-    expect(
-      screen.queryByText('Takes longer, for a more thorough answer.'),
-    ).toBeNull();
     expect(screen.getByTestId('ai-selected-chat-option')).toBeTruthy();
 
     fireEvent.changeText(input(), 'Compare the two fares');
@@ -140,25 +135,25 @@ describe('MessageComposer', () => {
       chatOptions: [{ id: 'search', title: 'Web search' }],
     });
 
-    await openSheet();
+    openMenu();
     fireEvent.press(screen.getByRole('radio'));
-    await sheetClosed();
+    await menuClosed();
     // Without a short title, the chip shows the title.
     expect(
       screen.getByRole('button', { name: 'Remove Web search' }),
     ).toBeTruthy();
 
-    await openSheet();
+    openMenu();
     expect(screen.getByRole('radio', { checked: true })).toBeTruthy();
     fireEvent.press(screen.getByRole('radio'));
-    await sheetClosed();
+    await menuClosed();
 
     expect(composer.getSnapshot().selectedChatOption).toBeUndefined();
     expect(screen.queryByTestId('ai-selected-chat-option')).toBeNull();
   });
 
-  // Defect: a "+" that opens an empty sheet when the app has no photo picker and no ways to ask.
-  it('offers no sheet without a photo picker or a way to ask', () => {
+  // Defect: a "+" that opens an empty menu when the app has no photo picker and no ways to ask.
+  it('offers no menu without a photo picker or a way to ask', () => {
     setUp();
 
     expect(
@@ -349,7 +344,7 @@ describe('MessageComposer', () => {
 
     expect(input().props.editable).toBe(false);
     fireEvent.changeText(input(), 'Hello');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
 
     rerender(<MessageComposer disabled state={state} />);
     fireEvent.press(screen.getByRole('button', { name: 'Stop' }));
@@ -400,7 +395,7 @@ describe('MessageComposer', () => {
     fireEvent.changeText(input(), 'Hi!');
     expect(renders - settled).toBeLessThanOrEqual(2);
 
-    await openSheet();
+    openMenu();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 
@@ -425,8 +420,8 @@ describe('MessageComposer', () => {
     expect(talks).toEqual(['talk']);
   });
 
-  // Defect: dictation and send shown together, or dictation shown when the app turned it off.
-  it("shows the dictation slot while there's nothing to send, the send button after, and none with dictation off", () => {
+  // Defect: the dictation slot gone once there is text, or shown when the app turned it off.
+  it('shows the dictation slot before the main button, and none with dictation off', () => {
     const Dictate = () => <Text>dictate</Text>;
     const { unmount } = setUp({
       composerFactory: { ComposerInputTrailingView: Dictate },
@@ -434,8 +429,8 @@ describe('MessageComposer', () => {
     expect(screen.getByText('dictate')).toBeTruthy();
 
     fireEvent.changeText(input(), 'Hello');
-    expect(screen.queryByText('dictate')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+    expect(screen.getByText('dictate')).toBeTruthy();
+    expect(sendButton().props.accessibilityState.disabled).toBe(false);
     unmount();
 
     setUp({
@@ -444,6 +439,64 @@ describe('MessageComposer', () => {
     });
     expect(screen.queryByText('dictate')).toBeNull();
     expect(input()).toBeTruthy();
+  });
+});
+
+describe('the attach menu and the main button', () => {
+  // Defect: a menu that can't be closed, or a plus that doesn't say it closes it.
+  it('opens above the plus, which turns to a close button, and closes from it or a tap outside', async () => {
+    setUp({ chatOptions: [{ id: 'search', title: 'Web search' }] });
+
+    openMenu();
+    expect(screen.getByTestId('ai-composer-attach-menu')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Add attachments' }),
+    ).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await menuClosed();
+
+    openMenu();
+    // The backdrop is no stop for a screen reader, which closes the menu with its close button.
+    fireEvent.press(
+      screen.getByTestId('ai-composer-attach-menu-backdrop', {
+        includeHiddenElements: true,
+      }),
+    );
+    await menuClosed();
+    expect(
+      screen.getByRole('button', { name: 'Add attachments' }),
+    ).toBeTruthy();
+  });
+
+  // Defect: voice mode offered over a draft, or a send button that can't be told from it.
+  it('offers voice mode while there is nothing to send, and send once there is', () => {
+    const voice: string[] = [];
+    setUp({ onStartVoice: () => voice.push('voice') });
+
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Start voice mode' }));
+    expect(voice).toEqual(['voice']);
+
+    fireEvent.changeText(input(), 'Hello');
+    expect(
+      screen.queryByRole('button', { name: 'Start voice mode' }),
+    ).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(false);
+  });
+
+  // Defect: the text losing its focus, and the keyboard, as the composer grows to two rows.
+  it('keeps one line until focused, then the same text over a row of buttons', () => {
+    setUp({ chatOptions: [{ id: 'search', title: 'Web search' }] });
+    const field = input();
+
+    fireEvent(field, 'focus');
+    fireEvent.changeText(field, 'Hello');
+
+    expect(input()).toBe(field);
+    expect(
+      screen.getByRole('button', { name: 'Add attachments' }),
+    ).toBeTruthy();
+    expect(sendButton().props.accessibilityState.disabled).toBe(false);
   });
 });
 
