@@ -85,7 +85,8 @@ export type UserMessageItemProps = UserMessageParams & {
 };
 
 /**
- * A message the person sent: its attachments, then its text in a bubble at the trailing side, and
+ * A message the person sent: its files, then its text in a bubble at the trailing side with the
+ * pictures sent with it inside, and
  * a ‹ i/n › switcher under it when it has several versions. With `onEdit`, it is edited in place.
  */
 export const UserMessageItem = ({
@@ -107,6 +108,19 @@ export const UserMessageItem = ({
     setIsEditing(false);
   }, [text, branch?.index, canEdit]);
   const editing = isEditing && !!onEdit;
+  // Pictures go inside the bubble, above its text, while it shows; the rest, and pictures sent
+  // alone, above it.
+  const numbered = attachments.map((attachment, index) => ({
+    attachment,
+    index,
+  }));
+  const withText = !editing && text !== '';
+  const inside = withText
+    ? numbered.filter(({ attachment }) => attachment.kind === 'image')
+    : [];
+  const outside = withText
+    ? numbered.filter(({ attachment }) => attachment.kind !== 'image')
+    : numbered;
   const closeEditor = () => {
     setIsEditing(false);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -120,9 +134,9 @@ export const UserMessageItem = ({
         className,
       )}
     >
-      {attachments.length > 0 && (
+      {outside.length > 0 && (
         <div className="str-agents__user-message__attachments">
-          {attachments.map((attachment, index) => (
+          {outside.map(({ attachment, index }) => (
             <Attachment
               attachment={attachment}
               key={`${index}-${attachment.url ?? ''}`}
@@ -155,7 +169,30 @@ export const UserMessageItem = ({
                 <IconEdit />
               </button>
             )}
-            <div className="str-agents__user-message__bubble">{text}</div>
+            <div
+              className={cx(
+                'str-agents__user-message__bubble',
+                inside.length > 0 &&
+                  'str-agents__user-message__bubble--with-media',
+              )}
+            >
+              {inside.length > 0 && (
+                <div className="str-agents__user-message__media">
+                  {inside.map(({ attachment, index }) => (
+                    <Attachment
+                      attachment={attachment}
+                      key={`${index}-${attachment.url ?? ''}`}
+                      role="user"
+                    />
+                  ))}
+                </div>
+              )}
+              {inside.length > 0 ? (
+                <div className="str-agents__user-message__text">{text}</div>
+              ) : (
+                text
+              )}
+            </div>
           </div>
         )
       )}

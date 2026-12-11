@@ -1,6 +1,7 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
+  type SuggestionItem,
   useAgentSessionView,
 } from '@stream-io/stream-agents/react';
 import { useState } from 'react';
@@ -28,7 +29,7 @@ export type AgentSessionViewProps = {
    * empty. Picking one asks it with the way to ask picked in the composer. A custom
    * `MessageComposer` shows them where it puts its `header`.
    */
-  readonly suggestions?: readonly string[] | undefined;
+  readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
   readonly showToolCalls?: boolean | undefined;
   /** What the person can do with the messages, such as `["regenerate", "rate", "edit"]`: none by default. */

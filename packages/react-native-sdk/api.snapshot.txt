@@ -24,7 +24,7 @@ type AgentSessionViewProps = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState
     style?: StyleProp<ViewStyle> | undefined
-    suggestions?: ReadonlyArray<string> | undefined
+    suggestions?: ReadonlyArray<SuggestionItem> | undefined
     ui?: AIUIHost | undefined
 type AgentStrings = {…}
     addAttachments: string
@@ -67,6 +67,8 @@ type AgentStrings = {…}
     offlineBanner: string
     offlineMessage: string
     offlineTitle: string
+    outOfCreditMessage: string
+    outOfCreditTitle: string
     pause: string
     photos: string
     play: string
@@ -105,6 +107,7 @@ type AgentStrings = {…}
     toolCallCancelled: string
     toolCallDeclined: string
     toolCallFailed: string
+    toolCallFailureDetails: string
     tryAgain: string
     unknownFileName: string
     unmuteMicrophone: string
@@ -529,6 +532,8 @@ const defaultAgentStrings: {…}
     offlineBanner: string
     offlineMessage: string
     offlineTitle: string
+    outOfCreditMessage: string
+    outOfCreditTitle: string
     pause: string
     photos: string
     play: string
@@ -567,6 +572,7 @@ const defaultAgentStrings: {…}
     toolCallCancelled: string
     toolCallDeclined: string
     toolCallFailed: string
+    toolCallFailureDetails: string
     tryAgain: string
     unknownFileName: string
     unmuteMicrophone: string
@@ -868,8 +874,8 @@ const StreamingReasoningView: ({ footnote, maxExpandedHeight, ...props }: Stream
 type StreamingReasoningViewProps = ReasoningStateProps & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; }
 const SuggestionsView: ({ onSuggestionTap, suggestions, }: SuggestionsViewProps) => JSX.Element | null
 type SuggestionsViewProps = {…}
-    onSuggestionTap: (suggestion: string) => void
-    suggestions: ReadonlyArray<string>
+    onSuggestionTap: (prompt: string) => void
+    suggestions: ReadonlyArray<SuggestionItem>
 const thinkHarderChatOption: (strings: AgentStrings, reasoningEffort?: string) => ChatOption
 const ToolApprovalCard: ({ approval, onDecide, }: ToolApprovalCardProps) => JSX.Element
 type ToolApprovalCardProps = {…}

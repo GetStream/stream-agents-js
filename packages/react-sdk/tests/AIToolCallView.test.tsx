@@ -57,13 +57,32 @@ describe('AIToolCallView', () => {
     expect(detailOf(container)).toBeUndefined();
   });
 
+  it("says a failed call didn't complete, with what went wrong behind Details", () => {
+    const { container } = render(
+      <AIToolCallView
+        part={toolCall({ status: 'failed', detail: 'ECONNRESET at fetch' })}
+      />,
+    );
+    expect(detailOf(container)).toBe("Didn't complete");
+    const failure = container.querySelector('details');
+    expect(failure?.open).toBe(false);
+    expect(failure?.querySelector('summary')?.textContent).toBe('Details');
+    expect(
+      failure?.querySelector('.str-agents__tool-call__failure-text')
+        ?.textContent,
+    ).toBe('ECONNRESET at fetch');
+  });
+
   it("prefers the call's own detail, and says a declined call was declined", () => {
     const { container, rerender } = render(
       <AIToolCallView
-        part={toolCall({ status: 'failed', detail: 'No network' })}
+        part={toolCall({
+          status: 'awaiting_approval',
+          detail: 'Books a table',
+        })}
       />,
     );
-    expect(detailOf(container)).toBe('No network');
+    expect(detailOf(container)).toBe('Books a table');
 
     rerender(
       <AIToolCallView

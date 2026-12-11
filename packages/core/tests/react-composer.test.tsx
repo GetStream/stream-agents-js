@@ -11,6 +11,7 @@ import {
   toggledChatOption,
   useComposerSend,
   DictationFlow,
+  suggestionCard,
   useDictationDraft,
   useMessageComposerState,
 } from '../src/react.js';
@@ -275,6 +276,27 @@ describe('dictation into the draft', () => {
     view.current.onTranscript('tonight');
     assert.equal(composer.getSnapshot().text, 'Book a table for two tonight');
     await view.unmount();
+  });
+});
+
+describe('suggestionCard', () => {
+  it('makes a plain starter a card that asks its text, and a card ask its title unless it says otherwise', () => {
+    assert.deepEqual(suggestionCard('Plan my day'), {
+      title: 'Plan my day',
+      prompt: 'Plan my day',
+    });
+    assert.deepEqual(
+      suggestionCard({ title: 'Calendar', description: "Today's meetings" }),
+      {
+        title: 'Calendar',
+        description: "Today's meetings",
+        prompt: 'Calendar',
+      },
+    );
+    assert.equal(
+      suggestionCard({ title: 'Calendar', prompt: "What's on today?" }).prompt,
+      "What's on today?",
+    );
   });
 });
 

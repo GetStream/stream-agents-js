@@ -1,8 +1,9 @@
 import type { MessageAttachment } from '@stream-io/stream-agents/chat';
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { AIMessageAttachmentView } from '../src/index.js';
-import { render } from './render.js';
+import { byLabel, click, render } from './render.js';
 
 const attachment = (
   fields: Partial<MessageAttachment> & Pick<MessageAttachment, 'kind'>,
@@ -191,5 +192,45 @@ describe('AIMessageAttachmentView', () => {
         'str-agents__message-attachment--user',
       ),
     ).toBe(true);
+  });
+});
+
+describe('AIMessageAttachmentView lightbox', () => {
+  it('opens a picture full size on a click, and closes it again, leaving a modified click to the browser', () => {
+    const { container } = render(
+      <AIMessageAttachmentView
+        attachment={attachment({
+          kind: 'image',
+          url: 'https://cdn.example.com/boarding.png',
+          name: 'boarding.png',
+        })}
+      />,
+    );
+    const link = container.querySelector('a')!;
+
+    const modified = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    act(() => {
+      link.dispatchEvent(modified);
+    });
+    expect(container.querySelector('dialog')).toBeNull();
+
+    click(link);
+    const dialog = container.querySelector('dialog')!;
+    expect(dialog.getAttribute('aria-label')).toBe('boarding.png');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.example.com/boarding.png',
+    );
+    expect(
+      dialog
+        .querySelector('.str-agents__lightbox__original')
+        ?.getAttribute('href'),
+    ).toBe('https://cdn.example.com/boarding.png');
+
+    click(byLabel(container, 'Close'));
+    expect(container.querySelector('dialog')).toBeNull();
   });
 });

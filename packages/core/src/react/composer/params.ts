@@ -37,9 +37,35 @@ export type TrailingComposerParams<
   readonly composer: Composer;
 };
 
+/**
+ * A starter for a conversation shown as a card: a title, a line that says more, an icon, and the
+ * question it asks, its title unless given.
+ */
+export type Suggestion = {
+  /** What the card says, such as "What's on my calendar today?". */
+  readonly title: string;
+  /** A line under the title, such as "List today's meetings with their times". */
+  readonly description?: string | undefined;
+  /** An icon on the card, each view's own. */
+  readonly icon?: ReactNode;
+  /** What picking it asks. Its title unless given. */
+  readonly prompt?: string | undefined;
+};
+
+/** A starter: its text, or a card that says more. */
+export type SuggestionItem = string | Suggestion;
+
+/** A starter as a card: a plain string is a card with only a title, which is what it asks. */
+export const suggestionCard = (
+  item: SuggestionItem,
+): Suggestion & { readonly prompt: string } =>
+  typeof item === 'string'
+    ? { title: item, prompt: item }
+    : { ...item, prompt: item.prompt ?? item.title };
+
 export type SuggestionsViewProps = {
-  /** Starters for a conversation, such as "What's on my calendar today?". */
-  readonly suggestions: readonly string[];
-  /** Called with the suggestion the person picked, such as to ask it. */
-  readonly onSuggestionTap: (suggestion: string) => void;
+  /** Starters for a conversation: their text, such as "What's on my calendar today?", or cards. */
+  readonly suggestions: readonly SuggestionItem[];
+  /** Called with what the suggestion the person picked asks, such as to ask it. */
+  readonly onSuggestionTap: (prompt: string) => void;
 };

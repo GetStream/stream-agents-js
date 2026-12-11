@@ -12,6 +12,9 @@ export const coreAgentStrings = {
   connectionFailedTitle: "Couldn't connect",
   offlineTitle: "You're offline",
   offlineMessage: 'Check your connection and try again.',
+  outOfCreditTitle: 'Usage limit reached',
+  outOfCreditMessage:
+    "This app has used all the agent time it's allowed for now. Try again later.",
   offlineBanner: "You're offline. Messages will send when you're back.",
   retry: 'Retry',
   dismiss: 'Dismiss',
@@ -69,6 +72,7 @@ export const coreAgentStrings = {
   toolCallAwaitingApproval: 'Waiting for approval',
   toolCallAwaitingAuthorization: 'Waiting for you to sign in',
   toolCallFailed: "Didn't complete",
+  toolCallFailureDetails: 'Details',
   toolCallCancelled: 'Cancelled',
   toolCallDeclined: 'Declined',
   allow: 'Allow',

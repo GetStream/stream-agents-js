@@ -25,8 +25,16 @@ export const defaultAgentStrings = {
   agentActions: 'Agent actions',
   startVoice: 'Start voice mode',
 
+  // The starters of an empty conversation, a stack of cards.
+  suggestionsCarousel: 'carousel',
+  suggestionOf: (title: string, position: number, count: number) =>
+    `${title}, ${position} of ${count}`,
+  previousSuggestion: 'Previous suggestion',
+  nextSuggestion: 'Next suggestion',
+
   // Messages.
   imageLink: (description: string) => `Image: ${description}`,
+  openOriginal: 'Open original',
   editMessage: 'Edit message',
   save: 'Save',
   chartLoading: 'Loading chart…',

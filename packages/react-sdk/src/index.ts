@@ -46,6 +46,10 @@ export {
   safeAttachmentUrl,
 } from './message/AIMessageAttachmentView.js';
 export {
+  AttachmentLightbox,
+  type AttachmentLightboxProps,
+} from './message/AttachmentLightbox.js';
+export {
   AIReplyActionsView,
   type AIReplyActionsViewProps,
 } from './message/AIReplyActionsView.js';

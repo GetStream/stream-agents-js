@@ -13,11 +13,14 @@ export {
   type ChatOptionsListProps,
   thinkHarderChatOptionWith,
 } from './options.js';
-export type {
-  ComposerInputParams,
-  ComposerInputTrailingParams,
-  SuggestionsViewProps,
-  TrailingComposerParams,
+export {
+  type ComposerInputParams,
+  type ComposerInputTrailingParams,
+  type Suggestion,
+  suggestionCard,
+  type SuggestionItem,
+  type SuggestionsViewProps,
+  type TrailingComposerParams,
 } from './params.js';
 export { fitWithin, LONGEST_PHOTO_SIDE, PHOTO_QUALITY } from './photos.js';
 export { statusShown, useComposerSend } from './send.js';

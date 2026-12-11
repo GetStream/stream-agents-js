@@ -23,7 +23,7 @@ type AgentSessionViewProps = {…}
     componentFactory?: Partial<AgentSessionComponentFactory> | undefined
     showToolCalls?: boolean | undefined
     state: AgentSessionState
-    suggestions?: ReadonlyArray<string> | undefined
+    suggestions?: ReadonlyArray<SuggestionItem> | undefined
     ui?: AIUIHost | undefined
 type AgentStrings = {…}
     addAttachments: string
@@ -67,13 +67,18 @@ type AgentStrings = {…}
     imageLink: (description: string) => string
     loadingOlderMessages: string
     muteMicrophone: string
+    nextSuggestion: string
     nextVersion: string
     notConnected: string
     notNow: string
     offlineBanner: string
     offlineMessage: string
     offlineTitle: string
+    openOriginal: string
+    outOfCreditMessage: string
+    outOfCreditTitle: string
     photos: string
+    previousSuggestion: string
     previousVersion: string
     rateNegative: string
     ratePositive: string
@@ -99,7 +104,9 @@ type AgentStrings = {…}
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
+    suggestionOf: (title: string, position: number, count: number) => string
     suggestions: string
+    suggestionsCarousel: string
     talk: string
     thinkHarder: string
     thinkHarderDescription: string
@@ -113,6 +120,7 @@ type AgentStrings = {…}
     toolCallCancelled: string
     toolCallDeclined: string
     toolCallFailed: string
+    toolCallFailureDetails: string
     transcribing: string
     tryAgain: string
     unknownFileName: string
@@ -366,6 +374,11 @@ type AssistantMessageParams = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState | undefined
     text: string
+const AttachmentLightbox: ({ name, onClose, url, }: AttachmentLightboxProps) => JSX.Element
+type AttachmentLightboxProps = {…}
+    name: string
+    onClose: () => void
+    url: string
 type AttachmentParams = {…}
     attachment: MessageAttachment
     role: MessageRole
@@ -486,13 +499,18 @@ const defaultAgentStrings: {…}
     imageLink: (description: string) => string
     loadingOlderMessages: string
     muteMicrophone: string
+    nextSuggestion: string
     nextVersion: string
     notConnected: string
     notNow: string
     offlineBanner: string
     offlineMessage: string
     offlineTitle: string
+    openOriginal: string
+    outOfCreditMessage: string
+    outOfCreditTitle: string
     photos: string
+    previousSuggestion: string
     previousVersion: string
     rateNegative: string
     ratePositive: string
@@ -518,7 +536,9 @@ const defaultAgentStrings: {…}
     startVoiceCall: string
     stopDictation: string
     stopGenerating: string
+    suggestionOf: (title: string, position: number, count: number) => string
     suggestions: string
+    suggestionsCarousel: string
     talk: string
     thinkHarder: string
     thinkHarderDescription: string
@@ -532,6 +552,7 @@ const defaultAgentStrings: {…}
     toolCallCancelled: string
     toolCallDeclined: string
     toolCallFailed: string
+    toolCallFailureDetails: string
     transcribing: string
     tryAgain: string
     unknownFileName: string

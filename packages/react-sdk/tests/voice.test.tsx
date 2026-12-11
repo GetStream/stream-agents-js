@@ -393,7 +393,7 @@ describe('VoiceView', () => {
       ]),
     ).toEqual([
       ['completed', 'Looking up your order0.8s'],
-      ['failed', 'Checking stockNo network'],
+      ['failed', "Checking stockDidn't completeDetailsNo network"],
     ]);
 
     const quiet = render(<VoiceView voice={VoiceState.preview()} />).container;
