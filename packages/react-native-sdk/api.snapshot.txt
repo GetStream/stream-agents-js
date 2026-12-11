@@ -12,6 +12,7 @@ type AgentSessionComponentFactory = {…}
     OfflineBanner: ComponentType<OfflineBannerProps>
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
+    SuggestionContent: ComponentType<SuggestionContentProps>
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     TopBar: ComponentType<TopBarProps>
@@ -486,6 +487,7 @@ const DefaultAgentSessionComponentFactory: {…}
     OfflineBanner: ComponentType<OfflineBannerProps>
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
+    SuggestionContent: ComponentType<SuggestionContentProps>
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     TopBar: ComponentType<TopBarProps>
@@ -893,6 +895,15 @@ type Suggestion = {…}
     prompt?: string | undefined
     title: string
 const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
+const SuggestionCardContent: ({ card }: SuggestionContentProps) => JSX.Element
+type SuggestionCardState = {…}
+    listWidth: number
+    progress: SharedValue<number>
+    stackHeight: number
+    stackWidth: number | undefined
+type SuggestionContentProps = {…}
+    card: Suggestion
+    index: number
 type SuggestionItem = string | Suggestion
 const SuggestionsView: ({ onOpenChange, onSuggestionTap, open: openProp, suggestions, }: SuggestionsViewProps) => JSX.Element | null
 type SuggestionsViewProps = SuggestionsViewProps & { readonly open?: boolean | undefined; readonly onOpenChange?: ((open: boolean) => void) | undefined; }
@@ -951,6 +962,7 @@ type UserMessageParams = {…}
     message: AIMessage
     onEdit?: ((text: string) => void) | undefined
     text: string
+const useSuggestionCard: () => SuggestionCardState
 const VoiceWaveform: ({ color, level }: VoiceWaveformProps) => JSX.Element
 type VoiceWaveformProps = {…}
     color: string

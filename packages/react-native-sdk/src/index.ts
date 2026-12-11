@@ -161,6 +161,12 @@ export {
   SuggestionsView,
   type SuggestionsViewProps,
 } from './composer/SuggestionsView';
+export {
+  SuggestionCardContent,
+  type SuggestionCardState,
+  type SuggestionContentProps,
+  useSuggestionCard,
+} from './composer/SuggestionCard';
 
 export * from './dictation';
 

@@ -4,17 +4,22 @@ import {
   type SuggestionsViewProps as CoreSuggestionsViewProps,
   useStableCallback,
 } from '@stream-io/stream-agents/react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import Animated, {
-  Extrapolation,
-  interpolate,
   measure,
   runOnJS,
   scrollTo,
@@ -23,6 +28,7 @@ import Animated, {
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withSpring,
   withTiming,
@@ -30,9 +36,15 @@ import Animated, {
 
 import { FOLD_SPRING } from '../internal/motion';
 import { primitives } from '../internal/tokens';
+import { useComponentFactory } from '../session/AgentSessionComponentFactory';
 import { useEmptyLift } from '../session/list/emptyLift';
 import { useAgentStrings } from '../strings';
 import { useAgentTheme } from '../theme';
+import {
+  SuggestionCardContext,
+  type SuggestionCardState,
+  type SuggestionContentProps,
+} from './SuggestionCard';
 
 export type SuggestionsViewProps = CoreSuggestionsViewProps & {
   /**
@@ -47,6 +59,7 @@ export type SuggestionsViewProps = CoreSuggestionsViewProps & {
 const LAND_SPRING = { ...FOLD_SPRING, energyThreshold: 1e-5 };
 const COMPACT_HEIGHT = 72;
 const BORDER = 1;
+const ROW = COMPACT_HEIGHT - 2 * BORDER;
 const STACK_TOP = primitives.spacingSm;
 const SIDE = primitives.spacingMd;
 const GAP = primitives.spacingSm;
@@ -79,78 +92,6 @@ type Motion = {
   readonly othersStacked: SharedValue<boolean>;
 };
 
-const CompactContent = ({ card }: { readonly card: Suggestion }) => {
-  const { suggestions: theme } = useAgentTheme();
-  return (
-    <View style={styles.compact}>
-      {card.icon ? <IconTile icon={card.icon} /> : null}
-      <View style={styles.text}>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, { color: theme?.title }, theme?.titleText]}
-        >
-          {card.title}
-        </Text>
-        {card.description ? (
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.descriptionCompact,
-              { color: theme?.description },
-              theme?.descriptionText,
-            ]}
-          >
-            {card.description}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-};
-
-const ExpandedContent = ({ card }: { readonly card: Suggestion }) => {
-  const { suggestions: theme } = useAgentTheme();
-  return (
-    <>
-      <View style={styles.header}>
-        {card.icon ? <IconTile icon={card.icon} /> : null}
-        <Text
-          numberOfLines={2}
-          style={[styles.title, { color: theme?.title }, theme?.titleText]}
-        >
-          {card.title}
-        </Text>
-      </View>
-      {card.description ? (
-        <Text
-          style={[
-            styles.descriptionExpanded,
-            { color: theme?.description },
-            theme?.descriptionText,
-          ]}
-        >
-          {card.description}
-        </Text>
-      ) : null}
-    </>
-  );
-};
-
-const IconTile = ({ icon }: { readonly icon: Suggestion['icon'] }) => {
-  const { suggestions: theme } = useAgentTheme();
-  return (
-    <View
-      style={[
-        styles.iconTile,
-        { backgroundColor: theme?.iconBackground },
-        theme?.iconTile,
-      ]}
-    >
-      {icon}
-    </View>
-  );
-};
-
 const useCardSurface = () => {
   const { suggestions: theme } = useAgentTheme();
   const background = theme?.background;
@@ -168,12 +109,14 @@ const useCardSurface = () => {
 
 /**
  * A card on its way between its place in the stack and its place in the list, or above the
- * composer once picked. It widens and grows as it goes, its one-line content giving way to the
- * whole of it.
+ * composer once picked. It widens and grows as it goes, around the `SuggestionContent` slot, which
+ * follows it.
  */
 const MovingCard = memo(
   ({
     card,
+    Content,
+    compactWidth,
     contentWidth,
     index,
     motion,
@@ -182,6 +125,8 @@ const MovingCard = memo(
     picked,
   }: {
     readonly card: Suggestion;
+    readonly Content: ComponentType<SuggestionContentProps>;
+    readonly compactWidth: number | undefined;
     readonly contentWidth: number;
     readonly index: number;
     readonly motion: Motion;
@@ -249,41 +194,30 @@ const MovingCard = memo(
         ),
       };
     });
+    const content = useDerivedValue(() =>
+      othersStacked.value &&
+      pickedIndex.value >= 0 &&
+      pickedIndex.value !== index
+        ? 0
+        : progress.value,
+    );
     const clip = useAnimatedStyle(() => ({
-      borderRadius: mix(
-        othersStacked.value &&
-          pickedIndex.value >= 0 &&
-          pickedIndex.value !== index
-          ? 0
-          : progress.value,
-        24,
-        32,
-      ),
+      borderRadius: mix(content.value, 24, 32),
     }));
-    const compact = useAnimatedStyle(() => ({
-      opacity: interpolate(
-        othersStacked.value &&
-          pickedIndex.value >= 0 &&
-          pickedIndex.value !== index
-          ? 0
-          : progress.value,
-        [0, 0.4],
-        [1, 0],
-        Extrapolation.CLAMP,
-      ),
-    }));
-    const expanded = useAnimatedStyle(() => ({
-      opacity: interpolate(
-        othersStacked.value &&
-          pickedIndex.value >= 0 &&
-          pickedIndex.value !== index
-          ? 0
-          : progress.value,
-        [0.3, 1],
-        [0, 1],
-        Extrapolation.CLAMP,
-      ),
-    }));
+    const state = useMemo<SuggestionCardState>(
+      () => ({
+        listWidth: contentWidth,
+        progress: content,
+        stackHeight: ROW,
+        stackWidth: compactWidth,
+      }),
+      [compactWidth, content, contentWidth],
+    );
+
+    const inside = useMemo(
+      () => <Content card={card} index={index} />,
+      [Content, card, index],
+    );
 
     const press = useCallback(() => onPress(index), [index, onPress]);
     const layOut = useCallback(
@@ -302,25 +236,20 @@ const MovingCard = memo(
         style={[surface, styles.moving, frame]}
       >
         <Pressable
+          accessibilityLabel={
+            card.description ? `${card.title}, ${card.description}` : card.title
+          }
           accessibilityRole={picked === undefined ? 'button' : undefined}
           disabled={picked !== undefined}
           onPress={press}
           style={StyleSheet.absoluteFill}
         >
           <Animated.View style={[styles.clip, clip]}>
-            <Animated.View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[styles.compactLayer, compact]}
-            >
-              <CompactContent card={card} />
-            </Animated.View>
-            <Animated.View
-              onLayout={layOut}
-              style={[styles.expanded, width, expanded]}
-            >
-              <ExpandedContent card={card} />
-            </Animated.View>
+            <View onLayout={layOut} style={[styles.content, width]}>
+              <SuggestionCardContext.Provider value={state}>
+                {inside}
+              </SuggestionCardContext.Provider>
+            </View>
           </Animated.View>
         </Pressable>
       </Animated.View>
@@ -346,6 +275,7 @@ export const SuggestionsView = ({
   suggestions,
 }: SuggestionsViewProps) => {
   const strings = useAgentStrings();
+  const { SuggestionContent } = useComponentFactory();
   const {
     composer: { backdrop },
     suggestions: theme,
@@ -356,7 +286,7 @@ export const SuggestionsView = ({
   const [phase, setPhase] = useState<Phase>('stack');
   const [picked, setPicked] = useState<number>();
   const [coverWidth, setCoverWidth] = useState<number>();
-  const [placed, setPlaced] = useState(false);
+  const [stackWidth, setStackWidth] = useState<number>();
   const measured = useRef<number[]>([]);
   const [measuredCount, setMeasuredCount] = useState(0);
 
@@ -496,7 +426,7 @@ export const SuggestionsView = ({
   const onStackLayout = useStableCallback((event: LayoutChangeEvent) => {
     stack.value = event.nativeEvent.layout;
     stackLift.value = lift.value;
-    setPlaced(true);
+    setStackWidth(event.nativeEvent.layout.width);
   });
 
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -577,7 +507,7 @@ export const SuggestionsView = ({
         ref={coverRef}
         style={[
           StyleSheet.absoluteFill,
-          (!placed || coverWidth === undefined) && styles.away,
+          (stackWidth === undefined || coverWidth === undefined) && styles.away,
         ]}
         testID={resting ? undefined : 'ai-suggestions'}
       >
@@ -600,7 +530,18 @@ export const SuggestionsView = ({
             : cards
                 .map((card, index) => (
                   <MovingCard
+                    Content={SuggestionContent}
                     card={card}
+                    compactWidth={
+                      stackWidth === undefined
+                        ? undefined
+                        : stackWidth -
+                          2 *
+                            (SIDE +
+                              STACKED[Math.min(index, STACKED.length - 1)]!
+                                .inset +
+                              BORDER)
+                    }
                     contentWidth={coverWidth - 2 * (SIDE + BORDER)}
                     index={index}
                     key={`${index}:${card.title}`}
@@ -635,51 +576,10 @@ const styles = StyleSheet.create({
     start: 0,
     top: 0,
   },
-  compact: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: primitives.spacingMd,
-    height: COMPACT_HEIGHT - 2,
-    paddingHorizontal: primitives.spacingMd - 1,
-  },
-  compactLayer: { end: 0, position: 'absolute', start: 0, top: 0 },
-  descriptionCompact: {
-    fontSize: primitives.typographyFontSizeXs,
-    lineHeight: primitives.typographyLineHeightTight,
-  },
-  descriptionExpanded: {
-    fontSize: primitives.typographyFontSizeMd,
-    lineHeight: primitives.typographyLineHeightNormal,
-  },
-  expanded: {
-    gap: primitives.spacingMd,
-    padding: 20,
-    position: 'absolute',
-    start: 0,
-    top: 0,
-  },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: primitives.spacingSm,
-  },
-  iconTile: {
-    alignItems: 'center',
-    borderRadius: primitives.radiusXl,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
+  content: { position: 'absolute', start: 0, top: 0 },
   moving: { position: 'absolute' },
   stack: {
     alignSelf: 'stretch',
     height: STACK_TOP + COMPACT_HEIGHT + 20,
-  },
-  text: { flex: 1 },
-  title: {
-    flexShrink: 1,
-    fontSize: primitives.typographyFontSizeMd,
-    fontWeight: '600',
-    lineHeight: primitives.typographyLineHeightNormal,
   },
 });

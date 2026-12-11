@@ -7,7 +7,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { useEffect } from 'react';
 import { Image, Pressable, Text } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 import { thinkHarderChatOption } from '../src/composer/ChatOptions';
 import {
@@ -15,7 +17,12 @@ import {
   type MessageComposerProps,
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
+import {
+  type SuggestionContentProps,
+  useSuggestionCard,
+} from '../src/composer/SuggestionCard';
 import { SuggestionsView } from '../src/composer/SuggestionsView';
+import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
 import { defaultAgentStrings } from '../src/strings';
 import { question, reply } from './fixtures';
 
@@ -577,5 +584,53 @@ describe('SuggestionsView', () => {
       />,
     );
     expect(screen.queryByTestId('ai-suggestions')).toBeNull();
+  });
+
+  // Defect: a card's inside remounting as the card moves between the stack and the list, or not
+  // hearing where the card is.
+  it('keeps the inside of each card mounted from the stack to the list and back, and hands it where the card is', async () => {
+    const mounts: string[] = [];
+    const progress: Record<string, SharedValue<number>> = {};
+    const Inside = ({ card }: SuggestionContentProps) => {
+      const state = useSuggestionCard();
+      progress[card.title] = state.progress;
+      useEffect(() => {
+        mounts.push(card.title);
+      }, [card.title]);
+      return <Text testID={`inside ${card.title}`}>{card.title}</Text>;
+    };
+    const factory = { SuggestionContent: Inside };
+    const view = (open: boolean) => (
+      <ComponentFactoryProvider componentFactory={factory}>
+        <SuggestionsView
+          onSuggestionTap={() => {}}
+          open={open}
+          suggestions={starters}
+        />
+      </ComponentFactoryProvider>
+    );
+    const { rerender } = render(view(false));
+    rerender(view(true));
+    layOutSuggestions();
+    for (const title of ['Plan a weekend in Lisbon', 'Cook', 'Remind me']) {
+      fireEvent(
+        screen.getByTestId(`inside ${title}`, { includeHiddenElements: true }),
+        'layout',
+        { nativeEvent: { layout: { height: 100, width: 368, x: 0, y: 0 } } },
+      );
+    }
+    await waitFor(() => expect(progress.Cook?.value).toBe(1), {
+      timeout: 3000,
+    });
+
+    rerender(view(false));
+    await waitFor(() => expect(progress.Cook?.value).toBe(0), {
+      timeout: 3000,
+    });
+    expect(mounts.sort()).toEqual([
+      'Cook',
+      'Plan a weekend in Lisbon',
+      'Remind me',
+    ]);
   });
 });

@@ -21,6 +21,10 @@ import {
   type MessageComposerProps,
 } from '../composer/MessageComposer';
 import {
+  SuggestionCardContent,
+  type SuggestionContentProps,
+} from '../composer/SuggestionCard';
+import {
   SuggestionsView,
   type SuggestionsViewProps,
 } from '../composer/SuggestionsView';
@@ -84,6 +88,12 @@ export type AgentSessionComponentFactory = {
   readonly OfflineBanner: ComponentType<OfflineBannerProps>;
   readonly Footer: ComponentType<DefaultSessionFooterProps>;
   readonly SuggestionsView: ComponentType<SuggestionsViewProps>;
+  /**
+   * The inside of each starter card in `SuggestionsView`, which moves it between the stack and the
+   * list. It is mounted once per card and kept as the card moves: follow the card with
+   * `useSuggestionCard`.
+   */
+  readonly SuggestionContent: ComponentType<SuggestionContentProps>;
   readonly MessageList: ComponentType<MessageListProps>;
   readonly MessageComposer: ComponentType<MessageComposerProps>;
   readonly UserMessage: ComponentType<UserMessageParams>;
@@ -113,6 +123,9 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     ),
     SuggestionsView: (props: SuggestionsViewProps) => (
       <SuggestionsView {...props} />
+    ),
+    SuggestionContent: (props: SuggestionContentProps) => (
+      <SuggestionCardContent {...props} />
     ),
     MessageList: (props: MessageListProps) => <MessageList {...props} />,
     MessageComposer: (props: MessageComposerProps) => (
