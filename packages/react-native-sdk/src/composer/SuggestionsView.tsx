@@ -2,8 +2,9 @@ import {
   type Suggestion,
   suggestionCard,
   type SuggestionsViewProps as CoreSuggestionsViewProps,
+  useStableCallback,
 } from '@stream-io/stream-agents/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type LayoutChangeEvent,
   Pressable,
@@ -147,11 +148,17 @@ const IconTile = ({ icon }: { readonly icon: Suggestion['icon'] }) => {
 
 const useCardSurface = () => {
   const { suggestions: theme } = useAgentTheme();
-  return [
-    styles.card,
-    { backgroundColor: theme?.background, borderColor: theme?.border },
-    theme?.card,
-  ];
+  const background = theme?.background;
+  const border = theme?.border;
+  const card = theme?.card;
+  return useMemo(
+    () => [
+      styles.card,
+      { backgroundColor: background, borderColor: border },
+      card,
+    ],
+    [background, border, card],
+  );
 };
 
 /** A card of the stack as it rests under the greeting. */
@@ -190,154 +197,163 @@ const StackedCard = ({
  * composer once picked. It widens and grows as it goes, its one-line content giving way to the
  * whole of it.
  */
-const MovingCard = ({
-  card,
-  contentWidth,
-  index,
-  motion,
-  onMeasure,
-  onPress,
-  picked,
-}: {
-  readonly card: Suggestion;
-  readonly contentWidth: number;
-  readonly index: number;
-  readonly motion: Motion;
-  readonly onMeasure: (index: number, height: number) => void;
-  readonly onPress: (index: number) => void;
-  readonly picked: number | undefined;
-}) => {
-  const surface = useCardSurface();
-  const {
-    cover,
-    heights,
-    lift,
-    others,
-    othersStacked,
-    pickedIndex,
-    pickProgress,
-    progress,
-    scrollY,
-    stack,
-    stackLift,
-  } = motion;
+const MovingCard = memo(
+  ({
+    card,
+    contentWidth,
+    index,
+    motion,
+    onMeasure,
+    onPress,
+    picked,
+  }: {
+    readonly card: Suggestion;
+    readonly contentWidth: number;
+    readonly index: number;
+    readonly motion: Motion;
+    readonly onMeasure: (index: number, height: number) => void;
+    readonly onPress: (index: number) => void;
+    readonly picked: number | undefined;
+  }) => {
+    const surface = useCardSurface();
+    const {
+      cover,
+      heights,
+      lift,
+      others,
+      othersStacked,
+      pickedIndex,
+      pickProgress,
+      progress,
+      scrollY,
+      stack,
+      stackLift,
+    } = motion;
 
-  const frame = useAnimatedStyle(() => {
-    const p =
-      othersStacked.value &&
-      pickedIndex.value >= 0 &&
-      pickedIndex.value !== index
-        ? 0
-        : progress.value;
-    const q = pickProgress.value;
-    const stacked = STACKED[Math.min(index, STACKED.length - 1)]!;
-    const all = heights.value;
-    const height = all[index] ?? COMPACT_HEIGHT;
-    let listTop = LIST_PADDING;
-    for (let before = 0; before < index; before += 1) {
-      listTop += (all[before] ?? COMPACT_HEIGHT) + GAP;
-    }
-    const stackTop =
-      scrollY.value +
-      stack.value.y +
-      (stackLift.value - lift.value) / 2 +
-      STACK_TOP +
-      stacked.drop;
-    let top = mix(p, stackTop, listTop);
-    let opacity = mix(p, index < STACKED.length ? stacked.opacity : 0, 1);
-    if (pickedIndex.value === index) {
-      top = mix(
-        q,
-        othersStacked.value ? stackTop : top,
-        scrollY.value + cover.value.height - lift.value - GAP - height,
-      );
-    } else if (pickedIndex.value >= 0) {
-      opacity *= others.value;
-    }
-    return {
-      borderRadius: mix(p, 24, 32),
-      height: mix(p, COMPACT_HEIGHT, height),
-      left: mix(p, stack.value.x + SIDE + stacked.inset, SIDE),
-      opacity,
-      top,
-      width: mix(
-        p,
-        stack.value.width - 2 * (SIDE + stacked.inset),
-        cover.value.width - 2 * SIDE,
+    const frame = useAnimatedStyle(() => {
+      const p =
+        othersStacked.value &&
+        pickedIndex.value >= 0 &&
+        pickedIndex.value !== index
+          ? 0
+          : progress.value;
+      const q = pickProgress.value;
+      const stacked = STACKED[Math.min(index, STACKED.length - 1)]!;
+      const all = heights.value;
+      const height = all[index] ?? COMPACT_HEIGHT;
+      let listTop = LIST_PADDING;
+      for (let before = 0; before < index; before += 1) {
+        listTop += (all[before] ?? COMPACT_HEIGHT) + GAP;
+      }
+      const stackTop =
+        scrollY.value +
+        stack.value.y +
+        (stackLift.value - lift.value) / 2 +
+        STACK_TOP +
+        stacked.drop;
+      let top = mix(p, stackTop, listTop);
+      let opacity = mix(p, index < STACKED.length ? stacked.opacity : 0, 1);
+      if (pickedIndex.value === index) {
+        top = mix(
+          q,
+          othersStacked.value ? stackTop : top,
+          scrollY.value + cover.value.height - lift.value - GAP - height,
+        );
+      } else if (pickedIndex.value >= 0) {
+        opacity *= others.value;
+      }
+      return {
+        borderRadius: mix(p, 24, 32),
+        height: mix(p, COMPACT_HEIGHT, height),
+        left: mix(p, stack.value.x + SIDE + stacked.inset, SIDE),
+        opacity,
+        top,
+        width: mix(
+          p,
+          stack.value.width - 2 * (SIDE + stacked.inset),
+          cover.value.width - 2 * SIDE,
+        ),
+      };
+    });
+    const clip = useAnimatedStyle(() => ({
+      borderRadius: mix(
+        othersStacked.value &&
+          pickedIndex.value >= 0 &&
+          pickedIndex.value !== index
+          ? 0
+          : progress.value,
+        24,
+        32,
       ),
-    };
-  });
-  const clip = useAnimatedStyle(() => ({
-    borderRadius: mix(
-      othersStacked.value &&
-        pickedIndex.value >= 0 &&
-        pickedIndex.value !== index
-        ? 0
-        : progress.value,
-      24,
-      32,
-    ),
-  }));
-  const compact = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      othersStacked.value &&
-        pickedIndex.value >= 0 &&
-        pickedIndex.value !== index
-        ? 0
-        : progress.value,
-      [0, 0.4],
-      [1, 0],
-      Extrapolation.CLAMP,
-    ),
-  }));
-  const expanded = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      othersStacked.value &&
-        pickedIndex.value >= 0 &&
-        pickedIndex.value !== index
-        ? 0
-        : progress.value,
-      [0.3, 1],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
-  }));
+    }));
+    const compact = useAnimatedStyle(() => ({
+      opacity: interpolate(
+        othersStacked.value &&
+          pickedIndex.value >= 0 &&
+          pickedIndex.value !== index
+          ? 0
+          : progress.value,
+        [0, 0.4],
+        [1, 0],
+        Extrapolation.CLAMP,
+      ),
+    }));
+    const expanded = useAnimatedStyle(() => ({
+      opacity: interpolate(
+        othersStacked.value &&
+          pickedIndex.value >= 0 &&
+          pickedIndex.value !== index
+          ? 0
+          : progress.value,
+        [0.3, 1],
+        [0, 1],
+        Extrapolation.CLAMP,
+      ),
+    }));
 
-  const isPicked = picked === index;
-  const hidden = picked !== undefined && !isPicked;
-  return (
-    <Animated.View
-      accessibilityElementsHidden={hidden}
-      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
-      style={[surface, styles.moving, frame]}
-    >
-      <Pressable
-        accessibilityRole={picked === undefined ? 'button' : undefined}
-        disabled={picked !== undefined}
-        onPress={() => onPress(index)}
-        style={StyleSheet.absoluteFill}
+    const press = useCallback(() => onPress(index), [index, onPress]);
+    const layOut = useCallback(
+      (event: LayoutChangeEvent) =>
+        onMeasure(index, event.nativeEvent.layout.height + 2 * BORDER),
+      [index, onMeasure],
+    );
+    const width = useMemo(() => ({ width: contentWidth }), [contentWidth]);
+
+    const isPicked = picked === index;
+    const hidden = picked !== undefined && !isPicked;
+    return (
+      <Animated.View
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+        style={[surface, styles.moving, frame]}
       >
-        <Animated.View style={[styles.clip, clip]}>
-          <Animated.View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={[styles.compactLayer, compact]}
-          >
-            <CompactContent card={card} />
+        <Pressable
+          accessibilityRole={picked === undefined ? 'button' : undefined}
+          disabled={picked !== undefined}
+          onPress={press}
+          style={StyleSheet.absoluteFill}
+        >
+          <Animated.View style={[styles.clip, clip]}>
+            <Animated.View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[styles.compactLayer, compact]}
+            >
+              <CompactContent card={card} />
+            </Animated.View>
+            <Animated.View
+              onLayout={layOut}
+              style={[styles.expanded, width, expanded]}
+            >
+              <ExpandedContent card={card} />
+            </Animated.View>
           </Animated.View>
-          <Animated.View
-            onLayout={(event: LayoutChangeEvent) =>
-              onMeasure(index, event.nativeEvent.layout.height + 2 * BORDER)
-            }
-            style={[styles.expanded, { width: contentWidth }, expanded]}
-          >
-            <ExpandedContent card={card} />
-          </Animated.View>
-        </Animated.View>
-      </Pressable>
-    </Animated.View>
-  );
-};
+        </Pressable>
+      </Animated.View>
+    );
+  },
+);
+MovingCard.displayName = 'MovingCard';
 
 /**
  * The starters of an empty conversation, under its greeting: a stack of cards, the front one with
@@ -369,29 +385,45 @@ export const SuggestionsView = ({
   const measured = useRef<number[]>([]);
   const [measuredCount, setMeasuredCount] = useState(0);
 
-  const motion: Motion = {
-    cover: useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 }),
-    heights: useSharedValue<readonly number[]>([]),
-    lift: useEmptyLift(),
-    others: useSharedValue(1),
-    othersStacked: useSharedValue(false),
-    pickedIndex: useSharedValue(-1),
-    pickProgress: useSharedValue(0),
-    progress: useSharedValue(0),
-    scrollY: useSharedValue(0),
-    stack: useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 }),
-    stackLift: useSharedValue(0),
-  };
-  const {
-    heights,
-    lift,
-    others,
-    othersStacked,
-    pickedIndex,
-    pickProgress,
-    progress,
-    scrollY,
-  } = motion;
+  const cover = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
+  const heights = useSharedValue<readonly number[]>([]);
+  const lift = useEmptyLift();
+  const others = useSharedValue(1);
+  const othersStacked = useSharedValue(false);
+  const pickedIndex = useSharedValue(-1);
+  const pickProgress = useSharedValue(0);
+  const progress = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+  const stack = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
+  const stackLift = useSharedValue(0);
+  const motion = useMemo<Motion>(
+    () => ({
+      cover,
+      heights,
+      lift,
+      others,
+      othersStacked,
+      pickedIndex,
+      pickProgress,
+      progress,
+      scrollY,
+      stack,
+      stackLift,
+    }),
+    [
+      cover,
+      heights,
+      lift,
+      others,
+      othersStacked,
+      pickedIndex,
+      pickProgress,
+      progress,
+      scrollY,
+      stack,
+      stackLift,
+    ],
+  );
   const ready =
     coverWidth !== undefined &&
     measuredCount >= cards.length &&
@@ -448,35 +480,36 @@ export const SuggestionsView = ({
     settle,
   ]);
 
-  const onMeasure = useCallback(
-    (index: number, height: number) => {
-      if (measured.current[index] === height) return;
-      const first = measured.current[index] === undefined;
-      measured.current[index] = height;
-      heights.value = [...measured.current];
-      if (first) setMeasuredCount((count) => count + 1);
-    },
-    [heights],
-  );
+  const onMeasure = useStableCallback((index: number, height: number) => {
+    if (measured.current[index] === height) return;
+    measured.current[index] = height;
+    heights.value = [...measured.current];
+    const done = measured.current.filter((each) => each !== undefined).length;
+    if (done >= cards.length) setMeasuredCount(done);
+  });
 
-  const onCoverLayout = (event: LayoutChangeEvent) => {
+  const onCoverLayout = useStableCallback((event: LayoutChangeEvent) => {
     const { height, width } = event.nativeEvent.layout;
-    motion.cover.value = { height, width, x: 0, y: 0 };
+    cover.value = { height, width, x: 0, y: 0 };
     if (width !== coverWidth) {
       measured.current = [];
       setMeasuredCount(0);
       setCoverWidth(width);
     }
-  };
-  const onStackLayout = (event: LayoutChangeEvent) => {
-    motion.stack.value = event.nativeEvent.layout;
-    motion.stackLift.value = lift.value;
-  };
+  });
+  const onStackLayout = useStableCallback((event: LayoutChangeEvent) => {
+    stack.value = event.nativeEvent.layout;
+    stackLift.value = lift.value;
+  });
 
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.value = event.contentOffset.y;
   });
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const backdropColor = useMemo(
+    () => ({ backgroundColor: backdrop }),
+    [backdrop],
+  );
   const count = cards.length;
   const listEnd = useAnimatedStyle(() => {
     let total = LIST_PADDING * 2 - GAP;
@@ -486,20 +519,23 @@ export const SuggestionsView = ({
     return { height: total + lift.value };
   });
 
-  if (cards.length === 0) return null;
-
-  const setOpen = (next: boolean) => {
+  const several = cards.length > 1;
+  const setOpen = useStableCallback((next: boolean) => {
     setOwnOpen(next);
     onOpenChange?.(next);
-  };
-  const pick = (index: number) => {
+  });
+  const pick = useStableCallback((index: number) => {
     pickedIndex.value = index;
     setPicked(index);
     if (!open) setOpen(true);
     onSuggestionTap(cards[index]!.prompt);
-  };
+  });
+  const onStackPress = useStableCallback(() =>
+    several ? setOpen(true) : pick(0),
+  );
 
-  const several = cards.length > 1;
+  if (cards.length === 0) return null;
+
   const resting = phase === 'stack';
   const [front, ...behind] = cards;
   return (
@@ -528,7 +564,7 @@ export const SuggestionsView = ({
         <Pressable
           accessibilityHint={several ? strings.showAllSuggestions : undefined}
           accessibilityRole="button"
-          onPress={several ? () => setOpen(true) : () => pick(0)}
+          onPress={onStackPress}
           style={StyleSheet.absoluteFill}
         >
           <StackedCard card={front!} index={0} />
@@ -544,11 +580,7 @@ export const SuggestionsView = ({
           testID="ai-suggestions"
         >
           <Animated.View
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: backdrop },
-              backdropStyle,
-            ]}
+            style={[StyleSheet.absoluteFill, backdropColor, backdropStyle]}
           />
           <Animated.ScrollView
             accessibilityLabel={strings.suggestions}
