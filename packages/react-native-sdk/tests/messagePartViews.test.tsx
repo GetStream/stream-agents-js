@@ -298,6 +298,63 @@ describe('ToolApprovalCard', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Allow' }));
     expect(decisions).toEqual([true]);
   });
+
+  it('shows short arguments in full under what the call sends', () => {
+    render(
+      <ToolApprovalCard
+        approval={approval({ arguments: '{"city":"Amsterdam"}' })}
+        onDecide={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText('What it sends')).toBeTruthy();
+    expect(screen.getByText('{\n  "city": "Amsterdam"\n}')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'What it sends' })).toBeNull();
+  });
+
+  it('folds long arguments away until the person opens them', () => {
+    const args = {
+      from: 'SKP',
+      to: 'AMS',
+      date: '2026-05-12',
+      passengers: 2,
+      cabin: 'economy',
+      price: 240,
+    };
+    render(
+      <ToolApprovalCard
+        approval={approval({ arguments: args })}
+        onDecide={() => undefined}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'What it sends' });
+    const text = JSON.stringify(args, null, 2);
+
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByText(text)).toBeNull();
+
+    fireEvent.press(toggle);
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByText(text)).toBeTruthy();
+
+    fireEvent.press(toggle);
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('shows nothing of what the call sends when it sends nothing', () => {
+    const { rerender } = render(
+      <ToolApprovalCard approval={approval()} onDecide={() => undefined} />,
+    );
+    expect(screen.queryByText('What it sends')).toBeNull();
+
+    rerender(
+      <ToolApprovalCard
+        approval={approval({ arguments: {} })}
+        onDecide={() => undefined}
+      />,
+    );
+    expect(screen.queryByText('What it sends')).toBeNull();
+  });
 });
 
 describe('ToolAuthorizationCard', () => {
