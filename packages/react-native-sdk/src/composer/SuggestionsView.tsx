@@ -61,6 +61,7 @@ const mix = (t: number, from: number, to: number) => {
 
 type Motion = {
   readonly stack: SharedValue<Box>;
+  readonly stackLift: SharedValue<number>;
   readonly cover: SharedValue<Box>;
   readonly heights: SharedValue<readonly number[]>;
   readonly scrollY: SharedValue<number>;
@@ -218,6 +219,7 @@ const MovingCard = ({
     progress,
     scrollY,
     stack,
+    stackLift,
   } = motion;
 
   const frame = useAnimatedStyle(() => {
@@ -235,16 +237,18 @@ const MovingCard = ({
     for (let before = 0; before < index; before += 1) {
       listTop += (all[before] ?? COMPACT_HEIGHT) + GAP;
     }
-    let top = mix(
-      p,
-      scrollY.value + stack.value.y + STACK_TOP + stacked.drop,
-      listTop,
-    );
+    const stackTop =
+      scrollY.value +
+      stack.value.y +
+      (stackLift.value - lift.value) / 2 +
+      STACK_TOP +
+      stacked.drop;
+    let top = mix(p, stackTop, listTop);
     let opacity = mix(p, index < STACKED.length ? stacked.opacity : 0, 1);
     if (pickedIndex.value === index) {
       top = mix(
         q,
-        top,
+        othersStacked.value ? stackTop : top,
         scrollY.value + cover.value.height - lift.value - GAP - height,
       );
     } else if (pickedIndex.value >= 0) {
@@ -376,6 +380,7 @@ export const SuggestionsView = ({
     progress: useSharedValue(0),
     scrollY: useSharedValue(0),
     stack: useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 }),
+    stackLift: useSharedValue(0),
   };
   const {
     heights,
@@ -465,6 +470,7 @@ export const SuggestionsView = ({
   };
   const onStackLayout = (event: LayoutChangeEvent) => {
     motion.stack.value = event.nativeEvent.layout;
+    motion.stackLift.value = lift.value;
   };
 
   const onScroll = useAnimatedScrollHandler((event) => {
