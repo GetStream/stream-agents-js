@@ -159,8 +159,10 @@ describe('AgentSessionView', () => {
     );
 
     // A starter asked at once left no way to change it first.
+    await waitFor(() =>
+      expect(input()?.props.value).toBe('Where is my order?'),
+    );
     expect(state.state.getLatestValue().messages).toEqual([]);
-    expect(input()?.props.value).toBe('Where is my order?');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(
       state.state
@@ -197,14 +199,16 @@ describe('AgentSessionView', () => {
       nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
     });
     fireEvent.press(screen.getByRole('button', { name: 'Track a parcel' }));
-    expect(input()?.props.value).toBe('Track a parcel');
+    await waitFor(() => expect(input()?.props.value).toBe('Track a parcel'));
 
     await update(() => bars.at(-1)?.close());
     expect(bars.at(-1)?.open).toBe(false);
     expect(input()?.props.value).toBe('');
-    expect(
-      within(screen.getByTestId('ai-suggestions')).getAllByRole('button'),
-    ).toHaveLength(1);
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('ai-suggestions')).getAllByRole('button'),
+      ).toHaveLength(1),
+    );
   });
 
   it('asks a starter with the reasoning effort of the way to ask picked in the composer', async () => {
@@ -229,6 +233,7 @@ describe('AgentSessionView', () => {
         name: 'Plan my trip',
       }),
     );
+    await waitFor(() => expect(input()?.props.value).toBe('Plan my trip'));
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
 
     // A starter asked past the composer went without the effort the person picked.

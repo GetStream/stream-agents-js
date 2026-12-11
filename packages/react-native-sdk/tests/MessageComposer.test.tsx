@@ -528,7 +528,9 @@ describe('SuggestionsView', () => {
     };
     const { rerender } = render(<SuggestionsView {...props} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByText('Plan a weekend in Lisbon')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /^Plan a weekend in Lisbon/ }),
+    ).toBeTruthy();
     expect(screen.queryByText('Cook')).toBeNull();
 
     fireEvent.press(screen.getByRole('button'));
@@ -539,7 +541,7 @@ describe('SuggestionsView', () => {
     expect(screen.getAllByRole('button')).toHaveLength(3);
 
     fireEvent.press(screen.getByRole('button', { name: /^Cook/ }));
-    expect(tapped).toEqual(['Cook']);
+    await waitFor(() => expect(tapped).toEqual(['Cook']));
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(
       screen.getByText('Cook', { includeHiddenElements: false }),
@@ -555,7 +557,7 @@ describe('SuggestionsView', () => {
   });
 
   // Defect: a lone starter opening a list of one, or the prompt lost for the title.
-  it('picks a lone starter from the stack, and shows nothing without any', () => {
+  it('picks a lone starter from the stack, and shows nothing without any', async () => {
     const tapped: string[] = [];
     const { rerender } = render(
       <SuggestionsView
@@ -564,7 +566,9 @@ describe('SuggestionsView', () => {
       />,
     );
     fireEvent.press(screen.getByRole('button'));
-    expect(tapped).toEqual(['Plan a weekend in Lisbon for me']);
+    await waitFor(() =>
+      expect(tapped).toEqual(['Plan a weekend in Lisbon for me']),
+    );
 
     rerender(
       <SuggestionsView

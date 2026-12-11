@@ -15,8 +15,12 @@ import {
 import Animated, {
   Extrapolation,
   interpolate,
+  measure,
   runOnJS,
+  scrollTo,
   type SharedValue,
+  useAnimatedReaction,
+  useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
@@ -40,6 +44,7 @@ export type SuggestionsViewProps = CoreSuggestionsViewProps & {
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
 };
 
+const LAND_SPRING = { ...FOLD_SPRING, energyThreshold: 1e-5 };
 const COMPACT_HEIGHT = 72;
 const BORDER = 1;
 const STACK_TOP = primitives.spacingSm;
@@ -158,37 +163,6 @@ const useCardSurface = () => {
       card,
     ],
     [background, border, card],
-  );
-};
-
-/** A card of the stack as it rests under the greeting. */
-const StackedCard = ({
-  card,
-  index,
-}: {
-  readonly card: Suggestion;
-  readonly index: number;
-}) => {
-  const surface = useCardSurface();
-  const { drop, inset, opacity } = STACKED[index]!;
-  return (
-    <View
-      style={[
-        surface,
-        styles.stacked,
-        {
-          end: SIDE + inset,
-          height: COMPACT_HEIGHT,
-          opacity,
-          start: SIDE + inset,
-          top: STACK_TOP + drop,
-        },
-      ]}
-    >
-      <View style={[styles.clip, styles.compactRadius]}>
-        <CompactContent card={card} />
-      </View>
-    </View>
   );
 };
 
@@ -382,6 +356,7 @@ export const SuggestionsView = ({
   const [phase, setPhase] = useState<Phase>('stack');
   const [picked, setPicked] = useState<number>();
   const [coverWidth, setCoverWidth] = useState<number>();
+  const [placed, setPlaced] = useState(false);
   const measured = useRef<number[]>([]);
   const [measuredCount, setMeasuredCount] = useState(0);
 
@@ -396,6 +371,9 @@ export const SuggestionsView = ({
   const scrollY = useSharedValue(0);
   const stack = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
   const stackLift = useSharedValue(0);
+  const stackRef = useAnimatedRef<Animated.View>();
+  const coverRef = useAnimatedRef<Animated.View>();
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const motion = useMemo<Motion>(
     () => ({
       cover,
@@ -450,9 +428,6 @@ export const SuggestionsView = ({
         pickedIndex.value = -1;
         othersStacked.value = false;
         others.value = 1;
-      } else {
-        pickProgress.value = withSpring(1, FOLD_SPRING);
-        others.value = withTiming(0, { duration: 150 });
       }
     }
     if (phase === 'closing') {
@@ -465,6 +440,7 @@ export const SuggestionsView = ({
         if (!finished) return;
         pickedIndex.value = -1;
         othersStacked.value = false;
+        scrollTo(scrollRef, 0, 0, false);
         scrollY.value = 0;
         runOnJS(settle)();
       });
@@ -478,9 +454,27 @@ export const SuggestionsView = ({
     pickedIndex,
     progress,
     ready,
+    scrollRef,
     scrollY,
     settle,
   ]);
+
+  useAnimatedReaction(
+    () => lift.value,
+    (now, before) => {
+      if (before === null || now === before) return;
+      const box = measure(stackRef);
+      const within = measure(coverRef);
+      if (!box || !within) return;
+      stack.value = {
+        height: box.height,
+        width: box.width,
+        x: box.pageX - within.pageX,
+        y: box.pageY - within.pageY,
+      };
+      stackLift.value = before;
+    },
+  );
 
   const onMeasure = useStableCallback((index: number, height: number) => {
     if (measured.current[index] === height) return;
@@ -502,6 +496,7 @@ export const SuggestionsView = ({
   const onStackLayout = useStableCallback((event: LayoutChangeEvent) => {
     stack.value = event.nativeEvent.layout;
     stackLift.value = lift.value;
+    setPlaced(true);
   });
 
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -526,92 +521,98 @@ export const SuggestionsView = ({
     setOwnOpen(next);
     onOpenChange?.(next);
   });
+  const handOn = useStableCallback((index: number) =>
+    onSuggestionTap(cards[index]!.prompt),
+  );
   const pick = useStableCallback((index: number) => {
     pickedIndex.value = index;
+    others.value = withTiming(0, { duration: 150 });
+    pickProgress.value = withSpring(1, LAND_SPRING, (finished) => {
+      if (finished) runOnJS(handOn)(index);
+    });
     setPicked(index);
     if (!open) setOpen(true);
-    onSuggestionTap(cards[index]!.prompt);
   });
   const onStackPress = useStableCallback(() =>
     several ? setOpen(true) : pick(0),
+  );
+  const onCardPress = useStableCallback((index: number) =>
+    phase === 'stack' ? onStackPress() : pick(index),
   );
 
   if (cards.length === 0) return null;
 
   const resting = phase === 'stack';
-  const [front, ...behind] = cards;
+  const front = cards[0]!;
   return (
     <>
-      <View
+      <Animated.View
         accessibilityElementsHidden={!resting}
         importantForAccessibility={resting ? 'auto' : 'no-hide-descendants'}
         onLayout={onStackLayout}
         pointerEvents={resting ? 'auto' : 'none'}
-        style={[styles.stack, theme?.stack, !resting && ready && styles.away]}
+        ref={stackRef}
+        style={[styles.stack, theme?.stack]}
         testID={resting ? 'ai-suggestions' : undefined}
       >
-        {behind
-          .slice(0, STACKED.length - 1)
-          .map((card, index) => (
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              key={`${index + 1}:${card.title}`}
-              style={StyleSheet.absoluteFill}
-            >
-              <StackedCard card={card} index={index + 1} />
-            </View>
-          ))
-          .reverse()}
         <Pressable
           accessibilityHint={several ? strings.showAllSuggestions : undefined}
+          accessibilityLabel={
+            front.description
+              ? `${front.title}, ${front.description}`
+              : front.title
+          }
           accessibilityRole="button"
           onPress={onStackPress}
           style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+      <Animated.View
+        accessibilityElementsHidden={resting}
+        importantForAccessibility={resting ? 'no-hide-descendants' : 'auto'}
+        onLayout={onCoverLayout}
+        pointerEvents={
+          phase === 'open' && picked === undefined ? 'auto' : 'none'
+        }
+        ref={coverRef}
+        style={[
+          StyleSheet.absoluteFill,
+          (!placed || coverWidth === undefined) && styles.away,
+        ]}
+        testID={resting ? undefined : 'ai-suggestions'}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, backdropColor, backdropStyle]}
+        />
+        <Animated.ScrollView
+          accessibilityLabel={strings.suggestions}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          ref={scrollRef}
+          scrollEnabled={phase === 'open' && picked === undefined}
+          scrollEventThrottle={16}
+          style={theme?.list}
         >
-          <StackedCard card={front!} index={0} />
-        </Pressable>
-      </View>
-      {resting ? null : (
-        <View
-          onLayout={onCoverLayout}
-          pointerEvents={
-            phase === 'open' && picked === undefined ? 'auto' : 'none'
-          }
-          style={[StyleSheet.absoluteFill, !ready && styles.away]}
-          testID="ai-suggestions"
-        >
-          <Animated.View
-            style={[StyleSheet.absoluteFill, backdropColor, backdropStyle]}
-          />
-          <Animated.ScrollView
-            accessibilityLabel={strings.suggestions}
-            keyboardShouldPersistTaps="handled"
-            onScroll={onScroll}
-            scrollEnabled={picked === undefined}
-            scrollEventThrottle={16}
-            style={theme?.list}
-          >
-            <Animated.View style={listEnd} />
-            {coverWidth === undefined
-              ? null
-              : cards
-                  .map((card, index) => (
-                    <MovingCard
-                      card={card}
-                      contentWidth={coverWidth - 2 * (SIDE + BORDER)}
-                      index={index}
-                      key={`${index}:${card.title}`}
-                      motion={motion}
-                      onMeasure={onMeasure}
-                      onPress={pick}
-                      picked={picked}
-                    />
-                  ))
-                  .reverse()}
-          </Animated.ScrollView>
-        </View>
-      )}
+          <Animated.View style={listEnd} />
+          {coverWidth === undefined
+            ? null
+            : cards
+                .map((card, index) => (
+                  <MovingCard
+                    card={card}
+                    contentWidth={coverWidth - 2 * (SIDE + BORDER)}
+                    index={index}
+                    key={`${index}:${card.title}`}
+                    motion={motion}
+                    onMeasure={onMeasure}
+                    onPress={onCardPress}
+                    picked={picked}
+                  />
+                ))
+                .reverse()}
+        </Animated.ScrollView>
+      </Animated.View>
     </>
   );
 };
@@ -642,7 +643,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: primitives.spacingMd - 1,
   },
   compactLayer: { end: 0, position: 'absolute', start: 0, top: 0 },
-  compactRadius: { borderRadius: 24 },
   descriptionCompact: {
     fontSize: primitives.typographyFontSizeXs,
     lineHeight: primitives.typographyLineHeightTight,
@@ -675,7 +675,6 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     height: STACK_TOP + COMPACT_HEIGHT + 20,
   },
-  stacked: { borderRadius: 24, position: 'absolute' },
   text: { flex: 1 },
   title: {
     flexShrink: 1,
