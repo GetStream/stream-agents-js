@@ -22,8 +22,14 @@ export const questions = new UserQuestions();
 /** Juno's plan for work of several steps, shown as a checklist in its reply. */
 export const plans = new TaskPlans();
 
+/**
+ * Whether the page declares ask_user and update_plan. The router refuses a session that declares
+ * a tool none of the agent's tool groups names, so these stay off until agent.yaml lists them.
+ */
+const askAndPlan = import.meta.env.VITE_ASK_AND_PLAN_TOOLS === 'true';
+
 export function deviceTools(): Tools {
-  return new Tools()
+  const tools = new Tools()
     .register({
       name: 'get_local_context',
       description:
@@ -119,9 +125,11 @@ export function deviceTools(): Tools {
         await sendEmail(to, subject, body);
         return `Sent "${subject}" to ${to} from their Gmail.`;
       },
-    })
-    .register(questions.tool())
-    .register(plans.tool());
+    });
+  if (askAndPlan) {
+    tools.register(questions.tool()).register(plans.tool());
+  }
+  return tools;
 }
 
 /** The date, time and timezone, which a model in a data centre has no way to know. */
