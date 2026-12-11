@@ -93,6 +93,19 @@ describe('AIToolCallView', () => {
       />,
     );
     expect(detailOf(container)).toBe('Declined');
+
+    // Declined, though its status is failed: still its own detail, not "Didn't complete".
+    rerender(
+      <AIToolCallView
+        part={toolCall({
+          status: 'failed',
+          detail: 'The person declined this call.',
+          approval: approval({ decision: 'declined' }),
+        })}
+      />,
+    );
+    expect(detailOf(container)).toBe('The person declined this call.');
+    expect(container.querySelector('details')).toBeNull();
   });
 
   it('reads a status it does not know as still running', () => {

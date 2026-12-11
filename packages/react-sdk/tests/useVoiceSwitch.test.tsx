@@ -1,4 +1,5 @@
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
+import { VoiceState } from '@stream-io/stream-agents/video';
 import { describe, expect, it } from 'vitest';
 
 import { useVoiceSwitch } from '../src/voice.js';
@@ -36,5 +37,24 @@ describe('useVoiceSwitch', () => {
 
     click(back!);
     expect(shown()).toBe('text');
+  });
+
+  it('hangs up when the component holding it unmounts during voice mode', () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const hungUp: VoiceState[] = [];
+    const real = VoiceState.prototype.hangUp;
+    VoiceState.prototype.hangUp = function (this: VoiceState) {
+      hungUp.push(this);
+      real.call(this);
+    };
+    try {
+      const { container, unmount } = render(<Switch state={state} />);
+      click(container.querySelectorAll('button')[0]!);
+      expect(hungUp).toHaveLength(0);
+      unmount();
+      expect(hungUp).toHaveLength(1);
+    } finally {
+      VoiceState.prototype.hangUp = real;
+    }
   });
 });

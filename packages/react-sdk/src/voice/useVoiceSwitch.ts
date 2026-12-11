@@ -19,7 +19,8 @@ const callShown = ({ isActive, isCallJoined, phase }: VoiceStateValue) => ({
  * `VoiceView` over `voice` while `isVoiceShown`.
  *
  * Voice mode closes by itself once the call is over, as when the agent leaves it. A call that
- * could not be joined stays shown, saying why, until `end`.
+ * could not be joined stays shown, saying why, until `end`. The call is hung up when the component
+ * that holds this hook unmounts.
  *
  * ```tsx
  * const { voice, isVoiceShown, start, end } = useVoiceSwitch(state);
@@ -51,6 +52,11 @@ export const useVoiceSwitch = (state: AgentSessionState) => {
       },
     );
   }, [voice]);
+
+  // Hangs up when the views that show voice mode go away, rather than leave the call and the
+  // microphone on with nothing to end them.
+  const hangUpShown = useStableCallback(() => voice?.hangUp());
+  useEffect(() => () => hangUpShown(), [hangUpShown]);
 
   const start = useStableCallback(() => {
     if (voice) {

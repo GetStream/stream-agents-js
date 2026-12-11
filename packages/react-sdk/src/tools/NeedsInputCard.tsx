@@ -175,20 +175,32 @@ export const NeedsInputCard = ({
 const askedSelector = ({ asked }: UserQuestionsValue) => ({ asked });
 
 /**
- * The question a call asks, by its id, else the latest still open for its tool, should the
- * conversation know the call by another id than the device that ran it.
+ * The question a call asks, by its id. While the call still runs, and only then, the latest
+ * question still open for its tool stands in, should the conversation know the call by another id
+ * than the device that ran it: a finished call, such as one from before the page opened, never
+ * shows a question that isn't its own.
  */
 const askedBy = (
   asked: UserQuestionsValue['asked'],
   call: ToolViewParams['call'],
-): AskedQuestion | undefined =>
-  asked[call.id] ??
-  Object.values(asked)
+): AskedQuestion | undefined => {
+  const own = asked[call.id];
+  if (own || call.status !== 'running') {
+    return own;
+  }
+  return Object.values(asked)
     .reverse()
     .find(
       ({ answer, expired, toolName }) =>
         toolName === call.name && !answer && !expired,
     );
+};
+
+/** The views made for each store, by tool name: the same component each time they are asked for. */
+const questionViews = new WeakMap<
+  UserQuestions,
+  Map<string, ComponentType<ToolViewParams>>
+>();
 
 /**
  * The views of the `ToolViews` slot for the agent's questions: a `NeedsInputCard` for each call
@@ -203,20 +215,28 @@ export const userQuestionViews = (
   questions: UserQuestions,
   toolName = 'ask_user',
 ): Record<string, ComponentType<ToolViewParams>> => {
-  const View = ({ call }: ToolViewParams) => {
-    const { asked } = useStateStore(questions.state, askedSelector);
-    const shown = askedBy(asked, call);
-    if (!shown) {
-      return <AIToolCallView part={call} />;
-    }
-    return (
-      <NeedsInputCard
-        answer={shown.answer}
-        expired={shown.expired}
-        onAnswer={(answer) => questions.answer(shown.callId, answer)}
-        question={shown.question}
-      />
-    );
-  };
+  // One component per store and name, so calling this in a render doesn't remount the card, and
+  // lose what the person picked or wrote, each time the parent renders.
+  const made = questionViews.get(questions) ?? new Map();
+  questionViews.set(questions, made);
+  let View = made.get(toolName);
+  if (!View) {
+    View = function UserQuestionView({ call }: ToolViewParams) {
+      const { asked } = useStateStore(questions.state, askedSelector);
+      const shown = askedBy(asked, call);
+      if (!shown) {
+        return <AIToolCallView part={call} />;
+      }
+      return (
+        <NeedsInputCard
+          answer={shown.answer}
+          expired={shown.expired}
+          onAnswer={(answer) => questions.answer(shown.callId, answer)}
+          question={shown.question}
+        />
+      );
+    };
+    made.set(toolName, View);
+  }
   return { [toolName]: View };
 };

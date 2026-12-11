@@ -59,7 +59,6 @@ export const SuggestionsView = ({
               : undefined
           }
           className="str-agents__suggestions__item"
-          key={index}
           onClick={() => onSuggestionTap(card.prompt)}
           onKeyDown={onKeyDown}
           type="button"

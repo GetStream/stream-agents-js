@@ -53,7 +53,11 @@ export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
   const running = !finished && !waiting;
   const elapsedMs = useToolCallElapsed(part);
   // A failure says so plainly, with what went wrong behind a disclosure for whoever wants it.
-  const failure = part.status === 'failed' ? part.detail : undefined;
+  // A call the person declined says so, as `toolCallDetail` has it, whatever its status.
+  const failure =
+    part.status === 'failed' && part.approval?.decision !== 'declined'
+      ? part.detail
+      : undefined;
   const detail = failure
     ? strings.toolCallFailed
     : toolCallDetail(part, strings);

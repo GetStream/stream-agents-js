@@ -60,8 +60,16 @@ describe('SuggestionsView', () => {
     click(byLabel(container, 'Previous suggestion'));
     expect(front(container).textContent).toBe('Draft a reply');
 
-    keyDown(front(container), { key: 'ArrowRight' });
+    const card = front(container);
+    card.focus();
+    keyDown(card, { key: 'ArrowRight' });
     expect(front(container).textContent).toBe('Plan my day');
+    // The same card, still focused, so the arrow keys keep turning the deck.
+    expect(front(container)).toBe(card);
+    expect(document.activeElement).toBe(card);
+    keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
+    expect(front(container).textContent).toBe('Summarise my inbox');
+    keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
 
     click(front(container));
     expect(asked).toEqual(['Plan my day']);

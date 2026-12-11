@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
 
 import { useStableCallback } from '../internal/hooks.js';
 import type { MessageComposerState } from './state.js';
@@ -166,15 +166,19 @@ export class DictationFlow<A extends { id: string }> {
 }
 
 /**
- * A `DictationFlow` for `composer`, made once, and where it is now. `onSend` is read when a
- * dictation sent with `send` ends, so it may change between renders.
+ * A `DictationFlow` for `composer`, and where it is now: a new one, idle, whenever `composer`
+ * changes, so what is said always goes into the draft shown. `onSend` is read when a dictation
+ * sent with `send` ends, so it may change between renders.
  */
 export function useDictationFlow<A extends { id: string }>(
   composer: MessageComposerState<A>,
   onSend: () => void,
 ): { readonly flow: DictationFlow<A>; readonly value: DictationFlowValue } {
   const send = useStableCallback(onSend);
-  const [flow] = useState(() => new DictationFlow(composer, send));
+  const flow = useMemo(
+    () => new DictationFlow(composer, send),
+    [composer, send],
+  );
   const value = useSyncExternalStore(
     flow.subscribe,
     flow.getSnapshot,

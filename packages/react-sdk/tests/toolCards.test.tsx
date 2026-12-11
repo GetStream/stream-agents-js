@@ -11,7 +11,7 @@ import {
   taskPlanViews,
   userQuestionViews,
 } from '../src/index.js';
-import { toolCall } from './fixtures.js';
+import { approval, toolCall } from './fixtures.js';
 import { buttonsNamed, click, render, typeInto } from './render.js';
 
 const actions = {
@@ -215,5 +215,114 @@ describe('AgentTaskList', () => {
         (status) => status.textContent,
       ),
     ).toEqual(['Done', 'Skipped', 'Not started']);
+  });
+});
+
+describe('ToolViews, kept in step', () => {
+  const ask = (questions: UserQuestions, id: string) =>
+    void Promise.resolve(
+      questions.tool().run(
+        {
+          question: 'Which days?',
+          kind: 'multiple_choice',
+          options: ['Mon', 'Tue'],
+        },
+        { id, turnId: 't1', signal: new AbortController().signal } as never,
+      ),
+    ).catch(() => undefined);
+
+  it('keeps what the person picked when the views are asked for again on each render', () => {
+    const questions = new UserQuestions();
+    ask(questions, 'q1');
+    expect(userQuestionViews(questions)['ask_user']).toBe(
+      userQuestionViews(questions)['ask_user'],
+    );
+    const view = () => (
+      <ComponentFactoryProvider
+        componentFactory={{ ToolViews: userQuestionViews(questions) }}
+      >
+        <AIMessagePartView
+          actions={actions}
+          message={message}
+          part={{
+            type: 'tool',
+            call: toolCall({ id: 'q1', name: 'ask_user' }),
+          }}
+        />
+      </ComponentFactoryProvider>
+    );
+    const { container, rerender } = render(view());
+    click(buttonsNamed(container, 'Mon')[0]!);
+    rerender(view());
+    expect(
+      buttonsNamed(container, 'Mon')[0]!.getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it("shows a finished call it didn't ask as a plain row, not the question still open", () => {
+    const questions = new UserQuestions();
+    ask(questions, 'q2');
+    const { container } = render(
+      <ComponentFactoryProvider
+        componentFactory={{ ToolViews: userQuestionViews(questions) }}
+      >
+        <AIMessagePartView
+          actions={actions}
+          message={message}
+          part={{
+            type: 'tool',
+            call: toolCall({
+              id: 'old',
+              name: 'ask_user',
+              status: 'completed',
+            }),
+          }}
+        />
+        <AIMessagePartView
+          actions={actions}
+          message={message}
+          part={{
+            type: 'tool',
+            call: toolCall({ id: 'q2', name: 'ask_user' }),
+          }}
+        />
+      </ComponentFactoryProvider>,
+    );
+    expect(container.querySelectorAll('.str-agents__needs-input')).toHaveLength(
+      1,
+    );
+    expect(container.querySelectorAll('.str-agents__tool-call')).toHaveLength(
+      1,
+    );
+  });
+
+  it("still shows the call's question before it runs under the tool's own view", () => {
+    const decided: [string, boolean][] = [];
+    const { container } = render(
+      <ComponentFactoryProvider
+        componentFactory={{
+          ToolViews: { book: () => <p className="own-view">Booking</p> },
+        }}
+      >
+        <AIMessagePartView
+          actions={{
+            ...actions,
+            onDecideTool: (id, allowed) => decided.push([id, allowed]),
+          }}
+          message={message}
+          part={{
+            type: 'tool',
+            call: toolCall({
+              id: 'b1',
+              name: 'book',
+              status: 'awaiting_approval',
+              approval: approval(),
+            }),
+          }}
+        />
+      </ComponentFactoryProvider>,
+    );
+    expect(container.querySelector('.own-view')).not.toBeNull();
+    expect(container.textContent).toContain('Book the flight?');
   });
 });

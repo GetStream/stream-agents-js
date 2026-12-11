@@ -1,3 +1,4 @@
+import { useStableCallback } from '@stream-io/stream-agents/react';
 import { useEffect, useRef } from 'react';
 
 import { IconXmark } from '../icons.js';
@@ -23,6 +24,9 @@ export const AttachmentLightbox = ({
 }: AttachmentLightboxProps) => {
   const strings = useAgentStrings();
   const dialog = useRef<HTMLDialogElement>(null);
+  // Read when it is called, so a new `onClose` on each render of the parent doesn't close and
+  // open the dialog again.
+  const close = useStableCallback(onClose);
   useEffect(() => {
     const element = dialog.current;
     if (!element) {
@@ -42,7 +46,7 @@ export const AttachmentLightbox = ({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        close();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -55,7 +59,7 @@ export const AttachmentLightbox = ({
         opener.focus();
       }
     };
-  }, [onClose]);
+  }, [close]);
   return (
     <dialog
       aria-label={name}

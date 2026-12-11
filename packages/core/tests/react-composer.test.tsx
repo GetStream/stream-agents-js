@@ -13,6 +13,7 @@ import {
   DictationFlow,
   suggestionCard,
   useDictationDraft,
+  useDictationFlow,
   useMessageComposerState,
 } from '../src/react.js';
 import type { ImageSource } from '../src/responses.js';
@@ -297,6 +298,27 @@ describe('suggestionCard', () => {
       suggestionCard({ title: 'Calendar', prompt: "What's on today?" }).prompt,
       "What's on today?",
     );
+  });
+});
+
+describe('useDictationFlow', () => {
+  it('writes into the composer it is given now, not the first one', async () => {
+    const first = new MessageComposerState<Photo>({ text: 'First' });
+    const second = new MessageComposerState<Photo>({ text: 'Second' });
+    const view = hooked(
+      (composer: MessageComposerState<Photo>) =>
+        useDictationFlow(composer, () => undefined),
+      first,
+    );
+    view.rerender(second);
+    const { flow } = view.current;
+    flow.started();
+    flow.heard('draft');
+    flow.stop();
+    flow.ended();
+    assert.equal(first.getSnapshot().text, 'First');
+    assert.equal(second.getSnapshot().text, 'Second draft');
+    await view.unmount();
   });
 });
 

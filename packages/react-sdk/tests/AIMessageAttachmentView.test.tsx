@@ -2,7 +2,7 @@ import type { MessageAttachment } from '@stream-io/stream-agents/chat';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { AIMessageAttachmentView } from '../src/index.js';
+import { AIMessageAttachmentView, AttachmentLightbox } from '../src/index.js';
 import { byLabel, click, render } from './render.js';
 
 const attachment = (
@@ -236,5 +236,40 @@ describe('AIMessageAttachmentView lightbox', () => {
 
     click(byLabel(container, 'Close'));
     expect(container.querySelector('dialog')).toBeNull();
+  });
+});
+
+describe('AttachmentLightbox', () => {
+  it('stays open, without moving focus, as its parent renders it again with a new onClose', () => {
+    const shown: string[] = [];
+    const { container, rerender } = render(
+      <AttachmentLightbox
+        name="boarding.png"
+        onClose={() => shown.push('first')}
+        url="https://cdn.example.com/boarding.png"
+      />,
+    );
+    const dialog = container.querySelector('dialog')!;
+    const close = byLabel(container, 'Close');
+    expect(document.activeElement).toBe(close);
+    let closes = 0;
+    const realClose = dialog.close.bind(dialog);
+    dialog.close = () => {
+      closes += 1;
+      realClose();
+    };
+
+    rerender(
+      <AttachmentLightbox
+        name="boarding.png"
+        onClose={() => shown.push('second')}
+        url="https://cdn.example.com/boarding.png"
+      />,
+    );
+    expect(closes).toBe(0);
+    expect(document.activeElement).toBe(close);
+
+    click(close);
+    expect(shown).toEqual(['second']);
   });
 });

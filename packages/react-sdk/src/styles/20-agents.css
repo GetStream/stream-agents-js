@@ -296,7 +296,7 @@
 /* The text: 16/20, a control tall on one line, scrolling past its limit. */
 .str-agents__message-composer__text-input {
   box-sizing: border-box;
-  min-height: var(--str-agents__button-visual-height-sm);
+  min-height: var(--str-agents__composer-control-size);
   max-height: 172px;
   margin: 0;
   padding: 6px var(--str-agents__spacing-xxs);
@@ -329,8 +329,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--str-agents__button-visual-height-sm);
-  height: var(--str-agents__button-visual-height-sm);
+  width: var(--str-agents__composer-control-size);
+  height: var(--str-agents__composer-control-size);
   border-radius: var(--str-agents__radius-full);
   color: var(--str-agents__text-primary);
   cursor: pointer;
@@ -341,7 +341,7 @@
   position: absolute;
   inset: calc(
     (
-        var(--str-agents__button-visual-height-sm) -
+        var(--str-agents__composer-control-size) -
           var(--str-agents__button-hit-target-min-height)
       ) /
       2

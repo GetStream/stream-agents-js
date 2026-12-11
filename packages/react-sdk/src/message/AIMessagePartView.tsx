@@ -24,8 +24,9 @@ export type AIToolCallPartViewProps = {
 };
 
 /**
- * A tool call of a reply: its row, then, while it waits for the person here, its question
- * (`ToolApprovalCard`, only with an `approval`) or its sign-in (the `ToolAuthorization` slot).
+ * A tool call of a reply: its row, or its tool's own view from the `ToolViews` slot, then, while
+ * it waits for the person here, its question (`ToolApprovalCard`, only with an `approval`) or its
+ * sign-in (the `ToolAuthorization` slot).
  */
 export const AIToolCallPartView = ({
   actions,
@@ -42,16 +43,13 @@ export const AIToolCallPartView = ({
     actions,
     showToolCalls,
   );
-  if (ToolView) {
-    return (
-      <div className="str-agents__message-part__tool">
-        <ToolView actions={actions} call={call} />
-      </div>
-    );
-  }
   return (
     <div className="str-agents__message-part__tool">
-      {retry ? (
+      {ToolView ? (
+        // In place of the row only: a question before it runs, or a sign-in, still shows under
+        // it, and it shows whether or not tool calls do, as what the person answers or reads.
+        <ToolView actions={actions} call={call} />
+      ) : retry ? (
         <ToolCallsPanel onRetryAuthorization={retry} toolCalls={[call]} />
       ) : (
         showsRow && <AIToolCallView part={call} />
