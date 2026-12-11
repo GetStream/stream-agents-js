@@ -68,6 +68,7 @@ export class FakeSession {
   readonly state: StateStore<SessionState>;
   readonly responses = {
     create: async (text: string, options: Record<string, unknown> = {}) => {
+      await this.landing;
       if (this.failsAsking) throw new Error('the backend is down');
       this.asked.push({ options, text });
       // The question reaches the session's channel, as the router sends it there.
@@ -92,6 +93,7 @@ export class FakeSession {
     readonly conversationId: string,
     private readonly starting: Promise<void> | undefined,
     private readonly failsAsking = false,
+    private readonly landing: Promise<void> | undefined = undefined,
   ) {
     this.state = new StateStore<SessionState>({
       activity: { kind: 'idle', skills: [] },
@@ -158,16 +160,24 @@ export class FakeSession {
 /**
  * A router whose sessions open when the test says (`open()`): a new one is created then, and a
  * listed one, handed back at once, opens its socket then. Each is kept in `channel`. With
- * `failsAsking`, no question can be sent to a session.
+ * `failsAsking`, no question can be sent to a session. With `holdsQuestions`, a question is on its
+ * way until the test lets it land (`land()`), and only then reaches the channel or fails.
  */
 export function router(
   channel = new FakeChannel(),
-  { failsAsking = false }: { failsAsking?: boolean } = {},
+  {
+    failsAsking = false,
+    holdsQuestions = false,
+  }: { failsAsking?: boolean; holdsQuestions?: boolean } = {},
 ) {
   const sessions: FakeSession[] = [];
   const asked: (string | undefined)[] = [];
   let release: () => void = () => undefined;
   const opened = new Promise<void>((resolve) => (release = resolve));
+  let land: () => void = () => undefined;
+  const landing = holdsQuestions
+    ? new Promise<void>((resolve) => (land = resolve))
+    : undefined;
   const deps: ConversationDeps = {
     open: async (sessionId) => {
       asked.push(sessionId);
@@ -180,13 +190,14 @@ export function router(
         `agent:${id}`,
         sessionId === undefined ? undefined : opened,
         failsAsking,
+        landing,
       );
       sessions.push(session);
       return session as unknown as Session;
     },
     signIn: async () => true,
   };
-  return { asked, deps, open: () => release(), sessions };
+  return { asked, deps, land: () => land(), open: () => release(), sessions };
 }
 
 export const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

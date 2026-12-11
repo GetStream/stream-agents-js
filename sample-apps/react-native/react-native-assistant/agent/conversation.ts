@@ -91,10 +91,13 @@ export class Conversation {
   }
 
   private async closeState(): Promise<void> {
-    const unused = !this.carriesOn && this.usedSessionId === undefined;
-    // A session being opened is waited for, so a new conversation's is deleted too. Anything
-    // else is closed at once, so nothing more is asked of the router.
-    if (
+    let unused = !this.carriesOn && this.usedSessionId === undefined;
+    // A session being opened is waited for, so a new conversation's is deleted too. A question
+    // already on its way is waited for too: the conversation is used once it lands, and unused
+    // when it fails. Anything else is closed at once, so nothing more is asked of the router.
+    if (unused && this.state.state.getLatestValue().session) {
+      unused = !(await this.landed());
+    } else if (
       unused &&
       this.state.state.getLatestValue().connection.kind === 'connecting'
     ) {
@@ -116,6 +119,32 @@ export class Conversation {
     if (session && unused) await session.delete().catch(() => undefined);
   }
 
+  /**
+   * Whether the question on its way reaches the channel, which counts the conversation as used:
+   * false once it failed, or when nothing is on its way.
+   */
+  private landed(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const stop = this.state.state.subscribeWithSelector(
+        sent,
+        ({ session, messages, status }) => {
+          const asked = messages.filter((message) => message.role === 'user');
+          const outcome =
+            session && asked.some((message) => !message.isPending)
+              ? true
+              : !asked.some((message) => message.isPending) ||
+                  status.kind === 'error'
+                ? false
+                : undefined;
+          if (outcome === undefined) return;
+          queueMicrotask(() => stop());
+          if (outcome && session) this.used(session.id);
+          resolve(outcome);
+        },
+      );
+    });
+  }
+
   /** Counts the conversation as used, which names a new one to the drawer. */
   private used(sessionId: string): void {
     if (this.usedSessionId !== undefined) return;
@@ -128,6 +157,13 @@ export class Conversation {
 const asked = ({ session, messages }: AgentSessionStateValue) => ({
   session,
   messages,
+});
+
+/** The session, what was asked in it and how its question is going, for a selector. */
+const sent = ({ session, messages, status }: AgentSessionStateValue) => ({
+  session,
+  messages,
+  status,
 });
 
 /** Where the conversation is with its session, for a selector. */
