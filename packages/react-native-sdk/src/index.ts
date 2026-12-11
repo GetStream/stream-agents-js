@@ -18,6 +18,7 @@ export {
   type AgentSessionComponentFactory,
   ComponentFactoryProvider,
   type ConnectionFailedParams,
+  type TopBarProps,
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
 } from './session/AgentSessionComponentFactory';
@@ -156,7 +157,10 @@ export {
   type ComposerDictation,
   useComposerDictation,
 } from './composer/useComposerDictation';
-export { SuggestionsView } from './composer/SuggestionsView';
+export {
+  SuggestionsView,
+  type SuggestionsViewProps,
+} from './composer/SuggestionsView';
 
 export * from './dictation';
 

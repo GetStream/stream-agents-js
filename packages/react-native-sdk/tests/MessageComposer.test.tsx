@@ -50,6 +50,11 @@ const menuClosed = () =>
     expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
   );
 
+const layOutSuggestions = () =>
+  fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+    nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+  });
+
 const sendButton = () => screen.getByRole('button', { name: 'Send' });
 
 describe('MessageComposer', () => {
@@ -501,23 +506,69 @@ describe('the attach menu and the main button', () => {
 });
 
 describe('SuggestionsView', () => {
-  // Defect: another suggestion's text handed over, or an empty row taking room.
-  it('hands the picked suggestion over, and shows nothing without any', () => {
+  const starters = [
+    {
+      description: 'Two days of things to see',
+      prompt: 'Plan a weekend in Lisbon for me',
+      title: 'Plan a weekend in Lisbon',
+    },
+    'Cook',
+    'Remind me',
+  ];
+
+  // Defect: the stack asked its front card on a tap, another card's prompt handed over, the list
+  // staying over the conversation after a pick, or not stacking again once closed.
+  it('opens the stack into the list, hands the picked prompt over leaving only its card, and stacks again once closed', async () => {
+    const tapped: string[] = [];
+    const opened: boolean[] = [];
+    const props = {
+      onOpenChange: (open: boolean) => opened.push(open),
+      onSuggestionTap: (prompt: string) => tapped.push(prompt),
+      suggestions: starters,
+    };
+    const { rerender } = render(<SuggestionsView {...props} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByText('Plan a weekend in Lisbon')).toBeTruthy();
+    expect(screen.queryByText('Cook')).toBeNull();
+
+    fireEvent.press(screen.getByRole('button'));
+    expect(tapped).toEqual([]);
+    expect(opened).toEqual([true]);
+    rerender(<SuggestionsView {...props} open />);
+    layOutSuggestions();
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+
+    fireEvent.press(screen.getByRole('button', { name: /^Cook/ }));
+    expect(tapped).toEqual(['Cook']);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(
+      screen.getByText('Cook', { includeHiddenElements: false }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Plan a weekend in Lisbon', {
+        includeHiddenElements: false,
+      }),
+    ).toBeNull();
+
+    rerender(<SuggestionsView {...props} open={false} />);
+    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
+  });
+
+  // Defect: a lone starter opening a list of one, or the prompt lost for the title.
+  it('picks a lone starter from the stack, and shows nothing without any', () => {
     const tapped: string[] = [];
     const { rerender } = render(
       <SuggestionsView
-        onSuggestionTap={(suggestion) => tapped.push(suggestion)}
-        suggestions={['Plan a weekend in Lisbon', 'Cook']}
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
+        suggestions={[starters[0]!]}
       />,
     );
-    fireEvent.press(
-      screen.getByRole('button', { name: 'Plan a weekend in Lisbon' }),
-    );
-    expect(tapped).toEqual(['Plan a weekend in Lisbon']);
+    fireEvent.press(screen.getByRole('button'));
+    expect(tapped).toEqual(['Plan a weekend in Lisbon for me']);
 
     rerender(
       <SuggestionsView
-        onSuggestionTap={(suggestion) => tapped.push(suggestion)}
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
         suggestions={[]}
       />,
     );

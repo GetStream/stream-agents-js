@@ -149,14 +149,19 @@ describe('AgentSessionView', () => {
     expect(input()).toBeTruthy();
   });
 
-  it('asks a suggestion the person picks, and offers suggestions only while the conversation is empty', async () => {
+  it('puts a picked starter in the composer to send, and offers starters only while the conversation is empty', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     await show(state, { suggestions: ['Where is my order?'] });
-    const suggestions = screen.getByTestId('ai-suggestions');
     fireEvent.press(
-      within(suggestions).getByRole('button', { name: 'Where is my order?' }),
+      within(screen.getByTestId('ai-suggestions')).getByRole('button', {
+        name: 'Where is my order?',
+      }),
     );
 
+    // A starter asked at once left no way to change it first.
+    expect(state.state.getLatestValue().messages).toEqual([]);
+    expect(input()?.props.value).toBe('Where is my order?');
+    fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(
       state.state
         .getLatestValue()
@@ -167,19 +172,42 @@ describe('AgentSessionView', () => {
     state.interrupt();
   });
 
-  it('offers its suggestions above the composer, where they ride the keyboard with it', async () => {
+  it('offers its starters under the greeting, and has the top bar close their list, taking the picked prompt out of the composer', async () => {
+    const bars: { open: boolean; close: () => void }[] = [];
     await show(AgentSessionState.preview({ messages: [], reply: null }), {
-      suggestions: ['Where is my order?'],
+      componentFactory: {
+        TopBar: ({ closeSuggestions, suggestionsOpen }) => {
+          bars.push({ close: closeSuggestions, open: suggestionsOpen });
+          return null;
+        },
+      },
+      suggestions: ['Where is my order?', 'Track a parcel'],
     });
-    // Suggestions laid out apart from the composer's keyboard-sticky view stayed behind the keyboard.
     expect(
-      within(screen.getByTestId('ai-composer-sticky')).getByTestId(
+      within(screen.getByTestId('ai-message-list-empty')).getByTestId(
         'ai-suggestions',
       ),
     ).toBeTruthy();
+
+    fireEvent.press(
+      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
+    );
+    expect(bars.at(-1)?.open).toBe(true);
+    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Track a parcel' }));
+    expect(input()?.props.value).toBe('Track a parcel');
+
+    await update(() => bars.at(-1)?.close());
+    expect(bars.at(-1)?.open).toBe(false);
+    expect(input()?.props.value).toBe('');
+    expect(
+      within(screen.getByTestId('ai-suggestions')).getAllByRole('button'),
+    ).toHaveLength(1);
   });
 
-  it('asks a suggestion with the reasoning effort of the way to ask picked in the composer', async () => {
+  it('asks a starter with the reasoning effort of the way to ask picked in the composer', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const createResponse = jest.spyOn(state, 'createResponse');
     const option = thinkHarderChatOption(defaultAgentStrings);
@@ -201,8 +229,9 @@ describe('AgentSessionView', () => {
         name: 'Plan my trip',
       }),
     );
+    fireEvent.press(screen.getByRole('button', { name: 'Send' }));
 
-    // A suggestion asked past the composer, as before, went without the effort the person picked.
+    // A starter asked past the composer went without the effort the person picked.
     expect(option.reasoningEffort).toBeDefined();
     expect(createResponse).toHaveBeenCalledWith('Plan my trip', {
       reasoningEffort: option.reasoningEffort,

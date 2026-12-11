@@ -14,7 +14,7 @@ type AgentSessionComponentFactory = {…}
     ReplyActions: ComponentType<ReplyActionsParams>
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
-    TopBar: ComponentType<{ readonly hasMessages: boolean; }>
+    TopBar: ComponentType<TopBarProps>
     UserMessage: ComponentType<UserMessageParams>
 const AgentSessionView: ({ componentFactory, ...props }: AgentSessionViewProps) => JSX.Element
 type AgentSessionViewProps = {…}
@@ -86,6 +86,7 @@ type AgentStrings = {…}
     search: string
     send: string
     share: string
+    showAllSuggestions: string
     signInCouldntOpen: string
     signInDidntComplete: string
     signInExpired: string
@@ -141,7 +142,7 @@ type AgentTheme = {…}
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphCenter: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
-    suggestions?: { background?: string; text?: string; container?: ViewStyle; content?: ViewStyle; item?: ViewStyle; itemText?: TextStyle; }
+    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const AgentThemeProvider: ({ children, style, theme, }: AgentThemeProviderProps) => React.JSX.Element
 type AgentThemeProviderProps = {…}
@@ -487,7 +488,7 @@ const DefaultAgentSessionComponentFactory: {…}
     ReplyActions: ComponentType<ReplyActionsParams>
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
-    TopBar: ComponentType<{ readonly hasMessages: boolean; }>
+    TopBar: ComponentType<TopBarProps>
     UserMessage: ComponentType<UserMessageParams>
 const defaultAgentStrings: {…}
     addAttachments: string
@@ -549,6 +550,7 @@ const defaultAgentStrings: {…}
     search: string
     send: string
     share: string
+    showAllSuggestions: string
     signInCouldntOpen: string
     signInDidntComplete: string
     signInExpired: string
@@ -600,7 +602,7 @@ const defaultAgentTheme: {…}
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphCenter: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
-    suggestions?: { background?: string; text?: string; container?: ViewStyle; content?: ViewStyle; item?: ViewStyle; itemText?: TextStyle; }
+    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const defaultAIIcons: {…}
     Archive: ({ color, size }: AgentIconProps) => JSX.Element
@@ -785,8 +787,10 @@ class MessageComposerState: typeof MessageComposerState
     cancelEditing: () => void
     clearAfterSending: () => void
     clearSent: (sent: Pick<MessageComposerStateValue<ComposerAttachment>, 'text' | 'attachments'>) => void
+    focus: () => void
     getSnapshot: () => MessageComposerStateValue<ComposerAttachment>
     listeners: any
+    onFocus: (listener: () => void) => () => void
     removeAttachment: (id: string) => void
     selectChatOption: (option: ChatOption | undefined) => void
     setChatOptions: (chatOptions: readonly ChatOption[]) => void
@@ -815,6 +819,7 @@ type MessageListProps = {…}
     markdown?: ReplyMarkdownOptions | undefined
     showToolCalls?: boolean | undefined
     state: AgentSessionState
+    suggestionsView?: ReactNode
     ui?: AIUIHost | undefined
 interface NetworkSource
     offline: () => boolean
@@ -882,10 +887,15 @@ type StreamingMessageViewRef = {…}
     skipAnimation: () => void
 const StreamingReasoningView: ({ footnote, maxExpandedHeight, ...props }: StreamingReasoningViewProps) => JSX.Element
 type StreamingReasoningViewProps = ReasoningStateProps & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; }
-const SuggestionsView: ({ onSuggestionTap, suggestions, }: SuggestionsViewProps) => JSX.Element | null
-type SuggestionsViewProps = {…}
-    onSuggestionTap: (prompt: string) => void
-    suggestions: ReadonlyArray<SuggestionItem>
+type Suggestion = {…}
+    description?: string | undefined
+    icon?: ReactNode
+    prompt?: string | undefined
+    title: string
+const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
+type SuggestionItem = string | Suggestion
+const SuggestionsView: ({ onOpenChange, onSuggestionTap, open: openProp, suggestions, }: SuggestionsViewProps) => JSX.Element | null
+type SuggestionsViewProps = SuggestionsViewProps & { readonly open?: boolean | undefined; readonly onOpenChange?: ((open: boolean) => void) | undefined; }
 const thinkHarderChatOption: (strings: AgentStrings, reasoningEffort?: string) => ChatOption
 const ToolApprovalCard: ({ approval, onDecide, }: ToolApprovalCardProps) => JSX.Element
 type ToolApprovalCardProps = {…}
@@ -906,6 +916,10 @@ type ToolCallsPanelProps = {…}
     onRetryAuthorization?: ((call: AIToolCall) => void) | undefined
     showToolCalls?: boolean | undefined
     toolCalls: ReadonlyArray<AIToolCall>
+type TopBarProps = {…}
+    closeSuggestions: () => void
+    hasMessages: boolean
+    suggestionsOpen: boolean
 type TrailingComposerParams = {…}
     composer: MessageComposerState
 const UnsupportedPartView: (_: OtherPartParams) => JSX.Element

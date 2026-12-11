@@ -1,6 +1,9 @@
 import React, { type ReactNode, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+} from 'react-native-reanimated';
 
 import { KeyboardAwareLegendList } from '@legendapp/list/keyboard';
 import type {
@@ -8,6 +11,7 @@ import type {
   LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
 
+import { EmptyLiftContext } from './emptyLift';
 import { useChatListController } from './useChatListController';
 import { keyboardOverlapOf } from './useKeyboardOverlap';
 
@@ -149,9 +153,10 @@ export const AIChatList = <T,>({
     transform: [{ translateY: -keyboardOverlapOf(keyboard.value, offset) }],
   }));
   // What shows while there are no rows stays centered in what the keyboard leaves of the list.
-  const emptyLift = useAnimatedStyle(() => ({
-    paddingBottom: bottomInset + keyboardOverlapOf(keyboard.value, offset),
-  }));
+  const lift = useDerivedValue(
+    () => bottomInset + keyboardOverlapOf(keyboard.value, offset),
+  );
+  const emptyLift = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
 
   return (
     <View style={[styles.container, conversation?.container]} testID={testID}>
@@ -182,7 +187,9 @@ export const AIChatList = <T,>({
           style={[styles.empty, emptyLift, conversation?.empty]}
           testID={testID && `${testID}-empty`}
         >
-          {emptyContent}
+          <EmptyLiftContext.Provider value={lift}>
+            {emptyContent}
+          </EmptyLiftContext.Provider>
         </Animated.View>
       ) : null}
       {!isEndInView && !isEmpty ? (

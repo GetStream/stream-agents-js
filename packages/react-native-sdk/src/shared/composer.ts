@@ -4,6 +4,8 @@ export {
   type ChatOptionsListProps,
   type ComposerEditing,
   type SpeechToTextError,
-  type SuggestionsViewProps,
+  type Suggestion,
+  type SuggestionItem,
+  suggestionCard,
   useMessageComposerState,
 } from '@stream-io/stream-agents/react';
