@@ -33,7 +33,7 @@ export const DictationView = ({
     <div className="str-agents__dictation" data-phase={phase}>
       <button
         aria-label={strings.cancelDictation}
-        className="str-agents__message-composer__round-button"
+        className="str-agents__message-composer__round-button str-agents__dictation__cancel"
         onClick={onCancel}
         title={strings.cancelDictation}
         type="button"
@@ -48,7 +48,7 @@ export const DictationView = ({
           />
           <button
             aria-label={strings.stopDictation}
-            className="str-agents__message-composer__round-button"
+            className="str-agents__message-composer__round-button str-agents__dictation__stop"
             onClick={onStop}
             title={strings.stopDictation}
             type="button"

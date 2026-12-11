@@ -1,9 +1,10 @@
-import type {
-  AskedQuestion,
-  UserAnswer,
-  UserQuestion,
-  UserQuestions,
-  UserQuestionsValue,
+import {
+  type AskedQuestion,
+  openQuestion,
+  type UserAnswer,
+  type UserQuestion,
+  type UserQuestions,
+  type UserQuestionsValue,
 } from '@stream-io/stream-agents';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import { type ComponentType, type FormEvent, useId, useState } from 'react';
@@ -13,6 +14,7 @@ import { cx } from '../internal/utils.js';
 import type { ToolViewParams } from '../session/AgentSessionComponentFactory.js';
 import { useAgentStrings } from '../strings.js';
 import { AIToolCallView } from './AIToolCallView.js';
+import { memoToolView } from './toolViews.js';
 
 export type NeedsInputCardProps = {
   readonly question: UserQuestion;
@@ -188,19 +190,8 @@ const askedBy = (
   if (own || call.status !== 'running') {
     return own;
   }
-  return Object.values(asked)
-    .reverse()
-    .find(
-      ({ answer, expired, toolName }) =>
-        toolName === call.name && !answer && !expired,
-    );
+  return openQuestion(asked, call.name);
 };
-
-/** The views made for each store, by tool name: the same component each time they are asked for. */
-const questionViews = new WeakMap<
-  UserQuestions,
-  Map<string, ComponentType<ToolViewParams>>
->();
 
 /**
  * The views of the `ToolViews` slot for the agent's questions: a `NeedsInputCard` for each call
@@ -214,29 +205,24 @@ const questionViews = new WeakMap<
 export const userQuestionViews = (
   questions: UserQuestions,
   toolName = 'ask_user',
-): Record<string, ComponentType<ToolViewParams>> => {
-  // One component per store and name, so calling this in a render doesn't remount the card, and
-  // lose what the person picked or wrote, each time the parent renders.
-  const made = questionViews.get(questions) ?? new Map();
-  questionViews.set(questions, made);
-  let View = made.get(toolName);
-  if (!View) {
-    View = function UserQuestionView({ call }: ToolViewParams) {
-      const { asked } = useStateStore(questions.state, askedSelector);
-      const shown = askedBy(asked, call);
-      if (!shown) {
-        return <AIToolCallView part={call} />;
-      }
-      return (
-        <NeedsInputCard
-          answer={shown.answer}
-          expired={shown.expired}
-          onAnswer={(answer) => questions.answer(shown.callId, answer)}
-          question={shown.question}
-        />
-      );
-    };
-    made.set(toolName, View);
-  }
-  return { [toolName]: View };
-};
+): Record<string, ComponentType<ToolViewParams>> =>
+  memoToolView(
+    questions,
+    toolName,
+    () =>
+      function UserQuestionView({ call }: ToolViewParams) {
+        const { asked } = useStateStore(questions.state, askedSelector);
+        const shown = askedBy(asked, call);
+        if (!shown) {
+          return <AIToolCallView part={call} />;
+        }
+        return (
+          <NeedsInputCard
+            answer={shown.answer}
+            expired={shown.expired}
+            onAnswer={(answer) => questions.answer(shown.callId, answer)}
+            question={shown.question}
+          />
+        );
+      },
+  );

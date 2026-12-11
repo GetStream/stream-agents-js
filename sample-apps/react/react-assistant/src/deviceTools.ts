@@ -5,17 +5,6 @@ import { isoDay, parseDay } from './dates';
 import { sendEmail } from './gmail';
 import { addReminder, remindersOn } from './reminders';
 
-/**
- * What the agent can ask this page: the time and place, Juno's calendar and reminders, and to
- * send an email from the person's Gmail. The same tools, by the same names, as the iOS and
- * Android apps.
- *
- * The agent runs in the backend and knows none of this. Each tool runs here, when the model
- * calls it, and only its answer leaves the page. The ones that share or do something personal
- * ask first: the call waits in the session's `approvals` until the person answers, on the
- * reply's step in a chat or on a card over a call. A permission the browser needs is asked for
- * the first time a tool needs it.
- */
 /** The questions Juno asks in the middle of its work, answered on a card in its reply. */
 export const questions = new UserQuestions();
 
@@ -28,6 +17,17 @@ export const plans = new TaskPlans();
  */
 const askAndPlan = import.meta.env.VITE_ASK_AND_PLAN_TOOLS === 'true';
 
+/**
+ * What the agent can ask this page: the time and place, Juno's calendar and reminders, and to
+ * send an email from the person's Gmail. The same tools, by the same names, as the iOS and
+ * Android apps.
+ *
+ * The agent runs in the backend and knows none of this. Each tool runs here, when the model
+ * calls it, and only its answer leaves the page. The ones that share or do something personal
+ * ask first: the call waits in the session's `approvals` until the person answers, on the
+ * reply's step in a chat or on a card over a call. A permission the browser needs is asked for
+ * the first time a tool needs it.
+ */
 export function deviceTools(): Tools {
   const tools = new Tools()
     .register({

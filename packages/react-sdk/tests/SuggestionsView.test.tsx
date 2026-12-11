@@ -119,6 +119,13 @@ describe('SuggestionsView', () => {
     keyDown(cards()[0]!, { key: 'Escape' });
     expect(group.hasAttribute('data-open')).toBe(false);
   });
+  it('still opens for the keyboard after a press that ended in no click, such as a scroll', () => {
+    const { cards, group } = setUp();
+    pointer(cards()[0]!, 'pointerdown', 'touch');
+    pointer(cards()[0]!, 'pointercancel', 'touch');
+    act(() => cards()[0]!.focus());
+    expect(group.hasAttribute('data-open')).toBe(true);
+  });
 });
 
 describe('SessionErrorState', () => {

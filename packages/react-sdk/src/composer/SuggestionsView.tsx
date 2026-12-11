@@ -53,10 +53,10 @@ export const SuggestionsView = ({
   const before = useRef<Map<Element, Place> | undefined>(undefined);
   const reducedMotion = useReducedMotion();
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // What pressed a card: a tap on the closed stack opens it, rather than asking its front card.
-  const pressedBy = useRef('keyboard');
-  // Whether a press is under way, whose focus is not the keyboard's.
-  const pressing = useRef(false);
+  // The pointer of the press under way, such as `touch`; undefined for the keyboard. A tap on
+  // the closed stack opens it rather than asking its front card, and focus a press gives isn't
+  // the keyboard's, which opens the stack.
+  const pressedBy = useRef<string | undefined>(undefined);
   const count = suggestions.length;
   const stacked = count > 1 && !open;
 
@@ -146,8 +146,10 @@ export const SuggestionsView = ({
       closing.current = setTimeout(() => show(false), CLOSE_AFTER_MS);
     }
   };
+  // Leaving the group puts the cards back, and ends any press that never clicked.
   const onBlur = (event: FocusEvent) => {
     if (!root.current?.contains(event.relatedTarget as Node | null)) {
+      pressedBy.current = undefined;
       show(false);
     }
   };
@@ -161,12 +163,11 @@ export const SuggestionsView = ({
       onBlur={onBlur}
       // After the card's own click: the next click with no press before it is the keyboard's.
       onClick={() => {
-        pressedBy.current = 'keyboard';
-        pressing.current = false;
+        pressedBy.current = undefined;
       }}
       // Reached without a press, as with Tab, it opens; a press decides on its click.
       onFocus={() => {
-        if (!pressing.current) {
+        if (!pressedBy.current) {
           show(true);
         }
       }}
@@ -176,9 +177,12 @@ export const SuggestionsView = ({
           show(false);
         }
       }}
+      // A press that ends in no click, such as a touch that turns into a scroll, is over too.
+      onPointerCancel={() => {
+        pressedBy.current = undefined;
+      }}
       onPointerDown={(event) => {
         pressedBy.current = event.pointerType || 'mouse';
-        pressing.current = true;
       }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}

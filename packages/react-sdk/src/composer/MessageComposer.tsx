@@ -107,7 +107,7 @@ export const AddAttachmentsButton = ({
     <button
       aria-expanded={opensMenu ? expanded : undefined}
       aria-haspopup={opensMenu ? 'menu' : undefined}
-      aria-label={strings.addAttachments}
+      aria-label={closes ? strings.close : strings.addAttachments}
       className={cx(
         'str-agents__message-composer__round-button',
         'str-agents__message-composer__add',
@@ -197,13 +197,13 @@ export const ComposerPrimaryButton = ({
   );
 };
 
-/** The tallest the text grows to, in pixels, before it scrolls. */
-const TEXT_INPUT_MAX_HEIGHT = 172;
-
-/** Makes a text input as tall as its lines, measured from one line so it shrinks again too. */
+/**
+ * Makes a text input as tall as its lines, measured from one line so it shrinks again too. Its
+ * `max-height` in the stylesheet caps it, past which it scrolls.
+ */
 const fitToLines = (element: HTMLTextAreaElement) => {
   element.style.height = 'auto';
-  element.style.height = `${Math.min(element.scrollHeight, TEXT_INPUT_MAX_HEIGHT)}px`;
+  element.style.height = `${element.scrollHeight}px`;
 };
 
 /**
@@ -515,6 +515,32 @@ export const MessageComposer = ({
   const denied =
     dictation.error !== undefined && DENIED_ERRORS.includes(dictation.error);
 
+  // The button pressed goes away as dictation starts, stops or ends: focus moves on to what
+  // replaced it (stop while dictating, cancel while transcribing, the text after), unless the
+  // person has moved it out of the composer meanwhile.
+  const shownPhase = useRef(dictation.phase);
+  useIsomorphicLayoutEffect(() => {
+    if (shownPhase.current === dictation.phase) {
+      return;
+    }
+    shownPhase.current = dictation.phase;
+    const element = form.current;
+    const active = document.activeElement;
+    if (
+      !element ||
+      (active && active !== document.body && !element.contains(active))
+    ) {
+      return;
+    }
+    const next =
+      dictation.phase === 'idle'
+        ? 'textarea'
+        : dictation.phase === 'dictating'
+          ? '.str-agents__dictation__stop'
+          : '.str-agents__dictation__cancel';
+    element.querySelector<HTMLElement>(next)?.focus();
+  }, [dictation.phase]);
+
   // On one line, or the text across the composer with the buttons below it.
   const [narrow, setNarrow] = useState(false);
   const [wrapped, setWrapped] = useState(false);
@@ -582,9 +608,7 @@ export const MessageComposer = ({
   return (
     <form
       className={cx('str-agents__message-composer__form', className)}
-      data-layout={
-        dictation.phase !== 'idle' ? 'inline' : stacked ? 'stacked' : 'inline'
-      }
+      data-layout={dictation.phase === 'idle' && stacked ? 'stacked' : 'inline'}
       onSubmit={onSubmit}
       ref={form}
     >

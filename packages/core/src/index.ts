@@ -161,6 +161,7 @@ export {
 } from './tools.js';
 export {
   type AskedQuestion,
+  openQuestion,
   type PlanItem,
   type PlanItemStatus,
   type TaskPlan,

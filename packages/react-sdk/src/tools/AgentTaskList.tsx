@@ -16,6 +16,7 @@ import { cx } from '../internal/utils.js';
 import type { ToolViewParams } from '../session/AgentSessionComponentFactory.js';
 import { useAgentStrings } from '../strings.js';
 import { AIToolCallView } from './AIToolCallView.js';
+import { memoToolView } from './toolViews.js';
 
 const StepIcon = ({ status }: Pick<PlanItem, 'status'>) => {
   switch (status) {
@@ -56,10 +57,7 @@ export const AgentTaskList = ({ className, items }: AgentTaskListProps) => {
       <ol className="str-agents__task-list__items">
         {items.map((item, index) => (
           <li
-            className={cx(
-              'str-agents__task-list__item',
-              `str-agents__task-list__item--${item.status}`,
-            )}
+            className="str-agents__task-list__item"
             data-status={item.status}
             key={`${index}:${item.title}`}
           >
@@ -77,12 +75,6 @@ export const AgentTaskList = ({ className, items }: AgentTaskListProps) => {
   );
 };
 
-/** The views made for each store, by tool name: the same component each time they are asked for. */
-const planViews = new WeakMap<
-  TaskPlans,
-  Map<string, ComponentType<ToolViewParams>>
->();
-
 const plansSelector = ({ latest, plans }: TaskPlansValue) => ({
   latest,
   plans,
@@ -97,27 +89,23 @@ const plansSelector = ({ latest, plans }: TaskPlansValue) => ({
 export const taskPlanViews = (
   plans: TaskPlans,
   toolName = 'update_plan',
-): Record<string, ComponentType<ToolViewParams>> => {
-  // One component per store and name, so calling this in a render doesn't remount the list.
-  const made = planViews.get(plans) ?? new Map();
-  planViews.set(plans, made);
-  let View = made.get(toolName);
-  if (!View) {
-    View = function TaskPlanView({ call }: ToolViewParams) {
-      const { latest, plans: written } = useStateStore(
-        plans.state,
-        plansSelector,
-      );
-      const plan = written[call.id];
-      if (!plan) {
-        return <AIToolCallView part={call} />;
-      }
-      if (latest[plan.turnId] !== plan.callId) {
-        return null;
-      }
-      return <AgentTaskList items={plan.items} />;
-    };
-    made.set(toolName, View);
-  }
-  return { [toolName]: View };
-};
+): Record<string, ComponentType<ToolViewParams>> =>
+  memoToolView(
+    plans,
+    toolName,
+    () =>
+      function TaskPlanView({ call }: ToolViewParams) {
+        const { latest, plans: written } = useStateStore(
+          plans.state,
+          plansSelector,
+        );
+        const plan = written[call.id];
+        if (!plan) {
+          return <AIToolCallView part={call} />;
+        }
+        if (latest[plan.turnId] !== plan.callId) {
+          return null;
+        }
+        return <AgentTaskList items={plan.items} />;
+      },
+  );

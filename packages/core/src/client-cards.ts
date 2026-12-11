@@ -41,6 +41,23 @@ export type UserQuestionsValue = {
   readonly asked: Readonly<Record<string, AskedQuestion>>;
 };
 
+/**
+ * The latest question still waiting for an answer, neither answered nor expired: of the tool
+ * `toolName` when given, else of any.
+ */
+export const openQuestion = (
+  asked: UserQuestionsValue['asked'],
+  toolName?: string,
+): AskedQuestion | undefined =>
+  Object.values(asked)
+    .reverse()
+    .find(
+      (question) =>
+        !question.answer &&
+        !question.expired &&
+        (toolName === undefined || question.toolName === toolName),
+    );
+
 /** What the model is told the person said. */
 const answerForModel = (answer: UserAnswer) => {
   if (answer.skipped) {

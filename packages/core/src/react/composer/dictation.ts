@@ -125,8 +125,8 @@ export class DictationFlow<A extends { id: string }> {
 
   /**
    * The recognizer stopped listening, after `stop` or `send`, after a pause in the person's
-   * speech, or after an error. What was heard joins what the person had typed, unless dictation
-   * was cancelled or failed.
+   * speech, or after an error. What was heard joins what the person had typed unless dictation
+   * was cancelled: an error that cut it short keeps the words heard before it, but sends nothing.
    */
   ended(): void {
     const { error, heard, phase } = this.value;
@@ -135,7 +135,7 @@ export class DictationFlow<A extends { id: string }> {
     }
     const send = this.sendWhenDone && error === undefined;
     this.sendWhenDone = false;
-    if (error === undefined && heard.trim() !== '') {
+    if (heard.trim() !== '') {
       this.composer.setText(
         afterDraft(this.composer.getSnapshot().text, heard.trim()),
       );

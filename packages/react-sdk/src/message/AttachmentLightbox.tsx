@@ -36,22 +36,25 @@ export const AttachmentLightbox = ({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : undefined;
-    if (typeof element.showModal === 'function') {
-      element.showModal();
-    } else {
-      element.setAttribute('open', '');
-    }
-    element.querySelector<HTMLButtonElement>('button')?.focus();
-    // Without a modal dialog the browser doesn't close on Escape.
+    // A modal dialog closes on Escape through its `cancel`; without one, Escape is listened for.
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         close();
       }
     };
-    document.addEventListener('keydown', onKey);
+    const modal = typeof element.showModal === 'function';
+    if (modal) {
+      element.showModal();
+    } else {
+      element.setAttribute('open', '');
+      document.addEventListener('keydown', onKey);
+    }
+    element.querySelector<HTMLButtonElement>('button')?.focus();
     return () => {
-      document.removeEventListener('keydown', onKey);
+      if (!modal) {
+        document.removeEventListener('keydown', onKey);
+      }
       if (element.open && typeof element.close === 'function') {
         element.close();
       }

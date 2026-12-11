@@ -196,7 +196,6 @@
     --str-agents__button-visual-height-sm
   );
   --str-agents__composer-bg: var(--str-agents__background-core-elevation-1);
-  --str-agents__composer-radius-floating: 24px;
   --str-agents__composer-max-width: 960px;
   --str-agents__attachment-radius: var(--str-agents__radius-lg);
   --str-agents__remove-control-bg: var(--str-agents__base-black);
@@ -207,7 +206,7 @@
     0 0 0 1px rgba(0, 0, 0, 0.05);
   --str-agents__shadow-elevation-3: 0 4px 12px 0 rgba(0, 0, 0, 0.16);
   /* The shapes a brand changes: override one to square a corner or round it more. */
-  --str-agents__radius-composer: var(--str-agents__composer-radius-floating);
+  --str-agents__radius-composer: 24px;
   --str-agents__radius-user-bubble: 20px;
   --str-agents__radius-card: var(--str-agents__radius-xl);
   --str-agents__radius-banner: 0px;

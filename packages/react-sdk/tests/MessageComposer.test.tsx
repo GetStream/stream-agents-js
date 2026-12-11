@@ -557,6 +557,28 @@ describe('MessageComposer dictation', () => {
     expect(text(container)).toBe('hello');
   });
 
+  it('moves focus on to what replaces the button pressed, as dictation starts, stops and ends', () => {
+    const { container } = setUp();
+    const start = byLabel(container, 'Start dictation');
+    start.focus();
+    click(start);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Stop dictation',
+    );
+
+    const recognition = latestRecognition();
+    recognition.stop = () => {
+      recognition.stops += 1; // The browser ends a moment later.
+    };
+    click(byLabel(container, 'Stop dictation'));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Cancel dictation',
+    );
+
+    act(() => recognition.onend?.());
+    expect(document.activeElement).toBe(container.querySelector('textarea'));
+  });
+
   it('drops what was said on cancel', () => {
     const { container, input } = setUp();
     typeInto(input, 'Draft');

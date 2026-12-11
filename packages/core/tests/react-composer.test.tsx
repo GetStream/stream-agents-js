@@ -378,10 +378,9 @@ describe('DictationFlow', () => {
     assert.deepEqual(sent, ['what is the weather']);
   });
 
-  it('keeps the error, writes and sends nothing when the recognizer fails', () => {
+  it('keeps the error, writes and sends nothing when the recognizer is refused', () => {
     const { composer, flow, sent } = flowFor('typed');
     flow.started();
-    flow.heard('partial');
     flow.send();
     flow.failed('not-allowed');
     flow.ended();
@@ -390,6 +389,17 @@ describe('DictationFlow', () => {
     assert.equal(flow.getSnapshot().error, 'not-allowed');
     flow.started();
     assert.equal(flow.getSnapshot().error, undefined);
+  });
+
+  it('keeps the words heard before an error cut dictation short, and sends nothing', () => {
+    const { composer, flow, sent } = flowFor('typed');
+    flow.started();
+    flow.heard('two whole sentences');
+    flow.send();
+    flow.failed('network');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'typed two whole sentences');
+    assert.deepEqual(sent, []);
   });
 });
 

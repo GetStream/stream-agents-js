@@ -1333,7 +1333,6 @@ const DefaultVoiceViewFactory: {…}
 function phaseLabel: (phase: VoicePhase, strings: { readonly voiceConnecting: string; readonly voiceReady: string; readonly voiceListening: string; readonly voiceThinking: string; readonly voiceSpeaking: string; readonly voiceWorkingOn: (skills: readonly string[]) => string; }) => string
 function troubleText: (context: string, strings: { readonly agentCantHear: string; readonly agentCantAnswer: string; readonly agentCantSpeak: string; readonly agentFailed: string; }) => string
 const useAudioLevel: (stream: MediaStream | null | undefined) => () => number | null
-const useVoiceSwitch: (state: AgentSessionState) => { readonly voice: VoiceState | undefined; readonly isVoiceShown: boolean; readonly start: () => void; readonly end: () => void; }
 function visualizationState: (phase: VoicePhase) => VoiceAgentState
 type VoiceAgentState = 'connecting' | 'thinking' | 'idle' | 'listening' | 'speaking'
 const VoiceCaptions: ({ caption, className }: VoiceCaptionsProps) => JSX.Element

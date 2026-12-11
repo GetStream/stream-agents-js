@@ -8,9 +8,10 @@ import {
   visualizationState,
   type VoiceVisual,
 } from '@stream-io/stream-agents/react';
-import type {
-  UserQuestions,
-  UserQuestionsValue,
+import {
+  openQuestion,
+  type UserQuestions,
+  type UserQuestionsValue,
 } from '@stream-io/stream-agents';
 import type { VoiceState } from '@stream-io/stream-agents/video';
 import { type ComponentType, useMemo } from 'react';
@@ -190,11 +191,8 @@ export const VoiceView = ({
   );
 };
 
-/** The latest question still waiting for an answer, if any. */
 const openSelector = ({ asked }: UserQuestionsValue) => ({
-  open: Object.values(asked)
-    .reverse()
-    .find(({ answer, expired }) => !answer && !expired),
+  open: openQuestion(asked),
 });
 
 const OpenQuestion = ({
