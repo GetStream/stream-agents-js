@@ -509,7 +509,7 @@ export const SuggestionsView = ({
         importantForAccessibility={resting ? 'auto' : 'no-hide-descendants'}
         onLayout={onStackLayout}
         pointerEvents={resting ? 'auto' : 'none'}
-        style={[styles.stack, theme?.stack, !resting && styles.away]}
+        style={[styles.stack, theme?.stack, !resting && ready && styles.away]}
         testID={resting ? 'ai-suggestions' : undefined}
       >
         {behind
@@ -540,7 +540,7 @@ export const SuggestionsView = ({
           pointerEvents={
             phase === 'open' && picked === undefined ? 'auto' : 'none'
           }
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, !ready && styles.away]}
           testID="ai-suggestions"
         >
           <Animated.View
