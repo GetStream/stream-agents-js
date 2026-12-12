@@ -180,9 +180,12 @@ export {
   useAgentStrings,
 } from './strings';
 export {
+  type AgentColors,
+  type AgentShapes,
   type AgentTheme,
   AgentThemeProvider,
   type AgentThemeProviderProps,
+  darkAgentTheme,
   type DeepPartial,
   defaultAgentTheme,
   mergeAgentTheme,

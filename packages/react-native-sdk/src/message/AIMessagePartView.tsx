@@ -81,11 +81,11 @@ export const UnsupportedPartView = (_: OtherPartParams) => {
   const { Info } = useAIIcons();
   return (
     <View style={[styles.unsupported, messageParts?.unsupported?.container]}>
-      <Info color={colors.grey} />
+      <Info color={colors.textTertiary} />
       <Text
         style={[
           styles.unsupportedText,
-          { color: colors.grey },
+          { color: colors.textTertiary },
           messageParts?.unsupported?.text,
         ]}
       >

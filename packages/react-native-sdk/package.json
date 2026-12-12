@@ -60,6 +60,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "sync-tokens": "node scripts/sync-tokens.mjs",
     "test": "jest",
     "prepublishOnly": "yarn build",
     "test-ci": "yarn test",

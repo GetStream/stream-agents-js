@@ -18,7 +18,7 @@ type ShimmerProps = PropsWithChildren<{
  */
 export const Shimmer = ({ active = true, children, style }: ShimmerProps) => {
   const {
-    colors: { shimmer },
+    colors: { backgroundCoreApp: shimmer },
   } = useAgentTheme();
   const reduceMotion = useReduceMotion();
 

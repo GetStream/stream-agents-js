@@ -62,13 +62,13 @@ export const VoiceControls = ({
           style={({ pressed }) => [
             styles.start,
             {
-              backgroundColor: colors.accent_blue,
+              backgroundColor: colors.accentPrimary,
               opacity: !canStart ? 0.5 : pressed ? 0.7 : 1,
             },
           ]}
         >
-          <MicrophoneIcon color={colors.white} size={20} />
-          <Text style={[styles.startText, { color: colors.white }]}>
+          <MicrophoneIcon color={colors.textOnAccent} size={20} />
+          <Text style={[styles.startText, { color: colors.textOnAccent }]}>
             {failed ? strings.retry : strings.talk}
           </Text>
         </Pressable>
@@ -89,15 +89,17 @@ export const VoiceControls = ({
         style={({ pressed }) => [
           styles.button,
           {
-            backgroundColor: isMuted ? colors.black : colors.white_smoke,
+            backgroundColor: isMuted
+              ? colors.backgroundCoreInverse
+              : colors.backgroundCoreSurfaceDefault,
             opacity: !canMute ? 0.5 : pressed ? 0.7 : 1,
           },
         ]}
       >
         {isMuted ? (
-          <MicrophoneOffIcon color={colors.white} />
+          <MicrophoneOffIcon color={colors.textOnInverse} />
         ) : (
-          <MicrophoneIcon color={colors.black} />
+          <MicrophoneIcon color={colors.textPrimary} />
         )}
       </Pressable>
       <Pressable
@@ -106,10 +108,10 @@ export const VoiceControls = ({
         onPress={onHangUp}
         style={({ pressed }) => [
           styles.button,
-          { backgroundColor: colors.accent_red, opacity: pressed ? 0.7 : 1 },
+          { backgroundColor: colors.accentError, opacity: pressed ? 0.7 : 1 },
         ]}
       >
-        <HangUpIcon color={colors.white} />
+        <HangUpIcon color={colors.textOnAccent} />
       </Pressable>
     </View>
   );

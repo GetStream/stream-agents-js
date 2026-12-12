@@ -30,7 +30,7 @@ const Action = ({ Icon, label, onPress, selected }: ActionProps) => {
         styles?.button,
       ]}
     >
-      <Icon color={message?.messageAction ?? colors.grey_dark} size={18} />
+      <Icon color={message?.messageAction ?? colors.textSecondary} size={18} />
     </Pressable>
   );
 };

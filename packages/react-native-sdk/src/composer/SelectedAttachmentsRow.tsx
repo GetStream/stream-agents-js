@@ -124,7 +124,6 @@ const styles = StyleSheet.create({
     width: 220,
   },
   image: {
-    borderColor: 'rgba(26, 27, 37, 0.1)',
     borderRadius: primitives.radiusLg,
     borderWidth: 1,
     height: THUMBNAIL,

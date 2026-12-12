@@ -40,12 +40,12 @@ export const ToolCallsPanel = ({
               style={({ pressed }) => [
                 styles.retry,
                 {
-                  borderColor: colors.grey_gainsboro,
+                  borderColor: colors.borderCoreDefault,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
             >
-              <Text style={[styles.retryText, { color: colors.black }]}>
+              <Text style={[styles.retryText, { color: colors.textPrimary }]}>
                 {strings.tryAgain}
               </Text>
             </Pressable>

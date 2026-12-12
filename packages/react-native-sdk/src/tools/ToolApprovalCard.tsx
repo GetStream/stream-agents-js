@@ -39,7 +39,13 @@ const ToolArguments = ({ text }: { readonly text: string }) => {
   const foldable = isLongToolArguments(text);
   const [expanded, setExpanded] = useState(false);
   const label = (
-    <Text style={[styles.label, { color: colors.grey }, card?.argumentsLabel]}>
+    <Text
+      style={[
+        styles.label,
+        { color: colors.textTertiary },
+        card?.argumentsLabel,
+      ]}
+    >
       {strings.whatItSends}
     </Text>
   );
@@ -64,7 +70,7 @@ const ToolArguments = ({ text }: { readonly text: string }) => {
                 : undefined
             }
           >
-            <Chevron color={colors.grey} size={12} />
+            <Chevron color={colors.textTertiary} size={12} />
           </View>
         </Pressable>
       ) : (
@@ -76,13 +82,17 @@ const ToolArguments = ({ text }: { readonly text: string }) => {
           nestedScrollEnabled
           style={[
             styles.panel,
-            { backgroundColor: colors.white_smoke },
+            { backgroundColor: colors.backgroundCoreSurfaceSubtle },
             card?.argumentsPanel,
           ]}
         >
           <Text
             selectable
-            style={[styles.code, { color: colors.black }, card?.argumentsText]}
+            style={[
+              styles.code,
+              { color: colors.textPrimary },
+              card?.argumentsText,
+            ]}
           >
             {text}
           </Text>

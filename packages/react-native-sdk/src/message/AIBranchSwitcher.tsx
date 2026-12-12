@@ -23,7 +23,7 @@ export const AIBranchSwitcher = ({
   const { Chevron } = useAIIcons();
   if (!(count > 1)) return null;
   const styles = message?.branchSwitcher;
-  const color = message?.messageAction ?? colors.grey_dark;
+  const color = message?.messageAction ?? colors.textSecondary;
   const hasPrevious = !!onPrevious && index > 1;
   const hasNext = !!onNext && index < count;
   return (

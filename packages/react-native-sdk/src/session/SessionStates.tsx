@@ -25,10 +25,10 @@ export const DefaultSessionEmptyState = () => {
   const { colors } = useAgentTheme();
   return (
     <View style={styles.empty} testID="ai-session-empty">
-      <Text style={[styles.title, { color: colors.black }]}>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>
         {strings.emptyStateTitle}
       </Text>
-      <Text style={[styles.message, { color: colors.grey }]}>
+      <Text style={[styles.message, { color: colors.textTertiary }]}>
         {strings.emptyStateMessage}
       </Text>
     </View>
@@ -45,8 +45,8 @@ export const DefaultSessionConnectingState = () => {
       accessibilityRole="progressbar"
       style={styles.centered}
     >
-      <ActivityIndicator color={colors.grey} />
-      <Text style={[styles.message, { color: colors.grey }]}>
+      <ActivityIndicator color={colors.textTertiary} />
+      <Text style={[styles.message, { color: colors.textTertiary }]}>
         {strings.connecting}
       </Text>
     </View>
@@ -75,15 +75,15 @@ const Button = ({
       style={({ pressed }) => [
         styles.button,
         primary
-          ? { backgroundColor: colors.accent_blue }
-          : { borderColor: colors.grey_gainsboro, borderWidth: 1 },
+          ? { backgroundColor: colors.accentPrimary }
+          : { borderColor: colors.borderCoreDefault, borderWidth: 1 },
         { opacity: pressed ? 0.7 : 1 },
       ]}
     >
       <Text
         style={[
           styles.buttonText,
-          { color: primary ? colors.white : colors.black },
+          { color: primary ? colors.textOnAccent : colors.textPrimary },
         ]}
       >
         {label}
@@ -103,9 +103,11 @@ export const SessionErrorState = ({
   const { message, title } = sessionFailureText(failed, strings);
   return (
     <View accessibilityRole="alert" style={styles.centered}>
-      <Failed color={colors.accent_red} size={24} />
-      <Text style={[styles.title, { color: colors.black }]}>{title}</Text>
-      <Text style={[styles.message, { color: colors.grey }]}>{message}</Text>
+      <Failed color={colors.accentError} size={24} />
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[styles.message, { color: colors.textTertiary }]}>
+        {message}
+      </Text>
       <Button label={strings.retry} onPress={onRetry} primary />
     </View>
   );
@@ -118,17 +120,23 @@ export type OfflineBannerProps = {
 /** A line over the conversation while the device is offline, with a button that tries again. */
 export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
   const strings = useAgentStrings();
-  const { colors } = useAgentTheme();
+  const { colors, shapes } = useAgentTheme();
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[styles.banner, { backgroundColor: colors.white_smoke }]}
+      style={[
+        styles.banner,
+        {
+          backgroundColor: colors.backgroundCoreSurfaceSubtle,
+          borderRadius: shapes.banner,
+        },
+      ]}
     >
-      <Text style={[styles.bannerText, { color: colors.black }]}>
+      <Text style={[styles.bannerText, { color: colors.textPrimary }]}>
         {strings.offlineBanner}
       </Text>
       <Pressable accessibilityRole="button" hitSlop={8} onPress={onRetry}>
-        <Text style={[styles.buttonText, { color: colors.accent_blue }]}>
+        <Text style={[styles.buttonText, { color: colors.accentPrimary }]}>
           {strings.retry}
         </Text>
       </Pressable>
@@ -171,7 +179,7 @@ export const DefaultSessionFooter = ({
             style={[
               styles.message,
               styles.errorText,
-              { color: colors.accent_red },
+              { color: colors.accentError },
             ]}
           >
             {error.message}

@@ -26,9 +26,9 @@ const nativeShimmers = () => {
 describe('Shimmer', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it("lays the native shimmer over its content, in the theme's shimmer color", () => {
+  it("lays the native shimmer over its content, in the theme's app background", () => {
     render(
-      <AgentThemeProvider style={{ colors: { shimmer: '#ABCDEF' } }}>
+      <AgentThemeProvider style={{ colors: { backgroundCoreApp: '#ABCDEF' } }}>
         <Shimmer>
           <Text>Thinking</Text>
         </Shimmer>
