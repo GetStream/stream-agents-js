@@ -94,14 +94,14 @@ describe('theme', () => {
   it("draws the conversation's parts in the app's palette when it changes it, as for dark mode", () => {
     const merged = mergeAgentTheme({
       ...dark,
-      suggestions: { text: '#FF0000' },
+      suggestions: { title: '#FF0000' },
     });
 
     expect(merged.message?.userMessageBackground).toBe('#27272F');
     expect(merged.message?.userMessageText).toBe('#FFFFFF');
     expect(merged.conversation?.scrollButtonBackground).toBe('#050509');
     // A part the style sets keeps its own; one drawn in a color it left alone keeps the design's.
-    expect(merged.suggestions?.text).toBe('#FF0000');
+    expect(merged.suggestions?.title).toBe('#FF0000');
     expect(merged.chatOptions?.chipText).toBe('#005FFF');
     // Without palette changes, the design's own colors stay, not the palette's.
     expect(

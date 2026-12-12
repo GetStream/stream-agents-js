@@ -25,6 +25,7 @@ import type { LegendListRenderItemProps } from '@legendapp/list/react-native';
 import {
   createContext,
   memo,
+  type ReactNode,
   useCallback,
   useContext,
   useMemo,
@@ -84,6 +85,11 @@ export type MessageListProps = {
    * question pins to the top of what is visible above it.
    */
   readonly bottomInset?: number | undefined;
+  /**
+   * Shown under `EmptyView` while the conversation is empty, such as the starters, as a
+   * `SuggestionsView`.
+   */
+  readonly suggestionsView?: ReactNode | undefined;
   /**
    * How far above the bottom of the screen the composer sits, such as above a tab bar. The
    * keyboard comes up over the list, which makes room for it below the latest turn (the room the
@@ -384,6 +390,7 @@ const MessageListContent = ({
   markdown,
   showToolCalls = true,
   state,
+  suggestionsView,
   ui,
 }: MessageListProps) => {
   const { EmptyView, Footer } = useComponentFactory();
@@ -455,6 +462,7 @@ const MessageListContent = ({
               // The footer can say why a first message isn't there, such as an error to retry.
               <>
                 <EmptyView />
+                {suggestionsView}
                 <Footer showToolCalls={showToolCalls} state={state} />
               </>
             }

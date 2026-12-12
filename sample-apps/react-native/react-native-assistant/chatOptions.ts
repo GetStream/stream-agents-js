@@ -10,11 +10,3 @@ export const THINK_HARDER: ChatOption = {
 };
 
 export const chatOptions = [THINK_HARDER];
-
-/** Starters for an empty conversation. */
-export const STARTERS = [
-  "What's on my calendar today?",
-  'Remind me to call mum at 6pm',
-  'Plan a weekend in Lisbon',
-  'What should I cook tonight?',
-];

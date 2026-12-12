@@ -7,7 +7,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { useEffect } from 'react';
 import { Image, Pressable, Text } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 import { thinkHarderChatOption } from '../src/composer/ChatOptions';
 import {
@@ -15,7 +17,12 @@ import {
   type MessageComposerProps,
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
+import {
+  type SuggestionContentProps,
+  useSuggestionCard,
+} from '../src/composer/SuggestionCard';
 import { SuggestionsView } from '../src/composer/SuggestionsView';
+import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
 import { defaultAgentStrings } from '../src/strings';
 import { question, reply } from './fixtures';
 
@@ -49,6 +56,11 @@ const menuClosed = () =>
   waitFor(() =>
     expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
   );
+
+const layOutSuggestions = () =>
+  fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+    nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+  });
 
 const sendButton = () => screen.getByRole('button', { name: 'Send' });
 
@@ -501,26 +513,124 @@ describe('the attach menu and the main button', () => {
 });
 
 describe('SuggestionsView', () => {
-  // Defect: another suggestion's text handed over, or an empty row taking room.
-  it('hands the picked suggestion over, and shows nothing without any', () => {
+  const starters = [
+    {
+      description: 'Two days of things to see',
+      prompt: 'Plan a weekend in Lisbon for me',
+      title: 'Plan a weekend in Lisbon',
+    },
+    'Cook',
+    'Remind me',
+  ];
+
+  // Defect: the stack asked its front card on a tap, another card's prompt handed over, the list
+  // staying over the conversation after a pick, or not stacking again once closed.
+  it('opens the stack into the list, hands the picked prompt over leaving only its card, and stacks again once closed', async () => {
+    const tapped: string[] = [];
+    const opened: boolean[] = [];
+    const props = {
+      onOpenChange: (open: boolean) => opened.push(open),
+      onSuggestionTap: (prompt: string) => tapped.push(prompt),
+      suggestions: starters,
+    };
+    const { rerender } = render(<SuggestionsView {...props} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: /^Plan a weekend in Lisbon/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Cook')).toBeNull();
+
+    fireEvent.press(screen.getByRole('button'));
+    expect(tapped).toEqual([]);
+    expect(opened).toEqual([true]);
+    rerender(<SuggestionsView {...props} open />);
+    layOutSuggestions();
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+
+    fireEvent.press(screen.getByRole('button', { name: /^Cook/ }));
+    await waitFor(() => expect(tapped).toEqual(['Cook']));
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(
+      screen.getByText('Cook', { includeHiddenElements: false }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Plan a weekend in Lisbon', {
+        includeHiddenElements: false,
+      }),
+    ).toBeNull();
+
+    rerender(<SuggestionsView {...props} open={false} />);
+    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
+  });
+
+  // Defect: a lone starter opening a list of one, or the prompt lost for the title.
+  it('picks a lone starter from the stack, and shows nothing without any', async () => {
     const tapped: string[] = [];
     const { rerender } = render(
       <SuggestionsView
-        onSuggestionTap={(suggestion) => tapped.push(suggestion)}
-        suggestions={['Plan a weekend in Lisbon', 'Cook']}
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
+        suggestions={[starters[0]!]}
       />,
     );
-    fireEvent.press(
-      screen.getByRole('button', { name: 'Plan a weekend in Lisbon' }),
+    fireEvent.press(screen.getByRole('button'));
+    await waitFor(() =>
+      expect(tapped).toEqual(['Plan a weekend in Lisbon for me']),
     );
-    expect(tapped).toEqual(['Plan a weekend in Lisbon']);
 
     rerender(
       <SuggestionsView
-        onSuggestionTap={(suggestion) => tapped.push(suggestion)}
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
         suggestions={[]}
       />,
     );
     expect(screen.queryByTestId('ai-suggestions')).toBeNull();
+  });
+
+  // Defect: a card's inside remounting as the card moves between the stack and the list, or not
+  // hearing where the card is.
+  it('keeps the inside of each card mounted from the stack to the list and back, and hands it where the card is', async () => {
+    const mounts: string[] = [];
+    const progress: Record<string, SharedValue<number>> = {};
+    const Inside = ({ card }: SuggestionContentProps) => {
+      const state = useSuggestionCard();
+      progress[card.title] = state.progress;
+      useEffect(() => {
+        mounts.push(card.title);
+      }, [card.title]);
+      return <Text testID={`inside ${card.title}`}>{card.title}</Text>;
+    };
+    const factory = { SuggestionContent: Inside };
+    const view = (open: boolean) => (
+      <ComponentFactoryProvider componentFactory={factory}>
+        <SuggestionsView
+          onSuggestionTap={() => {}}
+          open={open}
+          suggestions={starters}
+        />
+      </ComponentFactoryProvider>
+    );
+    const { rerender } = render(view(false));
+    rerender(view(true));
+    layOutSuggestions();
+    for (const title of ['Plan a weekend in Lisbon', 'Cook', 'Remind me']) {
+      fireEvent(
+        screen.getByTestId(`inside ${title}`, { includeHiddenElements: true }),
+        'layout',
+        { nativeEvent: { layout: { height: 100, width: 368, x: 0, y: 0 } } },
+      );
+    }
+    await waitFor(() => expect(progress.Cook?.value).toBe(1), {
+      timeout: 3000,
+    });
+
+    rerender(view(false));
+    await waitFor(() => expect(progress.Cook?.value).toBe(0), {
+      timeout: 3000,
+    });
+    expect(mounts.sort()).toEqual([
+      'Cook',
+      'Plan a weekend in Lisbon',
+      'Remind me',
+    ]);
   });
 });
