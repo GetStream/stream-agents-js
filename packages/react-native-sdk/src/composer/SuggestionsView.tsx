@@ -78,11 +78,11 @@ const mix = (t: number, from: number, to: number) => {
 
 type Motion = {
   readonly stack: SharedValue<Box>;
-  readonly stackLift: SharedValue<number>;
+  readonly held: SharedValue<number>;
+  readonly pickLift: SharedValue<number>;
   readonly cover: SharedValue<Box>;
   readonly heights: SharedValue<readonly number[]>;
   readonly scrollY: SharedValue<number>;
-  readonly lift: SharedValue<number>;
   readonly progress: SharedValue<number>;
   readonly pickProgress: SharedValue<number>;
   readonly pickedIndex: SharedValue<number>;
@@ -136,15 +136,15 @@ const MovingCard = memo(
     const {
       cover,
       heights,
-      lift,
+      held,
       others,
       othersStacked,
       pickedIndex,
+      pickLift,
       pickProgress,
       progress,
       scrollY,
       stack,
-      stackLift,
     } = motion;
 
     const frame = useAnimatedStyle(() => {
@@ -163,18 +163,14 @@ const MovingCard = memo(
         listTop += (all[before] ?? COMPACT_HEIGHT) + GAP;
       }
       const stackTop =
-        scrollY.value +
-        stack.value.y +
-        (stackLift.value - lift.value) / 2 +
-        STACK_TOP +
-        stacked.drop;
+        scrollY.value + stack.value.y + held.value + STACK_TOP + stacked.drop;
       let top = mix(p, stackTop, listTop);
       let opacity = mix(p, index < STACKED.length ? stacked.opacity : 0, 1);
       if (pickedIndex.value === index) {
         top = mix(
           q,
           othersStacked.value ? stackTop : top,
-          scrollY.value + cover.value.height - lift.value - GAP - height,
+          scrollY.value + cover.value.height - pickLift.value - GAP - height,
         );
       } else if (pickedIndex.value >= 0) {
         opacity *= others.value;
@@ -300,32 +296,49 @@ export const SuggestionsView = ({
   const stack = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
   const stackLift = useSharedValue(0);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const stackShift = useDerivedValue(
+    () => ((1 - progress.value) * (stackLift.value - lift.value)) / 2,
+  );
+  const held = useDerivedValue(() =>
+    othersStacked.value && pickedIndex.value >= 0
+      ? (progress.value * (stackLift.value - lift.value)) / 2
+      : 0,
+  );
+  const pickLift = useDerivedValue(() =>
+    pickedIndex.value >= 0 ? lift.value + stackShift.value : 0,
+  );
+  const listLift = useDerivedValue(() =>
+    progress.value > 0 || pickedIndex.value >= 0 ? lift.value : 0,
+  );
+  const shifted = useAnimatedStyle(() => ({
+    transform: [{ translateY: stackShift.value }],
+  }));
   const motion = useMemo<Motion>(
     () => ({
       cover,
       heights,
-      lift,
+      held,
       others,
       othersStacked,
       pickedIndex,
+      pickLift,
       pickProgress,
       progress,
       scrollY,
       stack,
-      stackLift,
     }),
     [
       cover,
       heights,
-      lift,
+      held,
       others,
       othersStacked,
       pickedIndex,
+      pickLift,
       pickProgress,
       progress,
       scrollY,
       stack,
-      stackLift,
     ],
   );
   const ready =
@@ -422,7 +435,7 @@ export const SuggestionsView = ({
     for (let index = 0; index < count; index += 1) {
       total += (heights.value[index] ?? COMPACT_HEIGHT) + GAP;
     }
-    return { height: total + lift.value };
+    return { height: total + listLift.value };
   });
 
   const several = cards.length > 1;
@@ -502,33 +515,38 @@ export const SuggestionsView = ({
           style={theme?.list}
         >
           <Animated.View style={listEnd} />
-          {coverWidth === undefined
-            ? null
-            : cards
-                .map((card, index) => (
-                  <MovingCard
-                    Content={SuggestionContent}
-                    card={card}
-                    compactWidth={
-                      stackWidth === undefined
-                        ? undefined
-                        : stackWidth -
-                          2 *
-                            (SIDE +
-                              STACKED[Math.min(index, STACKED.length - 1)]!
-                                .inset +
-                              BORDER)
-                    }
-                    contentWidth={coverWidth - 2 * (SIDE + BORDER)}
-                    index={index}
-                    key={`${index}:${card.title}`}
-                    motion={motion}
-                    onMeasure={onMeasure}
-                    onPress={onCardPress}
-                    picked={picked}
-                  />
-                ))
-                .reverse()}
+          <Animated.View
+            pointerEvents="box-none"
+            style={[StyleSheet.absoluteFill, shifted]}
+          >
+            {coverWidth === undefined
+              ? null
+              : cards
+                  .map((card, index) => (
+                    <MovingCard
+                      Content={SuggestionContent}
+                      card={card}
+                      compactWidth={
+                        stackWidth === undefined
+                          ? undefined
+                          : stackWidth -
+                            2 *
+                              (SIDE +
+                                STACKED[Math.min(index, STACKED.length - 1)]!
+                                  .inset +
+                                BORDER)
+                      }
+                      contentWidth={coverWidth - 2 * (SIDE + BORDER)}
+                      index={index}
+                      key={`${index}:${card.title}`}
+                      motion={motion}
+                      onMeasure={onMeasure}
+                      onPress={onCardPress}
+                      picked={picked}
+                    />
+                  ))
+                  .reverse()}
+          </Animated.View>
         </Animated.ScrollView>
       </Animated.View>
     </>
