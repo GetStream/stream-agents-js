@@ -93,6 +93,19 @@ yarn test                    # Jest with @react-native/jest-preset and React Nat
 yarn build                   # dist/: the declarations
 ```
 
+### Design tokens
+
+The theme's colors and the views' sizes come from the design-system-tokens repository's React Native
+build, in `src/tokens/StreamTokens.{ios,android}.ts`, with `StreamTokens.ts` for anything else. They are
+written by a script, never by hand, and hold only the tokens the views read. To bring in a change from
+the design system, or a token a view starts to read (add its name to `COLORS` or `PRIMITIVES` in
+`scripts/sync-tokens.mjs` first):
+
+```bash
+yarn sync-tokens             # from ../design-system-tokens beside this repository
+yarn sync-tokens <path>      # or from another checkout's build/reactnative
+```
+
 ### What lives in the core
 
 What the web and React Native views share, and draw differently, is the core's, in

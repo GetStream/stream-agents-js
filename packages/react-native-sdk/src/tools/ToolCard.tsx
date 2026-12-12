@@ -47,32 +47,48 @@ export const ToolCard = ({
   readonly testID: string;
   readonly title: string;
 }) => {
-  const { colors } = useAgentTheme();
+  const { colors, shapes } = useAgentTheme();
   return (
     <View
       accessibilityState={{ busy }}
       style={[
         styles.container,
-        { backgroundColor: colors.white, borderColor: colors.grey_gainsboro },
+        {
+          backgroundColor: colors.backgroundCoreElevation1,
+          borderColor: colors.borderCoreDefault,
+          borderRadius: shapes.card,
+        },
         style?.container,
       ]}
       testID={testID}
     >
       <View style={styles.text}>
-        <Text style={[styles.title, { color: colors.black }, style?.title]}>
+        <Text
+          style={[styles.title, { color: colors.textPrimary }, style?.title]}
+        >
           {title}
         </Text>
         {lines.map((line) => (
           <Text
             key={line}
-            style={[styles.message, { color: colors.grey }, style?.message]}
+            style={[
+              styles.message,
+              { color: colors.textTertiary },
+              style?.message,
+            ]}
           >
             {line}
           </Text>
         ))}
       </View>
       {outcome ? (
-        <Text style={[styles.message, { color: colors.grey }, style?.outcome]}>
+        <Text
+          style={[
+            styles.message,
+            { color: colors.textTertiary },
+            style?.outcome,
+          ]}
+        >
           {outcome}
         </Text>
       ) : null}
@@ -80,13 +96,19 @@ export const ToolCard = ({
       {actions ? (
         <View style={styles.actions}>
           {actions}
-          {busy ? <ActivityIndicator color={colors.grey} size="small" /> : null}
+          {busy ? (
+            <ActivityIndicator color={colors.textTertiary} size="small" />
+          ) : null}
         </View>
       ) : null}
       {failure ? (
         <Text
           accessibilityRole="alert"
-          style={[styles.failure, { color: colors.accent_red }, style?.failure]}
+          style={[
+            styles.failure,
+            { color: colors.accentError },
+            style?.failure,
+          ]}
         >
           {failure}
         </Text>
@@ -121,8 +143,8 @@ export const ToolCardButton = ({
       style={({ pressed }) => [
         styles.button,
         primary
-          ? { backgroundColor: colors.accent_blue }
-          : [styles.declineButton, { borderColor: colors.grey_gainsboro }],
+          ? { backgroundColor: colors.accentPrimary }
+          : [styles.declineButton, { borderColor: colors.borderCoreDefault }],
         { opacity: pressed ? 0.7 : 1 },
         style,
       ]}
@@ -130,7 +152,7 @@ export const ToolCardButton = ({
       <Text
         style={[
           styles.buttonText,
-          { color: primary ? colors.white : colors.black },
+          { color: primary ? colors.textOnAccent : colors.textPrimary },
           textStyle,
         ]}
       >
@@ -156,7 +178,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   buttonText: { fontSize: primitives.typographyFontSizeSm, fontWeight: '600' },
-  container: { borderRadius: 16, borderWidth: 1, gap: 12, padding: 12 },
+  container: { borderWidth: 1, gap: 12, padding: 12 },
   declineButton: { borderWidth: 1 },
   failure: { fontSize: primitives.typographyFontSizeXs },
   message: {

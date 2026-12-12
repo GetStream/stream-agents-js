@@ -56,7 +56,7 @@ export const VoiceIndicator = ({
         // The line keeps its height, so the visual does not move as it changes.
         <Text
           accessibilityLiveRegion="polite"
-          style={[styles.label, { color: theme.colors.grey }]}
+          style={[styles.label, { color: theme.colors.textTertiary }]}
         >
           {label || ' '}
         </Text>

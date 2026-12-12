@@ -39,7 +39,7 @@ export const SourcesRow = ({ sources }: SourcesRowProps) => {
               numberOfLines={1}
               style={[
                 defaultStyles.title,
-                { color: colors.black },
+                { color: colors.textPrimary },
                 styles?.title,
               ]}
             >
@@ -47,7 +47,11 @@ export const SourcesRow = ({ sources }: SourcesRowProps) => {
             </Text>
             <Text
               numberOfLines={1}
-              style={[defaultStyles.host, { color: colors.grey }, styles?.host]}
+              style={[
+                defaultStyles.host,
+                { color: colors.textTertiary },
+                styles?.host,
+              ]}
             >
               {host}
             </Text>
@@ -55,7 +59,7 @@ export const SourcesRow = ({ sources }: SourcesRowProps) => {
         );
         const itemStyle = [
           defaultStyles.item,
-          { borderColor: colors.grey_gainsboro },
+          { borderColor: colors.borderCoreDefault },
           styles?.item,
         ];
         // Only a web page opens: a link such as `javascript:` shows without one.

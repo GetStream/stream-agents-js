@@ -244,13 +244,13 @@ export const StreamingReasoningView = ({
       markdown: {
         paragraph: { marginBottom: 4, marginTop: 4 },
         text: {
-          color: colors.grey,
+          color: colors.textTertiary,
           fontSize: primitives.typographyFontSizeSm,
           lineHeight: primitives.typographyLineHeightNormal,
         },
       },
     }),
-    [colors.grey],
+    [colors.textTertiary],
   );
 
   return (
@@ -259,8 +259,8 @@ export const StreamingReasoningView = ({
         styles.container,
         {
           borderStartColor: isThinking
-            ? colors.accent_blue
-            : colors.grey_gainsboro,
+            ? colors.accentPrimary
+            : colors.borderCoreDefault,
         },
         reasoningStyle?.container,
       ]}
@@ -273,11 +273,11 @@ export const StreamingReasoningView = ({
         style={[styles.header, reasoningStyle?.header]}
       >
         <Shimmer active={isThinking} style={styles.lead}>
-          <Reasoning color={colors.black} />
+          <Reasoning color={colors.textPrimary} />
           <Text
             style={[
               styles.title,
-              { color: colors.black },
+              { color: colors.textPrimary },
               reasoningStyle?.title,
             ]}
           >
@@ -289,7 +289,7 @@ export const StreamingReasoningView = ({
             numberOfLines={1}
             style={[
               styles.summary,
-              { color: colors.grey },
+              { color: colors.textTertiary },
               reasoningStyle?.summary,
             ]}
           >
@@ -298,10 +298,10 @@ export const StreamingReasoningView = ({
         ) : null}
         {progress ? (
           <FoldChevron progress={progress}>
-            <Chevron color={colors.grey} size={12} />
+            <Chevron color={colors.textTertiary} size={12} />
           </FoldChevron>
         ) : (
-          <Chevron color={colors.grey} size={12} />
+          <Chevron color={colors.textTertiary} size={12} />
         )}
       </Pressable>
       {progress && mounted && text !== '' ? (

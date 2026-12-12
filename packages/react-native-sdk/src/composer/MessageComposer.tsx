@@ -293,9 +293,9 @@ export const MessageComposerInputView = ({
   const strings = useAgentStrings();
   const {
     composer: {
+      caret,
       inputPill,
       placeholder: placeholderColor,
-      primaryButtonBackground,
       text: textColor,
       textInput,
     },
@@ -429,7 +429,7 @@ export const MessageComposerInputView = ({
             placeholderTextColor={placeholderColor}
             ref={inputRef}
             scrollEnabled={false}
-            selectionColor={primaryButtonBackground}
+            selectionColor={caret}
             style={[styles.textInput, { color: textColor }, textInput]}
             testID="ai-composer-input"
             underlineColorAndroid="transparent"
@@ -639,6 +639,7 @@ export const MessageComposer = ({
       placeholder: placeholderColor,
       trailing: trailingStyle,
     },
+    shapes,
   } = useAgentTheme();
   const [own] = useState(() => new MessageComposerState());
   const composer = composerState ?? own;
@@ -755,7 +756,11 @@ export const MessageComposer = ({
                   layout={SETTLE}
                   style={[
                     styles.pill,
-                    { backgroundColor: background, borderColor: border },
+                    {
+                      backgroundColor: background,
+                      borderColor: border,
+                      borderRadius: shapes.composer,
+                    },
                     inputPillContainer,
                   ]}
                 >
@@ -918,7 +923,6 @@ const styles = StyleSheet.create({
     lineHeight: primitives.typographyLineHeightNormal,
   },
   pill: {
-    borderRadius: 24,
     borderWidth: 1,
     elevation: 6,
     shadowColor: 'hsla(0, 0%, 0%, 0.24)',
