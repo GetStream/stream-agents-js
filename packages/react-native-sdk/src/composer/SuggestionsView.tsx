@@ -20,11 +20,9 @@ import {
   View,
 } from 'react-native';
 import Animated, {
-  measure,
   runOnJS,
   scrollTo,
   type SharedValue,
-  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -301,8 +299,6 @@ export const SuggestionsView = ({
   const scrollY = useSharedValue(0);
   const stack = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
   const stackLift = useSharedValue(0);
-  const stackRef = useAnimatedRef<Animated.View>();
-  const coverRef = useAnimatedRef<Animated.View>();
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const motion = useMemo<Motion>(
     () => ({
@@ -389,23 +385,6 @@ export const SuggestionsView = ({
     settle,
   ]);
 
-  useAnimatedReaction(
-    () => lift.value,
-    (now, before) => {
-      if (before === null || now === before) return;
-      const box = measure(stackRef);
-      const within = measure(coverRef);
-      if (!box || !within) return;
-      stack.value = {
-        height: box.height,
-        width: box.width,
-        x: box.pageX - within.pageX,
-        y: box.pageY - within.pageY,
-      };
-      stackLift.value = before;
-    },
-  );
-
   const onMeasure = useStableCallback((index: number, height: number) => {
     if (measured.current[index] === height) return;
     measured.current[index] = height;
@@ -481,7 +460,6 @@ export const SuggestionsView = ({
         importantForAccessibility={resting ? 'auto' : 'no-hide-descendants'}
         onLayout={onStackLayout}
         pointerEvents={resting ? 'auto' : 'none'}
-        ref={stackRef}
         style={[styles.stack, theme?.stack]}
         testID={resting ? 'ai-suggestions' : undefined}
       >
@@ -504,7 +482,6 @@ export const SuggestionsView = ({
         pointerEvents={
           phase === 'open' && picked === undefined ? 'auto' : 'none'
         }
-        ref={coverRef}
         style={[
           StyleSheet.absoluteFill,
           (stackWidth === undefined || coverWidth === undefined) && styles.away,
