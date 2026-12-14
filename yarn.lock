@@ -4762,6 +4762,7 @@ __metadata:
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
     stream-chat: "npm:^10.6.0"
+    stream-chat-v9: "npm:stream-chat@^9"
     typescript: "npm:~6.0.3"
     vite: "npm:^8.4.2"
     ws: "npm:^8.23.1"
@@ -4770,7 +4771,7 @@ __metadata:
     "@a2ui/web_core": ~0.15.0
     "@stream-io/video-client": ^1.0.0
     react: ">=18"
-    stream-chat: ^10.0.2
+    stream-chat: ^9.0.0 || ^10.0.2
   peerDependenciesMeta:
     "@a2ui/web_core":
       optional: true
@@ -5118,7 +5119,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/jsonwebtoken@npm:^9.0.10":
+"@types/jsonwebtoken@npm:^9.0.10, @types/jsonwebtoken@npm:^9.0.8":
   version: 9.0.10
   resolution: "@types/jsonwebtoken@npm:9.0.10"
   dependencies:
@@ -9948,6 +9949,15 @@ __metadata:
   version: 4.0.0
   resolution: "isexe@npm:4.0.0"
   checksum: 10/2ead327ef596042ef9c9ec5f236b316acfaedb87f4bb61b3c3d574fb2e9c8a04b67305e04733bde52c24d9622fdebd3270aadb632adfbf9cadef88fe30f479e5
+  languageName: node
+  linkType: hard
+
+"isomorphic-ws@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "isomorphic-ws@npm:5.0.0"
+  peerDependencies:
+    ws: "*"
+  checksum: 10/e20eb2aee09ba96247465fda40c6d22c1153394c0144fa34fe6609f341af4c8c564f60ea3ba762335a7a9c306809349f9b863c8beedf2beea09b299834ad5398
   languageName: node
   linkType: hard
 
@@ -15043,6 +15053,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"stream-chat-v9@npm:stream-chat@^9":
+  version: 9.56.1
+  resolution: "stream-chat@npm:9.56.1"
+  dependencies:
+    "@types/jsonwebtoken": "npm:^9.0.8"
+    "@types/ws": "npm:^8.18.1"
+    axios: "npm:^1.19.0"
+    base64-js: "npm:^1.5.1"
+    form-data: "npm:^4.0.6"
+    isomorphic-ws: "npm:^5.0.0"
+    jsonwebtoken: "npm:^9.0.3"
+    linkifyjs: "npm:^4.3.3"
+    ws: "npm:^8.20.1"
+  dependenciesMeta:
+    esbuild:
+      built: true
+    husky:
+      built: true
+  checksum: 10/d4c4fd12374fb009a702962ec5a1ac18d76673a62137179b9ee0e330f399bbb556ea8a5de5b2cc0eea316074acea35c7b191ef34f29a346726c439bb72d53eba
+  languageName: node
+  linkType: hard
+
 "stream-chat@npm:^10.3.1, stream-chat@npm:^10.6.0":
   version: 10.6.0
   resolution: "stream-chat@npm:10.6.0"
@@ -16652,6 +16684,21 @@ __metadata:
     utf-8-validate:
       optional: true
   checksum: 10/298cbfe36403a85d5bba2fc1dbf389c32d30b206450bfebd27ae3d2b3f137d5d67c35615e8cc027391ce7238669f0883bce32c8489c7c2f7fe724c38023d66c2
+  languageName: node
+  linkType: hard
+
+"ws@npm:^8.20.1":
+  version: 8.23.2
+  resolution: "ws@npm:8.23.2"
+  peerDependencies:
+    bufferutil: ^4.0.1
+    utf-8-validate: ">=5.0.2"
+  peerDependenciesMeta:
+    bufferutil:
+      optional: true
+    utf-8-validate:
+      optional: true
+  checksum: 10/e18478a4d09a1d8a273dd28ee71919ac7385ca9868bd82a34d804d43717362664ea9f62031f1b4d2e7d02713f73e90b6a72bab74e896b8519a193a24bc3d1c5a
   languageName: node
   linkType: hard
 

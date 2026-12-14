@@ -47,6 +47,13 @@ jobs:
       - run: yarn test:scripts
       - run: yarn test:ci:all
 
+      # The core's suite again on stream-chat 9, the oldest major the peer range
+      # names, installed beside 10 as `stream-chat-v9` (tests/stream-chat.ts).
+      - name: Core tests with stream-chat 9
+        run: yarn workspace @stream-io/stream-agents run test
+        env:
+          STREAM_CHAT_MAJOR: '9'
+
       # The views' public API, as their built declarations resolve it, against
       # the recorded api.snapshot.txt (`yarn api:snapshot` updates it).
       - run: yarn api:check

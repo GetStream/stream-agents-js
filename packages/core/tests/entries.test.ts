@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const source = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 const read = (file: string): string => readFileSync(join(source, file), 'utf8');
+/** The declaration the suite's build emitted for a source file, next to this test's own output. */
+const declarations = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const readDeclaration = (file: string): string =>
+  readFileSync(join(declarations, file.replace(/\.tsx?$/, '.d.ts')), 'utf8');
 
 /** `text` matched literally inside a regular expression. */
 const escaped = (text: string): string =>
@@ -94,12 +98,32 @@ describe('the modules each entry reaches', () => {
 
   it('keep the React entries free of Stream Chat, React Native and the side-effect entries', () => {
     for (const entry of REACT_ENTRIES) {
-      for (const name of ['stream-chat', 'react-native']) {
-        const offending = importing(entry, name);
+      const offending = importing(entry, 'react-native');
+      assert.deepEqual(
+        offending,
+        [],
+        `${entry} reaches react-native through ${offending.join(', ')}`,
+      );
+      // Stream Chat's types are read where no declaration names them (the readers of an app's own
+      // channel, checked against stream-chat 9 and 10): nothing loads it, and no declaration
+      // these entries publish imports it.
+      for (const name of ['stream-chat', 'stream-chat-v9']) {
+        const loading = [...loaded(entry)].filter((file) =>
+          VALUE_IMPORT(name).test(read(file)),
+        );
         assert.deepEqual(
-          offending,
+          loading,
           [],
-          `${entry} reaches ${name} through ${offending.join(', ')}`,
+          `${entry} loads ${name} through ${loading.join(', ')}`,
+        );
+        const pattern = new RegExp(`from ["']${escaped(name)}(/[^"']*)?["']`);
+        const declaring = [...reached(entry)].filter((file) =>
+          pattern.test(readDeclaration(file)),
+        );
+        assert.deepEqual(
+          declaring,
+          [],
+          `${entry} declares ${name} in ${declaring.join(', ')}`,
         );
       }
       const sideEffects = [...reached(entry)].filter(

@@ -252,7 +252,7 @@ export interface ForkOptions
 /**
  * Stream Chat, as this session's transcript.
  *
- * The channel is this package's own `ChatChannel`, or a stream-chat 10 `Channel` when the app
+ * The channel is this package's own `ChatChannel`, or a stream-chat 9 or 10 `Channel` when the app
  * handed its `StreamChat` over with `client.use({ chat })`. Typed loosely for that reason: a
  * caller names the one it has, `(await session.chat()).channel as ChatChannel`.
  */

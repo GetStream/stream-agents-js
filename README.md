@@ -132,7 +132,7 @@ npm install @stream-io/stream-agents @stream-io/stream-agents-react
 npm install @stream-io/video-client
 ```
 
-Reading a conversation needs no Stream Chat SDK: `@stream-io/stream-agents` reads Stream Chat through a client of its own. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 10) to `client.use({ chat })`, so there is one socket.
+Reading a conversation needs no Stream Chat SDK: `@stream-io/stream-agents` reads Stream Chat through a client of its own. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 9 or 10) to `client.use({ chat })`, so there is one socket.
 
 For React Native, the views need gesture, keyboard, animation and SVG libraries, and dictation and voice need permissions and config plugins. The full list is in [the React Native SDK's installation](packages/react-native-sdk/README.md#installation).
 
