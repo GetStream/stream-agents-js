@@ -257,6 +257,10 @@ export class ChatConnection {
         params.set('connection_id', await socket.connectionId());
       }
       const token = await tokens.getToken();
+      // Asked again: a sign-out while the socket or the token was waited for sends nothing.
+      if (this.closed || session !== this.session) {
+        throw new Error('the chat connection was closed');
+      }
       const { response, answer } = await this.answer(
         `${this.baseURL}${path}?${params.toString()}`,
         {

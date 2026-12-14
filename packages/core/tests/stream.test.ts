@@ -328,9 +328,20 @@ describe('signing out', () => {
       });
     });
 
+    const before = api.peers.generation;
     chat.refusal = { code: 17, StatusCode: 403, message: 'not allowed' };
     chat.sockets.at(-1)!.drop();
     await closed;
+    assert.notEqual(
+      api.peers.generation,
+      before,
+      'the sessions holding the refused client ask for another',
+    );
+    await assert.rejects(
+      first.post('/api/v2/chat/channels/agent/kept/query', {}),
+      /closed/,
+      'the refused client sends nothing more',
+    );
 
     chat.refusal = undefined;
     await api.setUser({ id: 'john' }, tokenFor('john', 'another-token'));

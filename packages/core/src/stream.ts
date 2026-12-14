@@ -109,10 +109,12 @@ export class StreamPeers {
         streamTokens(this.backend, credentials, 'chat'),
       );
       // One Stream Chat refused for good stays closed: whoever asks next gets a new one, with
-      // whatever token the user has by then.
+      // whatever token the user has by then. The sessions holding this one ask again, and it
+      // is signed out, so nothing is sent with its token once nobody looks after it.
       client.state.subscribe((state) => {
-        if (state.kind === 'closed' && state.reason === 'refused') {
-          forget();
+        if (state.kind === 'closed' && state.reason === 'refused' && forget()) {
+          this.generationValue += 1;
+          void client.disconnectUser();
         }
       });
       return client;
@@ -262,7 +264,7 @@ export class StreamPeers {
   private shared<T>(
     what: string,
     cache: Map<string, Built<T>>,
-    open: (forget: () => void) => Promise<T>,
+    open: (forget: () => boolean) => Promise<T>,
   ): Promise<T> {
     // A user changed on the backend rather than through the client is caught up with here.
     this.followUser();
@@ -284,11 +286,8 @@ export class StreamPeers {
         return open(forget);
       }),
     };
-    const forget = (): void => {
-      if (cache.get(key) === built) {
-        cache.delete(key);
-      }
-    };
+    /** Whether it was still the one kept. */
+    const forget = (): boolean => cache.get(key) === built && cache.delete(key);
     cache.set(key, built);
     built.opening.catch(forget);
     return built.opening;

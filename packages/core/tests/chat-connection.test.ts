@@ -447,6 +447,53 @@ describe('ChatConnection', () => {
     assert.deepEqual(ids(channel), ['m1']);
   });
 
+  it('sends nothing with the token of a user who signed out while it was on its way', async () => {
+    const OTHER = '/api/v2/chat/channels/agent/other/query';
+    router.serve('POST', QUERY, {
+      status: 401,
+      body: { code: 40, message: 'token expired' },
+    });
+    router.serve('POST', OTHER, page([]));
+    let asked = 0;
+    let hand!: (token: string) => void;
+    const connection = new ChatConnection('key', {
+      request: send,
+      baseURL: router.url,
+    });
+    open.push(connection);
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      ++asked === 1
+        ? tokenFor('john', 'token-1')
+        : new Promise<string>((resolve) => (hand = resolve)),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_1',
+      me: { id: 'john' },
+    });
+    await opening;
+
+    const refused = assert.rejects(
+      connection.channel('agent', 'kept').watch(30),
+      /closed/,
+    );
+    await until(() => asked === 2);
+    const waiting = assert.rejects(
+      connection.channel('agent', 'other').watch(30),
+      /closed/,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await connection.disconnectUser();
+    hand(tokenFor('john', 'token-2'));
+
+    await Promise.all([refused, waiting]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(router.requestsTo('POST', OTHER).length, 0);
+    assert.equal(router.requestsTo('POST', QUERY).length, 1);
+  });
+
   it('gives up on a request Stream Chat does not answer in time', async () => {
     router.serve('POST', QUERY, async () => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
