@@ -15,7 +15,7 @@ export class Folded {
   constructor(connected = true, session: Partial<Schemas['Session']> = {}) {
     const connection: ConnectionState = connected
       ? { kind: 'connected' }
-      : { kind: 'disconnected', reason: 'unwatched' };
+      : { kind: 'closed', reason: 'unwatched' };
     this.fold = new SessionFold({
       session: { id: 's1', ...session } as Schemas['Session'],
       connection,
@@ -42,7 +42,7 @@ export class Folded {
     this.fold.apply({
       type: 'connection',
       connection: {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'ended',
         ...(cause ? { cause } : {}),
       },

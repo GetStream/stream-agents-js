@@ -12,7 +12,7 @@ export interface ChatClient {
   channel(type: string, id: string): unknown;
   connectUser(
     user: { id: string },
-    token: string | (() => Promise<string>),
+    tokenProvider: () => Promise<string>,
   ): Promise<unknown>;
   disconnectUser(): Promise<unknown>;
 }
@@ -103,7 +103,6 @@ export class StreamPeers {
       const backend = this.backend;
       const client = new ChatConnection(credentials.apiKey, {
         request: (url, init) => backend.request(url, init),
-        openSocket: (url) => backend.openSocket(url),
       });
       await client.connectUser(
         chatUser(credentials.user),

@@ -15,7 +15,7 @@ import {
   type InboundMessage,
 } from './inbound.js';
 import { agentsLoggerSystem } from './logger.js';
-import { type ConnectionState, reconnectDelay, wait } from './reconnect.js';
+import { type ConnectionState, retryStrategyOf, wait } from './reconnect.js';
 import { publishChanged } from './publish.js';
 import { createResponse, type AgentResponse } from './responses.js';
 import type { Session } from './session.js';
@@ -133,7 +133,7 @@ export class Dispatch {
    * The worker as one value, for a health check or an alert, without parsing logs:
    *
    * - `connection`: where its connection to the router is. `connecting` once `run` starts,
-   *   `connected`, `reconnecting` while a dropped one is dialled again, and `disconnected` once
+   *   `connected`, `reconnecting` while a dropped one is dialled again, and `closed` once
    *   `run` is over: `closed` by `stop`, `ended` by the router, `gave_up` after `maxReconnects`,
    *   or `refused`.
    * - `workerId`: what the router calls this connection, for matching a log line here against
@@ -144,7 +144,7 @@ export class Dispatch {
    */
   readonly state = new StateStore<DispatchState>(
     Object.freeze({
-      connection: Object.freeze({ kind: 'disconnected', reason: 'closed' }),
+      connection: Object.freeze({ kind: 'closed', reason: 'user' }),
       workerId: undefined,
       activeCount: 0,
       refusal: undefined,
@@ -381,9 +381,9 @@ export class Dispatch {
       hostedNames.length > 0
         ? setInterval(() => this.logToolCalls(), this.logEveryMs)
         : undefined;
-    let ended: Extract<ConnectionState, { kind: 'disconnected' }> = {
-      kind: 'disconnected',
-      reason: 'closed',
+    let ended: Extract<ConnectionState, { kind: 'closed' }> = {
+      kind: 'closed',
+      reason: 'user',
     };
     this.change({ connection: { kind: 'connecting' } });
 
@@ -395,17 +395,19 @@ export class Dispatch {
         stopping,
       );
       let failures = 0;
+      const retry = retryStrategyOf();
       while (true) {
         this.change({ connection: { kind: 'connected' } });
         if (await this.serve(socket, stopping, hostedSignal)) {
           failures = 0;
+          retry.reset();
         }
         const dropped = socket.closedBy;
         // Stopped, or closed by the router on purpose: either way there is nothing to go back to.
         if (stopping.aborted || !dropped) {
           ended = {
-            kind: 'disconnected',
-            reason: stopping.aborted ? 'closed' : 'ended',
+            kind: 'closed',
+            reason: stopping.aborted ? 'user' : 'ended',
           };
           return;
         }
@@ -415,11 +417,11 @@ export class Dispatch {
         const since = Date.now();
         while (!reconnected) {
           if (failures >= this.maxReconnects) {
-            ended = { kind: 'disconnected', reason: 'gave_up', cause: failure };
+            ended = { kind: 'closed', reason: 'gave_up', cause: failure };
             throw failure;
           }
           failures += 1;
-          const delay = reconnectDelay(failures);
+          const delay = retry.nextDelay();
           this.change({
             connection: {
               kind: 'reconnecting',
@@ -452,9 +454,9 @@ export class Dispatch {
       }
     } catch (cause) {
       if (!stopping.aborted || cause !== stopping.reason) {
-        if (ended.reason === 'closed') {
+        if (ended.reason === 'user') {
           ended = {
-            kind: 'disconnected',
+            kind: 'closed',
             reason: 'refused',
             cause: cause instanceof Error ? cause : new Error(String(cause)),
           };

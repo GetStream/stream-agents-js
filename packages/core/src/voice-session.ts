@@ -566,7 +566,7 @@ export class VoiceSession {
     const { connection } = session;
     // One never watched has no socket to lose, and goes on until it is closed.
     if (
-      connection.kind !== 'disconnected' ||
+      connection.kind !== 'closed' ||
       isLive(session) ||
       !this.state.getLatestValue().call ||
       this.phase.kind === 'leaving'
@@ -738,10 +738,7 @@ const followed = ({
 function ended({
   connection,
 }: Pick<SessionState, 'connection'>): ConfigurationError {
-  if (
-    connection.kind === 'disconnected' &&
-    connection.reason === 'signed_out'
-  ) {
+  if (connection.kind === 'closed' && connection.reason === 'signed_out') {
     return new ConfigurationError(
       'the person this session was opened as signed out, so this device left its call, which ' +
         'goes on for their other devices: carry the conversation on with sessions.attach(id) ' +

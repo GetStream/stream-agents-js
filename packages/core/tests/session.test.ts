@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -39,6 +40,8 @@ import {
   until,
   watch,
 } from './stream-chat.js';
+
+afterEach(() => ChatSockets.restore());
 
 describe('Socket', () => {
   let router: TestRouter;
@@ -896,7 +899,7 @@ describe('Session', () => {
     assert.equal(failure?.message, 'speech recognition failed');
     assert.deepEqual(
       ended,
-      { kind: 'disconnected', reason: 'ended' },
+      { kind: 'closed', reason: 'ended' },
       'ended normally, so with no cause',
     );
   });
@@ -1388,10 +1391,7 @@ describe('Session', () => {
     await dropped.wait();
 
     assert.match(stoppedBy(dropped)?.message ?? '', /1011: router restarting/);
-    assert.equal(
-      dropped.state.getLatestValue().connection.kind,
-      'disconnected',
-    );
+    assert.equal(dropped.state.getLatestValue().connection.kind, 'closed');
 
     const [closed, second] = await opened(undefined, { reconnect: false });
     second.socket.close(1000);
@@ -1967,7 +1967,7 @@ describe('Session', () => {
           customerId: 'local',
           apiKey: 'vak_live_x',
         });
-        await page.setUser({ id: 'bob' }, 'token-for-bob');
+        await page.setUser({ id: 'bob' }, tokenFor('bob'));
         const opening = Session.open(
           page,
           { start_voice: true },
@@ -3299,7 +3299,7 @@ describe('Session', () => {
       customerId: 'local',
       apiKey: 'vak_live_x',
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     page.use({
       chat: {
         userId: 'jane',
@@ -3339,7 +3339,7 @@ describe('Session', () => {
       customerId: 'local',
       apiKey: 'vak_live_x',
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     page.use({
       chat: {
         userId: 'jane',
@@ -3403,7 +3403,7 @@ describe('Session', () => {
       apiKey: 'vak_live_x',
       webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john', team: 'blue' }, 'token-for-john');
+    await page.setUser({ id: 'john', team: 'blue' }, tokenFor('john'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3491,7 +3491,7 @@ describe('Session', () => {
       apiKey: 'vak_live_x',
       webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3521,7 +3521,7 @@ describe('Session', () => {
 
     // Let go of, not ended: the conversation goes on for john's other devices.
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
+      kind: 'closed',
       reason: 'signed_out',
     });
     assert.equal(
@@ -3529,7 +3529,7 @@ describe('Session', () => {
       0,
     );
     // Whoever signs in next is not handed john's channel or call through a session of his.
-    await page.setUser({ id: 'jane' }, 'token-for-jane');
+    await page.setUser({ id: 'jane' }, tokenFor('jane'));
     await assert.rejects(
       session.chat(),
       /opened as john, who has since signed out/,
@@ -3563,11 +3563,11 @@ describe('Session', () => {
     await router.socket();
     const session = await opening;
 
-    await page.setUser({ id: 'jane' }, 'token-for-jane');
+    await page.setUser({ id: 'jane' }, tokenFor('jane'));
     await session.wait();
 
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
+      kind: 'closed',
       reason: 'signed_out',
     });
     await assert.rejects(session.chat(), /opened before anybody signed in/);
@@ -3597,7 +3597,7 @@ describe('Session', () => {
       apiKey: 'vak_live_x',
       webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3728,7 +3728,7 @@ describe('Session', () => {
       if (asked > 1) {
         throw new Error("the app's backend is down");
       }
-      return 'token-1';
+      return tokenFor('john', 'token-1');
     });
     const opening = Session.open(page, {});
     await router.socket();
@@ -4481,7 +4481,7 @@ describe('Regenerate, edit and branches', () => {
 /** Why a session's socket stopped, when it did not end normally. */
 function stoppedBy(session: Session): Error | undefined {
   const { connection } = session.state.getLatestValue();
-  return connection.kind === 'disconnected' ? connection.cause : undefined;
+  return connection.kind === 'closed' ? connection.cause : undefined;
 }
 
 function closingLate(later: () => Promise<void>) {

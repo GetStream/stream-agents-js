@@ -7,8 +7,8 @@ import {
   type AIToolCall,
   type AgentSessionStateOptions,
 } from '../src/chat.js';
-import { StreamAgents, Tools, setNetworkSource } from '../src/index.js';
-import { TestNetworkSource } from './device.js';
+import { StreamAgents, Tools } from '../src/index.js';
+import { setNetworkSource, TestNetworkSource } from './device.js';
 import { TestRouter, type Answer, type Connection } from './router.js';
 import {
   QUERY_PATH,
@@ -1265,8 +1265,7 @@ describe('AgentSessionState', () => {
       first.send({ type: 'left' });
       first.socket.close();
       await until(
-        () =>
-          stopped?.state.getLatestValue().connection.kind === 'disconnected',
+        () => stopped?.state.getLatestValue().connection.kind === 'closed',
         'the socket never stopped',
       );
       conversation.retry();
@@ -1688,8 +1687,7 @@ describe('AgentSessionState', () => {
       first.send({ type: 'left' });
       first.socket.close();
       await until(
-        () =>
-          stopped?.state.getLatestValue().connection.kind === 'disconnected',
+        () => stopped?.state.getLatestValue().connection.kind === 'closed',
         'the socket never stopped',
       );
       conversation.retry();

@@ -1,5 +1,6 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 
 import {
   StreamAgents,
@@ -28,7 +29,7 @@ async function connect(user: {
     apiKey: 'key',
     webSocket: chat.webSocket,
   });
-  await api.setUser(user, 'token');
+  await api.setUser(user, tokenFor(user.id));
   await api.peers.chat();
   await api.disconnect();
   return chat.sockets[0]?.user;
@@ -36,6 +37,9 @@ async function connect(user: {
 
 // The user `setUser` takes keeps the app's own fields top level. Stream Chat takes them only
 // under `custom`, and would not keep one written anywhere else.
+
+afterEach(() => ChatSockets.restore());
+
 describe('the user the built chat client connects as', () => {
   it("has the app's own fields under custom", async () => {
     const user = {
@@ -220,7 +224,7 @@ async function signedIn(user: string): Promise<StreamAgents> {
     apiKey: 'key',
     webSocket: chatSockets.webSocket,
   });
-  await api.setUser({ id: user }, `token-for-${user}`);
+  await api.setUser({ id: user }, tokenFor(user));
   return api;
 }
 
@@ -277,7 +281,7 @@ describe('signing out', () => {
     await api.peers.chat();
     await api.peers.video();
 
-    await api.setUser({ id: 'jane' }, 'token-for-jane');
+    await api.setUser({ id: 'jane' }, tokenFor('jane'));
     const [janesChat, janesVideo] = await Promise.all([
       api.peers.chat(),
       api.peers.video(),
@@ -303,7 +307,7 @@ describe('signing out', () => {
     const api = await signedIn('john');
     const first = await api.peers.chat();
 
-    await api.setUser({ id: 'john' }, 'another-token');
+    await api.setUser({ id: 'john' }, tokenFor('john', 'another-token'));
     const second = await api.peers.chat();
     await api.disconnect();
 
@@ -407,7 +411,7 @@ describe('signing out', () => {
     });
     await api.setUser({ id: 'john' }, async () => {
       await delay(20);
-      return 'token-for-john';
+      return tokenFor('john');
     });
     const opening = api.peers.chat();
     await delay(5);
@@ -454,7 +458,7 @@ describe('signing out', () => {
     void api.peers.chat();
     await eventually(() => asked, "john's token was never asked for");
 
-    await api.setUser({ id: 'jane' }, 'token-for-jane');
+    await api.setUser({ id: 'jane' }, tokenFor('jane'));
 
     const jane = await within(
       api.peers.chat(),
@@ -490,7 +494,7 @@ describe('signing out', () => {
     const api = await signedIn('john');
     await api.peers.video();
 
-    await api.setUser({ id: 'jane' }, 'token-for-jane');
+    await api.setUser({ id: 'jane' }, tokenFor('jane'));
     const jane = await api.peers.video();
 
     assert.equal(jane.streamClient.userID, 'jane');
@@ -526,7 +530,7 @@ describe('the token a Stream client is handed', () => {
     const api = await signedIn('john');
     const tokens = streamTokens(
       api.backend,
-      { apiKey: 'key', user: { id: 'jane' }, token: 'token-for-jane' },
+      { apiKey: 'key', user: { id: 'jane' }, token: tokenFor('jane') },
       'video',
     );
     const logged = captureLogs();

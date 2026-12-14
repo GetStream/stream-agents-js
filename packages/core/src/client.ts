@@ -259,7 +259,7 @@ export class StreamAgents {
    * Another user than the one set disconnects the Stream clients `session.chat()` and
    * `session.video()` built for the last one, which would go on receiving what was theirs; the
    * next ones open once they are. The sessions this client opened as the last one let go of
-   * their conversations, as `detach` does, and say so: their `connection` is `disconnected`
+   * their conversations, as `detach` does, and say so: their `connection` is `closed`
    * with `signed_out`. The same user with a new token keeps both.
    */
   setUser(user: StreamUser | string, token: TokenSource): Promise<void>;
@@ -323,7 +323,7 @@ export class StreamAgents {
    * messages and calls. It returns at once and the disconnect runs in the background; a client
    * opened next waits for it, up to `timeoutMs`, and `disconnect` does too. The sessions this
    * client opened as them let go of their conversations, which go on for the person's other
-   * devices: each one's `connection` is `disconnected` with `signed_out`, and it is carried on
+   * devices: each one's `connection` is `closed` with `signed_out`, and it is carried on
    * with `sessions.attach(id)` by whoever may. The clients the app gave with `use` stay
    * connected.
    */

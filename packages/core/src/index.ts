@@ -185,14 +185,17 @@ export {
 } from './ui-catalog.js';
 
 export {
-  RECONNECT_DEFAULTS,
-  setNetworkSource,
-  setPlatformNetworkSource,
+  network,
   type ConnectionState,
-  type NetworkSource,
   type ReconnectOptions,
   type Resumption,
 } from './reconnect.js';
+export type {
+  ForegroundReporter,
+  NetworkMonitor,
+  NetworkState,
+  NetworkStatusReporter,
+} from '@stream-io/coordinator-socket';
 export {
   toolCallTitle,
   turnToolCalls,

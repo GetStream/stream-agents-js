@@ -34,7 +34,7 @@ import { toolCallStateOf } from './tool-calls.js';
  * - `frame`: one frame, as the socket read it.
  * - `said`: what the caller typed, shown before the router has confirmed hearing it, under an
  *   id of the caller's choosing; `unsaid` takes it back out, for a question that could not be asked.
- * - `connection`: where the socket is now. `disconnected` is the end: nothing is in flight after it.
+ * - `connection`: where the socket is now. `closed` is the end: nothing is in flight after it.
  * - `resumed`: the socket came back. Not `complete`, some of what happened while it was away
  *   is gone, so what was in flight is no longer waited for.
  * - `session`: the session as the router last described it, which also says whether the agent
@@ -224,7 +224,7 @@ export class SessionFold {
         if (input.connection !== this.current.connection) {
           this.change({ connection: input.connection });
         }
-        if (input.connection.kind === 'disconnected') {
+        if (input.connection.kind === 'closed') {
           // Nothing more comes: what was in flight is not, and nobody is asked anything.
           this.settleInFlight(now);
           this.cut.clear();
@@ -761,7 +761,7 @@ export class SessionFold {
   }
 
   private activity(): SessionActivity {
-    if (this.current.connection.kind === 'disconnected') {
+    if (this.current.connection.kind === 'closed') {
       return ACTIVITIES.idle;
     }
     if (this.hearing) {
@@ -1146,9 +1146,7 @@ export class SessionFold {
 export function isLive({
   connection,
 }: Pick<SessionState, 'connection'>): boolean {
-  return (
-    connection.kind !== 'disconnected' || connection.reason === 'unwatched'
-  );
+  return connection.kind !== 'closed' || connection.reason === 'unwatched';
 }
 
 function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {

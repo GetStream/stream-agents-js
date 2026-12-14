@@ -36,7 +36,7 @@ export class TurnMessages {
       'turns' | 'toolCalls' | 'approvals' | 'connection'
     >,
   ): readonly Record<string, unknown>[] {
-    const connected = record.connection.kind !== 'disconnected';
+    const connected = record.connection.kind !== 'closed';
     const groups: Turn[][] = [];
     for (const turn of record.turns) {
       const last = groups[groups.length - 1];

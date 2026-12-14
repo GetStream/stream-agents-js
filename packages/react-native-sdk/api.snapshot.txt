@@ -378,6 +378,7 @@ type AIUIViewProps = {…}
     document: AIUIDocument
     host: AIUIHost
     messageId: string
+const appForeground: ForegroundReporter
 const AssistantMessageItem: ({ attachments, generatedUI, isGenerating, message, onConnectTool, onDecideTool, onDeclineAuthorization, onRetryAuthorization, onWritingChange, parts, showToolCalls, state, text, }: AssistantMessageItemProps) => JSX.Element
 type AssistantMessageItemProps = {…}
     attachments: ReadonlyArray<MessageAttachment>
@@ -657,6 +658,7 @@ type DictationStoreState = {…}
     source?: string | null
     state: DictationStateValue
     transcript: string
+type ForegroundReporter = (onForeground: () => void) => () => void
 function isAnswering: (status: ThinkingStatus) => boolean
 const isDictationAvailable: () => boolean
 const isPublicWebURL: (url: string) => boolean
@@ -806,10 +808,36 @@ type MessageListProps = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState
     ui?: AIUIHost | undefined
-interface NetworkSource
-    offline: () => boolean
-    subscribe: (changed: () => void) => () => void
-    subscribeForeground?: (shown: () => void) => () => void
+const netInfoStatus: NetworkStatusReporter
+const network: NetworkMonitor
+class NetworkMonitor: typeof NetworkMonitor
+    new(options?: NetworkMonitorOptions): NetworkMonitor
+    dispose: () => void
+    foregroundListeners: any
+    foregroundReporter: any
+    isOffline: boolean
+    isOnline: boolean | undefined
+    notifyForeground: () => void
+    onForeground: (listener: () => void) => (() => void)
+    platformForegroundReporter: any
+    platformStatusReporter: any
+    restartForegroundReporter: any
+    restartStatusReporter: any
+    setForegroundReporter: (reporter: ForegroundReporter | undefined) => void
+    setPlatformReporters: (reporters: NetworkMonitorOptions) => void
+    setStatus: (isOnline: boolean) => void
+    setStatusReporter: (reporter: NetworkStatusReporter | undefined) => void
+    start: any
+    state: StateStore<NetworkState>
+    statusListeners: any
+    statusReporter: any
+    stopForegroundReporter: any
+    stopIfUnused: any
+    stopStatusReporter: any
+    subscribe: (listener: (isOnline: boolean | undefined) => void) => (() => void)
+type NetworkState = {…}
+    isOnline: boolean | undefined
+type NetworkStatusReporter = (onStatusChange: (isOnline: boolean) => void) => () => void
 const OfflineBanner: ({ onRetry }: OfflineBannerProps) => JSX.Element
 type OfflineBannerProps = {…}
     onRetry: () => void
@@ -847,7 +875,6 @@ type SessionFailure = {…}
     isOffline: boolean
     kind: 'failed'
     message: string
-function setNetworkSource: (source: NetworkSource | undefined) => void
 const SourcesRow: ({ sources }: SourcesRowProps) => JSX.Element | null
 type SourcesRowProps = {…}
     sources: ReadonlyArray<SourcePart>

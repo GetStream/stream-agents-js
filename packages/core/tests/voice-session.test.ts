@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -582,7 +583,7 @@ describe('VoiceSession', () => {
   });
 
   it('leaves the call when its person signs out, saying so rather than that the session ended', async () => {
-    await api.setUser({ id: 'john', name: 'John' }, 'token-for-john');
+    await api.setUser({ id: 'john', name: 'John' }, tokenFor('john'));
     const [voice] = await started();
     await voice.join();
 
@@ -976,7 +977,7 @@ describe('VoiceSession', () => {
     const { connection: dropped } = voice.session.state.getLatestValue();
     assert.equal(
       voice.state.getLatestValue().failure,
-      dropped.kind === 'disconnected' ? dropped.cause : undefined,
+      dropped.kind === 'closed' ? dropped.cause : undefined,
     );
     assert.equal(
       voice.state.getLatestValue().call,

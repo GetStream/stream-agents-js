@@ -1,3 +1,5 @@
+import { NetworkMonitor, RetryStrategy } from '@stream-io/coordinator-socket';
+
 import type { Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 
@@ -22,15 +24,17 @@ export interface Resumption {
  * - `connected`: carrying the conversation. `resumed` is set once it came back after a drop.
  * - `reconnecting`: it dropped and is being dialled again. `attempt` counts from 1, `retryAt` is
  *   when the next dial goes (milliseconds since the epoch), `since` when it dropped (the first of
- *   drops in a row, none of whose sockets lasted `steadyMs`), and `cause` what dropped it or what
+ *   drops in a row, none of whose sockets lasted 10 s), and `cause` what dropped it or what
  *   the last dial failed with.
  * - `offline`: it dropped while the device has no network. Nothing is dialled until it has.
- * - `disconnected`: it will not come back by itself. `reason` says why: `closed` by this side,
+ * - `closed`: it will not come back by itself. `reason` says why: `user`, this side closed it,
  *   which ended the conversation, `detached`, this client let go of a conversation that goes
  *   on, `ended` by the router (or the conversation is over), `refused` by the router,
  *   `gave_up` after trying for as long as it was allowed to, or `unwatched`, a session opened
  *   with `watch: false`. `cause` is the error behind it, when there was one. One more is named
  *   and not yet given: `signed_out`, the person the session was opened as signed out.
+ *
+ * The kinds are the ones `@stream-io/coordinator-socket` gives the chat socket.
  *
  * More kinds and reasons can be added in a minor release: a `switch` over either needs a
  * `default`.
@@ -47,9 +51,9 @@ export type ConnectionState =
     }
   | { readonly kind: 'offline'; readonly since: number; readonly cause: Error }
   | {
-      readonly kind: 'disconnected';
+      readonly kind: 'closed';
       readonly reason:
-        | 'closed'
+        | 'user'
         | 'ended'
         | 'refused'
         | 'gave_up'
@@ -62,40 +66,58 @@ export type ConnectionState =
 /**
  * How a dropped socket is dialled again.
  *
- * Each wait doubles from `baseDelayMs` up to `maxDelayMs`, half of it random so a router that
- * restarts is not dialled by every client at once. A connection that stayed up `steadyMs` starts
- * the waits over; one that drops sooner carries on from where they were, so a link that accepts
- * and drops at once is not dialled twice a second.
+ * Each wait doubles from a quarter of a second up to 30 s, half of it random so a router that
+ * restarts is not dialled by every client at once. A connection that stayed up 10 s starts the
+ * waits over; one that drops sooner carries on from where they were, so a link that accepts and
+ * drops at once is not dialled twice a second.
  */
 export interface ReconnectOptions {
   /**
    * How long to keep trying before giving up, in milliseconds. Five minutes by default. Counted
    * from the first of drops in a row: a link that takes the socket and drops it at once is not
-   * given the whole window again on each.
+   * given the whole time again on each.
    */
-  windowMs?: number;
-  /** The first wait. 500 ms by default. */
-  baseDelayMs?: number;
-  /** The longest wait. 30 s by default. */
-  maxDelayMs?: number;
-  /** How long a connection must last for its drop to start the waits over. 10 s by default. */
-  steadyMs?: number;
+  giveUpAfterMs?: number;
   /**
    * How long one dial may take before it counts as failed, and the next is waited for. 10 s by
    * default. A network that went away without a word takes a dial as long as the device's own
    * connect timeout, minutes, and the page would say `attempt 1` all that while.
    */
-  dialTimeoutMs?: number;
+  connectTimeoutMs?: number;
+  /** @internal The ceiling of the first wait. Tests shorten it. */
+  baseDelayMs?: number;
+  /** @internal The longest wait. Tests shorten it. */
+  maxDelayMs?: number;
+  /** @internal How long a connection must last for its drop to start the waits over. */
+  steadyMs?: number;
 }
 
-/** The defaults of `ReconnectOptions`. The window is how long the router holds a text session nobody watches. */
+/** @internal The defaults of `ReconnectOptions`. Five minutes is how long the router holds a text session nobody watches. */
 export const RECONNECT_DEFAULTS: Required<ReconnectOptions> = Object.freeze({
-  windowMs: 5 * 60_000,
+  giveUpAfterMs: 5 * 60_000,
+  connectTimeoutMs: 10_000,
   baseDelayMs: 500,
   maxDelayMs: 30_000,
   steadyMs: 10_000,
-  dialTimeoutMs: 10_000,
 });
+
+/**
+ * @internal The waits between a session's dials: each up to twice the one before, from
+ * `baseDelayMs` to `maxDelayMs`, half of it random.
+ */
+export function retryStrategyOf(
+  options: Pick<
+    Required<ReconnectOptions>,
+    'baseDelayMs' | 'maxDelayMs' | 'steadyMs'
+  > = RECONNECT_DEFAULTS,
+): RetryStrategy {
+  return new RetryStrategy({
+    // A `RetryStrategy` counts its first wait from twice its base.
+    baseMs: options.baseDelayMs / 2,
+    maxMs: options.maxDelayMs,
+    stableAfterMs: options.steadyMs,
+  });
+}
 
 /**
  * @internal The options a session reconnects with, its defaults in place of what was left out or
@@ -132,110 +154,25 @@ export function reconnectOptionsOf(
 }
 
 /**
- * What says whether the device has a network, for a runtime with no browser to ask: React
- * Native's, which `@stream-io/stream-agents-react-native` reads from
- * `@react-native-community/netinfo` when the app has it, or an app's own. Handed to
- * `setNetworkSource`.
- *
- * A session that drops while it says there is none shows `offline` and dials nothing until it
- * says there is again, so it should say none only when it knows: a reachability check that a
- * firewall can fail would hold every reconnect.
- */
-export interface NetworkSource {
-  /** Whether the device has no network now. False where it cannot tell yet. */
-  offline(): boolean;
-  /**
-   * Calls `changed` each time what `offline()` says may have changed. Returns what stops it.
-   * Calling it when nothing changed is harmless: only a change is acted on.
-   */
-  subscribe(changed: () => void): () => void;
-  /**
-   * Calls `shown` each time the app comes back to the foreground, as a page shown again does in
-   * a browser, so a socket the device let go of while it was away is dialled again at once.
-   * Returns what stops it. Optional: without it, a socket is found gone once it goes quiet.
-   */
-  subscribeForeground?(shown: () => void): () => void;
-}
-
-/**
- * A browser's network: `navigator.onLine`, and its `online` and `offline` events. Where there is
- * none, as in Node, it is always online and never calls anybody.
- */
-const browserNetwork: NetworkSource = {
-  offline() {
-    const navigator = (globalThis as { navigator?: { onLine?: unknown } })
-      .navigator;
-    return navigator?.onLine === false;
-  },
-  subscribe(changed) {
-    const target = globalThis as {
-      addEventListener?: (type: string, listener: () => void) => void;
-      removeEventListener?: (type: string, listener: () => void) => void;
-    };
-    if (typeof target.addEventListener !== 'function') {
-      return () => undefined;
-    }
-    target.addEventListener('online', changed);
-    target.addEventListener('offline', changed);
-    return () => {
-      target.removeEventListener?.('online', changed);
-      target.removeEventListener?.('offline', changed);
-    };
-  },
-};
-
-/** The app's own, which `setNetworkSource` names. */
-let appSource: NetworkSource | undefined;
-/** The platform's, which `setPlatformNetworkSource` names, read where the app named none. */
-let platformSource: NetworkSource | undefined;
-/** What every session and conversation reads the device's network from. */
-let networkSource: NetworkSource = browserNetwork;
-
-/** What each follower of the network does when `setNetworkSource` names another source. */
-const switching = new Set<() => void>();
-
-/**
- * Says where the device's network is read from, for every session and conversation, the ones
- * already open included: the network is the device's, not one client's. Undefined goes back to
- * the platform's: `@stream-io/stream-agents-react-native` reads
- * `@react-native-community/netinfo` when the app has it, and elsewhere it is the browser's. An
- * app with another way to tell sets its own, before or after the SDK loads. Without a
- * `subscribeForeground`, the platform's still says when the app comes back.
+ * The device's network, for every session and conversation, the ones already open included: the
+ * network is the device's, not one client's. In a browser it follows the
+ * `online` and `offline` events, and takes a page shown again for the app coming back.
+ * `@stream-io/stream-agents-react-native` has it read `@react-native-community/netinfo` and
+ * `AppState` instead. An app with another way to tell says so here:
  *
  * ```ts
- * setNetworkSource({
- *   offline: () => !connected,
- *   subscribe: (changed) => onConnectivityChange(changed),
- * });
+ * network.setStatusReporter((report) => onConnectivityChange(report));
+ * // or, as it changes
+ * network.setStatus(false);
+ * // the app is back in the foreground
+ * network.notifyForeground();
  * ```
+ *
+ * A session that drops while the network is known to be gone shows `offline` and dials nothing
+ * until it is back, so say it is gone only when that is known: a reachability check that a
+ * firewall can fail would hold every reconnect.
  */
-export function setNetworkSource(source: NetworkSource | undefined): void {
-  appSource = source;
-  switchNetwork();
-}
-
-/**
- * @internal The platform's network, which an SDK names for its platform: read wherever the app
- * named none with `setNetworkSource`, whichever of the two is set first.
- */
-export function setPlatformNetworkSource(
-  source: NetworkSource | undefined,
-): void {
-  platformSource = source;
-  switchNetwork();
-}
-
-function switchNetwork(): void {
-  networkSource = appSource ?? platformSource ?? browserNetwork;
-  for (const follower of [...switching]) follower();
-}
-
-/** Calls `shown` when the app comes back: from the source read, else from the platform's. */
-const subscribeForeground = (shown: () => void) =>
-  (networkSource.subscribeForeground
-    ? networkSource
-    : platformSource
-  )?.subscribeForeground?.(shown);
+export const network = new NetworkMonitor();
 
 /**
  * @internal What a session's reconnect reads: whether the device has a network, and a call when
@@ -252,83 +189,41 @@ export interface Network {
 }
 
 /**
- * @internal The device's, from the source `setNetworkSource` named, else the browser's. A watch
- * wakes only when the network comes back from none, not on every call of its source, which may
- * call when nothing changed: a reconnect woken each time would dial with no wait between. It
- * also wakes when another source is named, so the reconnect reads that one.
+ * @internal The device's, as `network` has it. A watch wakes when the network goes or comes
+ * back, and when the app comes back: not on a reading that changed nothing, such as the first one
+ * of a network that was there all along, which would dial with no wait between.
  */
 export const deviceNetwork: Network = {
   offline() {
-    return networkSource.offline();
+    return network.isOffline;
   },
   watch(wake) {
-    const page = (
-      globalThis as { document?: EventTarget & { visibilityState?: string } }
-    ).document;
-    const visible = () => {
-      if (page?.visibilityState === 'visible') {
-        wake();
-      }
-    };
-    let stopForeground = subscribeForeground(wake);
-    const stopFollowing = followNetwork(
-      (gone) => {
-        if (!gone) {
-          wake();
-        }
-      },
-      () => {
-        stopForeground?.();
-        stopForeground = subscribeForeground(wake);
-        wake();
-      },
-    );
-    page?.addEventListener('visibilitychange', visible);
+    const stopStatus = followNetwork(() => wake());
+    const stopForeground = network.onForeground(wake);
     return () => {
-      stopFollowing();
-      stopForeground?.();
-      page?.removeEventListener('visibilitychange', visible);
+      stopStatus();
+      stopForeground();
     };
   },
 };
 
 /**
  * @internal Calls `changed` with whether the device has gone offline, each time its network
- * source says it went or came back. Only a change counts: a first reading of none is not believed
- * as a change, since a router on this device can still be reached. When `setNetworkSource` names
- * another source it follows that one, and a reading of it that differs is a change; `switched`
- * is called after. Where there is nothing to read it never calls. Returns what stops it.
+ * went or came back. Returns what stops it.
  */
-export function followNetwork(
-  changed: (gone: boolean) => void,
-  switched?: () => void,
-): () => void {
-  let online = !networkSource.offline();
-  let stop: () => void = () => undefined;
-  const follow = () => {
-    const source = networkSource;
-    const read = () => {
-      const now = !source.offline();
-      if (now === online) {
-        return;
-      }
-      online = now;
-      changed(!now);
-    };
-    stop = source.subscribe(read);
-    return read;
-  };
-  follow();
-  const onSwitch = () => {
-    stop();
-    follow()();
-    switched?.();
-  };
-  switching.add(onSwitch);
-  return () => {
-    switching.delete(onSwitch);
-    stop();
-  };
+export function followNetwork(changed: (gone: boolean) => void): () => void {
+  // What is known when it starts is where it starts from, not a change: a reporter says what it
+  // knows as soon as it is listened to.
+  let gone: boolean | undefined;
+  const stop = network.subscribe((isOnline) => {
+    const now = isOnline === false;
+    if (gone !== undefined && now !== gone) {
+      gone = now;
+      changed(now);
+    }
+  });
+  gone = network.isOffline;
+  return stop;
 }
 
 /**
@@ -438,16 +333,6 @@ export class Watchdog {
     }
     this.schedule();
   };
-}
-
-/** How long to wait before reconnect attempt `attempt` (from 1), half of it random. */
-export function reconnectDelay(
-  attempt: number,
-  baseMs: number = RECONNECT_DEFAULTS.baseDelayMs,
-  maxMs: number = RECONNECT_DEFAULTS.maxDelayMs,
-): number {
-  const ceiling = Math.min(maxMs, baseMs * 2 ** (attempt - 1));
-  return ceiling / 2 + Math.random() * (ceiling / 2);
 }
 
 /**

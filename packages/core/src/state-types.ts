@@ -30,7 +30,7 @@ import type { SpeechSnapshot } from './speech.js';
 
 /**
  * What the agent is doing, for a listening or thinking indicator. Not whether the conversation
- * is still going, which `SessionState.connection` says: once that is `disconnected`, this is
+ * is still going, which `SessionState.connection` says: once that is `closed`, this is
  * `idle`.
  *
  * - `idle`: waiting to be spoken to.
@@ -92,7 +92,7 @@ export type SessionState = {
   readonly session: Schemas['Session'];
   /**
    * Where the session's socket is, and the one place that says whether the conversation is
-   * still being followed: `disconnected` says why it is not, including `detached` for a client
+   * still being followed: `closed` says why it is not, including `detached` for a client
    * that let go of a conversation which goes on, and `signed_out`.
    */
   readonly connection: ConnectionState;
