@@ -23,7 +23,10 @@ const ThinkHarderIcon = () => {
   const { Reasoning } = useAIIcons();
   const { chatOptions, colors } = useAgentTheme();
   return (
-    <Reasoning color={chatOptions?.chipText ?? colors.accent_blue} size={20} />
+    <Reasoning
+      color={chatOptions?.chipText ?? colors.accentPrimary}
+      size={20}
+    />
   );
 };
 
@@ -152,6 +155,7 @@ export const MessageComposerPickerView = ({
   const strings = useAgentStrings();
   const {
     composer: { background, border, icon, menu, menuDivider },
+    shapes,
   } = useAgentTheme();
   const { chatOptions, pickerShown, selectedChatOption } =
     useMessageComposerState(composer);
@@ -174,7 +178,11 @@ export const MessageComposerPickerView = ({
       style={[
         styles.menu,
         styles.menuOrigin,
-        { backgroundColor: background, borderColor: border },
+        {
+          backgroundColor: background,
+          borderColor: border,
+          borderRadius: shapes.menu,
+        },
         menu,
       ]}
       testID="ai-composer-attach-menu"
@@ -308,7 +316,6 @@ const styles = StyleSheet.create({
     lineHeight: primitives.typographyLineHeightNormal,
   },
   menu: {
-    borderRadius: 24,
     borderWidth: 1,
     bottom: '100%',
     elevation: 6,

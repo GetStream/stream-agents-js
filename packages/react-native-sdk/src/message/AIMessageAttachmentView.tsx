@@ -60,7 +60,8 @@ export const AIMessageAttachmentView = ({
           defaultStyles.image,
           {
             backgroundColor:
-              message?.attachmentImagePlaceholder ?? colors.grey_whisper,
+              message?.attachmentImagePlaceholder ??
+              colors.backgroundCoreSurfaceSubtle,
           },
           styles?.image,
         ]}
@@ -85,12 +86,15 @@ export const AIMessageAttachmentView = ({
           defaultStyles.fileIcon,
           {
             backgroundColor:
-              message?.attachmentIconBackground ?? colors.accent_blue,
+              message?.attachmentIconBackground ?? colors.accentPrimary,
           },
           styles?.fileIcon,
         ]}
       >
-        <TypeIcon color={message?.attachmentIcon ?? colors.white} size={20} />
+        <TypeIcon
+          color={message?.attachmentIcon ?? colors.textOnAccent}
+          size={20}
+        />
       </View>
       <View style={defaultStyles.fileText}>
         <Text
@@ -98,7 +102,7 @@ export const AIMessageAttachmentView = ({
           numberOfLines={1}
           style={[
             defaultStyles.fileName,
-            { color: message?.attachmentName ?? colors.black },
+            { color: message?.attachmentName ?? colors.textPrimary },
             styles?.fileName,
           ]}
         >
@@ -109,7 +113,7 @@ export const AIMessageAttachmentView = ({
             numberOfLines={1}
             style={[
               defaultStyles.fileDetails,
-              { color: message?.attachmentDetails ?? colors.grey },
+              { color: message?.attachmentDetails ?? colors.textTertiary },
               styles?.fileDetails,
             ]}
           >
@@ -122,8 +126,9 @@ export const AIMessageAttachmentView = ({
   const fileStyle = [
     defaultStyles.file,
     {
-      backgroundColor: message?.attachmentBackground ?? colors.white,
-      borderColor: message?.attachmentBorder ?? colors.grey_gainsboro,
+      backgroundColor:
+        message?.attachmentBackground ?? colors.backgroundCoreElevation1,
+      borderColor: message?.attachmentBorder ?? colors.borderCoreDefault,
     },
     styles?.file,
   ];

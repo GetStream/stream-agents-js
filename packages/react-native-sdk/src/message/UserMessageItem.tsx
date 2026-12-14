@@ -26,7 +26,7 @@ export const UserMessageItem = ({
   text,
 }: UserMessageItemProps) => {
   const strings = useAgentStrings();
-  const { colors, message } = useAgentTheme();
+  const { colors, message, shapes } = useAgentTheme();
   const { Attachment } = useComponentFactory();
   const { Edit } = useAIIcons();
   const composer = useContext(EditingComposerContext);
@@ -64,13 +64,14 @@ export const UserMessageItem = ({
                 styles?.editButton,
               ]}
             >
-              <Edit color={colors.grey} size={16} />
+              <Edit color={colors.textTertiary} size={16} />
             </Pressable>
           ) : null}
           <View
             style={[
               defaultStyles.bubble,
               {
+                borderRadius: shapes.userBubble,
                 backgroundColor:
                   message?.userMessageBackground ?? USER_MESSAGE_BACKGROUND,
               },
@@ -103,7 +104,6 @@ const defaultStyles = StyleSheet.create({
   // One under the other.
   attachments: { alignItems: 'flex-end', gap: 8 },
   bubble: {
-    borderRadius: 20,
     flexShrink: 1,
     paddingHorizontal: 16,
     paddingVertical: 10,

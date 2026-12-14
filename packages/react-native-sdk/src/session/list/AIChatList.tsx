@@ -57,7 +57,7 @@ const LoadingOlder = () => {
       style={[styles.loadingOlder, conversation?.loadingOlder]}
     >
       <ActivityIndicator
-        color={conversation?.loadingIndicator ?? colors.grey}
+        color={conversation?.loadingIndicator ?? colors.textTertiary}
       />
     </View>
   );
@@ -82,16 +82,18 @@ const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
       style={({ pressed }) => [
         styles.scrollButton,
         {
-          backgroundColor: conversation?.scrollButtonBackground ?? colors.white,
+          backgroundColor:
+            conversation?.scrollButtonBackground ??
+            colors.backgroundCoreElevation1,
           borderColor:
-            conversation?.scrollButtonBorder ?? colors.grey_gainsboro,
+            conversation?.scrollButtonBorder ?? colors.borderCoreDefault,
           opacity: pressed ? 0.7 : 1,
         },
         conversation?.scrollButton,
       ]}
     >
       <ArrowDown
-        color={conversation?.scrollButtonIcon ?? colors.black}
+        color={conversation?.scrollButtonIcon ?? colors.textPrimary}
         size={20}
       />
     </Pressable>

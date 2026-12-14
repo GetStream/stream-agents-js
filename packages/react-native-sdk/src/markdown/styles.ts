@@ -18,7 +18,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
 
   return StyleSheet.create({
     autolink: {
-      color: colors.accent_blue,
+      color: colors.accentPrimary,
     },
     bgImage: {
       bottom: 0,
@@ -37,25 +37,25 @@ export const getLocalStyles = (theme: AgentTheme) => {
       padding: 8,
     },
     blockQuoteSectionBar: {
-      backgroundColor: colors.grey_gainsboro,
+      backgroundColor: colors.borderCoreDefault,
       height: null,
       marginRight: 8,
       width: 2,
     },
     blockQuoteText: {
-      color: colors.grey_dark,
+      color: colors.textSecondary,
     },
     codeBlock: {
-      backgroundColor: colors.code_block,
+      backgroundColor: colors.backgroundCoreSurfaceDefault,
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
       fontWeight: '500',
-      color: colors.black,
+      color: colors.textPrimary,
       paddingLeft: 8,
       fontSize: primitives.typographyFontSizeXs,
       lineHeight: primitives.typographyLineHeightTight,
     },
     codeBlockWrapper: {
-      backgroundColor: colors.code_block,
+      backgroundColor: colors.backgroundCoreSurfaceDefault,
       borderRadius: 8,
       marginVertical: 8,
       padding: 12,
@@ -65,11 +65,11 @@ export const getLocalStyles = (theme: AgentTheme) => {
     },
     codeBlockLineNumberGutter: {
       flexDirection: 'column',
-      color: colors.black,
+      color: colors.textPrimary,
     },
     codeBlockLineNumberCell: {
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-      color: colors.grey,
+      color: colors.textTertiary,
       fontSize: primitives.typographyFontSizeXs,
       lineHeight: primitives.typographyLineHeightTight,
     },
@@ -80,7 +80,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
     },
     codeBlockHeaderTitle: {
       fontSize: primitives.typographyFontSizeXs,
-      color: colors.grey,
+      color: colors.textTertiary,
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
     },
     del: {
@@ -98,7 +98,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
     heading5: heading(0.83),
     heading6: heading(0.67),
     hr: {
-      backgroundColor: colors.grey_gainsboro,
+      backgroundColor: colors.borderCoreDefault,
       height: 1,
     },
     image: {
@@ -112,11 +112,11 @@ export const getLocalStyles = (theme: AgentTheme) => {
       resizeMode: 'cover',
     },
     inlineCode: {
-      backgroundColor: colors.white_smoke,
-      borderColor: colors.grey_gainsboro,
+      backgroundColor: colors.backgroundCoreSurfaceSubtle,
+      borderColor: colors.borderCoreDefault,
       borderRadius: 3,
       borderWidth: 1,
-      color: colors.accent_red,
+      color: colors.accentError,
       fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
       fontWeight: '500',
       fontSize: primitives.typographyFontSizeSm,
@@ -146,7 +146,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
       flexDirection: 'row',
     },
     mentions: {
-      color: colors.accent_blue,
+      color: colors.accentPrimary,
       fontWeight: '700',
     },
     noMargin: {
@@ -185,7 +185,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
       width: Dimensions.get('window').width - 60,
     },
     table: {
-      borderColor: colors.grey_dark,
+      borderColor: colors.borderCoreDefault,
       borderRadius: 3,
       borderWidth: 1,
       flex: 1,
@@ -193,23 +193,23 @@ export const getLocalStyles = (theme: AgentTheme) => {
       marginVertical: 8,
     },
     tableHeader: {
-      backgroundColor: colors.grey,
+      backgroundColor: colors.backgroundCoreSurfaceDefault,
       flexDirection: 'row',
       justifyContent: 'space-around',
     },
     tableHeaderCell: {
-      color: colors.white,
+      color: colors.textPrimary,
       fontWeight: '500',
       padding: 5,
     },
     tableRow: {
       alignItems: 'center',
-      borderColor: colors.grey_dark,
+      borderColor: colors.borderCoreDefault,
       flexDirection: 'row',
       justifyContent: 'space-around',
     },
     tableRowCell: {
-      borderColor: colors.grey_dark,
+      borderColor: colors.borderCoreDefault,
       flex: 1,
       padding: 5,
     },
@@ -217,7 +217,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
       borderColor: 'transparent',
     },
     text: {
-      color: colors.black,
+      color: colors.textPrimary,
       fontSize: BODY_SIZE,
       lineHeight: primitives.typographyLineHeightRelaxed,
     },
@@ -226,10 +226,10 @@ export const getLocalStyles = (theme: AgentTheme) => {
     },
     u: {
       borderBottomWidth: 1,
-      borderColor: colors.grey_dark,
+      borderColor: colors.textSecondary,
     },
     url: {
-      color: colors.accent_blue,
+      color: colors.accentPrimary,
     },
     view: {
       alignSelf: 'stretch',

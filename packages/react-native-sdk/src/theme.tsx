@@ -9,26 +9,37 @@ import { isRecord } from '@stream-io/stream-agents/react';
 
 import type { AIIcons } from './icons';
 import type { MarkdownStyle } from './markdown/types';
+import { darkColors, lightColors } from './tokens/StreamTokens';
 
-const colors = {
-  accent_blue: '#005FFF',
-  accent_red: '#FF3742',
-  black: '#000000',
-  code_block: '#DDDDDD',
-  grey: '#7A7A7A',
-  grey_neutral: '#9E9E9E',
-  grey_dark: '#72767E',
-  grey_gainsboro: '#DBDBDB',
-  grey_whisper: '#ECEBEB',
-  overlay: '#000000CC',
-  transparent: 'transparent',
-  white: '#FFFFFF',
-  white_smoke: '#F2F2F2',
-  shimmer: '#FFFFFF',
+/**
+ * The design system's colors that the views are drawn in, by their names there, from
+ * `tokens/StreamTokens`. Every part's color is one of these unless a style sets the part's own.
+ */
+export type AgentColors = typeof lightColors;
+
+const shapes = {
+  /** The composer's pill. */
+  composer: 24,
+  /** The person's message. */
+  userBubble: 20,
+  /** A tool call's card, such as its approval. */
+  card: 16,
+  /** The banner across the conversation, such as while it is offline. */
+  banner: 0,
+  /** A caption under the voice visualization. */
+  captionBand: 8,
+  /** The attach menu over the composer's plus. */
+  menu: 24,
 };
 
+export type AgentShapes = typeof shapes;
+
 export type AgentTheme = {
-  colors: typeof colors;
+  colors: AgentColors;
+  /**
+   * The corners a brand changes, in points: set one to square its parts or round them more.
+   */
+  shapes: AgentShapes;
   markdown: MarkdownStyle;
   /**
    * `MessageComposer`: a floating pill with the text, the attach menu above it, and dictation.
@@ -39,6 +50,8 @@ export type AgentTheme = {
     border?: string;
     text?: string;
     placeholder?: string;
+    /** The text cursor, and the selection's handles and highlight. */
+    caret?: string;
     /** The plus, the microphone and the other plain buttons' icons. */
     icon?: string;
     /** The close button while the attach menu is open, and dictation's cancel and stop. */
@@ -321,265 +334,251 @@ export type AgentTheme = {
  * unless it sets the part's own.
  */
 const PALETTE_COLORED_PARTS = [
-  ['conversation', 'loadingIndicator', 'grey_dark'],
-  ['conversation', 'scrollButtonBackground', 'white'],
-  ['conversation', 'scrollButtonBorder', 'grey_gainsboro'],
-  ['conversation', 'scrollButtonIcon', 'black'],
-  ['message', 'userMessageBackground', 'grey_whisper'],
-  ['message', 'userMessageText', 'black'],
-  ['message', 'messageAction', 'grey_dark'],
-  ['message', 'attachmentBackground', 'white'],
-  ['message', 'attachmentBorder', 'grey_gainsboro'],
-  ['message', 'attachmentIcon', 'white'],
-  ['message', 'attachmentIconBackground', 'accent_blue'],
-  ['message', 'attachmentName', 'black'],
-  ['message', 'attachmentDetails', 'grey_dark'],
-  ['message', 'attachmentImagePlaceholder', 'white_smoke'],
-  ['composer', 'background', 'white'],
-  ['composer', 'border', 'grey_gainsboro'],
-  ['composer', 'text', 'black'],
-  ['composer', 'placeholder', 'grey_dark'],
-  ['composer', 'icon', 'black'],
-  ['composer', 'secondaryButtonBackground', 'grey_whisper'],
-  ['composer', 'primaryButtonBackground', 'accent_blue'],
-  ['composer', 'primaryButtonIcon', 'white'],
-  ['composer', 'disabledButtonBackground', 'grey_whisper'],
-  ['composer', 'disabledButtonIcon', 'grey_neutral'],
-  ['composer', 'removeControlBackground', 'black'],
-  ['composer', 'removeControlBorder', 'white'],
-  ['composer', 'removeControlIcon', 'white'],
-  ['composer', 'waveform', 'grey_dark'],
-  ['composer', 'backdrop', 'white'],
-  ['chatOptions', 'chipBackground', 'white'],
-  ['chatOptions', 'chipText', 'accent_blue'],
-  ['chatOptions', 'descriptionText', 'grey_dark'],
-  ['chatOptions', 'titleText', 'black'],
-  ['suggestions', 'background', 'white'],
-  ['suggestions', 'title', 'black'],
+  ['conversation', 'loadingIndicator', 'textSecondary'],
+  ['conversation', 'scrollButtonBackground', 'backgroundCoreElevation1'],
+  ['conversation', 'scrollButtonBorder', 'borderCoreDefault'],
+  ['conversation', 'scrollButtonIcon', 'textPrimary'],
+  ['message', 'userMessageBackground', 'backgroundCoreSurfaceDefault'],
+  ['message', 'userMessageText', 'textPrimary'],
+  ['message', 'messageAction', 'textSecondary'],
+  ['message', 'attachmentBackground', 'backgroundCoreElevation1'],
+  ['message', 'attachmentBorder', 'borderCoreDefault'],
+  ['message', 'attachmentIcon', 'textOnAccent'],
+  ['message', 'attachmentIconBackground', 'accentPrimary'],
+  ['message', 'attachmentName', 'textPrimary'],
+  ['message', 'attachmentDetails', 'textSecondary'],
+  ['message', 'attachmentImagePlaceholder', 'backgroundCoreSurfaceSubtle'],
+  ['composer', 'background', 'backgroundCoreElevation1'],
+  ['composer', 'border', 'borderCoreDefault'],
+  ['composer', 'text', 'textPrimary'],
+  ['composer', 'placeholder', 'textTertiary'],
+  ['composer', 'icon', 'textPrimary'],
+  ['composer', 'caret', 'systemCaret'],
+  ['composer', 'secondaryButtonBackground', 'backgroundCoreSurfaceDefault'],
+  ['composer', 'primaryButtonBackground', 'accentPrimary'],
+  ['composer', 'primaryButtonIcon', 'textOnAccent'],
+  ['composer', 'disabledButtonBackground', 'backgroundCoreSurfaceDefault'],
+  ['composer', 'disabledButtonIcon', 'textDisabled'],
+  ['composer', 'removeControlBackground', 'controlRemoveControlBg'],
+  ['composer', 'removeControlBorder', 'controlRemoveControlBorder'],
+  ['composer', 'removeControlIcon', 'controlRemoveControlIcon'],
+  ['composer', 'waveform', 'textTertiary'],
+  ['composer', 'backdrop', 'backgroundCoreApp'],
+  ['chatOptions', 'chipBackground', 'backgroundCoreElevation1'],
+  ['chatOptions', 'chipText', 'accentPrimary'],
+  ['chatOptions', 'descriptionText', 'textSecondary'],
+  ['chatOptions', 'titleText', 'textPrimary'],
+  ['suggestions', 'background', 'backgroundCoreElevation1'],
+  ['suggestions', 'border', 'borderCoreDefault'],
+  ['suggestions', 'title', 'textPrimary'],
+  ['suggestions', 'description', 'textSecondary'],
+  ['suggestions', 'iconBackground', 'accentPrimarySubtle'],
 ] as const satisfies readonly (readonly [
   keyof AgentTheme,
   string,
-  keyof typeof colors,
+  keyof AgentColors,
 ])[];
 
-export const defaultAgentTheme: AgentTheme = {
-  colors,
-  markdown: {
-    autolink: {},
-    blockQuoteSection: {},
-    blockQuoteSectionBar: {},
-    blockQuoteText: {},
-    strong: {},
-    codeBlock: {},
-    codeBlockWrapper: {},
-    codeBlockContainer: {},
-    codeBlockHeaderContainer: {},
-    codeBlockHeaderTitle: {},
-    em: {},
-    heading: {},
-    heading1: {},
-    heading2: {},
-    heading3: {},
-    heading4: {},
-    heading5: {},
-    heading6: {},
-    hr: {},
-    inlineCode: {},
-    br: {},
-    list: {},
-    listItem: {},
-    listItemBullet: {},
-    listItemNumber: {},
-    listItemText: {},
-    listRow: {},
-    sublist: {},
-    url: {},
-    noMargin: {},
-    paragraph: {},
-    paragraphCenter: {},
-    del: {},
-    text: {},
-    table: {},
-    tableRow: {},
-    tableRowCell: {},
-    tableHeader: {},
-    tableHeaderCell: {},
-  },
-  composer: {
-    // From the shared design tokens.
-    background: '#FFFFFF',
-    border: '#D5DBE1',
-    text: '#1A1B25',
-    placeholder: '#687385',
-    icon: '#1A1B25',
-    secondaryButtonBackground: '#EBEEF1',
-    primaryButtonBackground: '#005FFF',
-    primaryButtonIcon: '#FFFFFF',
-    disabledButtonBackground: '#EBEEF1',
-    disabledButtonIcon: '#A3ACBA',
-    removeControlBackground: '#000000',
-    removeControlBorder: '#FFFFFF',
-    removeControlIcon: '#FFFFFF',
-    waveform: '#687385',
-    backdrop: '#FFFFFF',
-    container: {},
-    containerRow: {},
-    inputPillContainer: {},
-    inputPill: {},
-    textInput: {},
-    trailing: {},
-    roundButton: {},
-    attachments: {},
-    attachmentImage: {},
-    attachmentRemoveButton: {},
-    menu: {},
-    menuItem: {},
-    menuItemLabel: {},
-    menuDivider: {},
-    dictation: {},
-    transcribing: {},
-    notice: {},
-    noticeText: {},
-  },
-  aiTypingIndicatorView: {
-    text: {},
-  },
-  voiceVisualization: {
-    colors: [colors.accent_blue],
-  },
-  messageParts: {
-    successColor: '#20E070',
-    container: {},
-    reasoning: {
-      container: {},
-      rule: {},
-      header: {},
-      title: {},
-      summary: {},
-      panel: {},
-    },
-    toolCall: { container: {}, title: {}, detail: {}, duration: {} },
-    approvalCard: {
-      container: {},
-      title: {},
-      message: {},
-      allowButton: {},
-      allowButtonText: {},
-      declineButton: {},
-      declineButtonText: {},
-      failure: {},
-      argumentsToggle: {},
-      argumentsLabel: {},
-      argumentsPanel: {},
-      argumentsText: {},
-    },
-    authorizationCard: {
-      container: {},
-      title: {},
-      message: {},
-      outcome: {},
-      connectButton: {},
-      connectButtonText: {},
-      declineButton: {},
-      declineButtonText: {},
-      failure: {},
-    },
-    unsupported: { container: {}, text: {} },
-  },
-  conversation: {
-    // From the shared design tokens.
-    loadingIndicator: '#414552',
-    scrollButtonBackground: '#FFFFFF',
-    scrollButtonBorder: '#D5DBE1',
-    scrollButtonIcon: '#1A1B25',
-    container: {},
-    content: {},
-    empty: {},
-    loadingOlder: {},
-    scrollButton: {},
-    row: {},
-  },
-  message: {
-    // From the shared design tokens.
-    userMessageBackground: '#EBEEF1',
-    userMessageText: '#1A1B25',
-    messageAction: '#414552',
-    attachmentBackground: '#FFFFFF',
-    attachmentBorder: '#D5DBE1',
-    attachmentIcon: '#FFFFFF',
-    attachmentIconBackground: '#005FFF',
-    attachmentName: '#1A1B25',
-    attachmentDetails: '#414552',
-    attachmentImagePlaceholder: '#F6F8FA',
-    userMessage: {
-      container: {},
-      attachments: {},
-      bubble: {},
+const createAgentTheme = (colors: AgentColors): AgentTheme => {
+  const theme: AgentTheme = {
+    colors,
+    shapes,
+    markdown: {
+      autolink: {},
+      blockQuoteSection: {},
+      blockQuoteSectionBar: {},
+      blockQuoteText: {},
+      strong: {},
+      codeBlock: {},
+      codeBlockWrapper: {},
+      codeBlockContainer: {},
+      codeBlockHeaderContainer: {},
+      codeBlockHeaderTitle: {},
+      em: {},
+      heading: {},
+      heading1: {},
+      heading2: {},
+      heading3: {},
+      heading4: {},
+      heading5: {},
+      heading6: {},
+      hr: {},
+      inlineCode: {},
+      br: {},
+      list: {},
+      listItem: {},
+      listItemBullet: {},
+      listItemNumber: {},
+      listItemText: {},
+      listRow: {},
+      sublist: {},
+      url: {},
+      noMargin: {},
+      paragraph: {},
+      paragraphCenter: {},
+      del: {},
       text: {},
-      editButton: {},
+      table: {},
+      tableRow: {},
+      tableRowCell: {},
+      tableHeader: {},
+      tableHeaderCell: {},
     },
-    assistantMessage: { container: {}, attachments: {} },
-    attachment: {
+    composer: {
+      container: {},
+      containerRow: {},
+      inputPillContainer: {},
+      inputPill: {},
+      textInput: {},
+      trailing: {},
+      roundButton: {},
+      attachments: {},
+      attachmentImage: { borderColor: colors.borderCoreOpacitySubtle },
+      attachmentRemoveButton: {},
+      menu: {},
+      menuItem: {},
+      menuItemLabel: {},
+      menuDivider: {},
+      dictation: {},
+      transcribing: {},
+      notice: {},
+      noticeText: {},
+    },
+    aiTypingIndicatorView: {
+      text: {},
+    },
+    voiceVisualization: {
+      colors: [colors.accentPrimary],
+    },
+    messageParts: {
+      successColor: '#20E070',
+      container: {},
+      reasoning: {
+        container: {},
+        rule: {},
+        header: {},
+        title: {},
+        summary: {},
+        panel: {},
+      },
+      toolCall: { container: {}, title: {}, detail: {}, duration: {} },
+      approvalCard: {
+        container: {},
+        title: {},
+        message: {},
+        allowButton: {},
+        allowButtonText: {},
+        declineButton: {},
+        declineButtonText: {},
+        failure: {},
+        argumentsToggle: {},
+        argumentsLabel: {},
+        argumentsPanel: {},
+        argumentsText: {},
+      },
+      authorizationCard: {
+        container: {},
+        title: {},
+        message: {},
+        outcome: {},
+        connectButton: {},
+        connectButtonText: {},
+        declineButton: {},
+        declineButtonText: {},
+        failure: {},
+      },
+      unsupported: { container: {}, text: {} },
+    },
+    conversation: {
+      container: {},
+      content: {},
+      empty: {},
+      loadingOlder: {},
+      scrollButton: {},
+      row: {},
+    },
+    message: {
+      userMessage: {
+        container: {},
+        attachments: {},
+        bubble: {},
+        text: {},
+        editButton: {},
+      },
+      assistantMessage: { container: {}, attachments: {} },
+      attachment: {
+        image: {},
+        file: {},
+        fileIcon: {},
+        fileName: {},
+        fileDetails: {},
+      },
+      replyActions: { container: {}, button: {} },
+      branchSwitcher: { container: {}, button: {}, position: {} },
+      sources: { container: {}, item: {}, title: {}, host: {} },
+    },
+    chatOptions: {
+      list: {},
+      item: {},
+      itemIcon: {},
+      itemTitle: {},
+      itemDescription: {},
+      chip: {},
+      chipIcon: {},
+      chipTitle: {},
+      chipRemoveButton: {},
+    },
+    suggestions: {
+      stack: {},
+      list: {},
+      card: {},
+      iconTile: {},
+      titleText: {},
+      descriptionText: {},
+    },
+    generatedUI: {
+      container: {},
+    },
+    a2ui: {
+      colors: {},
+      surfaces: {},
+      card: {},
+      button: {},
+      buttonText: {},
+      input: {},
+      label: {},
+      chip: {},
+      chipText: {},
+      tab: {},
+      tabText: {},
+      divider: {},
+      caption: {},
       image: {},
-      file: {},
-      fileIcon: {},
-      fileName: {},
-      fileDetails: {},
     },
-    replyActions: { container: {}, button: {} },
-    branchSwitcher: { container: {}, button: {}, position: {} },
-    sources: { container: {}, item: {}, title: {}, host: {} },
-  },
-  chatOptions: {
-    // From the shared design tokens.
-    chipBackground: '#FFFFFF',
-    chipText: '#005FFF',
-    descriptionText: '#414552',
-    titleText: '#1A1B25',
-    list: {},
-    item: {},
-    itemIcon: {},
-    itemTitle: {},
-    itemDescription: {},
-    chip: {},
-    chipIcon: {},
-    chipTitle: {},
-    chipRemoveButton: {},
-  },
-  suggestions: {
-    // From the shared design tokens.
-    background: '#FFFFFF',
-    border: '#D5DBE1',
-    title: '#1A1B25',
-    description: '#414552',
-    iconBackground: '#F3F7FF',
-    stack: {},
-    list: {},
-    card: {},
-    iconTile: {},
-    titleText: {},
-    descriptionText: {},
-  },
-  generatedUI: {
-    container: {},
-  },
-  a2ui: {
-    colors: {},
-    surfaces: {},
-    card: {},
-    button: {},
-    buttonText: {},
-    input: {},
-    label: {},
-    chip: {},
-    chipText: {},
-    tab: {},
-    tabText: {},
-    divider: {},
-    caption: {},
-    image: {},
-  },
+  };
+  const sections = theme as unknown as Record<
+    (typeof PALETTE_COLORED_PARTS)[number][0],
+    Record<string, unknown>
+  >;
+  for (const [section, part, color] of PALETTE_COLORED_PARTS) {
+    sections[section][part] = colors[color];
+  }
+  return theme;
 };
+
+/** The views' look in the light, which they use without an `AgentThemeProvider`. */
+export const defaultAgentTheme = createAgentTheme(lightColors);
+
+/**
+ * The views' look in the dark. The views don't switch on their own: give it to an
+ * `AgentThemeProvider` when the app is dark.
+ *
+ * ```tsx
+ * const scheme = useColorScheme();
+ * <AgentThemeProvider theme={scheme === 'dark' ? darkAgentTheme : defaultAgentTheme}>
+ * ```
+ */
+export const darkAgentTheme = createAgentTheme(darkColors);
 
 export type DeepPartial<T> = T extends (...args: never[]) => unknown
   ? T
@@ -651,7 +650,7 @@ export type AgentThemeProviderProps = {
  * `StreamAgentsCore`. Without one, the views use `defaultAgentTheme`.
  *
  * ```tsx
- * <AgentThemeProvider style={{ colors: { accent_blue: '#7c3aed' } }}>
+ * <AgentThemeProvider style={{ colors: { accentPrimary: '#7c3aed' } }}>
  *   <AgentSessionView state={state} />
  * </AgentThemeProvider>
  * ```

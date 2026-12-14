@@ -216,7 +216,7 @@ export const VoiceView = ({
       {reason ? (
         <Text
           accessibilityRole="alert"
-          style={[styles.failure, { color: colors.accent_red }]}
+          style={[styles.failure, { color: colors.accentError }]}
         >
           {reason}
         </Text>

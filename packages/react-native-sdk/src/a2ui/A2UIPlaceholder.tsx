@@ -12,7 +12,10 @@ export const A2UIPlaceholder = () => {
     <View accessibilityState={{ busy: true }} testID="a2ui-placeholder">
       <Shimmer>
         <View
-          style={[styles.placeholder, { backgroundColor: colors.white_smoke }]}
+          style={[
+            styles.placeholder,
+            { backgroundColor: colors.backgroundCoreSurfaceSubtle },
+          ]}
         />
       </Shimmer>
     </View>

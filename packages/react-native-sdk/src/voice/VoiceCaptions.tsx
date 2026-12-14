@@ -22,7 +22,7 @@ export type VoiceCaptionsProps = {
 
 /** Closed captions of the call: the sentence being said, the person's set apart from the agent's. */
 export const VoiceCaptions = ({ caption, style }: VoiceCaptionsProps) => {
-  const { colors } = useAgentTheme();
+  const { colors, shapes } = useAgentTheme();
   const visible = caption?.isVisible === true && !!caption.text;
   const opacity = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
@@ -37,7 +37,11 @@ export const VoiceCaptions = ({ caption, style }: VoiceCaptionsProps) => {
           numberOfLines={3}
           style={[
             styles.text,
-            { backgroundColor: colors.white_smoke, color: colors.black },
+            {
+              backgroundColor: colors.backgroundCoreSurfaceSubtle,
+              borderRadius: shapes.captionBand,
+              color: colors.textPrimary,
+            },
             caption.isPerson && styles.person,
             fade,
           ]}
@@ -59,7 +63,6 @@ const styles = StyleSheet.create({
   },
   person: { fontStyle: 'italic' },
   text: {
-    borderRadius: primitives.radiusMd,
     fontSize: primitives.typographyFontSizeMd,
     overflow: 'hidden',
     paddingHorizontal: primitives.spacingSm,
