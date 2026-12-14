@@ -12,6 +12,7 @@ import {
   reportListenerError,
 } from './errors/index.js';
 import { CameraFrames } from './frames.js';
+import { LiveResponse } from './live-response.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from './logger.js';
 import {
   type ConnectionState,
@@ -449,6 +450,7 @@ export class Session {
   /** What arrived while nobody was reading, for the first reader to start with. */
   private readonly backlog: SessionEvent[] = [];
   private readonly readers = new Set<Reader>();
+  private readonly liveResponses = new Set<LiveResponse>();
   /** What `on` registered, by the kind of event each wants. */
   private readonly handlers = new Map<
     string,
@@ -538,6 +540,14 @@ export class Session {
         return () => this.apply({ type: 'unsaid', id });
       },
       () => this.branching(),
+      (requestId) => {
+        if (!this.socket || this.ended) return;
+        const live = new LiveResponse(requestId, BUFFERED_EVENTS, () =>
+          this.liveResponses.delete(live),
+        );
+        this.liveResponses.add(live);
+        return live;
+      },
     );
     this.openedOnCall = Boolean(created.call_id);
     this.voice = new Voice(
@@ -2402,6 +2412,9 @@ export class Session {
     }
     this.publish();
     this.ending.abort();
+    for (const live of this.liveResponses) {
+      live.finish(false, true);
+    }
     for (const cancel of this.running.values()) {
       cancel.abort();
     }
@@ -2726,6 +2739,9 @@ export class Session {
   }
 
   private deliver(event: SessionEvent): void {
+    for (const live of this.liveResponses) {
+      live.push(event);
+    }
     for (const handler of [...(this.handlers.get(event.kind) ?? [])]) {
       try {
         handler(event);

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   StreamAgents,
   ConfigurationError,
+  EventsOverrunError,
   NoCallError,
   RouterError,
   Session,
@@ -144,6 +145,7 @@ describe('sessions', () => {
   it('names the agent and holds the conversation in writing unless voice was asked for', async () => {
     const { session: held } = await open({
       title: 'Is Stream better than Sendbird',
+      custom: { ticket: '4721', tags: ['support'] },
     });
 
     const body = router.received[0]?.body as Record<string, unknown>;
@@ -154,6 +156,7 @@ describe('sessions', () => {
       'a session resource is a conversation',
     );
     assert.equal(body['title'], 'Is Stream better than Sendbird');
+    assert.deepEqual(body['custom'], { ticket: '4721', tags: ['support'] });
     assert.equal(held.conversationId, 'agent:support-7');
     assert.equal(held.state.getLatestValue().isOnCall, false);
     await held.close();
@@ -1603,6 +1606,7 @@ describe('responses', () => {
   let router: TestRouter;
   let api: StreamAgents;
   let held: Session;
+  let connection: Connection;
 
   beforeEach(async () => {
     router = await TestRouter.start();
@@ -1612,13 +1616,174 @@ describe('responses', () => {
       body: session(),
     });
     const opening = api.agent('docs').sessions.create();
-    await router.socket();
+    connection = await router.socket();
     held = await opening;
   });
 
   afterEach(async () => {
     await held.close();
     await router.stop();
+  });
+
+  describe('live responses', () => {
+    const route = '/v1/agents/sessions/session-1/responses';
+    const accepted = {
+      status: 202,
+      body: { id: 'response-1', session_id: 'session-1', status: 'running' },
+    };
+
+    beforeEach(() => {
+      router.serve('POST', route, accepted);
+    });
+
+    it('keeps early frames, follows tool steps and leaves the session stream intact', async () => {
+      router.serve('POST', route, async () => {
+        const early = new Promise<void>((resolve) => {
+          held.on('reasoning_delta', () => resolve());
+        });
+        connection.send({ type: 'reasoning_delta', text: 'Checking.' });
+        await early;
+        return accepted;
+      });
+      const reply = await held.responses.create('Price?');
+      const result = reply.wait();
+      const stream = reply.textStream();
+      connection.send({ type: 'response_delta', text: 'One moment' });
+      assert.equal((await stream.next()).value, 'One moment');
+      connection.send({
+        type: 'responded',
+        text: 'One moment.',
+        pending_work: true,
+      });
+      connection.send({ type: 'tool_started', tool: 'lookup' });
+      connection.send({ type: 'responded', text: '$42' });
+      assert.equal((await stream.next()).value, '$42');
+      assert.equal((await stream.next()).done, true);
+
+      const final = await result;
+      assert.equal(final.text, 'One moment.\n$42');
+      assert.equal(final.reasoning, 'Checking.');
+      assert.equal(final.blocked, false);
+      assert.equal(final.interrupted, false);
+      assert.equal(final.items, reply.items);
+      assert.equal(await reply.text(), final.text);
+
+      const kinds: string[] = [];
+      for await (const event of reply.events()) kinds.push(event.kind);
+      assert.deepEqual(kinds, [
+        'reasoning_delta',
+        'response_delta',
+        'responded',
+        'tool_started',
+        'responded',
+      ]);
+      const seen: string[] = [];
+      for await (const event of held.events()) {
+        seen.push(event.kind);
+        if (event.kind === 'responded' && !event.pendingWork) break;
+      }
+      assert.deepEqual(seen, kinds);
+    });
+
+    it('keeps the latest partial text on interruption, then watches the next reply separately', async () => {
+      const first = await held.responses.create('Tell me more');
+      connection.send({ type: 'response_delta', text: 'Draft' });
+      connection.send({
+        type: 'response_delta',
+        text: 'Revised',
+        replace: true,
+      });
+      connection.send({ type: 'response_delta', text: ' text' });
+      connection.send({ type: 'interrupted' });
+      assert.equal((await first.wait()).interrupted, true);
+      const second = await held.responses.create('Try again');
+      connection.send({ type: 'blocked' });
+      assert.equal((await second.wait()).blocked, true);
+      assert.equal(await second.text(), '');
+      assert.equal(await first.text(), 'Revised text');
+    });
+
+    it('ends a pending stream and returns partial text when the session closes', async () => {
+      const reply = await held.responses.create('Go');
+      const events = reply.events();
+      connection.send({ type: 'response_delta', text: 'Partial' });
+      assert.equal((await events.next()).value.text, 'Partial');
+      await held.close();
+      assert.equal((await events.next()).done, true);
+      assert.equal((await reply.wait()).interrupted, true);
+      assert.equal(await reply.text(), 'Partial');
+    });
+
+    it('reports a router error to streams and subsequent waits with its details', async () => {
+      const reply = await held.responses.create('Go');
+      connection.send({
+        type: 'error',
+        error: 'Provider unavailable',
+        code: 'model_failed',
+        error_type: 'upstream_error',
+        doc_url: 'https://example.com/model',
+      });
+      const failure = (error: unknown) =>
+        error instanceof RouterError &&
+        error.message === 'Provider unavailable' &&
+        error.code === 'model_failed' &&
+        error.type === 'upstream_error' &&
+        error.docUrl === 'https://example.com/model';
+      await assert.rejects(reply.textStream().next(), failure);
+      await assert.rejects(reply.wait(), failure);
+    });
+
+    it('cancels only the caller waiting and ignores frames naming another request', async () => {
+      const reply = await held.responses.create('Go', { requestId: 'ours' });
+      const stop = new AbortController();
+      const pending = reply.text({ signal: stop.signal });
+      stop.abort();
+      await assert.rejects(pending, { name: 'AbortError' });
+      connection.send({
+        type: 'responded',
+        request_id: 'other',
+        text: 'Wrong',
+      });
+      connection.send({ type: 'responded', request_id: 'ours', text: 'Right' });
+      assert.equal(await reply.text(), 'Right');
+    });
+
+    it('ends only the named reply when a stop receipt reports cancellation', async () => {
+      const reply = await held.responses.regenerate('prior', {
+        requestId: 'ours',
+      });
+      connection.send({
+        type: 'command_stopped',
+        command: { request_id: 'other', state: 'cancelled' },
+      });
+      connection.send({ type: 'response_delta', text: 'Partial' });
+      connection.send({
+        type: 'command_stopped',
+        command: { request_id: 'ours', state: 'cancelled' },
+      });
+      const result = await reply.wait();
+      assert.equal(result.interrupted, true);
+      assert.equal(result.text, 'Partial');
+    });
+
+    it('bounds replay for late readers without losing the final text', async () => {
+      const reply = await held.responses.create('Go');
+      for (let i = 0; i < 260; i++) {
+        connection.send({ type: 'response_delta', text: 'a' });
+      }
+      connection.send({ type: 'responded' });
+      assert.equal(await reply.text(), 'a'.repeat(260));
+      await assert.rejects(reply.events().next(), EventsOverrunError);
+    });
+
+    it('refuses live reads on HTTP-only handles', async () => {
+      const reply = await api
+        .agent('docs')
+        .sessions.responses('session-1')
+        .create('Hi');
+      await assert.rejects(reply.wait(), ConfigurationError);
+      await assert.rejects(reply.events().next(), ConfigurationError);
+    });
   });
 
   it('asks the agent something and hands back a handle on that one turn', async () => {
