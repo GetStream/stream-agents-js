@@ -3,13 +3,11 @@ import {
   type AIMessage,
 } from '@stream-io/stream-agents/chat';
 import {
-  act,
   fireEvent,
   screen,
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { Modal } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { thinkHarderChatOption } from '../src/composer/ChatOptions';
@@ -193,12 +191,10 @@ describe('AgentSessionView', () => {
       suggestions: ['Plan my trip'],
     });
 
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
-    });
+    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
     fireEvent.press(screen.getByRole('radio'));
     await waitFor(() =>
-      expect(screen.UNSAFE_getByType(Modal).props.visible).toBe(false),
+      expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
     );
     fireEvent.press(
       within(screen.getByTestId('ai-suggestions')).getByRole('button', {

@@ -6,10 +6,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { SpeechToTextError } from '@stream-io/stream-agents/react';
+import { AgentSessionState } from '@stream-io/stream-agents/chat';
 import { DeviceEventEmitter } from 'react-native';
 
-import { SpeechToTextButton } from '../src/composer/SpeechToTextButton';
+import { MessageComposer } from '../src/composer/MessageComposer';
+import { MessageComposerState } from '../src/composer/MessageComposerState';
 import { dictationStore, dictationStoreApi } from '../src/dictation/store';
 import { useDictation } from '../src/dictation/useDictation';
 import { useDictationAudioLevel } from '../src/dictation/useDictationAudioLevel';
@@ -83,20 +84,28 @@ jest.mock('../src/native-specs/NativeStreamAgentsDictation', () => ({
   },
 }));
 
-/** A composer's dictation button that writes down what it is told, in order. */
-const renderButton = (props: { lang?: string; disabled?: boolean } = {}) => {
-  const told: string[] = [];
-  const errors: SpeechToTextError[] = [];
+/** A composer that can dictate, in a conversation that writes down what it is asked. */
+const renderComposer = (
+  props: { dictationLanguage?: string; disabled?: boolean } = {},
+) => {
+  const state = AgentSessionState.preview({ messages: [], reply: null });
+  const composer = new MessageComposerState();
   const view = render(
-    <SpeechToTextButton
-      {...props}
-      onError={(error) => errors.push(error)}
-      onStart={() => told.push('start')}
-      onTranscript={(text) => told.push(text)}
-    />,
+    <MessageComposer {...props} composerState={composer} state={state} />,
   );
-  return { errors, told, view };
+  const asked = () =>
+    state.state
+      .getLatestValue()
+      .messages.filter(({ role }) => role === 'user')
+      .map(({ text }) => text);
+  const text = () => composer.getSnapshot().text;
+  return { asked, composer, text, view };
 };
+
+const dictating = () =>
+  waitFor(() =>
+    expect(screen.getByTestId('ai-composer-dictation')).toBeTruthy(),
+  );
 
 const press = (label: string) =>
   act(async () => {
@@ -113,9 +122,9 @@ describe('without the native dictation module', () => {
     // Without the module, an event emitter can't be made on iOS: a hook that made one would throw.
     expect(isDictationAvailable()).toBe(false);
     const warn = console.warn;
-    console.warn = () => undefined; // The development warning that the button is hidden.
+    console.warn = () => undefined; // The development warning that dictation is hidden.
     try {
-      renderButton();
+      renderComposer();
     } finally {
       console.warn = warn;
     }
@@ -133,132 +142,159 @@ describe('without the native dictation module', () => {
   });
 });
 
-describe('SpeechToTextButton', () => {
-  it('listens when pressed, passes on all heard so far, and stops when pressed again', async () => {
+describe("the composer's dictation", () => {
+  // Defect: words shown in the text while the person still speaks, or lost once they stop.
+  it('shows the level while the person speaks, and puts what they said after the draft once they stop', async () => {
     mockNativeModule = recognizer();
-    const { told } = renderButton();
+    const { text } = renderComposer();
+    fireEvent.changeText(screen.getByLabelText('Message'), 'Note:');
 
     await press('Start dictation');
-    await waitFor(() =>
-      expect(screen.getByLabelText('Stop dictation')).toBeTruthy(),
-    );
-    expect(told).toEqual(['start', 'hello', 'hello there']);
+    await dictating();
+    expect(text()).toBe('Note:');
+    expect(screen.queryByLabelText('Message')).toBeNull();
 
     await press('Stop dictation');
-    expect(told).toEqual([
-      'start',
-      'hello',
-      'hello there',
-      'hello there world',
-    ]);
-    expect(screen.getByLabelText('Start dictation')).toBeTruthy();
+
+    expect(text()).toBe('Note: hello there world');
+    expect(screen.getByLabelText('Message')).toBeTruthy();
     expect(dictationStore.getLatestValue()).toMatchObject({
       isRecording: false,
       state: 'idle',
-      transcript: 'hello there world',
     });
   });
 
-  it('passes on a final result that comes only after the recognizer stopped listening', async () => {
+  // Defect: the last words dropped where the recognizer sends them only after it stopped.
+  it('keeps a final result that comes only after the recognizer stopped listening', async () => {
     // Some recognizers, such as the Android emulator's, send no interim results.
     mockNativeModule = recognizer({
       interim: false,
       words: { default: ['test', 'test'] },
     });
-    const { told } = renderButton();
+    const { text } = renderComposer();
 
     await press('Start dictation');
-    await waitFor(() =>
-      expect(screen.getByLabelText('Stop dictation')).toBeTruthy(),
-    );
+    await dictating();
     await press('Stop dictation');
 
-    expect(told).toEqual(['start', 'test test']);
+    expect(text()).toBe('test test');
+  });
+
+  // Defect: dictation sent before its last words, or not sent at all.
+  it('sends what was said once it is text, and keeps the draft empty after', async () => {
+    mockNativeModule = recognizer();
+    const { asked, text } = renderComposer();
+
+    await press('Start dictation');
+    await dictating();
+    await press('Send');
+
+    await waitFor(() => expect(asked()).toEqual(['hello there world']));
+    expect(text()).toBe('');
+  });
+
+  // Defect: cancelling keeps what was said, or loses what was typed.
+  it('drops what was said on cancel, and keeps what was typed', async () => {
+    mockNativeModule = recognizer();
+    const { asked, text } = renderComposer();
+    fireEvent.changeText(screen.getByLabelText('Message'), 'Typed');
+
+    await press('Start dictation');
+    await dictating();
+    await press('Cancel dictation');
+
+    expect(text()).toBe('Typed');
+    expect(asked()).toEqual([]);
+    expect(screen.getByLabelText('Message')).toBeTruthy();
+    expect(dictationStore.getLatestValue().isRecording).toBe(false);
   });
 
   it('listens in the language it is given', async () => {
     mockNativeModule = recognizer({
       words: { default: ['hello', 'world'], 'es-ES': ['hola', 'mundo'] },
     });
-    const { told } = renderButton({ lang: 'es-ES' });
+    const { text } = renderComposer({ dictationLanguage: 'es-ES' });
 
     await press('Start dictation');
-    await waitFor(() =>
-      expect(screen.getByLabelText('Stop dictation')).toBeTruthy(),
-    );
+    await dictating();
     await press('Stop dictation');
 
-    expect(told).toEqual(['start', 'hola', 'hola mundo']);
+    expect(text()).toBe('hola mundo');
   });
 
-  it('says why dictation failed, and stops listening', async () => {
+  // Defect: a denied microphone that fails silently, or a notice that can't be dismissed.
+  it("says dictation isn't allowed when it is denied, until dismissed", async () => {
     mockNativeModule = recognizer({
       fails: { code: 'NO_PERMISSION', message: 'Speech recognition denied' },
     });
-    const { errors, told } = renderButton();
+    renderComposer();
 
     await press('Start dictation');
 
-    await waitFor(() => expect(errors).toEqual(['NO_PERMISSION']));
-    expect(told).toEqual(['start']);
-    expect(screen.getByLabelText('Start dictation')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId('ai-composer-dictation-denied')).toBeTruthy(),
+    );
+    expect(screen.getByLabelText('Message')).toBeTruthy();
     expect(dictationStore.getLatestValue()).toMatchObject({
       isRecording: false,
       state: 'idle',
     });
+
+    await press('Dismiss');
+    await waitFor(() =>
+      expect(screen.queryByTestId('ai-composer-dictation-denied')).toBeNull(),
+    );
   });
 
   it('does nothing while disabled', async () => {
     mockNativeModule = recognizer();
-    const { told } = renderButton({ disabled: true });
+    renderComposer({ disabled: true });
 
     await press('Start dictation');
 
-    expect(told).toEqual([]);
     expect(dictationStore.getLatestValue().isRecording).toBe(false);
+    expect(screen.queryByTestId('ai-composer-dictation')).toBeNull();
   });
 
   it("leaves out dictation started elsewhere, such as a voice mode's", async () => {
     mockNativeModule = recognizer({
       words: { default: ['spoken', 'question'] },
     });
-    const { told, view } = renderButton();
+    const { text } = renderComposer();
     const { result } = renderHook(() =>
       useDictation(undefined, { source: 'voice-mode' }),
     );
 
     await act(() => result.current.start());
-    expect(view.getByLabelText('Start dictation')).toBeTruthy();
+    expect(screen.queryByTestId('ai-composer-dictation')).toBeNull();
     act(() => result.current.stop());
 
     expect(dictationStore.getLatestValue()).toMatchObject({
       source: 'voice-mode',
       transcript: 'spoken question',
     });
-    expect(told).toEqual([]);
+    expect(text()).toBe('');
   });
 
-  it('does not pass on what an earlier dictation heard when it mounts', () => {
+  it('does not take what an earlier dictation heard when it mounts', () => {
     mockNativeModule = recognizer();
     act(() =>
       dictationStore.partialNext({
-        source: 'speech-to-text-earlier',
+        source: 'composer-earlier',
         transcript: 'an earlier dictation',
       }),
     );
 
-    const { told } = renderButton();
+    const { text } = renderComposer();
 
-    expect(told).toEqual([]);
+    expect(text()).toBe('');
   });
 
   it("stops its own dictation when it unmounts, and leaves another's running", async () => {
     mockNativeModule = recognizer();
-    const own = renderButton();
+    const own = renderComposer();
     await press('Start dictation');
-    await waitFor(() =>
-      expect(dictationStore.getLatestValue().isRecording).toBe(true),
-    );
+    await dictating();
     own.view.unmount();
     expect(dictationStore.getLatestValue()).toMatchObject({
       isRecording: false,
@@ -269,7 +305,7 @@ describe('SpeechToTextButton', () => {
       useDictation(undefined, { source: 'voice-mode' }),
     );
     await act(() => result.current.start());
-    const other = renderButton();
+    const other = renderComposer();
     other.view.unmount();
     expect(dictationStore.getLatestValue()).toMatchObject({
       isRecording: true,

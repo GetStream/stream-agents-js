@@ -30,32 +30,60 @@ const colors = {
 export type AgentTheme = {
   colors: typeof colors;
   markdown: MarkdownStyle;
+  /**
+   * `MessageComposer`: a floating pill with the text, the attach menu above it, and dictation.
+   * The colors are the design's; the styles go over the parts' own.
+   */
   composer: {
+    background?: string;
+    border?: string;
+    text?: string;
+    placeholder?: string;
+    /** The plus, the microphone and the other plain buttons' icons. */
+    icon?: string;
+    /** The close button while the attach menu is open, and dictation's cancel and stop. */
+    secondaryButtonBackground?: string;
+    /** The main button: send, stop or voice mode. */
+    primaryButtonBackground?: string;
+    primaryButtonIcon?: string;
+    disabledButtonBackground?: string;
+    disabledButtonIcon?: string;
+    /** The control on a picked photo's corner that removes it. */
+    removeControlBackground?: string;
+    removeControlBorder?: string;
+    removeControlIcon?: string;
+    /** The bars of the microphone's level while the person dictates. */
+    waveform?: string;
+    /** What the content behind the composer fades into, from its top edge to halfway down. */
+    backdrop?: string;
+    /** The room around the pill. */
     container: ViewStyle;
+    /** The pill and the `TrailingComposerView` after it. */
     containerRow: ViewStyle;
-    inputPillHeight: number;
+    /** The pill. */
     inputPillContainer: ViewStyle;
+    /** The row of buttons, with the text beside them while there is one line to show. */
     inputPill: ViewStyle;
     textInput: TextStyle;
-    /** What the composer's `TrailingComposerView` sits in, after the message box. */
+    /** What the composer's `TrailingComposerView` sits in, after the pill. */
     trailing: ViewStyle;
+    /** The round buttons' visible circle. */
     roundButton: ViewStyle;
-    attachIcon: TextStyle;
-    mediaPreviewStyle: ViewStyle;
-    mediaPreviewContentContainerStyle: ViewStyle;
-    mediaPreviewImage: ImageStyle;
-    mediaPreviewRemoveButton: ViewStyle;
-    micIcon: ViewStyle;
-    sendIcon: ViewStyle;
-    stopGeneratingIcon: ViewStyle;
-    iconButton: ViewStyle;
-  };
-  sheet: {
-    contentContainer: ViewStyle;
-    quickActionsCard: ViewStyle;
-    divider: ViewStyle;
-    quickAction: ViewStyle;
-    quickActionLabel: TextStyle;
+    /** The photos picked, in a row that scrolls sideways. */
+    attachments: ViewStyle;
+    attachmentImage: ImageStyle;
+    attachmentRemoveButton: ViewStyle;
+    /** The attach menu over the plus. */
+    menu: ViewStyle;
+    menuItem: ViewStyle;
+    menuItemLabel: TextStyle;
+    menuDivider: ViewStyle;
+    /** The composer while the person dictates. */
+    dictation: ViewStyle;
+    transcribing: TextStyle;
+    /** A word above the composer, such as that dictation isn't allowed. */
+    notice: ViewStyle;
+    noticeText: TextStyle;
   };
   aiTypingIndicatorView: {
     text: TextStyle;
@@ -207,7 +235,7 @@ export type AgentTheme = {
     };
   };
   /**
-   * The composer's chat options: the menu in its sheet, and the chip of the one picked. Optional,
+   * The composer's chat options: the agent actions in its attach menu, and the chip of the one picked. Optional,
    * so a hand-built `AgentTheme` without it keeps type-checking.
    */
   chatOptions?: {
@@ -299,6 +327,21 @@ const PALETTE_COLORED_PARTS = [
   ['message', 'attachmentName', 'black'],
   ['message', 'attachmentDetails', 'grey_dark'],
   ['message', 'attachmentImagePlaceholder', 'white_smoke'],
+  ['composer', 'background', 'white'],
+  ['composer', 'border', 'grey_gainsboro'],
+  ['composer', 'text', 'black'],
+  ['composer', 'placeholder', 'grey_dark'],
+  ['composer', 'icon', 'black'],
+  ['composer', 'secondaryButtonBackground', 'grey_whisper'],
+  ['composer', 'primaryButtonBackground', 'accent_blue'],
+  ['composer', 'primaryButtonIcon', 'white'],
+  ['composer', 'disabledButtonBackground', 'grey_whisper'],
+  ['composer', 'disabledButtonIcon', 'grey_neutral'],
+  ['composer', 'removeControlBackground', 'black'],
+  ['composer', 'removeControlBorder', 'white'],
+  ['composer', 'removeControlIcon', 'white'],
+  ['composer', 'waveform', 'grey_dark'],
+  ['composer', 'backdrop', 'white'],
   ['chatOptions', 'chipBackground', 'white'],
   ['chatOptions', 'chipText', 'accent_blue'],
   ['chatOptions', 'descriptionText', 'grey_dark'],
@@ -355,30 +398,40 @@ export const defaultAgentTheme: AgentTheme = {
     tableHeaderCell: {},
   },
   composer: {
+    // From the shared design tokens.
+    background: '#FFFFFF',
+    border: '#D5DBE1',
+    text: '#1A1B25',
+    placeholder: '#687385',
+    icon: '#1A1B25',
+    secondaryButtonBackground: '#EBEEF1',
+    primaryButtonBackground: '#005FFF',
+    primaryButtonIcon: '#FFFFFF',
+    disabledButtonBackground: '#EBEEF1',
+    disabledButtonIcon: '#A3ACBA',
+    removeControlBackground: '#000000',
+    removeControlBorder: '#FFFFFF',
+    removeControlIcon: '#FFFFFF',
+    waveform: '#687385',
+    backdrop: '#FFFFFF',
     container: {},
     containerRow: {},
-    inputPillHeight: 48,
     inputPillContainer: {},
     inputPill: {},
     textInput: {},
     trailing: {},
     roundButton: {},
-    attachIcon: {},
-    mediaPreviewStyle: {},
-    mediaPreviewContentContainerStyle: {},
-    mediaPreviewImage: {},
-    mediaPreviewRemoveButton: {},
-    micIcon: {},
-    sendIcon: {},
-    stopGeneratingIcon: {},
-    iconButton: {},
-  },
-  sheet: {
-    contentContainer: {},
-    quickActionsCard: {},
-    divider: {},
-    quickAction: {},
-    quickActionLabel: {},
+    attachments: {},
+    attachmentImage: {},
+    attachmentRemoveButton: {},
+    menu: {},
+    menuItem: {},
+    menuItemLabel: {},
+    menuDivider: {},
+    dictation: {},
+    transcribing: {},
+    notice: {},
+    noticeText: {},
   },
   aiTypingIndicatorView: {
     text: {},

@@ -37,6 +37,7 @@ import {
 
 import { useAIIcons } from '../icons';
 import { deviceLocale } from '../internal/locale';
+import { FOLD_SPRING } from '../internal/motion';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
 import { AIMarkdown } from '../markdown/AIMarkdown';
@@ -121,8 +122,6 @@ export type StreamingReasoningViewProps = ReasoningStateProps & {
 
 // A spring with a response of 0.45 and a damping fraction of 0.95: a stiffness of
 // (2π / 0.45)² and a damping of 2 × 0.95 × √stiffness. With Reduce Motion it folds at once.
-const FOLD_SPRING = { damping: 26.5, mass: 1, stiffness: 195 };
-
 // The chevron turns with the fold.
 const FoldChevron = ({
   children,

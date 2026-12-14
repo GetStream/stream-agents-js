@@ -1,24 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated';
-
-import { useStateStore } from '@stream-io/stream-agents/react';
 import {
   randomUUID,
   type SpeechToTextError,
   useStableCallback,
+  useStateStore,
 } from '@stream-io/stream-agents/react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { dictationStore, type DictationStoreState } from '../dictation/store';
 import { useDictation } from '../dictation/useDictation';
-import { Mic } from '../internal/icons/Mic';
+import { MicrophoneIcon } from '../internal/icons/ComposerIcons';
 import {
   isDictationAvailable,
   warnIfDictationUnavailable,
 } from '../native/dictation';
 import type { DictationError } from '../native-specs/NativeStreamAgentsDictation';
 import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { ComposerButton } from './ComposerButton';
 
 export type SpeechToTextButtonProps = {
   /** Called with all that was heard so far, as the person speaks. */
@@ -33,9 +30,9 @@ export type SpeechToTextButtonProps = {
 };
 
 /**
- * Dictation into the composer, with the platform's speech recognizer: pressed, it listens, and
- * pressed again, it stops. Renders nothing in a build without the native dictation module. It
- * passes on only the dictation it started, and cancels that dictation when it unmounts.
+ * Dictation with the platform's speech recognizer that writes as the person speaks: pressed, it
+ * listens, and pressed again, it stops. Renders nothing in a build without the native dictation
+ * module. It passes on only the dictation it started, and cancels that dictation when it unmounts.
  */
 export const SpeechToTextButton = (props: SpeechToTextButtonProps) => {
   if (!isDictationAvailable()) {
@@ -60,14 +57,7 @@ const AvailableSpeechToTextButton = ({
   onStart,
   onTranscript,
 }: SpeechToTextButtonProps) => {
-  const {
-    colors: { accent_blue, grey },
-    composer: { iconButton, micIcon },
-  } = useAgentTheme();
   const strings = useAgentStrings();
-
-  // This button's own dictation: a new source each time it mounts, so it never picks up what an
-  // earlier one, or a voice mode, heard.
   const [source] = useState(() => `speech-to-text-${randomUUID()}`);
   const options = useMemo(
     () => (lang ? { ...DEFAULT_OPTIONS, language: lang } : DEFAULT_OPTIONS),
@@ -112,7 +102,6 @@ const AvailableSpeechToTextButton = ({
     [emitError, emitTranscript, source],
   );
 
-  // Dictation this button started stops with it.
   useEffect(
     () => () => {
       const { isRecording: recording, source: current } =
@@ -122,48 +111,23 @@ const AvailableSpeechToTextButton = ({
     [cancel, source],
   );
 
-  const label = isListening ? strings.stopDictation : strings.startDictation;
   return (
-    <Animated.View
-      entering={ZoomIn.duration(250)}
-      exiting={ZoomOut.duration(250)}
-    >
-      <Pressable
-        accessibilityLabel={label}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !!disabled, selected: isListening }}
-        disabled={disabled}
-        onPress={
-          isListening
-            ? stop
-            : () => {
-                onStart?.();
-                void start();
-              }
-        }
-        style={[styles.iconButton, iconButton]}
-      >
-        <View style={[styles.micIcon, micIcon]}>
-          <Mic
-            size={32}
-            viewBox={`0 0 ${32} ${28}`}
-            fill={isListening ? accent_blue : grey}
-          />
-        </View>
-      </Pressable>
-    </Animated.View>
+    <ComposerButton
+      accessibilityLabel={
+        isListening ? strings.stopDictation : strings.startDictation
+      }
+      accessibilityState={{ selected: isListening }}
+      disabled={disabled}
+      Icon={MicrophoneIcon}
+      onPress={
+        isListening
+          ? stop
+          : () => {
+              onStart?.();
+              void start();
+            }
+      }
+      testID="ai-speech-to-text"
+    />
   );
 };
-
-const styles = StyleSheet.create({
-  micIcon: {
-    width: 32,
-    height: 32,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  iconButton: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-});

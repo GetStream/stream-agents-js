@@ -36,18 +36,22 @@ describe('theme', () => {
   it('merges a style deep, without changing the default theme', () => {
     const merged = mergeAgentTheme({
       colors: { accent_blue: 'red' },
-      composer: { inputPillHeight: 60 },
+      composer: { secondaryButtonBackground: '#123456' },
     });
 
     expect(merged.colors.accent_blue).toBe('red');
     expect(merged.colors.black).toBe('#000000');
-    expect(merged.composer.inputPillHeight).toBe(60);
+    expect(merged.composer.secondaryButtonBackground).toBe('#123456');
+    // A part drawn in a palette color follows it.
+    expect(merged.composer.primaryButtonBackground).toBe('red');
     // The section's other parts stay.
     expect(merged.composer.textInput).toEqual(
       defaultAgentTheme.composer.textInput,
     );
     expect(defaultAgentTheme.colors.accent_blue).toBe('#005FFF');
-    expect(defaultAgentTheme.composer.inputPillHeight).toBe(48);
+    expect(defaultAgentTheme.composer.secondaryButtonBackground).toBe(
+      '#EBEEF1',
+    );
   });
 
   it("merges a provider's style over the provider around it", () => {

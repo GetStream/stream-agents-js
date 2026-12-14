@@ -5,17 +5,17 @@ import {
   toggledChatOption,
   useMessageComposerState,
 } from '@stream-io/stream-agents/react';
-import { type ComponentType, useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { useAIIcons } from '../icons';
-import { Camera } from '../internal/icons/Camera';
 import { Close } from '../internal/icons/Close';
-import { Picture } from '../internal/icons/Picture';
+import { CameraIcon, ImageIcon } from '../internal/icons/ComposerIcons';
+import { POP_IN, POP_OUT } from '../internal/motion';
 import { primitives } from '../internal/tokens';
 import { type AgentStrings, useAgentStrings } from '../strings';
 import { useAgentTheme } from '../theme';
-import { BottomSheet } from './BottomSheet';
 import type { MessageComposerState } from './MessageComposerState';
 
 // The bulb of "Think harder", in the colour of the chip it shows on.
@@ -35,8 +35,8 @@ export const thinkHarderChatOption: (
 
 /**
  * The items of the chat options menu, one per option, each with its icon, title and description:
- * the counterpart of iOS's `ChatOptionsList`. `MessageComposer` shows them in its sheet, under
- * the camera and photos.
+ * the counterpart of iOS's `ChatOptionsList`, for a picker of the app's own. `MessageComposer`'s
+ * attach menu shows them as its agent actions.
  */
 export const ChatOptionsList = ({
   onSelect,
@@ -92,66 +92,58 @@ export const ChatOptionsList = ({
   );
 };
 
-/** What the `ComposerPickerView` slot renders: the sheet the leading button opens. */
+/** What the `ComposerPickerView` slot renders: the attach menu the leading button opens. */
 export type ComposerPickerParams = {
   readonly composer: MessageComposerState;
-  /** Whether the sheet offers photos: the camera and the library. */
+  /** Whether the menu offers photos: the camera and the library. */
   readonly enableAttachments: boolean;
   /** Opens the photo library, and adds what the person picks. Settles once it has closed. */
   readonly onPickPhotos: () => Promise<void>;
   /** Opens the camera, and adds the photo the person takes. Settles once it has closed. */
   readonly onTakePhoto: () => Promise<void>;
-  /** The room under the sheet's content, such as the bottom safe area. */
-  readonly bottomInset: number;
 };
 
-type QuickActionButtonProps = {
-  label: string;
-  Icon: ComponentType;
-  onPress: () => void;
+type MenuItemProps = {
+  readonly icon: ReactNode;
+  readonly title: string;
+  readonly onPress: () => void;
+  readonly checked?: boolean | undefined;
 };
 
-const QuickActionButton = ({
-  Icon,
-  label,
-  onPress,
-}: QuickActionButtonProps) => {
+const MenuItem = ({ checked, icon, onPress, title }: MenuItemProps) => {
   const {
-    colors,
-    sheet: { quickAction, quickActionLabel },
+    composer: { menuItem, menuItemLabel, text },
   } = useAgentTheme();
-
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'radio'}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.quickAction,
-        { backgroundColor: colors.white_smoke },
-        quickAction,
-        pressed && styles.pressedView,
+        styles.menuItem,
+        { opacity: pressed ? 0.7 : 1 },
+        menuItem,
       ]}
     >
-      <Icon />
-      <Text
-        style={[
-          styles.quickActionLabel,
-          { color: colors.black },
-          quickActionLabel,
-        ]}
-      >
-        {label}
-      </Text>
+      <View style={styles.menuItemContent}>
+        <View style={styles.menuItemIcon}>{icon}</View>
+        <Text
+          numberOfLines={1}
+          style={[styles.menuItemLabel, { color: text }, menuItemLabel]}
+        >
+          {title}
+        </Text>
+      </View>
     </Pressable>
   );
 };
 
 /**
- * The sheet of the composer's leading button: the camera and photos, then the ways to ask.
- * Picking a way to ask again takes it back. A tap outside or a drag down closes it.
+ * The attach menu the composer's plus opens, above it: the camera and photos, then the agent
+ * actions, the ways to ask. Picking a way to ask again takes it back. The composer closes it on a
+ * tap outside it or on the plus, which shows a close button while it is open.
  */
 export const MessageComposerPickerView = ({
-  bottomInset,
   composer,
   enableAttachments,
   onPickPhotos,
@@ -159,75 +151,75 @@ export const MessageComposerPickerView = ({
 }: ComposerPickerParams) => {
   const strings = useAgentStrings();
   const {
-    colors,
-    sheet: { contentContainer, divider, quickActionsCard },
+    composer: { background, border, icon, menu, menuDivider },
   } = useAgentTheme();
   const { chatOptions, pickerShown, selectedChatOption } =
     useMessageComposerState(composer);
-  // As tall as what it shows, once that is measured.
-  const [height, setHeight] = useState(Number.MAX_SAFE_INTEGER);
-  const onContentSizeChange = useCallback(
-    (_: number, contentHeight: number) => setHeight(contentHeight),
-    [],
-  );
-  const close = useCallback(() => composer.setPickerShown(false), [composer]);
-  // The sheet closes once the picker it opened has.
-  const closingAfter = (open: () => Promise<void>) => () => {
-    void open().finally(close);
+
+  if (!pickerShown) {
+    return null;
+  }
+
+  const close = () => composer.setPickerShown(false);
+  const opening = (open: () => Promise<void>) => () => {
+    close();
+    void open();
   };
-  const selectedId = selectedChatOption?.id;
+  const iconColor = icon ?? '#1A1B25';
 
   return (
-    <BottomSheet height={height} onClose={close} open={pickerShown}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.contentContainer,
-          { paddingBottom: 16 + bottomInset },
-          contentContainer,
-        ]}
-        onContentSizeChange={onContentSizeChange}
-        showsVerticalScrollIndicator={false}
-      >
-        {enableAttachments ? (
-          <View style={[styles.quickActionsCard, quickActionsCard]}>
-            <QuickActionButton
-              Icon={Camera}
-              label={strings.camera}
-              onPress={closingAfter(onTakePhoto)}
-            />
-            <QuickActionButton
-              Icon={Picture}
-              label={strings.photos}
-              onPress={closingAfter(onPickPhotos)}
-            />
-          </View>
-        ) : null}
-
-        {chatOptions.length > 0 ? (
-          <>
-            {enableAttachments ? (
-              <View
-                style={[
-                  styles.divider,
-                  { backgroundColor: colors.grey_whisper },
-                  divider,
-                ]}
-              />
-            ) : null}
-            <ChatOptionsList
-              // Picking the option already picked removes it.
-              onSelect={(option) =>
-                composer.selectChatOption(
-                  toggledChatOption(selectedChatOption, option),
-                )
-              }
-              options={chatOptions}
-              selectedId={selectedId}
-            />
-          </>
-        ) : null}
-      </ScrollView>
-    </BottomSheet>
+    <Animated.View
+      entering={POP_IN}
+      exiting={POP_OUT}
+      style={[
+        styles.menu,
+        styles.menuOrigin,
+        { backgroundColor: background, borderColor: border },
+        menu,
+      ]}
+      testID="ai-composer-attach-menu"
+    >
+      {enableAttachments ? (
+        <>
+          <MenuItem
+            icon={<CameraIcon color={iconColor} />}
+            onPress={opening(onTakePhoto)}
+            title={strings.camera}
+          />
+          <MenuItem
+            icon={<ImageIcon color={iconColor} />}
+            onPress={opening(onPickPhotos)}
+            title={strings.photos}
+          />
+        </>
+      ) : null}
+      {enableAttachments && chatOptions.length > 0 ? (
+        <View style={styles.menuSeparator}>
+          <View
+            style={[
+              styles.menuDivider,
+              { backgroundColor: border },
+              menuDivider,
+            ]}
+          />
+        </View>
+      ) : null}
+      {chatOptions.map((option) => (
+        <MenuItem
+          checked={option.id === selectedChatOption?.id}
+          icon={option.icon}
+          key={option.id}
+          onPress={() => {
+            // Picking the option already picked removes it.
+            composer.selectChatOption(
+              toggledChatOption(selectedChatOption, option),
+            );
+            close();
+          }}
+          title={option.title}
+        />
+      ))}
+    </Animated.View>
   );
 };
 
@@ -280,6 +272,10 @@ export const SelectedChatOptionChip = ({
 };
 
 const styles = StyleSheet.create({
+  // It grows out of the plus, at its start corner.
+  menuOrigin: {
+    transformOrigin: I18nManager.isRTL ? 'right bottom' : 'left bottom',
+  },
   chip: {
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -294,14 +290,6 @@ const styles = StyleSheet.create({
     fontSize: primitives.typographyFontSizeMd,
     fontWeight: '600',
     lineHeight: primitives.typographyLineHeightNormal,
-  },
-  contentContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginTop: 10,
   },
   item: {
     alignItems: 'center',
@@ -319,27 +307,46 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: primitives.typographyLineHeightNormal,
   },
-  list: { gap: primitives.spacingMd, paddingVertical: primitives.spacingMd },
-  pressedView: {
-    opacity: 0.7,
+  menu: {
+    borderRadius: 24,
+    borderWidth: 1,
+    bottom: '100%',
+    elevation: 6,
+    marginBottom: primitives.spacingXs,
+    overflow: 'hidden',
+    paddingVertical: primitives.spacingXxs,
+    position: 'absolute',
+    shadowColor: 'hsla(0, 0%, 0%, 0.24)',
+    shadowOffset: { height: 4, width: 0 },
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    start: 0,
+    width: 204,
   },
-  quickAction: {
-    flex: 1,
+  menuDivider: { height: 1 },
+  menuItem: {
+    height: 40,
+    paddingHorizontal: primitives.spacingXxs,
+  },
+  menuItemContent: {
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 14,
-    marginHorizontal: 4,
-  },
-  quickActionLabel: {
-    fontSize: primitives.typographyFontSizeXs,
-    fontWeight: '500',
-    marginTop: 4,
-  },
-  quickActionsCard: {
+    flex: 1,
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 12,
-    borderRadius: 18,
-    marginBottom: 16,
+    gap: primitives.spacingXs,
+    paddingHorizontal: primitives.spacingSm,
   },
+  menuItemIcon: {
+    alignItems: 'center',
+    height: 20,
+    justifyContent: 'center',
+    width: 20,
+  },
+  menuItemLabel: {
+    flex: 1,
+    fontSize: primitives.typographyFontSizeMd,
+    fontWeight: '600',
+    lineHeight: primitives.typographyLineHeightNormal,
+  },
+  menuSeparator: { height: 8, justifyContent: 'center' },
+  list: { gap: primitives.spacingMd, paddingVertical: primitives.spacingMd },
 });

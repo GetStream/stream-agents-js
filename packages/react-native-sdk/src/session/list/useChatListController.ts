@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useRef } from 'react';
 
 import { useKeyboardScrollToEnd } from '@legendapp/list/keyboard';
 import type { LegendListRef } from '@legendapp/list/react-native';
@@ -67,6 +67,19 @@ export const useChatListController = <T>({
   const scrollToEnd = useCallback(() => {
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false });
   }, [reduceMotion, scrollMessageToEnd]);
+
+  const endWasInView = useRef(isEndInView);
+  const insetShown = useRef(bottomInset);
+  useEffect(() => {
+    const grew = bottomInset > insetShown.current;
+    insetShown.current = bottomInset;
+    if (grew && endWasInView.current) {
+      scrollToEnd();
+    }
+  }, [bottomInset, scrollToEnd]);
+  useEffect(() => {
+    endWasInView.current = isEndInView;
+  }, [isEndInView]);
 
   return {
     isEndInView,
