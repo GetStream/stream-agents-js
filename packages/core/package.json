@@ -79,9 +79,9 @@
     "clean": "rm -rf dist build"
   },
   "dependencies": {
-    "@stream-io/coordinator-socket": "^0.1.0",
     "@stream-io/logger": "^2.1.0",
-    "@stream-io/state-store": "^1.4.1"
+    "@stream-io/state-store": "^1.4.1",
+    "@stream-io/ws": "^0.6.0"
   },
   "devDependencies": {
     "@a2ui/web_core": "~0.15.0",

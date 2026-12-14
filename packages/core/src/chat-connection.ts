@@ -3,7 +3,7 @@ import {
   CoordinatorSocketError,
   type CoordinatorSocketState,
   TokenManager,
-} from '@stream-io/coordinator-socket';
+} from '@stream-io/ws/coordinator';
 import { StateStore } from '@stream-io/state-store';
 
 import { VERSION, type StreamUser } from './backend.js';
@@ -54,7 +54,7 @@ export type ChatChannelState = {
 /**
  * Where the socket to Stream Chat is: `idle` before a sign-in, then `connecting`,
  * `authenticating`, `connected`, `reconnecting`, `offline` or `closed`, as
- * `@stream-io/coordinator-socket` says them.
+ * `@stream-io/ws/coordinator` says them.
  */
 export type ChatConnectionState = CoordinatorSocketState;
 

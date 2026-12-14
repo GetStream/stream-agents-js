@@ -195,7 +195,7 @@ export type {
   NetworkMonitor,
   NetworkState,
   NetworkStatusReporter,
-} from '@stream-io/coordinator-socket';
+} from '@stream-io/ws';
 export {
   toolCallTitle,
   turnToolCalls,

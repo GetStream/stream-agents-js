@@ -1,4 +1,4 @@
-import { NetworkMonitor, RetryStrategy } from '@stream-io/coordinator-socket';
+import { NetworkMonitor, RetryStrategy } from '@stream-io/ws';
 
 import type { Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
@@ -34,7 +34,7 @@ export interface Resumption {
  *   with `watch: false`. `cause` is the error behind it, when there was one. One more is named
  *   and not yet given: `signed_out`, the person the session was opened as signed out.
  *
- * The kinds are the ones `@stream-io/coordinator-socket` gives the chat socket.
+ * The kinds are the ones `@stream-io/ws/coordinator` gives the chat socket.
  *
  * More kinds and reasons can be added in a minor release: a `switch` over either needs a
  * `default`.
