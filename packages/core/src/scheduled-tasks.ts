@@ -1,4 +1,4 @@
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 
 /** Which of the user's tasks to list. A filter left out is not applied. */
 export interface ScheduledTaskQuery {

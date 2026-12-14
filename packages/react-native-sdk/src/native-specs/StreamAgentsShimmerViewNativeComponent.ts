@@ -1,6 +1,6 @@
 import {
-  type CodegenTypes,
   codegenNativeComponent,
+  type CodegenTypes,
   type ColorValue,
   type HostComponent,
   type ViewProps,

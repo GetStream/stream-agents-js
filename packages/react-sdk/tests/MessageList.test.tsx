@@ -10,8 +10,8 @@ import {
   AIMarkdown,
   type AIMarkdownCodeBlockProps,
   AIReplyActionsView,
-  type AssistantMessageParams,
   AssistantMessageItem,
+  type AssistantMessageParams,
   MessageList,
 } from '../src/index.js';
 import { question, reply } from './fixtures.js';

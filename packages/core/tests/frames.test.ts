@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   CameraFrames,
-  StreamAgents,
   NoFrames,
   Session,
+  StreamAgents,
   Tools,
 } from '../src/index.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 
 describe('CameraFrames', () => {
   const at = 1_800_000_000_000;

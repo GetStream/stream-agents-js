@@ -10,7 +10,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 
 import { messageOf } from './errors';
-import { RESERVE_TABLE, type Reservation } from './reserveTable';
+import { type Reservation, RESERVE_TABLE } from './reserveTable';
 import { Store } from './store';
 
 /** How many messages are read at a time. */

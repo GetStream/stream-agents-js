@@ -24,7 +24,7 @@ The agents and backends these apps talk to live in [GetStream/Agents](https://gi
 ## Repository layout
 
 ```
-packages/      the SDKs, plus shared private tooling (typescript-config)
+packages/      the SDKs
 sample-apps/   example apps, grouped by platform: sample-apps/<platform>/<app>
 scripts/       repository scripts (release guards, API snapshots)
 .changeset/    pending changesets and the Changesets config

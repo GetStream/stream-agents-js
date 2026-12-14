@@ -1,4 +1,4 @@
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 
 /**
  * Conversations to put an agent through, and something that has to be true at the end of each.

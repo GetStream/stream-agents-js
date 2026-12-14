@@ -1,4 +1,5 @@
-import { StreamAgents, RouterError } from '../../src/index.js';
+import type { StreamAgents } from '../../src/index.js';
+import { RouterError } from '../../src/index.js';
 
 /**
  * What the live suites need that a unit test does not: a deployment that is actually there.

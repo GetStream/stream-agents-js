@@ -11,14 +11,14 @@ import type {
 import { StreamAgents, Tools } from '../src/index.js';
 import { messageField } from '../src/message-field.js';
 import {
-  useAgentConversation,
   type AgentConversation,
   type AgentConversationApprover,
   type AgentConversationOptions,
+  useAgentConversation,
 } from '../src/react.js';
 import { mounted, type Mounted } from './mounted.js';
 import { TestRouter } from './router.js';
-import { QUERY_PATH, channelPage, chatClient, until } from './stream-chat.js';
+import { channelPage, chatClient, QUERY_PATH, until } from './stream-chat.js';
 
 /** What the kit's `fromStreamMessage` makes of a message, as far as these tests read it. */
 interface Shown {

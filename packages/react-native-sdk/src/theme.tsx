@@ -1,9 +1,4 @@
-import React, {
-  createContext,
-  type ReactNode,
-  useContext,
-  useMemo,
-} from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 import { isRecord } from '@stream-io/stream-agents/react';
 

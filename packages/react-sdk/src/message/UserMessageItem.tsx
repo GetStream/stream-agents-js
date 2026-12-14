@@ -3,8 +3,8 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { IconEdit } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import {
-  type UserMessageParams,
   useComponentFactory,
+  type UserMessageParams,
 } from '../session/AgentSessionComponentFactory.js';
 import { useAgentStrings } from '../strings.js';
 import { AIBranchSwitcher } from './AIBranchSwitcher.js';

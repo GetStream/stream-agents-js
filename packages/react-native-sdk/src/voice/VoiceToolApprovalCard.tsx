@@ -1,6 +1,5 @@
 import { voiceToolApprovalOf } from '@stream-io/stream-agents/react';
 import type { VoiceToolApproval } from '@stream-io/stream-agents/video';
-import React from 'react';
 
 import { ToolApprovalCard } from '../tools/ToolApprovalCard';
 

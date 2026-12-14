@@ -11,12 +11,12 @@ import type { AgentFailure, SessionState, ToolCall } from './state-types.js';
 import {
   AudioLevel,
   type OnCallPhase,
+  samePhase,
   type VoiceCaption,
   VoiceCaptionTracker,
   VoiceMeter,
   type VoicePhase,
   VoicePresence,
-  samePhase,
 } from './voice-presence.js';
 import { VoiceSession } from './voice-session.js';
 

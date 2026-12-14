@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { StreamAgents, RouterError } from '../src/index.js';
+import { RouterError, StreamAgents } from '../src/index.js';
 import { TestRouter } from './router.js';
 
 describe('RouterError', () => {

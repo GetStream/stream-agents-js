@@ -4,32 +4,32 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   AgentBranchError,
   AgentChat,
-  agentChatTransport,
   type AgentChatMessage,
+  agentChatTransport,
   type AgentChatTransportOptions,
   type AgentTransportActivity,
   type AgentTransportFeed,
   type AgentTransportRequest,
 } from '../src/chat.js';
 import {
-  StreamAgents,
   Session,
-  supportBranchOf,
+  StreamAgents,
   type SupportBranch,
+  supportBranchOf,
 } from '../src/index.js';
 import { messageField } from '../src/message-field.js';
 import { TestRouter } from './router.js';
 import {
-  QUERY_PATH,
   arrive,
   channelPage,
   chatClient,
   chatMessage,
   heldIds,
+  QUERY_PATH,
   rewind,
+  type TestChat,
   until,
   update,
-  type TestChat,
 } from './stream-chat.js';
 
 /** What the app makes of a Stream message: what the tests read back of the feed. */

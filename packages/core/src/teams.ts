@@ -1,8 +1,8 @@
 import { checkTeam } from './backend.js';
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import { ConfigurationError, RouterError } from './errors/index.js';
 import type { LimitInterval, SpendLimits } from './spend-limits.js';
-import { amountOf, type Amount } from './usd.js';
+import { type Amount, amountOf } from './usd.js';
 
 /** What one team may spend in each window of `interval`: across the organization, or within `appId`. */
 export interface TeamLimit {

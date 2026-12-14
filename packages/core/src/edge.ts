@@ -1,8 +1,8 @@
 import {
   API_KEY_ENV,
   API_SECRET_ENV,
-  REDACTED,
   env,
+  REDACTED,
   signToken,
 } from './backend.js';
 import { ConfigurationError, errorOf } from './errors/index.js';

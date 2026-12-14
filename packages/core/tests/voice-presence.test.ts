@@ -4,12 +4,12 @@ import { describe, it } from 'node:test';
 import type { Turn } from '../src/index.js';
 import {
   AudioLevel,
-  VoiceCaptionTracker,
-  VoiceMeter,
-  VoicePresence,
   levelFromRms,
   rootMeanSquare,
   sentenceIn,
+  VoiceCaptionTracker,
+  VoiceMeter,
+  VoicePresence,
 } from '../src/video.js';
 
 const idle = {

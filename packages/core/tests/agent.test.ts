@@ -14,15 +14,15 @@ import { inspect } from 'node:util';
 
 import {
   Agent,
-  StreamAgents,
   ConfigurationError,
-  Edge,
-  daytona,
-  userIdOf,
   type ConnectorDeclaration,
+  daytona,
   type Declaration,
+  Edge,
   type Folder,
   type Schemas,
+  StreamAgents,
+  userIdOf,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
 import { inPage } from './device.js';

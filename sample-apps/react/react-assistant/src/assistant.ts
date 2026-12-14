@@ -1,4 +1,4 @@
-import { StreamAgents, type Sessions } from '@stream-io/stream-agents';
+import { type Sessions, StreamAgents } from '@stream-io/stream-agents';
 import '@stream-io/stream-agents/video';
 
 /**

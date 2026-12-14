@@ -13,7 +13,7 @@ import {
 const packages: WorkspacePackage[] = [
   { dir: 'packages/core', name: 'core', private: false },
   { dir: 'packages/react-sdk', name: 'react', private: false },
-  { dir: 'packages/typescript-config', name: 'ts-config', private: true },
+  { dir: 'packages/tooling', name: 'tooling', private: true },
 ];
 
 const changeset = (...names: string[]) => ({
@@ -54,7 +54,7 @@ describe('findUncoveredPackages', () => {
   it('ignores private packages and files outside packages/', () => {
     const found = findUncoveredPackages({
       changedFiles: [
-        'packages/typescript-config/base.json',
+        'packages/tooling/base.json',
         'README.md',
         '.github/workflows/ci.yml',
       ],

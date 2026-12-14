@@ -1,5 +1,5 @@
 import type { RewoundTo } from './branches.js';
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import { onArrival, onRetry } from './request-hooks.js';
 import { ConfigurationError, UnnamedTurnError } from './errors/index.js';
 

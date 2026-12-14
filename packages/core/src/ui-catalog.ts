@@ -8,10 +8,10 @@ import { A2UI_IDENTIFIER, compileA2UIPrompt } from './ui-a2ui.js';
 import {
   checkBlueprint,
   extractFence,
+  UI_BLUEPRINTS_HEADING,
   uiOpening,
   uiPascalName,
   uiRules,
-  UI_BLUEPRINTS_HEADING,
 } from './ui-prompt.js';
 
 export { uiPascalName } from './ui-prompt.js';

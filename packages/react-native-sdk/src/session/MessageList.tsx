@@ -7,12 +7,12 @@ import {
   branchSwitchOf,
   hasOtherReplyVersions,
   isAnswering,
-  messageListShown,
   type MessageListActions,
   type MessageListEntry,
-  type MessageListRow,
-  NO_MESSAGE_LIST_ACTIONS,
   type MessageListOffers,
+  type MessageListRow,
+  messageListShown,
+  NO_MESSAGE_LIST_ACTIONS,
   replyActionsOf,
   type RowPosition,
   uiPartOf,
@@ -38,8 +38,8 @@ import type { AIUIHost } from '../generative-ui/AIUIHost';
 import { AIUIGenerated } from '../generative-ui/AIUIView';
 import { primitives } from '../internal/tokens';
 import {
-  ReplyMarkdownProvider,
   type ReplyMarkdownOptions,
+  ReplyMarkdownProvider,
 } from '../message/ReplyMarkdown';
 import { AIThinkingView } from '../reasoning/StreamingReasoningView';
 import { useAgentTheme } from '../theme';

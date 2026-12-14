@@ -1,8 +1,8 @@
 // What teaches an agent's model to write A2UI, loading the A2UI core as it is first asked for:
 // importing it, or the renderer, loads neither the core nor the catalog.
 import type {
-  a2uiInstructions as writeA2UIInstructions,
   a2uiProblems as findA2UIProblems,
+  a2uiInstructions as writeA2UIInstructions,
 } from '@stream-io/stream-agents/react/a2ui';
 
 /**

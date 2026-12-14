@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import type { CameraFrames } from '../src/index.js';
 import {
   CallFailedError,
-  CameraFrames,
-  StreamAgents,
   ConfigurationError,
-  Session,
-  StreamAgentsError,
   isLive,
   registerCameraTrackSampler,
+  Session,
+  StreamAgents,
+  StreamAgentsError,
 } from '../src/index.js';
 import { VoiceSession, type VoiceStatus } from '../src/video.js';
 import { inPage } from './device.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 
 /** An observable with a current value, the shape the Video SDK's call state has. */

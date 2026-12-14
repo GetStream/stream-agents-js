@@ -10,17 +10,17 @@ import {
 } from './errors/index.js';
 import {
   callOf,
-  messageOf,
   type InboundCall,
   type InboundMessage,
+  messageOf,
 } from './inbound.js';
 import { agentsLoggerSystem } from './logger.js';
 import { type ConnectionState, reconnectDelay, wait } from './reconnect.js';
 import { publishChanged } from './publish.js';
-import { createResponse, type AgentResponse } from './responses.js';
+import { type AgentResponse, createResponse } from './responses.js';
 import type { Session } from './session.js';
 import { isLive } from './session-state.js';
-import { Socket, number as numberOf, text, type Frame } from './socket.js';
+import { type Frame, number as numberOf, Socket, text } from './socket.js';
 import type { DispatchState } from './state-types.js';
 import { Holds, socketLine, toolCallContextOf } from './tool_line.js';
 import { anySignal, type Tools } from './tools.js';

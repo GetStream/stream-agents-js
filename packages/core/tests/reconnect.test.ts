@@ -3,33 +3,33 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { AgentChat } from '../src/chat.js';
 import {
-  StreamAgents,
   ConfigurationError,
-  Dispatch,
-  Session,
-  SocketClosedError,
-  SocketSilentError,
-  Tools,
   type ConnectionState,
-  type ReconnectOptions,
-  type SessionOptions,
+  Dispatch,
   isLive,
+  type ReconnectOptions,
+  Session,
+  type SessionOptions,
   setNetworkSource,
   setPlatformNetworkSource,
+  SocketClosedError,
+  SocketSilentError,
+  StreamAgents,
+  Tools,
 } from '../src/index.js';
 import {
   deviceNetwork,
   HEALTHCHECK_INTERVAL_MS,
+  type Network,
   RECONNECT_DEFAULTS,
   reconnectOptionsOf,
   Watchdog,
-  type Network,
 } from '../src/reconnect.js';
 import { useAgentChatSessionState, useStateStore } from '../src/react.js';
 import { TestNetworkSource } from './device.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { mounted } from './mounted.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 
 /** Fast enough for a test, slow enough that a wait is still a wait. */

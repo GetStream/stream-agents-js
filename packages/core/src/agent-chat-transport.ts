@@ -8,9 +8,9 @@ import { workingLabel } from './agent-messages.js';
 import {
   branchErrorOf,
   onRewound,
-  supportBranchOf,
   type RewoundTo,
   type SupportBranch,
+  supportBranchOf,
 } from './branches.js';
 import type { Schemas } from './client.js';
 import { AgentBranchError, RouterError } from './errors/index.js';

@@ -13,10 +13,10 @@ import type {
 import {
   checkBlueprint,
   extractFence,
+  UI_BLUEPRINTS_HEADING,
   uiOpening,
   uiPascalName,
   uiRules,
-  UI_BLUEPRINTS_HEADING,
 } from './ui-prompt.js';
 
 // The compiler for `ui.format: a2ui`, the same as the Go SDK's (sdks/go/agents/ui_a2ui.go): the

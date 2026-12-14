@@ -3,6 +3,8 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
+    // dist/ ships without src/, so a declaration map would point nowhere.
+    "declarationMap": false,
     "paths": {},
     "stripInternal": true
   },

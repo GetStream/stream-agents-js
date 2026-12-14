@@ -1,5 +1,5 @@
 import { speakingFor } from './backend.js';
-import { StreamAgents, type Schemas } from './client.js';
+import { type Schemas, StreamAgents } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 
 /** One account the app or one of its users holds at a connector, such as a user's Linear. */

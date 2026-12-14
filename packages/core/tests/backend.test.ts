@@ -9,15 +9,15 @@ import * as video from '../src/video.js';
 
 import {
   Backend,
-  StreamAgents,
+  type BackendOptions,
   ConfigurationError,
   DEFAULT_URL,
   Socket,
+  StreamAgents,
   VERSION,
-  type BackendOptions,
 } from '../src/index.js';
 import * as root from '../src/index.js';
-import { TestRouter, bearerClaimsOf, claimsOf, wsTokenOf } from './router.js';
+import { bearerClaimsOf, claimsOf, TestRouter, wsTokenOf } from './router.js';
 import { regionUrl, signToken } from '../src/backend.js';
 
 /** The client a request from Node and one from a page name themselves as. */

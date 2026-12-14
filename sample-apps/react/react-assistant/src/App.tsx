@@ -12,9 +12,9 @@ import { aiCodePlugin } from '@stream-io/stream-agents-react/plugins/code';
 
 import { agents, Assistant, signIn } from './assistant';
 import {
-  useChatScreen,
   type ChatScreen,
   type ChatScreenDeps,
+  useChatScreen,
 } from './chatScreen';
 import { ChatView } from './ChatView';
 import { ConversationList, SidebarRail } from './ConversationList';

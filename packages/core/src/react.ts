@@ -35,7 +35,7 @@ import type { AgentHandle } from './handle.js';
 import type { Session, SessionEvent } from './session.js';
 import type { CreateSessionOptions } from './sessions.js';
 import type { SessionState, ToolCall } from './state-types.js';
-import { Tools, type Tool } from './tools.js';
+import { type Tool, Tools } from './tools.js';
 
 export { useStateStore };
 

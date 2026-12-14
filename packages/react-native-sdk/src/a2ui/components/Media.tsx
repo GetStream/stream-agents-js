@@ -1,12 +1,8 @@
 // A2UI's Video and AudioPlayer, played in place with the player the app has: expo-video or
 // react-native-video for video, expo-audio or react-native-video for audio. An app with none of
 // them gets a link that opens where the device plays it.
-import React, {
-  type ComponentType,
-  useContext,
-  useEffect,
-  useRef,
-} from 'react';
+import type React from 'react';
+import { type ComponentType, useContext, useEffect, useRef } from 'react';
 import {
   Image,
   Pressable,

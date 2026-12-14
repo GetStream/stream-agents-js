@@ -1,7 +1,7 @@
 import { reportListenerError } from './errors/index.js';
 import { agentsLoggerSystem } from './logger.js';
 import { messageField } from './message-field.js';
-import { flag, number, text, type Frame } from './socket.js';
+import { flag, type Frame, number, text } from './socket.js';
 
 /**
  * How fast a voice is taken to read, in characters per millisecond, until a `spoke` has

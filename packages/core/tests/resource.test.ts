@@ -1,30 +1,30 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import type { Session } from '../src/index.js';
 import {
-  StreamAgents,
   ConfigurationError,
-  NoCallError,
-  RouterError,
-  Session,
-  SocketClosedError,
   type CreateSessionOptions,
   type GuestStore,
+  NoCallError,
+  RouterError,
   type Schemas,
   type SessionFilter,
+  type Sessions,
   type SessionSearch,
   type SessionSort,
-  type Sessions,
+  SocketClosedError,
+  StreamAgents,
   Tools,
   UnnamedTurnError,
 } from '../src/index.js';
 import {
-  GUEST_STORAGE_KEY,
   browserStore,
+  GUEST_STORAGE_KEY,
   guestStorageKey,
 } from '../src/guests.js';
 import { inPage, offPage } from './device.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 
 /** A session as the router describes one, with only the fields a test cares about set. */
 function session(over: Partial<Schemas['Session']> = {}): Schemas['Session'] {

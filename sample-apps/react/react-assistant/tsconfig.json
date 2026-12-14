@@ -1,16 +1,7 @@
 {
+  "extends": "@stream-io/js-config/tsconfig/app-web.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
-    "strict": true,
     "noUncheckedIndexedAccess": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "isolatedModules": true,
-    "resolveJsonModule": true,
     "types": ["vite/client"],
     // @stream-io/stream-agents is the workspace's packages/core, whose types import these from
     // packages/core/node_modules. Point them at this app's copy, so a StateStore or chat client from

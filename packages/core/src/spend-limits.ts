@@ -1,7 +1,7 @@
 import { checkCategory, checkTeam } from './backend.js';
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import { ConfigurationError } from './errors/index.js';
-import { amountOf, type Amount } from './usd.js';
+import { type Amount, amountOf } from './usd.js';
 
 /** What a limit, a grant, a reset or a usage read is about. */
 export type LimitSubject = Schemas['LimitSubject'];

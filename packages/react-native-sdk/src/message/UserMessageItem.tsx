@@ -4,8 +4,8 @@ import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
 import {
-  type UserMessageParams,
   useComponentFactory,
+  type UserMessageParams,
 } from '../session/AgentSessionComponentFactory';
 import { EditingComposerContext } from '../session/editing';
 import { useAgentStrings } from '../strings';

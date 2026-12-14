@@ -1,8 +1,8 @@
 import {
   aiUILinkScheme,
+  isWebOrEmailLink as isWebOrEmailLinkText,
   AIUIHost as SharedAIUIHost,
   type AIUIHostOptions as SharedAIUIHostOptions,
-  isWebOrEmailLink as isWebOrEmailLinkText,
 } from '@stream-io/stream-agents/react';
 
 /** What `AIUIHost` is made with: the shared host's options, its `open` given each link as a `URL`. */

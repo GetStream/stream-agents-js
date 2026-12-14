@@ -10,10 +10,10 @@ import {
 } from '@stream-io/stream-agents/chat';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import {
-  AIUIHost,
-  AIUIView,
   aiUIActionJSON,
   aiUIDocumentOf,
+  AIUIHost,
+  AIUIView,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
 

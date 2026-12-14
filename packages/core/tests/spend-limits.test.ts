@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  StreamAgents,
   ConfigurationError,
   RouterError,
+  type Schemas,
+  StreamAgents,
   USD,
   VERSION,
-  type Schemas,
 } from '../src/index.js';
-import { TestRouter, claimsOf } from './router.js';
+import { claimsOf, TestRouter } from './router.js';
 
 /** A limit as the router describes one, with only the fields a test cares about set. */
 function limit(over: Partial<Schemas['Limit']> = {}): Schemas['Limit'] {

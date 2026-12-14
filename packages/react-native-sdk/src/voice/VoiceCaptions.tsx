@@ -1,5 +1,5 @@
 import type { VoiceCaption } from '@stream-io/stream-agents/video';
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import Animated, {

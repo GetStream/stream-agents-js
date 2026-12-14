@@ -6,8 +6,8 @@ import type {
 } from '@stream-io/video-client';
 
 import {
-  ConfigurationError,
   callFailure,
+  ConfigurationError,
   type StreamAgentsError,
 } from './errors/index.js';
 import {

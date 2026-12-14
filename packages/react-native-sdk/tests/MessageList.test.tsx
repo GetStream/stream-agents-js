@@ -23,8 +23,8 @@ import type {
 import { MessageList, type MessageListProps } from '../src/session/MessageList';
 import { approval, toolCall } from './fixtures';
 import {
-  layoutOf,
   layOut,
+  layoutOf,
   pending,
   renderList,
   reply,

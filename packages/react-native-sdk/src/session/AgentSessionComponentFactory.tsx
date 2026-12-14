@@ -5,8 +5,8 @@ import type {
   BranchSwitch,
   OtherPartParams,
   ReplyActionsParams,
-  ToolAuthorizationParams,
   SuggestionsViewProps,
+  ToolAuthorizationParams,
   UserMessageParams,
 } from '@stream-io/stream-agents/react';
 import {

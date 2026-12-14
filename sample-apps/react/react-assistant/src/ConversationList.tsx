@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { Assistant } from './assistant';
 import {
-  displayTitle,
   type Conversations,
+  displayTitle,
   type SessionRow,
 } from './conversations';
 import {

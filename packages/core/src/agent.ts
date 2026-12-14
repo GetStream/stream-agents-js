@@ -1,5 +1,5 @@
 import type { BackendOptions } from './backend.js';
-import { StreamAgents, type Schemas } from './client.js';
+import { type Schemas, StreamAgents } from './client.js';
 import { Dispatch } from './dispatch.js';
 import { DEFAULT_CALL_TYPE, Edge } from './edge.js';
 import {
@@ -8,7 +8,7 @@ import {
   RouterError,
   SocketClosedError,
 } from './errors/index.js';
-import { Session, type AttachOptions, type SessionOptions } from './session.js';
+import { type AttachOptions, Session, type SessionOptions } from './session.js';
 import { isLive } from './session-state.js';
 import { Tools } from './tools.js';
 import { trimEnd, trimStart } from './trim.js';

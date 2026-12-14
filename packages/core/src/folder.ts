@@ -1,7 +1,7 @@
 import {
   lstat,
-  readFile,
   readdir,
+  readFile,
   realpath,
   stat,
   writeFile,

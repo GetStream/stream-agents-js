@@ -9,21 +9,21 @@ import {
   type AgentTransportRequest,
 } from './agent-chat-transport.js';
 import {
-  PENDING_MESSAGE_ID,
   activeToolCalls,
   aiMessageOf,
   isAnswering,
   isFinished,
+  PENDING_MESSAGE_ID,
   signInPageOf,
   waitsForPerson,
 } from './agent-messages.js';
 import type {
+  AgentSessionResponseOptions,
+  AgentSessionStateOptions,
+  AgentSessionStateValue,
   AIMessage,
   AIToolCall,
   AIToolCallStatus,
-  AgentSessionStateOptions,
-  AgentSessionStateValue,
-  AgentSessionResponseOptions,
   Driver,
   MessageAttachment,
   MessagePart,

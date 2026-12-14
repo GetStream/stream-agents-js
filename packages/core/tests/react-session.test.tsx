@@ -17,10 +17,10 @@ import type { AgentHandle } from '../src/handle.js';
 import {
   branchSwitchOf,
   type ChatOption,
-  MessageComposerState,
   type LoadOlderSchedulerOptions,
-  type MessageListRow,
+  MessageComposerState,
   type MessageListOffers,
+  type MessageListRow,
   replyActionsOf,
   sessionFailureText,
   turnsOf,

@@ -1,7 +1,7 @@
 import {
   CallNotHeldError,
-  ConfigurationError,
   clipped,
+  ConfigurationError,
 } from './errors/index.js';
 import type { Schemas } from './client.js';
 

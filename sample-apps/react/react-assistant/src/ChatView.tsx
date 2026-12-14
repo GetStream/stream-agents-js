@@ -4,20 +4,20 @@ import type {
 } from '@stream-io/stream-agents/chat';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import {
-  AIReplyActionsView,
-  AIUIHost,
-  aiUIActionJSON,
-  AssistantMessageItem,
-  isAnswering,
-  MessageComposer,
-  MessageComposerState,
-  MessageList,
-  SuggestionsView,
   type AgentSessionComponentFactory,
+  AIReplyActionsView,
+  aiUIActionJSON,
+  AIUIHost,
+  AssistantMessageItem,
   type AssistantMessageParams,
   type ChatOption,
+  isAnswering,
+  MessageComposer,
   type MessageComposerFactory,
+  MessageComposerState,
+  MessageList,
   type MessageListActions,
+  SuggestionsView,
 } from '@stream-io/stream-agents-react';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';

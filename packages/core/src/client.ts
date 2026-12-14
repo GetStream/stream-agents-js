@@ -21,10 +21,10 @@ import {
   browserStore,
   claimGuestUser,
   forgetGuest,
-  guestTokens,
-  guestUser,
   type Guest,
   type GuestStore,
+  guestTokens,
+  guestUser,
   type GuestUserOptions,
 } from './guests.js';
 import { Dispatch } from './dispatch.js';
@@ -36,12 +36,12 @@ import { ScheduledTasks } from './scheduled-tasks.js';
 import { Simulations } from './simulations.js';
 import { SpendLimits } from './spend-limits.js';
 import type { ClientState } from './state-types.js';
-import { StreamPeers, type StreamClients } from './stream.js';
+import { type StreamClients, StreamPeers } from './stream.js';
 import { Teams } from './teams.js';
 import { anySignal, Tools } from './tools.js';
 import {
-  agentsLoggerSystem,
   type AgentsLoggerScope,
+  agentsLoggerSystem,
   type ConfigureLoggersOptions,
 } from './logger.js';
 

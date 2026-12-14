@@ -11,12 +11,13 @@ import {
   isToolCallWaiting,
   useStableCallback,
 } from '../src/react.js';
+import type * as FormatModule from '../src/react/internal/format.js';
 import { formatMinutesAndSeconds } from '../src/react/internal/format.js';
 import { useNow } from '../src/react/internal/hooks.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 
-type Format = typeof import('../src/react/internal/format.js');
+type Format = typeof FormatModule;
 
 /** The format module loaded afresh, so it reads `Intl` as it is now. */
 let loads = 0;

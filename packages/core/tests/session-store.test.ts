@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  StreamAgents,
   EventsOverrunError,
-  Session,
-  Tools,
   isLive,
   type ReconnectOptions,
+  Session,
   type SessionOptions,
   type SessionState,
+  StreamAgents,
+  Tools,
 } from '../src/index.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 
 const QUICK: ReconnectOptions = {

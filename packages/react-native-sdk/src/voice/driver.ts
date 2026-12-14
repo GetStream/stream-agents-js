@@ -2,8 +2,8 @@ import { MAXIMUM_COLORS } from '@stream-io/stream-agents/react';
 
 import {
   advanceBounce,
-  type BounceState,
   bounceScale,
+  type BounceState,
   createBounce,
   startBounce,
 } from './bounce';

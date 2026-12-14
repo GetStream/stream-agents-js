@@ -1,5 +1,3 @@
-import React from 'react';
-
 import type { RendererNode, RendererProps } from 'react-syntax-highlighter';
 
 import { flattenRowsToTextAndColorRanges } from './utils/flatten-nodes';

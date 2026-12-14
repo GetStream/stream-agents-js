@@ -1,7 +1,5 @@
 import '../agent/polyfills';
 
-import React from 'react';
-
 import { LogBox, Pressable, StyleSheet, Text } from 'react-native';
 
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

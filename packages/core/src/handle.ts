@@ -1,4 +1,4 @@
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 import { Sessions } from './sessions.js';
 

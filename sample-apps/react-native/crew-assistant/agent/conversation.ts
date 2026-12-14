@@ -1,8 +1,8 @@
 import type { Session } from '@stream-io/stream-agents';
 import {
-  type AIMessage,
   AgentSessionState,
   type AgentSessionStateValue,
+  type AIMessage,
   type MessagePart,
 } from '@stream-io/stream-agents/chat';
 

@@ -1,11 +1,11 @@
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import { checkTeam } from './backend.js';
 import { ConfigurationError, NoCallError } from './errors/index.js';
 import { Responses } from './responses.js';
 import {
-  Session,
-  type ForkOptions,
   type AttachOptions,
+  type ForkOptions,
+  Session,
   type SessionOptions,
 } from './session.js';
 

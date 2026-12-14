@@ -1,40 +1,40 @@
 import { StateStore } from '@stream-io/state-store';
 
 import { followRewinds, heldIds, pruneRewound } from './branches.js';
-import type { StreamAgents, Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import {
   ConfigurationError,
   EventsOverrunError,
+  reportListenerError,
   RouterError,
   SocketClosedError,
   SocketSilentError,
   ToolCallNotYoursError,
-  reportListenerError,
 } from './errors/index.js';
 import { CameraFrames } from './frames.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from './logger.js';
 import {
   type ConnectionState,
   deviceNetwork,
-  type Network,
   HEALTHCHECK_INTERVAL_MS,
+  type Network,
   RECONNECT_DEFAULTS,
-  type ReconnectOptions,
-  type Resumption,
   reconnectDelay,
+  type ReconnectOptions,
   reconnectOptionsOf,
+  type Resumption,
   timeoutSignal,
   wait,
   Watchdog,
 } from './reconnect.js';
 import {
-  Responses,
   createResponse,
-  randomUUID,
   type CreateResponseOptions,
+  randomUUID,
+  Responses,
 } from './responses.js';
-import { Socket, type Frame, flag, nested, number, text } from './socket.js';
-import { SessionFold, isLive, type SessionInput } from './session-state.js';
+import { flag, type Frame, nested, number, Socket, text } from './socket.js';
+import { isLive, SessionFold, type SessionInput } from './session-state.js';
 import { Speech } from './speech.js';
 import type { SessionState } from './state-types.js';
 import type { ChatClient, VideoClient } from './stream.js';

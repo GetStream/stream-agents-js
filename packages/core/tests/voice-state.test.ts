@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { AgentSessionState } from '../src/chat.js';
 import { StreamAgents, Tools } from '../src/index.js';
 import { VoiceState, type VoiceStateValue } from '../src/video.js';
-import { TestRouter, type Connection } from './router.js';
-import { QUERY_PATH, channelPage, chatClient, until } from './stream-chat.js';
+import { type Connection, TestRouter } from './router.js';
+import { channelPage, chatClient, QUERY_PATH, until } from './stream-chat.js';
 
 const SESSIONS = '/v1/agents/sessions';
 const VOICE = '/v1/agents/sessions/sess_1/voice';

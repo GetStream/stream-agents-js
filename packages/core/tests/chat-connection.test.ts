@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { followRewinds } from '../src/branches.js';
 import { setNetworkSource } from '../src/index.js';
 import {
+  type ChatChannel,
   ChatConnection,
   ChatRequestError,
-  type ChatChannel,
   type ChatTransport,
 } from '../src/chat-connection.js';
 import { TestNetworkSource } from './device.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 
 const CID = 'agent:kept';
