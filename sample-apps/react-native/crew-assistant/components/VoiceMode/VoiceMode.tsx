@@ -5,7 +5,6 @@ import Svg, { Line } from 'react-native-svg';
 
 import {
   AgentThemeProvider,
-  useAgentTheme,
   useDictationAudioLevel,
 } from '@stream-io/stream-agents-react-native';
 import {
@@ -110,7 +109,7 @@ const VoiceIcon = ({ color, size }: { color: string; size: number }) => (
  */
 export const VoiceMode = () => {
   const [open, setOpen] = useState(false);
-  const size = useAgentTheme().composer.inputPillHeight;
+  const size = 48;
 
   return (
     <>

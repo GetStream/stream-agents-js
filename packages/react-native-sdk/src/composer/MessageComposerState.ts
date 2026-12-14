@@ -29,4 +29,19 @@ export type MessageComposerStateValue =
  * ask they chose, and the question they are editing. A composer makes its own unless handed one,
  * such as to fill it from outside or keep a draft across screens.
  */
-export class MessageComposerState extends CoreMessageComposerState<ComposerAttachment> {}
+export class MessageComposerState extends CoreMessageComposerState<ComposerAttachment> {
+  readonly #focusListeners = new Set<() => void>();
+
+  /** Puts the cursor in the composer showing it, which raises the keyboard, such as once a starter fills it. */
+  focus(): void {
+    this.#focusListeners.forEach((listener) => listener());
+  }
+
+  /** Called when `focus` is: how the composer showing it hears. Returns how to stop. */
+  onFocus(listener: () => void): () => void {
+    this.#focusListeners.add(listener);
+    return () => {
+      this.#focusListeners.delete(listener);
+    };
+  }
+}

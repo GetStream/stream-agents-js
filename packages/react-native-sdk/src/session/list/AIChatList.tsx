@@ -1,9 +1,8 @@
 import React, { type ReactNode, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
-  Easing,
-  Keyframe,
   useAnimatedStyle,
+  useDerivedValue,
 } from 'react-native-reanimated';
 
 import { KeyboardAwareLegendList } from '@legendapp/list/keyboard';
@@ -12,11 +11,13 @@ import type {
   LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
 
+import { EmptyLiftContext } from './emptyLift';
 import { useChatListController } from './useChatListController';
 import { keyboardOverlapOf } from './useKeyboardOverlap';
 
 import { useAIIcons } from '../../icons';
 import { useBottomSafeArea } from '../../internal/hooks/useBottomSafeArea';
+import { POP_IN, POP_OUT } from '../../internal/motion';
 import { primitives } from '../../internal/tokens';
 import { useAgentStrings } from '../../strings';
 import { useAgentTheme } from '../../theme';
@@ -56,7 +57,7 @@ const LoadingOlder = () => {
       style={[styles.loadingOlder, conversation?.loadingOlder]}
     >
       <ActivityIndicator
-        color={conversation?.loadingIndicator ?? colors.grey}
+        color={conversation?.loadingIndicator ?? colors.textTertiary}
       />
     </View>
   );
@@ -67,23 +68,6 @@ const LoadingOlder = () => {
 // enough out, that happens off screen even in a fast fling, rather than as rows briefly showing
 // what they held before or overlapping. LegendList's default is 250.
 const DRAW_DISTANCE = 1000;
-
-const SCROLL_BUTTON_IN = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.8 }] },
-  100: {
-    easing: Easing.inOut(Easing.ease),
-    opacity: 1,
-    transform: [{ scale: 1 }],
-  },
-}).duration(200);
-const SCROLL_BUTTON_OUT = new Keyframe({
-  0: { opacity: 1, transform: [{ scale: 1 }] },
-  100: {
-    easing: Easing.inOut(Easing.ease),
-    opacity: 0,
-    transform: [{ scale: 0.8 }],
-  },
-}).duration(200);
 
 const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
   const strings = useAgentStrings();
@@ -98,16 +82,18 @@ const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
       style={({ pressed }) => [
         styles.scrollButton,
         {
-          backgroundColor: conversation?.scrollButtonBackground ?? colors.white,
+          backgroundColor:
+            conversation?.scrollButtonBackground ??
+            colors.backgroundCoreElevation1,
           borderColor:
-            conversation?.scrollButtonBorder ?? colors.grey_gainsboro,
+            conversation?.scrollButtonBorder ?? colors.borderCoreDefault,
           opacity: pressed ? 0.7 : 1,
         },
         conversation?.scrollButton,
       ]}
     >
       <ArrowDown
-        color={conversation?.scrollButtonIcon ?? colors.black}
+        color={conversation?.scrollButtonIcon ?? colors.textPrimary}
         size={20}
       />
     </Pressable>
@@ -169,9 +155,10 @@ export const AIChatList = <T,>({
     transform: [{ translateY: -keyboardOverlapOf(keyboard.value, offset) }],
   }));
   // What shows while there are no rows stays centered in what the keyboard leaves of the list.
-  const emptyLift = useAnimatedStyle(() => ({
-    paddingBottom: bottomInset + keyboardOverlapOf(keyboard.value, offset),
-  }));
+  const lift = useDerivedValue(
+    () => bottomInset + keyboardOverlapOf(keyboard.value, offset),
+  );
+  const emptyLift = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
 
   return (
     <View style={[styles.container, conversation?.container]} testID={testID}>
@@ -202,7 +189,9 @@ export const AIChatList = <T,>({
           style={[styles.empty, emptyLift, conversation?.empty]}
           testID={testID && `${testID}-empty`}
         >
-          {emptyContent}
+          <EmptyLiftContext.Provider value={lift}>
+            {emptyContent}
+          </EmptyLiftContext.Provider>
         </Animated.View>
       ) : null}
       {!isEndInView && !isEmpty ? (
@@ -210,14 +199,11 @@ export const AIChatList = <T,>({
           pointerEvents="box-none"
           style={[
             styles.scrollButtonContainer,
-            { bottom: bottomInset + primitives.spacingXs },
+            { bottom: bottomInset },
             buttonLift,
           ]}
         >
-          <Animated.View
-            entering={SCROLL_BUTTON_IN}
-            exiting={SCROLL_BUTTON_OUT}
-          >
+          <Animated.View entering={POP_IN} exiting={POP_OUT}>
             <ScrollToLatestButton onPress={scrollToEnd} />
           </Animated.View>
         </Animated.View>

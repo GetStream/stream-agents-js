@@ -26,7 +26,7 @@ export const EditingMessageChip = ({ onCancel }: EditingMessageChipProps) => {
       testID="ai-editing-message"
     >
       <View style={[styles.icon, theme?.chipIcon]}>
-        <Edit color={theme?.chipText ?? colors.accent_blue} size={14} />
+        <Edit color={theme?.chipText ?? colors.accentPrimary} size={14} />
       </View>
       <Text
         style={[styles.title, { color: theme?.chipText }, theme?.chipTitle]}

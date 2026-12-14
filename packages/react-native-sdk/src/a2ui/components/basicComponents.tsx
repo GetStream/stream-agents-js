@@ -71,14 +71,14 @@ const usePalette = () => {
   const own = a2ui?.colors;
   return useMemo(
     () => ({
-      accent: colors.accent_blue,
-      border: colors.grey_gainsboro,
-      error: colors.accent_red,
-      onAccent: colors.white,
-      secondaryText: colors.grey,
-      subtleSurface: colors.white_smoke,
-      surface: colors.white,
-      text: colors.black,
+      accent: colors.accentPrimary,
+      border: colors.borderCoreDefault,
+      error: colors.accentError,
+      onAccent: colors.textOnAccent,
+      secondaryText: colors.textTertiary,
+      subtleSurface: colors.backgroundCoreSurfaceSubtle,
+      surface: colors.backgroundCoreElevation1,
+      text: colors.textPrimary,
       ...own,
     }),
     [colors, own],

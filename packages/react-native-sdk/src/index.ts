@@ -18,6 +18,7 @@ export {
   type AgentSessionComponentFactory,
   ComponentFactoryProvider,
   type ConnectionFailedParams,
+  type TopBarProps,
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
 } from './session/AgentSessionComponentFactory';
@@ -112,6 +113,7 @@ export {
 
 export {
   AddAttachmentsButton,
+  ComposerDictationButton,
   type ComposerInputParams,
   type ComposerInputTrailingParams,
   DefaultMessageComposerFactory,
@@ -139,11 +141,32 @@ export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
 } from './composer/SelectedAttachmentsRow';
-export { SuggestionsView } from './composer/SuggestionsView';
+export {
+  DictationView,
+  type DictationViewProps,
+} from './composer/DictationView';
+export {
+  VoiceWaveform,
+  type VoiceWaveformProps,
+} from './composer/VoiceWaveform';
 export {
   SpeechToTextButton,
   type SpeechToTextButtonProps,
 } from './composer/SpeechToTextButton';
+export {
+  type ComposerDictation,
+  useComposerDictation,
+} from './composer/useComposerDictation';
+export {
+  SuggestionsView,
+  type SuggestionsViewProps,
+} from './composer/SuggestionsView';
+export {
+  SuggestionCardContent,
+  type SuggestionCardState,
+  type SuggestionContentProps,
+  useSuggestionCard,
+} from './composer/SuggestionCard';
 
 export * from './dictation';
 
@@ -157,9 +180,12 @@ export {
   useAgentStrings,
 } from './strings';
 export {
+  type AgentColors,
+  type AgentShapes,
   type AgentTheme,
   AgentThemeProvider,
   type AgentThemeProviderProps,
+  darkAgentTheme,
   type DeepPartial,
   defaultAgentTheme,
   mergeAgentTheme,

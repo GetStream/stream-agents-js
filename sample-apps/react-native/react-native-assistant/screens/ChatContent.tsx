@@ -1,10 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Platform,
   Pressable,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -29,10 +27,12 @@ import {
   SuggestionsView,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
+import { useNavigation } from 'expo-router';
 
 import type { Conversation } from '../agent/conversation';
 import { imagesOf } from '../agent/photos';
-import { chatOptions, STARTERS } from '../chatOptions';
+import { chatOptions } from '../chatOptions';
+import { CloseIcon, useStarters } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
 import { VoiceMode } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
@@ -49,8 +49,8 @@ const COMPOSER: Partial<MessageComposerFactory> = {
 
 /**
  * The composer, with what rides the keyboard above it: why something failed, with a way to try
- * again, and the starters, which share the composer's picked option. And the way into voice mode
- * beside it. A question that failed says why itself, under the conversation.
+ * again. And the way into voice mode beside it. A question that failed says why itself, under the
+ * conversation.
  */
 const ComposerArea = ({
   composer,
@@ -68,20 +68,8 @@ const ComposerArea = ({
       ? connection.message
       : undefined;
 
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = useMemo(
-    () => ({
-      ...safeAreaInsets,
-      bottom:
-        safeAreaInsets.bottom +
-        (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) * 2 : 0),
-    }),
-    [safeAreaInsets],
-  );
-
   return (
     <MessageComposer
-      bottomSheetInsets={insets}
       chatOptions={chatOptions}
       composerFactory={COMPOSER}
       composerState={composer}
@@ -94,7 +82,6 @@ const ComposerArea = ({
               <Text style={styles.retryText}>Try again</Text>
             </Pressable>
           ) : null}
-          <Starters composer={composer} conversation={conversation} />
         </>
       }
       images={imagesOf}
@@ -135,8 +122,9 @@ const Empty = () => {
 };
 
 /**
- * Starters, above the composer, until the conversation has a first question. One is asked with the
- * option picked in the composer, as the composer would ask it.
+ * Starters, under the greeting, until the conversation has a first question. Picking one puts it in
+ * the composer, to send as it is or change first. While their list is open, the header's menu
+ * button closes it.
  */
 const Starters = ({
   composer,
@@ -145,19 +133,53 @@ const Starters = ({
   composer: MessageComposerState;
   conversation: Conversation;
 }) => {
+  const navigation = useNavigation();
+  const starters = useStarters();
+  const [open, setOpen] = useState(false);
+  const picked = useRef<string>(undefined);
   const { connection, hasMessages } = useStateStore(
     conversation.state.state,
     loadingSelector,
   );
-  if (hasMessages || isLoading(conversation, connection)) return null;
-  const onSuggestionTap = (text: string) => {
-    const { selectedChatOption } = composer.getSnapshot();
-    conversation.state.createResponse(text, {
-      reasoningEffort: selectedChatOption?.reasoningEffort,
+  const shown = !hasMessages && !isLoading(conversation, connection);
+
+  useLayoutEffect(() => {
+    const close = () => {
+      setOpen(false);
+      if (composer.getSnapshot().text === picked.current) composer.setText('');
+      picked.current = undefined;
+    };
+    navigation.setOptions({
+      headerLeft: open
+        ? () => (
+            <Pressable
+              accessibilityLabel="Close suggestions"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={close}
+              style={styles.close}
+            >
+              <CloseIcon color="#1A1B25" />
+            </Pressable>
+          )
+        : undefined,
     });
+    return () => navigation.setOptions({ headerLeft: undefined });
+  }, [composer, navigation, open]);
+
+  if (!shown) return null;
+  const onSuggestionTap = (prompt: string) => {
+    picked.current = prompt;
+    composer.setText(prompt);
+    composer.focus();
   };
   return (
-    <SuggestionsView onSuggestionTap={onSuggestionTap} suggestions={STARTERS} />
+    <SuggestionsView
+      onOpenChange={setOpen}
+      onSuggestionTap={onSuggestionTap}
+      open={open}
+      suggestions={starters}
+    />
   );
 };
 
@@ -177,9 +199,11 @@ const COMPONENTS: Partial<AgentSessionComponentFactory> = {
 
 /** The open conversation, as its `AgentSessionState` has it. */
 const ConversationView = ({
+  bottomInset,
   composer,
   conversation,
 }: {
+  bottomInset: number;
   composer: MessageComposerState;
   conversation: Conversation;
 }) => {
@@ -221,9 +245,13 @@ const ConversationView = ({
       {isOffline ? <OfflineBanner onRetry={() => state.retry()} /> : null}
       <MessageList
         actions={ACTIONS}
+        bottomInset={bottomInset}
         componentFactory={COMPONENTS}
         composerState={composer}
         state={state}
+        suggestionsView={
+          <Starters composer={composer} conversation={conversation} />
+        }
         ui={ui}
       />
     </AnsweringContext.Provider>
@@ -239,16 +267,27 @@ const OpenConversation = ({
   failure: string | undefined;
 }) => {
   const [composer] = useState(() => new MessageComposerState());
+  const [composerHeight, setComposerHeight] = useState(0);
   return (
-    <>
+    <View style={styles.conversation}>
       {/* The keyboard is the SDK's: the conversation makes room for it, the composer rides it. */}
-      <ConversationView composer={composer} conversation={conversation} />
-      <ComposerArea
+      <ConversationView
+        bottomInset={composerHeight}
         composer={composer}
         conversation={conversation}
-        failure={failure}
       />
-    </>
+      <View
+        onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
+        pointerEvents="box-none"
+        style={styles.composer}
+      >
+        <ComposerArea
+          composer={composer}
+          conversation={conversation}
+          failure={failure}
+        />
+      </View>
+    </View>
   );
 };
 
@@ -282,6 +321,9 @@ export const ChatContent = () => {
 
 const styles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: '#fcfcfc' },
+  close: { marginHorizontal: 16 },
+  conversation: { flex: 1 },
+  composer: { bottom: 0, end: 0, position: 'absolute', start: 0 },
   emptyContainer: {
     flex: 1,
     width: '100%',

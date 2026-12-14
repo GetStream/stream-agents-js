@@ -6,7 +6,6 @@ import type {
   OtherPartParams,
   ReplyActionsParams,
   ToolAuthorizationParams,
-  SuggestionsViewProps,
   UserMessageParams,
 } from '@stream-io/stream-agents/react';
 import {
@@ -21,7 +20,14 @@ import {
   MessageComposer,
   type MessageComposerProps,
 } from '../composer/MessageComposer';
-import { SuggestionsView } from '../composer/SuggestionsView';
+import {
+  SuggestionCardContent,
+  type SuggestionContentProps,
+} from '../composer/SuggestionCard';
+import {
+  SuggestionsView,
+  type SuggestionsViewProps,
+} from '../composer/SuggestionsView';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
 import { UnsupportedPartView } from '../message/AIMessagePartView';
 import { AssistantMessageItem } from '../message/AssistantMessageItem';
@@ -51,6 +57,16 @@ export type {
   UserMessageParams,
 };
 
+/**
+ * What the `TopBar` slot renders: whether the conversation has messages, and whether the starters
+ * show as a list, with the way to close it, which the design puts in the bar's leading button.
+ */
+export type TopBarProps = {
+  readonly hasMessages: boolean;
+  readonly suggestionsOpen: boolean;
+  readonly closeSuggestions: () => void;
+};
+
 /** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
 export type ConnectionFailedParams = SessionErrorStateProps;
 
@@ -65,18 +81,20 @@ export type ConnectionFailedParams = SessionErrorStateProps;
  * ```
  */
 export type AgentSessionComponentFactory = {
-  readonly TopBar: ComponentType<{ readonly hasMessages: boolean }>;
+  readonly TopBar: ComponentType<TopBarProps>;
   readonly EmptyView: ComponentType;
   readonly ConnectingView: ComponentType;
   readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;
   readonly OfflineBanner: ComponentType<OfflineBannerProps>;
   readonly Footer: ComponentType<DefaultSessionFooterProps>;
   readonly SuggestionsView: ComponentType<SuggestionsViewProps>;
-  readonly MessageList: ComponentType<MessageListProps>;
   /**
-   * Where the person writes. `AgentSessionView` hands it the suggestions as its `header`, to ride
-   * the keyboard with it: one of your own shows them only where it renders `header`.
+   * The inside of each starter card in `SuggestionsView`, which moves it between the stack and the
+   * list. It is mounted once per card and kept as the card moves: follow the card with
+   * `useSuggestionCard`.
    */
+  readonly SuggestionContent: ComponentType<SuggestionContentProps>;
+  readonly MessageList: ComponentType<MessageListProps>;
   readonly MessageComposer: ComponentType<MessageComposerProps>;
   readonly UserMessage: ComponentType<UserMessageParams>;
   readonly AssistantMessage: ComponentType<AssistantMessageParams>;
@@ -105,6 +123,9 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     ),
     SuggestionsView: (props: SuggestionsViewProps) => (
       <SuggestionsView {...props} />
+    ),
+    SuggestionContent: (props: SuggestionContentProps) => (
+      <SuggestionCardContent {...props} />
     ),
     MessageList: (props: MessageListProps) => <MessageList {...props} />,
     MessageComposer: (props: MessageComposerProps) => (

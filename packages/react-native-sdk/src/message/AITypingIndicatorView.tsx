@@ -31,7 +31,7 @@ const useStyles = () => {
       StyleSheet.create({
         text: {
           fontSize: primitives.typographyFontSizeMd,
-          color: theme.colors.grey_dark,
+          color: theme.colors.textSecondary,
           ...theme.aiTypingIndicatorView.text,
         },
         wrapper: {
