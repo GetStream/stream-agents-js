@@ -1,5 +1,11 @@
 import type { RewoundTo } from './branches.js';
 import type { StreamAgents, Schemas } from './client.js';
+import type {
+  FinalResponse,
+  LiveResponse,
+  WaitOptions,
+} from './live-response.js';
+import type { SessionEvent } from './session.js';
 import { onArrival, onRetry } from './request-hooks.js';
 import { ConfigurationError, UnnamedTurnError } from './errors/index.js';
 
@@ -8,6 +14,8 @@ const ITEM_PAGE = 200;
 
 /** How many turns are read per request while looking for the one a repeated question started. */
 const RESPONSE_PAGE = 100;
+
+type WatchResponse = (requestId: string) => LiveResponse | undefined;
 
 /** An image handed to the model alongside the question. */
 export type ImageSource = Schemas['ImageSource'];
@@ -157,8 +165,10 @@ export class Items {
  *
  * `create` returns as soon as the agent has started answering rather than when it has
  * finished, because a model takes seconds and a request that waited them out would time out
- * on anything worth asking. So this is a handle on an answer in progress: `items.unwind()`
- * reads what has been written down so far, and `session.events()` is what watches it arrive.
+ * on anything worth asking. On a watched session, `text()` waits for the full answer and
+ * `textStream()` follows it live. Wait for one answer before asking the next on the same
+ * session: not every socket event names its request. `items.unwind()` reads what has been
+ * written down so far.
  *
  * A turn the router gave no id (an incognito session, a speech-to-speech session, or the
  * retry of a `requestId` it already took) has no items of its own: reading them fails with
@@ -167,10 +177,16 @@ export class Items {
 export class AgentResponse {
   readonly created: Schemas['AgentResponse'];
   readonly items: Items;
+  private readonly live: LiveResponse | undefined;
 
-  constructor(client: StreamAgents, created: Schemas['AgentResponse']) {
+  constructor(
+    client: StreamAgents,
+    created: Schemas['AgentResponse'],
+    live?: LiveResponse,
+  ) {
     this.created = created;
     this.items = new Items(client, created.session_id, created.id, true);
+    this.live = live;
   }
 
   /**
@@ -183,6 +199,48 @@ export class AgentResponse {
 
   get status(): Schemas['AgentResponse']['status'] {
     return this.created.status;
+  }
+
+  /** Waits through tool calls. The result remains available after streaming. */
+  async wait(options: WaitOptions = {}): Promise<FinalResponse> {
+    const result = await this.watched().wait(options.signal);
+    return { ...result, items: this.items };
+  }
+
+  /** The full reply, with a newline between nonempty steps. */
+  async text(options: WaitOptions = {}): Promise<string> {
+    return (await this.wait(options)).text;
+  }
+
+  /**
+   * Follows this reply without consuming `session.events()`. Start reading promptly:
+   * falling more than 256 events behind raises `EventsOverrunError`, but `wait()` still works.
+   */
+  async *events(options: WaitOptions = {}): AsyncGenerator<SessionEvent> {
+    yield* this.watched().events(options.signal);
+  }
+
+  /** Yields text deltas, or the complete text once for a step that sent no deltas. */
+  async *textStream(options: WaitOptions = {}): AsyncGenerator<string> {
+    let streamed = false;
+    for await (const event of this.events(options)) {
+      if (event.kind === 'response_delta' && event.text) {
+        streamed = true;
+        yield event.text;
+      } else if (event.kind === 'responded') {
+        if (!streamed && event.text) yield event.text;
+        streamed = false;
+      }
+    }
+  }
+
+  private watched(): LiveResponse {
+    if (!this.live) {
+      throw new ConfigurationError(
+        'cannot wait for or stream a response without a watched session; open or attach a live session, or read response.items instead',
+      );
+    }
+    return this.live;
   }
 }
 
@@ -205,6 +263,7 @@ export class Responses {
       ) => () => void)
     | undefined;
   private readonly branching: Branching | undefined;
+  private readonly watch: WatchResponse | undefined;
 
   /**
    * An app reads a session's turns from `session.responses` rather than making one.
@@ -223,11 +282,13 @@ export class Responses {
       options: CreateResponseOptions & { requestId: string },
     ) => () => void,
     branching?: Branching,
+    watch?: WatchResponse,
   ) {
     this.client = client;
     this.sessionId = sessionId;
     this.asked = asked;
     this.branching = branching;
+    this.watch = watch;
     this.items = new Items(client, sessionId);
   }
 
@@ -255,6 +316,7 @@ export class Responses {
     let arrived = false;
     try {
       return await createResponse(this.client, this.sessionId, text, asking, {
+        watch: this.watch,
         arrived: () => {
           arrived = true;
         },
@@ -471,10 +533,13 @@ export class Responses {
   ): Promise<AgentResponse> {
     const replaces = recorded(response, text ? 'edited' : 'regenerated');
     const rewound = this.branching?.();
-    const created = await createResponse(this.client, this.sessionId, text, {
-      ...options,
-      replaces,
-    });
+    const created = await createResponse(
+      this.client,
+      this.sessionId,
+      text,
+      { ...options, replaces },
+      { watch: this.watch },
+    );
     rewound?.(created.created.rewound_to);
     return created;
   }
@@ -512,11 +577,16 @@ export async function createResponse(
   sessionId: string,
   text: string,
   options: CreateResponseOptions & { replaces?: string } = {},
-  sending: { arrived?: () => void; signal?: AbortSignal } = {},
+  sending: {
+    arrived?: () => void;
+    signal?: AbortSignal;
+    watch?: WatchResponse | undefined;
+  } = {},
 ): Promise<AgentResponse> {
   const id = options.requestId || randomUUID();
   let resent = false;
-  const created = await client.post('/v1/agents/sessions/{id}/responses', {
+  const live = sending.watch?.(id);
+  const request = client.post('/v1/agents/sessions/{id}/responses', {
     path: { id: sessionId },
     // The request id is what the router answers once by, so sending it again is safe.
     idempotent: true,
@@ -542,16 +612,21 @@ export async function createResponse(
       request_id: id,
     },
   });
+  const created = await request.catch((cause: unknown) => {
+    live?.detach();
+    throw cause;
+  });
   // A regenerate asks nothing to look its turn up by, and an edit's text may have been asked
   // before, so a lost answer to either is handed back as the router gave it, with no id.
   if (created.id || !resent || options.replaces) {
-    return new AgentResponse(client, created);
+    return new AgentResponse(client, created, live);
   }
   // The router answers a question it already took with no id: the first send reached it and
   // only its answer was lost. The turn that send started is the latest one asking this.
   return new AgentResponse(
     client,
     (await startedBy(client, sessionId, text)) ?? created,
+    live,
   );
 }
 

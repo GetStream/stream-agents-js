@@ -104,6 +104,7 @@ export {
   type ResponseRef,
   type UIAction,
 } from './responses.js';
+export type { FinalResponse, WaitOptions } from './live-response.js';
 
 export {
   branchErrorOf,
