@@ -782,6 +782,45 @@ describe('ChatConnection', () => {
     await until(() => heard.length === 1);
   });
 
+  it('stays signed out when the sign-out came while the sign-in let go of the last socket', async () => {
+    const { connection } = await connected();
+
+    const opening = connection.connectUser({ id: 'john' }, async () =>
+      tokenFor('john', 'token'),
+    );
+    const leaving = connection.disconnectUser();
+
+    await assert.rejects(opening, /closed/);
+    await leaving;
+    assert.equal(await router.socketWithin(800), undefined);
+    assert.equal(connection.state.getLatestValue().kind, 'closed');
+  });
+
+  it('connects as whoever signed in last, whichever sign-in got to its socket first', async () => {
+    const { connection } = await connected();
+
+    const first = assert.rejects(
+      connection.connectUser({ id: 'jane' }, async () => tokenFor('jane')),
+      /closed/,
+    );
+    const second = connection.connectUser({ id: 'carl' }, async () =>
+      tokenFor('carl'),
+    );
+    const socket = await router.socket();
+    const auth = await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_2',
+      me: { id: 'carl' },
+    });
+
+    await first;
+    await second;
+    assert.equal((auth['user_details'] as { id: string }).id, 'carl');
+    assert.equal(connection.userId, 'carl');
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
   it('closes the socket for good on disconnect', async () => {
     const { connection, socket } = await connected();
     const closed = new Promise((resolve) =>

@@ -879,6 +879,7 @@ class NetworkMonitor: typeof NetworkMonitor
     foregroundReporter: any
     isOffline: boolean
     isOnline: boolean | undefined
+    logger: any
     notifyForeground: () => void
     onForeground: (listener: () => void) => (() => void)
     platformForegroundReporter: any
@@ -897,6 +898,7 @@ class NetworkMonitor: typeof NetworkMonitor
     stopIfUnused: any
     stopStatusReporter: any
     subscribe: (listener: (isOnline: boolean | undefined) => void) => (() => void)
+    tell: any
 type NetworkState = {…}
     isOnline: boolean | undefined
 type NetworkStatusReporter = (onStatusChange: (isOnline: boolean) => void) => () => void

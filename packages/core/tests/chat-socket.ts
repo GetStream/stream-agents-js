@@ -9,6 +9,8 @@ export interface ChatSocket {
   /** The user the auth message named, once it was sent. */
   user?: Record<string, unknown> & { id: string };
   closed: boolean;
+  /** Ends the socket as a lost network does, with no close frame. */
+  drop(): void;
 }
 
 /**
@@ -17,6 +19,8 @@ export interface ChatSocket {
  */
 export class ChatSockets {
   readonly sockets: ChatSocket[] = [];
+  /** Set to have Stream Chat refuse every socket from now on, with this error. */
+  refusal: { code: number; StatusCode: number; message: string } | undefined;
   /** Whether a socket opened while another user's was still connected. */
   overlapped = false;
 
@@ -58,7 +62,18 @@ export class ChatSockets {
   }
 
   private open(url: string): WebSocketLike {
-    const record: ChatSocket = { url, closed: false };
+    const record: ChatSocket = {
+      url,
+      closed: false,
+      drop: () => {
+        if (record.closed) {
+          return;
+        }
+        record.closed = true;
+        fake.readyState = 3;
+        emit('close', { code: 1006, reason: '' });
+      },
+    };
     this.sockets.push(record);
     const listeners = new Map<string, Set<(event: unknown) => void>>();
     const emit = (type: string, event: unknown) => {
@@ -86,6 +101,19 @@ export class ChatSockets {
           user_details?: ChatSocket['user'];
         };
         if (!auth.user_details || record.user) {
+          return;
+        }
+        const refusal = this.refusal;
+        if (refusal) {
+          setTimeout(() => {
+            emit('message', {
+              data: JSON.stringify({
+                type: 'connection.error',
+                error: refusal,
+              }),
+            });
+            record.drop();
+          });
           return;
         }
         if (this.users.length > 0) {

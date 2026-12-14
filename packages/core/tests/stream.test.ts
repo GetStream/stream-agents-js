@@ -1,3 +1,4 @@
+import type { ChatConnection } from '../src/chat-connection.js';
 import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -313,6 +314,33 @@ describe('signing out', () => {
 
     assert.equal(first, second);
     assert.equal(chat.disconnects, 1, 'only disconnect() let it go');
+  });
+
+  it('builds a new chat client once Stream Chat refused the one it had for good', async () => {
+    const { chat } = counted();
+    const api = await signedIn('john');
+    const first = (await api.peers.chat()) as ChatConnection;
+    const closed = new Promise<void>((resolve) => {
+      first.state.subscribe((state) => {
+        if (state.kind === 'closed') {
+          resolve();
+        }
+      });
+    });
+
+    chat.refusal = { code: 17, StatusCode: 403, message: 'not allowed' };
+    chat.sockets.at(-1)!.drop();
+    await closed;
+
+    chat.refusal = undefined;
+    await api.setUser({ id: 'john' }, tokenFor('john', 'another-token'));
+    const second = (await api.peers.chat()) as ChatConnection;
+    const state = second.state.getLatestValue().kind;
+    await api.disconnect();
+
+    assert.notEqual(first, second);
+    assert.equal(state, 'connected');
+    assert.deepEqual(chat.sockets.at(-1)!.user?.id, 'john');
   });
 
   it('leaves the clients the app handed over connected', async () => {

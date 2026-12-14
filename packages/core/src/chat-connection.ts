@@ -143,11 +143,16 @@ export class ChatConnection {
     user: StreamUser,
     tokenProvider: () => string | Promise<string>,
   ): Promise<void> {
-    await this.release();
-    this.user = user;
-    this.closed = false;
+    // Taken before anything is waited for: a sign-out or a sign-in that comes while the last
+    // socket closes owns the connection from then on, and this one gives way to it.
     const session = ++this.session;
-    const tokens = new TokenManager(tokenProvider);
+    this.closed = false;
+    await this.release();
+    if (session !== this.session) {
+      throw new Error('the chat connection was closed');
+    }
+    this.user = user;
+    const tokens = new TokenManager(tokenProvider, { userId: user.id });
     const socket = new CoordinatorSocket<ChatEvent>({
       baseUrl: this.baseURL,
       apiKey: this.apiKey,
@@ -162,8 +167,16 @@ export class ChatConnection {
     this.tokens = tokens;
     this.socket = socket;
 
-    const stopEvents = socket.on('*', (event) => this.dispatch(event));
+    const stopEvents = socket.on('*', (event) => {
+      if (this.socket === socket) {
+        this.dispatch(event);
+      }
+    });
     const stopState = socket.state.subscribe((state) => {
+      // Its last state is still said while it is let go of, unless another socket took over.
+      if (this.socket !== socket && this.socket !== undefined) {
+        return;
+      }
       this.state.next(state);
       // A socket that is new watches nothing, and the old one may have missed messages.
       if (state.kind === 'connected' && state.resumed) {
@@ -178,18 +191,14 @@ export class ChatConnection {
     };
 
     try {
-      // Asked for here first: a sign-in whose token cannot be had fails at once, with why,
-      // where the socket would keep asking.
-      await tokens.getToken().catch((error: unknown) => {
+      // A sign-in whose token cannot be had fails at once, with why the provider failed.
+      await socket.connect(this.connectTimeoutMs).catch((error: unknown) => {
         throw error instanceof CoordinatorSocketError &&
+          error.kind === 'token-provider' &&
           error.cause instanceof Error
           ? error.cause
           : error;
       });
-      if (session !== this.session) {
-        throw new Error('the chat connection was closed');
-      }
-      await socket.connect(this.connectTimeoutMs);
     } catch (cause) {
       // A sign-out or another sign-in meanwhile owns the connection now.
       if (session === this.session) {
@@ -202,6 +211,7 @@ export class ChatConnection {
   /** Closes the socket for good. Requests still waiting for one reject. */
   async disconnectUser(): Promise<void> {
     this.closed = true;
+    this.session += 1;
     await this.release();
   }
 
@@ -329,7 +339,6 @@ export class ChatConnection {
 
   /** Lets go of the socket, if there is one, and of whoever was signed in on it. */
   private async release(): Promise<void> {
-    this.session += 1;
     const socket = this.socket;
     // Taken now: by the time the socket has closed, a sign-in may have put its own here.
     const stopSocket = this.stopSocket;
