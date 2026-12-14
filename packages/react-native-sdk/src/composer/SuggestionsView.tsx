@@ -1,73 +1,580 @@
 import {
+  type Suggestion,
   suggestionCard,
-  type SuggestionsViewProps,
+  type SuggestionsViewProps as CoreSuggestionsViewProps,
+  useStableCallback,
 } from '@stream-io/stream-agents/react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import {
+  type ComponentType,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
+import Animated, {
+  runOnJS,
+  scrollTo,
+  type SharedValue,
+  useAnimatedRef,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { FOLD_SPRING } from '../internal/motion';
 import { primitives } from '../internal/tokens';
+import { useComponentFactory } from '../session/AgentSessionComponentFactory';
+import { useEmptyLift } from '../session/list/emptyLift';
 import { useAgentStrings } from '../strings';
 import { useAgentTheme } from '../theme';
+import {
+  SuggestionCardContext,
+  type SuggestionCardState,
+  type SuggestionContentProps,
+} from './SuggestionCard';
+
+export type SuggestionsViewProps = CoreSuggestionsViewProps & {
+  /**
+   * Whether all the starters show as a list over the conversation, rather than as a stack. Pass it
+   * with `onOpenChange` to close the list from outside, such as from a close button in the header.
+   */
+  readonly open?: boolean | undefined;
+  /** Called as a tap on the stack opens the list, and as a pick from the stack opens it. */
+  readonly onOpenChange?: ((open: boolean) => void) | undefined;
+};
+
+const LAND_SPRING = { ...FOLD_SPRING, energyThreshold: 1e-5 };
+const COMPACT_HEIGHT = 72;
+const BORDER = 1;
+const ROW = COMPACT_HEIGHT - 2 * BORDER;
+const STACK_TOP = primitives.spacingSm;
+const SIDE = primitives.spacingMd;
+const GAP = primitives.spacingSm;
+const LIST_PADDING = primitives.spacingMd;
+const STACKED = [
+  { drop: 0, inset: 0, opacity: 1 },
+  { drop: 8, inset: 6, opacity: 0.75 },
+  { drop: 16, inset: 12, opacity: 0.5 },
+] as const;
+
+type Phase = 'stack' | 'open' | 'closing';
+type Box = { x: number; y: number; width: number; height: number };
+
+const mix = (t: number, from: number, to: number) => {
+  'worklet';
+  return from + (to - from) * t;
+};
+
+type Motion = {
+  readonly stack: SharedValue<Box>;
+  readonly held: SharedValue<number>;
+  readonly pickLift: SharedValue<number>;
+  readonly cover: SharedValue<Box>;
+  readonly heights: SharedValue<readonly number[]>;
+  readonly scrollY: SharedValue<number>;
+  readonly progress: SharedValue<number>;
+  readonly pickProgress: SharedValue<number>;
+  readonly pickedIndex: SharedValue<number>;
+  readonly others: SharedValue<number>;
+  readonly othersStacked: SharedValue<boolean>;
+};
+
+const useCardSurface = () => {
+  const { suggestions: theme } = useAgentTheme();
+  const background = theme?.background;
+  const border = theme?.border;
+  const card = theme?.card;
+  return useMemo(
+    () => [
+      styles.card,
+      { backgroundColor: background, borderColor: border },
+      card,
+    ],
+    [background, border, card],
+  );
+};
 
 /**
- * A row of starter chips for an empty conversation, scrolling sideways. Picking one hands its text
- * on.
+ * A card on its way between its place in the stack and its place in the list, or above the
+ * composer once picked. It widens and grows as it goes, around the `SuggestionContent` slot, which
+ * follows it.
+ */
+const MovingCard = memo(
+  ({
+    card,
+    Content,
+    compactWidth,
+    contentWidth,
+    index,
+    motion,
+    onMeasure,
+    onPress,
+    picked,
+  }: {
+    readonly card: Suggestion;
+    readonly Content: ComponentType<SuggestionContentProps>;
+    readonly compactWidth: number | undefined;
+    readonly contentWidth: number;
+    readonly index: number;
+    readonly motion: Motion;
+    readonly onMeasure: (index: number, height: number) => void;
+    readonly onPress: (index: number) => void;
+    readonly picked: number | undefined;
+  }) => {
+    const surface = useCardSurface();
+    const {
+      cover,
+      heights,
+      held,
+      others,
+      othersStacked,
+      pickedIndex,
+      pickLift,
+      pickProgress,
+      progress,
+      scrollY,
+      stack,
+    } = motion;
+
+    const frame = useAnimatedStyle(() => {
+      const p =
+        othersStacked.value &&
+        pickedIndex.value >= 0 &&
+        pickedIndex.value !== index
+          ? 0
+          : progress.value;
+      const q = pickProgress.value;
+      const stacked = STACKED[Math.min(index, STACKED.length - 1)]!;
+      const all = heights.value;
+      const height = all[index] ?? COMPACT_HEIGHT;
+      let listTop = LIST_PADDING;
+      for (let before = 0; before < index; before += 1) {
+        listTop += (all[before] ?? COMPACT_HEIGHT) + GAP;
+      }
+      const stackTop =
+        scrollY.value + stack.value.y + held.value + STACK_TOP + stacked.drop;
+      let top = mix(p, stackTop, listTop);
+      let opacity = mix(p, index < STACKED.length ? stacked.opacity : 0, 1);
+      if (pickedIndex.value === index) {
+        top = mix(
+          q,
+          othersStacked.value ? stackTop : top,
+          scrollY.value + cover.value.height - pickLift.value - GAP - height,
+        );
+      } else if (pickedIndex.value >= 0) {
+        opacity *= others.value;
+      }
+      return {
+        borderRadius: mix(p, 24, 32),
+        height: mix(p, COMPACT_HEIGHT, height),
+        left: mix(p, stack.value.x + SIDE + stacked.inset, SIDE),
+        opacity,
+        top,
+        width: mix(
+          p,
+          stack.value.width - 2 * (SIDE + stacked.inset),
+          cover.value.width - 2 * SIDE,
+        ),
+      };
+    });
+    const content = useDerivedValue(() =>
+      othersStacked.value &&
+      pickedIndex.value >= 0 &&
+      pickedIndex.value !== index
+        ? 0
+        : progress.value,
+    );
+    const clip = useAnimatedStyle(() => ({
+      borderRadius: mix(content.value, 24, 32),
+    }));
+    const state = useMemo<SuggestionCardState>(
+      () => ({
+        listWidth: contentWidth,
+        progress: content,
+        stackHeight: ROW,
+        stackWidth: compactWidth,
+      }),
+      [compactWidth, content, contentWidth],
+    );
+
+    const inside = useMemo(
+      () => <Content card={card} index={index} />,
+      [Content, card, index],
+    );
+
+    const press = useCallback(() => onPress(index), [index, onPress]);
+    const layOut = useCallback(
+      (event: LayoutChangeEvent) =>
+        onMeasure(index, event.nativeEvent.layout.height + 2 * BORDER),
+      [index, onMeasure],
+    );
+    const width = useMemo(() => ({ width: contentWidth }), [contentWidth]);
+
+    const isPicked = picked === index;
+    const hidden = picked !== undefined && !isPicked;
+    return (
+      <Animated.View
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+        style={[surface, styles.moving, frame]}
+      >
+        <Pressable
+          accessibilityLabel={
+            card.description ? `${card.title}, ${card.description}` : card.title
+          }
+          accessibilityRole={picked === undefined ? 'button' : undefined}
+          disabled={picked !== undefined}
+          onPress={press}
+          style={StyleSheet.absoluteFill}
+        >
+          <Animated.View style={[styles.clip, clip]}>
+            <View onLayout={layOut} style={[styles.content, width]}>
+              <SuggestionCardContext.Provider value={state}>
+                {inside}
+              </SuggestionCardContext.Provider>
+            </View>
+          </Animated.View>
+        </Pressable>
+      </Animated.View>
+    );
+  },
+);
+MovingCard.displayName = 'MovingCard';
+
+/**
+ * The starters of an empty conversation, under its greeting: a stack of cards, the front one with
+ * the next two peeking out beneath it. A tap on the stack opens the list of them all over the
+ * conversation, each card moving from its place in the stack to its place in the list and growing
+ * to show all of itself, and the list scrolls under the composer. Picking one hands on what it asks
+ * and moves its card above the composer as the others fade. Closing the list, with `open`, moves
+ * them back into the stack. A lone starter is picked from the stack.
+ *
+ * The list covers the conversation in the composer's `backdrop`.
  */
 export const SuggestionsView = ({
+  onOpenChange,
   onSuggestionTap,
+  open: openProp,
   suggestions,
 }: SuggestionsViewProps) => {
   const strings = useAgentStrings();
-  const { suggestions: theme } = useAgentTheme();
-  if (suggestions.length === 0) return null;
+  const { SuggestionContent } = useComponentFactory();
+  const {
+    composer: { backdrop },
+    suggestions: theme,
+  } = useAgentTheme();
+  const cards = useMemo(() => suggestions.map(suggestionCard), [suggestions]);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const [phase, setPhase] = useState<Phase>('stack');
+  const [picked, setPicked] = useState<number>();
+  const [coverWidth, setCoverWidth] = useState<number>();
+  const [stackWidth, setStackWidth] = useState<number>();
+  const measured = useRef<number[]>([]);
+  const [measuredCount, setMeasuredCount] = useState(0);
 
+  const cover = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
+  const heights = useSharedValue<readonly number[]>([]);
+  const lift = useEmptyLift();
+  const others = useSharedValue(1);
+  const othersStacked = useSharedValue(false);
+  const pickedIndex = useSharedValue(-1);
+  const pickProgress = useSharedValue(0);
+  const progress = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+  const stack = useSharedValue<Box>({ height: 0, width: 0, x: 0, y: 0 });
+  const stackLift = useSharedValue(0);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const stackShift = useDerivedValue(
+    () => ((1 - progress.value) * (stackLift.value - lift.value)) / 2,
+  );
+  const held = useDerivedValue(() =>
+    othersStacked.value && pickedIndex.value >= 0
+      ? (progress.value * (stackLift.value - lift.value)) / 2
+      : 0,
+  );
+  const pickLift = useDerivedValue(() =>
+    pickedIndex.value >= 0 ? lift.value + stackShift.value : 0,
+  );
+  const listLift = useDerivedValue(() =>
+    progress.value > 0 || pickedIndex.value >= 0 ? lift.value : 0,
+  );
+  const shifted = useAnimatedStyle(() => ({
+    transform: [{ translateY: stackShift.value }],
+  }));
+  const motion = useMemo<Motion>(
+    () => ({
+      cover,
+      heights,
+      held,
+      others,
+      othersStacked,
+      pickedIndex,
+      pickLift,
+      pickProgress,
+      progress,
+      scrollY,
+      stack,
+    }),
+    [
+      cover,
+      heights,
+      held,
+      others,
+      othersStacked,
+      pickedIndex,
+      pickLift,
+      pickProgress,
+      progress,
+      scrollY,
+      stack,
+    ],
+  );
+  const ready =
+    coverWidth !== undefined &&
+    measuredCount >= cards.length &&
+    cards.length > 0;
+
+  const settle = useCallback(() => {
+    setPhase((current) => (current === 'closing' ? 'stack' : current));
+    setPicked(undefined);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setPhase('open');
+      return;
+    }
+    setOwnOpen(false);
+    setPhase((current) => (current === 'stack' ? current : 'closing'));
+  }, [open]);
+
+  useEffect(() => {
+    if (phase === 'open' && ready) {
+      progress.value = withSpring(1, FOLD_SPRING);
+      if (picked === undefined) {
+        pickedIndex.value = -1;
+        othersStacked.value = false;
+        others.value = 1;
+      }
+    }
+    if (phase === 'closing') {
+      if (pickedIndex.value >= 0) {
+        othersStacked.value = true;
+        others.value = withTiming(1, { duration: 300 });
+      }
+      pickProgress.value = withSpring(0, FOLD_SPRING);
+      progress.value = withSpring(0, FOLD_SPRING, (finished) => {
+        if (!finished) return;
+        pickedIndex.value = -1;
+        othersStacked.value = false;
+        scrollTo(scrollRef, 0, 0, false);
+        scrollY.value = 0;
+        runOnJS(settle)();
+      });
+    }
+  }, [
+    others,
+    othersStacked,
+    phase,
+    picked,
+    pickProgress,
+    pickedIndex,
+    progress,
+    ready,
+    scrollRef,
+    scrollY,
+    settle,
+  ]);
+
+  const onMeasure = useStableCallback((index: number, height: number) => {
+    if (measured.current[index] === height) return;
+    measured.current[index] = height;
+    heights.value = [...measured.current];
+    const done = measured.current.filter((each) => each !== undefined).length;
+    if (done >= cards.length) setMeasuredCount(done);
+  });
+
+  const onCoverLayout = useStableCallback((event: LayoutChangeEvent) => {
+    const { height, width } = event.nativeEvent.layout;
+    cover.value = { height, width, x: 0, y: 0 };
+    if (width !== coverWidth) {
+      measured.current = [];
+      setMeasuredCount(0);
+      setCoverWidth(width);
+    }
+  });
+  const onStackLayout = useStableCallback((event: LayoutChangeEvent) => {
+    stack.value = event.nativeEvent.layout;
+    stackLift.value = lift.value;
+    setStackWidth(event.nativeEvent.layout.width);
+  });
+
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.value = event.contentOffset.y;
+  });
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const backdropColor = useMemo(
+    () => ({ backgroundColor: backdrop }),
+    [backdrop],
+  );
+  const count = cards.length;
+  const listEnd = useAnimatedStyle(() => {
+    let total = LIST_PADDING * 2 - GAP;
+    for (let index = 0; index < count; index += 1) {
+      total += (heights.value[index] ?? COMPACT_HEIGHT) + GAP;
+    }
+    return { height: total + listLift.value };
+  });
+
+  const several = cards.length > 1;
+  const setOpen = useStableCallback((next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  });
+  const handOn = useStableCallback((index: number) =>
+    onSuggestionTap(cards[index]!.prompt),
+  );
+  const pick = useStableCallback((index: number) => {
+    pickedIndex.value = index;
+    others.value = withTiming(0, { duration: 150 });
+    pickProgress.value = withSpring(1, LAND_SPRING, (finished) => {
+      if (finished) runOnJS(handOn)(index);
+    });
+    setPicked(index);
+    if (!open) setOpen(true);
+  });
+  const onStackPress = useStableCallback(() =>
+    several ? setOpen(true) : pick(0),
+  );
+  const onCardPress = useStableCallback((index: number) =>
+    phase === 'stack' ? onStackPress() : pick(index),
+  );
+
+  if (cards.length === 0) return null;
+
+  const resting = phase === 'stack';
+  const front = cards[0]!;
   return (
-    <ScrollView
-      accessibilityLabel={strings.suggestions}
-      contentContainerStyle={[styles.content, theme?.content]}
-      horizontal
-      keyboardShouldPersistTaps="handled"
-      showsHorizontalScrollIndicator={false}
-      style={[styles.container, theme?.container]}
-      testID="ai-suggestions"
-    >
-      {suggestions.map(suggestionCard).map((card, index) => (
+    <>
+      <Animated.View
+        accessibilityElementsHidden={!resting}
+        importantForAccessibility={resting ? 'auto' : 'no-hide-descendants'}
+        onLayout={onStackLayout}
+        pointerEvents={resting ? 'auto' : 'none'}
+        style={[styles.stack, theme?.stack]}
+        testID={resting ? 'ai-suggestions' : undefined}
+      >
         <Pressable
+          accessibilityHint={several ? strings.showAllSuggestions : undefined}
+          accessibilityLabel={
+            front.description
+              ? `${front.title}, ${front.description}`
+              : front.title
+          }
           accessibilityRole="button"
-          key={`${index}:${card.title}`}
-          onPress={() => onSuggestionTap(card.prompt)}
-          style={({ pressed }) => [
-            styles.item,
-            { backgroundColor: theme?.background, opacity: pressed ? 0.7 : 1 },
-            theme?.item,
-          ]}
+          onPress={onStackPress}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+      <Animated.View
+        accessibilityElementsHidden={resting}
+        importantForAccessibility={resting ? 'no-hide-descendants' : 'auto'}
+        onLayout={onCoverLayout}
+        pointerEvents={
+          phase === 'open' && picked === undefined ? 'auto' : 'none'
+        }
+        style={[
+          StyleSheet.absoluteFill,
+          (stackWidth === undefined || coverWidth === undefined) && styles.away,
+        ]}
+        testID={resting ? undefined : 'ai-suggestions'}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, backdropColor, backdropStyle]}
+        />
+        <Animated.ScrollView
+          accessibilityLabel={strings.suggestions}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          ref={scrollRef}
+          scrollEnabled={phase === 'open' && picked === undefined}
+          scrollEventThrottle={16}
+          style={theme?.list}
         >
-          <Text
-            numberOfLines={2}
-            style={[styles.itemText, { color: theme?.text }, theme?.itemText]}
+          <Animated.View style={listEnd} />
+          <Animated.View
+            pointerEvents="box-none"
+            style={[StyleSheet.absoluteFill, shifted]}
           >
-            {card.title}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+            {coverWidth === undefined
+              ? null
+              : cards
+                  .map((card, index) => (
+                    <MovingCard
+                      Content={SuggestionContent}
+                      card={card}
+                      compactWidth={
+                        stackWidth === undefined
+                          ? undefined
+                          : stackWidth -
+                            2 *
+                              (SIDE +
+                                STACKED[Math.min(index, STACKED.length - 1)]!
+                                  .inset +
+                                BORDER)
+                      }
+                      contentWidth={coverWidth - 2 * (SIDE + BORDER)}
+                      index={index}
+                      key={`${index}:${card.title}`}
+                      motion={motion}
+                      onMeasure={onMeasure}
+                      onPress={onCardPress}
+                      picked={picked}
+                    />
+                  ))
+                  .reverse()}
+          </Animated.View>
+        </Animated.ScrollView>
+      </Animated.View>
+    </>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 0 },
-  content: {
-    gap: primitives.spacingXs,
-    paddingHorizontal: primitives.spacingMd,
-    paddingVertical: primitives.spacingXs,
+  away: { opacity: 0 },
+  card: {
+    borderWidth: BORDER,
+    elevation: 2,
+    shadowColor: '#000000',
+    shadowOffset: { height: 2, width: 0 },
+    shadowOpacity: 0.14,
+    shadowRadius: 3,
   },
-  item: {
-    borderRadius: primitives.radiusXl,
-    justifyContent: 'center',
-    maxWidth: 160,
-    padding: primitives.spacingMd,
+  clip: {
+    bottom: 0,
+    end: 0,
+    overflow: 'hidden',
+    position: 'absolute',
+    start: 0,
+    top: 0,
   },
-  itemText: {
-    fontSize: primitives.typographyFontSizeSm,
-    lineHeight: primitives.typographyLineHeightNormal,
+  content: { position: 'absolute', start: 0, top: 0 },
+  moving: { position: 'absolute' },
+  stack: {
+    alignSelf: 'stretch',
+    height: STACK_TOP + COMPACT_HEIGHT + 20,
   },
 });

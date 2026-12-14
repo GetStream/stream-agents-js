@@ -256,14 +256,22 @@ export type AgentTheme = {
     chipTitle?: TextStyle;
     chipRemoveButton?: ViewStyle;
   };
-  /** `SuggestionsView`: the starters of an empty conversation. Optional, as above. */
+  /**
+   * `SuggestionsView`: the starters of an empty conversation, as cards. The colors are the
+   * design's; the styles go over the parts' own. Optional, as above.
+   */
   suggestions?: {
     background?: string;
-    text?: string;
-    container?: ViewStyle;
-    content?: ViewStyle;
-    item?: ViewStyle;
-    itemText?: TextStyle;
+    border?: string;
+    title?: string;
+    description?: string;
+    iconBackground?: string;
+    stack?: ViewStyle;
+    list?: ViewStyle;
+    card?: ViewStyle;
+    iconTile?: ViewStyle;
+    titleText?: TextStyle;
+    descriptionText?: TextStyle;
   };
   /** The UI the agent generates for a reply, in place of its text. Optional, as above. */
   generatedUI?: {
@@ -346,8 +354,8 @@ const PALETTE_COLORED_PARTS = [
   ['chatOptions', 'chipText', 'accent_blue'],
   ['chatOptions', 'descriptionText', 'grey_dark'],
   ['chatOptions', 'titleText', 'black'],
-  ['suggestions', 'background', 'grey_whisper'],
-  ['suggestions', 'text', 'black'],
+  ['suggestions', 'background', 'white'],
+  ['suggestions', 'title', 'black'],
 ] as const satisfies readonly (readonly [
   keyof AgentTheme,
   string,
@@ -540,12 +548,17 @@ export const defaultAgentTheme: AgentTheme = {
   },
   suggestions: {
     // From the shared design tokens.
-    background: '#EBEEF1',
-    text: '#1A1B25',
-    container: {},
-    content: {},
-    item: {},
-    itemText: {},
+    background: '#FFFFFF',
+    border: '#D5DBE1',
+    title: '#1A1B25',
+    description: '#414552',
+    iconBackground: '#F3F7FF',
+    stack: {},
+    list: {},
+    card: {},
+    iconTile: {},
+    titleText: {},
+    descriptionText: {},
   },
   generatedUI: {
     container: {},

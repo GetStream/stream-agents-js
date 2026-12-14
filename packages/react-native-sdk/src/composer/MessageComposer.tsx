@@ -321,6 +321,19 @@ export const MessageComposerInputView = ({
     inputRef.current?.focus();
   }, [composer, isEditing]);
 
+  useEffect(
+    () =>
+      composer.onFocus(() => {
+        if (Platform.OS === 'ios') {
+          inputRef.current?.setNativeProps({
+            text: composer.getSnapshot().text,
+          });
+        }
+        inputRef.current?.focus();
+      }),
+    [composer],
+  );
+
   useEffect(() => {
     if (Platform.OS === 'ios' && text === '') {
       inputRef.current?.setNativeProps({ text: '' });

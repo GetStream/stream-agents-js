@@ -20,6 +20,9 @@ export const defaultAgentStrings = {
   speechRecognitionDenied:
     "Dictation isn't allowed. Allow the microphone and speech recognition in Settings.",
 
+  // The starters of an empty conversation.
+  showAllSuggestions: 'Shows all the suggestions',
+
   // Messages.
   unsupportedStep: "A step this app version can't show",
   play: 'Play',
