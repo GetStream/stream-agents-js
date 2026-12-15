@@ -901,6 +901,8 @@ class NetworkMonitor: typeof NetworkMonitor
     tell: any
 type NetworkState = {…}
     isOnline: boolean | undefined
+    lastOfflineAt: Date | null
+    lastOnlineAt: Date | null
 type NetworkStatusReporter = (onStatusChange: (isOnline: boolean) => void) => () => void
 const OfflineBanner: ({ onRetry }: OfflineBannerProps) => JSX.Element
 type OfflineBannerProps = {…}
