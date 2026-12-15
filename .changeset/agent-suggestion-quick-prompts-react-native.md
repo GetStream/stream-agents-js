@@ -1,5 +1,5 @@
 ---
-'@stream-io/stream-agents-react-native': minor
+'@stream-io/stream-agents-react-native': patch
 '@stream-io/stream-agents': patch
 ---
 
