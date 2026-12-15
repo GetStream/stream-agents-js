@@ -27,7 +27,8 @@ export type AgentSessionViewProps = {
   /**
    * Starters offered under the greeting while the conversation is empty, as a stack of cards that
    * opens into a list of them all. Picking one puts what it asks in the composer, to send or change,
-   * and raises the keyboard. The `TopBar` closes the list.
+   * and raises the keyboard. A card's button, for its `actionTitle`, asks it at once instead, with
+   * the way to ask chosen in the composer. The `TopBar` closes the list.
    */
   readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
@@ -68,6 +69,14 @@ const SessionBody = ({
     composerState.setText(prompt);
     composerState.focus();
   };
+  const sendSuggestion = (prompt: string) => {
+    setSuggestionsOpen(false);
+    pickedPrompt.current = undefined;
+    state.createResponse(prompt, {
+      reasoningEffort:
+        composerState.getSnapshot().selectedChatOption?.reasoningEffort,
+    });
+  };
   const closeSuggestions = () => {
     setSuggestionsOpen(false);
     if (composerState.getSnapshot().text === pickedPrompt.current) {
@@ -97,9 +106,10 @@ const SessionBody = ({
             suggestionsView={
               suggestions.length > 0 ? (
                 <factory.SuggestionsView
-                  onOpenChange={setSuggestionsOpen}
+                  isExpanded={suggestionsOpen}
+                  onExpandedChange={setSuggestionsOpen}
+                  onSuggestionSend={sendSuggestion}
                   onSuggestionTap={pickSuggestion}
-                  open={suggestionsOpen}
                   suggestions={suggestions}
                 />
               ) : undefined

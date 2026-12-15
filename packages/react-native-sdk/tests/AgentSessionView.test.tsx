@@ -244,6 +244,51 @@ describe('AgentSessionView', () => {
     state.interrupt();
   });
 
+  it("asks a card's prompt at once from its button, past the composer, with the way to ask picked there", async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const createResponse = jest.spyOn(state, 'createResponse');
+    const option = thinkHarderChatOption(defaultAgentStrings);
+    const WithOptions = (props: MessageComposerProps) => (
+      <MessageComposer {...props} chatOptions={[option]} />
+    );
+    const bars: boolean[] = [];
+    await show(state, {
+      componentFactory: {
+        MessageComposer: WithOptions,
+        TopBar: ({ suggestionsOpen }) => {
+          bars.push(suggestionsOpen);
+          return null;
+        },
+      },
+      suggestions: [
+        { actionTitle: 'Check my calendar', title: 'My calendar' },
+        'Track a parcel',
+      ],
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+    fireEvent.press(screen.getByRole('radio'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
+    );
+    fireEvent.press(
+      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
+    );
+    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Check my calendar' }));
+
+    // The button put the prompt in the composer, or went without the effort picked there.
+    expect(createResponse).toHaveBeenCalledWith('My calendar', {
+      reasoningEffort: option.reasoningEffort,
+    });
+    expect(input()?.props.value).toBe('');
+    expect(bars.at(-1)).toBe(false);
+    await update(() => undefined);
+    expect(screen.queryByTestId('ai-suggestions')).toBeNull();
+    state.interrupt();
+  });
+
   it('shows no reply actions by default, and those of the ReplyActions slot when given', async () => {
     const plain = await show(
       AgentSessionState.preview({ messages: conversation, reply: null }),
