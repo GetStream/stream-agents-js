@@ -124,7 +124,7 @@ export type TrailingComposerParams =
 
 /**
  * The views of a `MessageComposer`, one per slot: the counterpart of iOS's
- * `MessageComposerFactory`. Pass the slots to change as `viewFactory`; the rest are
+ * `MessageComposerFactory`. Pass the slots to change as `composerFactory`; the rest are
  * `DefaultMessageComposerFactory`'s.
  */
 export type MessageComposerFactory = {
@@ -584,7 +584,7 @@ export type MessageComposerProps = {
    */
   readonly composerState?: MessageComposerState | undefined;
   /** The composer's views to change. The rest are `DefaultMessageComposerFactory`'s. */
-  readonly viewFactory?: Partial<MessageComposerFactory> | undefined;
+  readonly composerFactory?: Partial<MessageComposerFactory> | undefined;
   /** The hint in the empty text. `strings.composerPlaceholder` by default. */
   readonly placeholder?: string | undefined;
   /**
@@ -644,7 +644,7 @@ export type MessageComposerProps = {
  */
 export const MessageComposer = ({
   chatOptions,
-  viewFactory,
+  composerFactory,
   composerState,
   dictationLanguage,
   disabled = false,
@@ -678,10 +678,10 @@ export const MessageComposer = ({
   const composer = composerState ?? own;
   const factory = useMemo(
     () =>
-      viewFactory
-        ? { ...DefaultMessageComposerFactory, ...viewFactory }
+      composerFactory
+        ? { ...DefaultMessageComposerFactory, ...composerFactory }
         : DefaultMessageComposerFactory,
-    [viewFactory],
+    [composerFactory],
   );
   const { status } = useStateStore(state.state, statusShown);
   const answering = isAnswering(status);

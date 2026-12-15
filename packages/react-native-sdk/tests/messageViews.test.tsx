@@ -3,7 +3,7 @@ import {
   type AIMessage,
   type MessageAttachment,
   type MessagePart,
-  type AIMessageRating,
+  type MessageRating,
   previewMessage,
 } from '@stream-io/stream-agents/chat';
 import {
@@ -996,7 +996,7 @@ describe('AIReplyActionsView', () => {
 
   it('rates, and takes a rating back', () => {
     const Rated = () => {
-      const [rating, setRating] = useState<AIMessageRating | undefined>(
+      const [rating, setRating] = useState<MessageRating | undefined>(
         undefined,
       );
       return view(

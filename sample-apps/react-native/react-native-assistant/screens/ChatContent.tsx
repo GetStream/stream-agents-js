@@ -71,7 +71,7 @@ const ComposerArea = ({
   return (
     <MessageComposer
       chatOptions={chatOptions}
-      viewFactory={COMPOSER}
+      composerFactory={COMPOSER}
       composerState={composer}
       header={
         <>

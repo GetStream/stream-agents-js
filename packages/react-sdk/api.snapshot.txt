@@ -194,9 +194,9 @@ type AIMessagePartViewProps = {…}
     showToolCalls?: boolean | undefined
 type AIReplyActions = {…}
     branch: BranchSwitch | undefined
-    onRate: ((rating: AIMessageRating | null) => void) | undefined
+    onRate: ((rating: MessageRating | null) => void) | undefined
     onRegenerate: (() => void) | undefined
-    rating: AIMessageRating | undefined
+    rating: MessageRating | undefined
 const AIReplyActionsView: ({ actions, className, text, }: AIReplyActionsViewProps) => JSX.Element | null
 type AIReplyActionsViewProps = ReplyActionsParams & { readonly className?: string | undefined; }
 const AIThinkingView: ({ className, since }: AIThinkingViewProps) => JSX.Element

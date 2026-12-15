@@ -272,9 +272,9 @@ type AIMessagePartViewProps = {…}
     showToolCalls?: boolean | undefined
 type AIReplyActions = {…}
     branch: BranchSwitch | undefined
-    onRate: ((rating: AIMessageRating | null) => void) | undefined
+    onRate: ((rating: MessageRating | null) => void) | undefined
     onRegenerate: (() => void) | undefined
-    rating: AIMessageRating | undefined
+    rating: MessageRating | undefined
 const AIReplyActionsView: ({ actions, text, }: AIReplyActionsViewProps) => JSX.Element | null
 type AIReplyActionsViewProps = {…}
     actions: AIReplyActions | undefined
@@ -837,7 +837,7 @@ type MarkdownStyle<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSe
     url?: TextStyle
     view?: ViewStyle
 const mergeAgentTheme: (style: DeepPartial<AgentTheme> | undefined, theme?: AgentTheme) => AgentTheme
-const MessageComposer: ({ chatOptions, viewFactory, composerState, dictationLanguage, disabled, enableAttachments, enableVoiceDictation, header, images, keyboardOffset, maxAttachments, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
+const MessageComposer: ({ chatOptions, composerFactory, composerState, dictationLanguage, disabled, enableAttachments, enableVoiceDictation, header, images, keyboardOffset, maxAttachments, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
 type MessageComposerFactory = {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
@@ -848,6 +848,7 @@ const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, l
 const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
 type MessageComposerProps = {…}
     chatOptions?: ReadonlyArray<ChatOption> | undefined
+    composerFactory?: Partial<MessageComposerFactory> | undefined
     composerState?: MessageComposerState | undefined
     dictationLanguage?: string | undefined
     disabled?: boolean | undefined
@@ -860,7 +861,6 @@ type MessageComposerProps = {…}
     onStartVoice?: (() => void) | undefined
     placeholder?: string | undefined
     state: AgentSessionState
-    viewFactory?: Partial<MessageComposerFactory> | undefined
 class MessageComposerState: typeof MessageComposerState
     new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'chatOptions' | 'text' | 'selectedChatOption'>> | undefined): MessageComposerState
     addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => ReadonlyArray<ComposerAttachment>

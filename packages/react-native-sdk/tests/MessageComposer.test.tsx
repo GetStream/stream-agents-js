@@ -417,7 +417,7 @@ describe('MessageComposer', () => {
   it('shows the header above the composer and the trailing view after it, whose presses reach it', () => {
     const talks: string[] = [];
     setUp({
-      viewFactory: {
+      composerFactory: {
         TrailingComposerView: () => (
           <Pressable
             accessibilityLabel="Talk"
@@ -438,7 +438,7 @@ describe('MessageComposer', () => {
   it('shows the dictation slot before the main button, and none with dictation off', () => {
     const Dictate = () => <Text>dictate</Text>;
     const { unmount } = setUp({
-      viewFactory: { ComposerInputTrailingView: Dictate },
+      composerFactory: { ComposerInputTrailingView: Dictate },
     });
     expect(screen.getByText('dictate')).toBeTruthy();
 
@@ -448,7 +448,7 @@ describe('MessageComposer', () => {
     unmount();
 
     setUp({
-      viewFactory: { ComposerInputTrailingView: Dictate },
+      composerFactory: { ComposerInputTrailingView: Dictate },
       enableVoiceDictation: false,
     });
     expect(screen.queryByText('dictate')).toBeNull();
