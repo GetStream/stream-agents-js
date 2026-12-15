@@ -126,6 +126,7 @@ export {
 } from './composer/MessageComposer';
 export {
   type ComposerAttachment,
+  type ComposerAttachmentStatus,
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState';

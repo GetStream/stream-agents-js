@@ -190,7 +190,9 @@ describe('MessageComposer', () => {
     );
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(2);
 
-    fireEvent.press(screen.getByRole('button', { name: 'Remove pass.jpg' }));
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Remove photo 2 of 2' }),
+    );
     expect(composer.getSnapshot().attachments.map(({ name }) => name)).toEqual([
       'boarding.png',
     ]);

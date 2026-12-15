@@ -1154,7 +1154,7 @@ type MessageComposerProps = {…}
     state: AgentSessionState
 class MessageComposerState: typeof MessageComposerState
     new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'chatOptions' | 'text' | 'selectedChatOption'>> | undefined): MessageComposerState
-    addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => void
+    addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => ReadonlyArray<ComposerAttachment>
     addFiles: (files: Iterable<File>) => void
     cancelEditing: () => void
     clearAfterSending: () => void
@@ -1169,6 +1169,7 @@ class MessageComposerState: typeof MessageComposerState
     startEditing: (text: string, onSave: (text: string) => void) => void
     subscribe: (listener: () => void) => (() => void)
     update: any
+    updateAttachment: (id: string, change: Partial<Omit<ComposerAttachment, 'id'>>) => void
     value: any
 type MessageComposerStateValue = {…}
     attachments: ReadonlyArray<ComposerAttachment>

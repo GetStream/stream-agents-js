@@ -1,0 +1,78 @@
+import { Image } from 'react-native';
+
+import type {
+  ComposerAttachment,
+  ComposerAttachmentStatus,
+} from './MessageComposerState';
+
+export type PhotoReadFailure = Exclude<ComposerAttachmentStatus, 'loading'>;
+
+/** `expired` when the photo can't be opened any more, `failed` when it is still there. */
+export const photoReadFailure = (uri: string): Promise<PhotoReadFailure> =>
+  new Promise((resolve) => {
+    Image.getSize(
+      uri,
+      () => resolve('failed'),
+      () => resolve('expired'),
+    );
+  });
+
+const unreadable = (uri: string) =>
+  new Error(`the photo at ${uri} could not be read`);
+
+/** A photo's bytes on the device, such as at a `file://` or `content://` URL, in base64. */
+export const readPhoto = (uri: string): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.responseType = 'blob';
+    request.onerror = () => reject(unreadable(uri));
+    request.onload = () => {
+      const blob = request.response as Blob | null;
+      if (!blob?.size) {
+        reject(unreadable(uri));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const { result } = reader;
+        if (typeof result === 'string' && result.includes(',')) {
+          resolve(result.slice(result.indexOf(',') + 1));
+        } else {
+          reject(unreadable(uri));
+        }
+      };
+      reader.onerror = () => reject(unreadable(uri));
+      reader.readAsDataURL(blob);
+    };
+    request.open('GET', uri);
+    request.send();
+  });
+
+type AttachmentUpdater = {
+  readonly updateAttachment: (
+    id: string,
+    change: Partial<Omit<ComposerAttachment, 'id'>>,
+  ) => void;
+};
+
+/** Reads each local photo's bytes, marking it `loading` until it can be sent, `failed` or `expired`. */
+export const loadPhotos = (
+  composer: AttachmentUpdater,
+  attachments: readonly ComposerAttachment[],
+  read: (uri: string) => Promise<string> = readPhoto,
+): void => {
+  attachments.forEach(({ id, uri }) => {
+    if (/^https?:\/\//i.test(uri)) {
+      composer.updateAttachment(id, { status: undefined });
+      return;
+    }
+    composer.updateAttachment(id, { status: 'loading' });
+    read(uri).then(
+      (base64) => composer.updateAttachment(id, { base64, status: undefined }),
+      () =>
+        photoReadFailure(uri).then((status) =>
+          composer.updateAttachment(id, { status }),
+        ),
+    );
+  });
+};
