@@ -166,7 +166,7 @@ export class Items {
  * `create` returns as soon as the agent has started answering rather than when it has
  * finished, because a model takes seconds and a request that waited them out would time out
  * on anything worth asking. On a watched session, `text()` waits for the full answer and
- * `textStream()` follows it live. Wait for one answer before asking the next on the same
+ * `stream()` follows it live. Wait for one answer before asking the next on the same
  * session: not every socket event names its request. `items.unwind()` reads what has been
  * written down so far.
  *
@@ -221,7 +221,7 @@ export class AgentResponse {
   }
 
   /** Yields text deltas, or the complete text once for a step that sent no deltas. */
-  async *textStream(options: WaitOptions = {}): AsyncGenerator<string> {
+  async *stream(options: WaitOptions = {}): AsyncGenerator<string> {
     let streamed = false;
     for await (const event of this.events(options)) {
       if (event.kind === 'response_delta' && event.text) {

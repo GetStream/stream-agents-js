@@ -1647,7 +1647,7 @@ describe('responses', () => {
       });
       const reply = await held.responses.create('Price?');
       const result = reply.wait();
-      const stream = reply.textStream();
+      const stream = reply.stream();
       connection.send({ type: 'response_delta', text: 'One moment' });
       assert.equal((await stream.next()).value, 'One moment');
       connection.send({
@@ -1729,7 +1729,7 @@ describe('responses', () => {
         error.code === 'model_failed' &&
         error.type === 'upstream_error' &&
         error.docUrl === 'https://example.com/model';
-      await assert.rejects(reply.textStream().next(), failure);
+      await assert.rejects(reply.stream().next(), failure);
       await assert.rejects(reply.wait(), failure);
     });
 
