@@ -615,8 +615,8 @@ export type MessageComposerProps = {
   readonly keyboardOffset?: number | undefined;
   /**
    * The pictures a question is asked with, from the photos picked. By default each is sent
-   * inline, as a data URI of its bytes, read once it was picked, at a JPEG quality of 0.7; pass your own
-   * to shrink them further, such as with `expo-image-manipulator`, or to upload them. The draft
+   * inline, as a data URI of a JPEG of at most 1280 pixels a side at a quality of 0.7, made once
+   * it was picked; pass your own to shrink them further or to upload them. The draft
    * stays until it settles.
    */
   readonly images?:

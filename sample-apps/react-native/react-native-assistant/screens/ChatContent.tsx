@@ -30,7 +30,6 @@ import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
 import { useNavigation } from 'expo-router';
 
 import type { Conversation } from '../agent/conversation';
-import { imagesOf } from '../agent/photos';
 import { chatOptions } from '../chatOptions';
 import { CloseIcon, useStarters } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
@@ -84,7 +83,6 @@ const ComposerArea = ({
           ) : null}
         </>
       }
-      images={imagesOf}
       state={state}
     />
   );

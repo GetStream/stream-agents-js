@@ -1,7 +1,3 @@
-import {
-  LONGEST_PHOTO_SIDE,
-  PHOTO_QUALITY,
-} from '@stream-io/stream-agents/react';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import type { ComposerAttachment } from './MessageComposerState';
@@ -11,9 +7,9 @@ export type PickedPhoto = Omit<ComposerAttachment, 'id'>;
 
 /**
  * The system's photo library and camera, through `react-native-image-picker` or
- * `expo-image-picker`, whichever the app has: at most 1280 points on the photo's longer side
- * where the picker can shrink it, at a JPEG quality of 0.7. Each photo comes back without its
- * bytes, `loading`, so it shows at once: `readPhoto` reads them after.
+ * `expo-image-picker`, whichever the app has. Each photo comes back as it was picked, without its
+ * bytes, `loading`, so it shows at once: `readPhoto` shrinks and reads it after, the same way
+ * whichever picker it came from.
  */
 export type MediaPicker = {
   /** Photos from the library, up to `limit`. None when the person cancels or may not pick. */
@@ -122,7 +118,6 @@ const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
           allowsMultipleSelection: true,
           mediaTypes: 'images',
           preferredAssetRepresentationMode: 'current',
-          quality: PHOTO_QUALITY,
           selectionLimit: limit,
         });
         return photosOf(result, false);
@@ -141,10 +136,7 @@ const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
         ) {
           return [];
         }
-        const result = await picker.launchCameraAsync({
-          mediaTypes: 'images',
-          quality: PHOTO_QUALITY,
-        });
+        const result = await picker.launchCameraAsync({ mediaTypes: 'images' });
         // Only a single photo is supported, so only the first asset is read.
         return photosOf(result, true).slice(0, 1);
       } catch (error) {
@@ -156,12 +148,7 @@ const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
 };
 
 const rnPicker = (picker: RNImagePicker): MediaPicker => {
-  const options = {
-    maxHeight: LONGEST_PHOTO_SIDE,
-    maxWidth: LONGEST_PHOTO_SIDE,
-    mediaType: 'photo',
-    quality: PHOTO_QUALITY,
-  };
+  const options = { mediaType: 'photo' };
   const photosOf = (result: RNResult, fromCamera: boolean) =>
     result.didCancel || !result.assets
       ? []
