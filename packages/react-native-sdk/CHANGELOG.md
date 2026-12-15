@@ -1,5 +1,31 @@
 # @stream-io/stream-agents-react-native
 
+## 0.9.5 ([compare](https://github.com/GetStream/stream-agents-js/compare/%40stream-io%2Fstream-agents-react-native%400.9.4...%40stream-io%2Fstream-agents-react-native%400.9.5)) (2026-12-15)
+
+### Features
+
+- The composer's picked photos follow the Agent design's recovery states: ([#28](https://github.com/GetStream/stream-agents-js/pull/28)) ([0c55efc](https://github.com/GetStream/stream-agents-js/commit/0c55efcd4510d3fce67f02666374d7f6e7be074c))
+
+  - **Loading.** A picked photo shows in the composer at once, as a placeholder with a spinner, while its bytes are read. A notice says "Sending is paused until photos finish loading." and send waits for them.
+  - **Failed.** A photo that couldn't be read shows a retry badge, with "One photo could not be added." and a Retry action above the composer. Send stays blocked until it's retried or removed.
+  - **Access expired.** A photo that can no longer be opened shows "Photo access expired." with "Choose again", which takes it out and opens the picker.
+  - **Full.** `MessageComposer` takes `maxAttachments` (10 by default). The picker only offers the room left, and once full the menu leaves out Camera and Photos and the composer says "Remove an attachment to add another."
+  - **No photo library permission.** Photos open the system picker, which needs none, so the library permission isn't asked for on iOS.
+  - **Types.** `ComposerAttachment` takes a `status` (`'loading' | 'failed' | 'expired'`), and `ComposerAttachmentStatus` is exported.
+  - **Core.** `MessageComposerState.addAttachments` returns the attachments it added, and `updateAttachment(id, change)` changes one in place.
+- The composer's photos are shrunk natively, the same way in Expo and React Native CLI apps. A new `StreamAgentsPhotos` module turns each picked photo into a JPEG of at most 1280 pixels a side at a quality of 0.7, upright, with transparent areas painted white and no metadata, before it is sent. Before, `expo-image-picker` sent photos at full size, so a message with one or two photos could go over the router's 1 MiB limit. `react-native-image-picker` and `expo-image-picker` now hand back photos as they were picked. An app needs a native rebuild to get the module; until then photos are sent as they are. ([#31](https://github.com/GetStream/stream-agents-js/pull/31)) ([b636c83](https://github.com/GetStream/stream-agents-js/commit/b636c8345fa18f6e11273795c6e52297a2d5ba53))
+- Quick prompt buttons on the starter cards, and the card deck named as in the Swift SDK: ([#29](https://github.com/GetStream/stream-agents-js/pull/29)) ([be5e237](https://github.com/GetStream/stream-agents-js/commit/be5e2375d0b4e13dbbe0d214360b0d59b166bf0c))
+
+  - **Quick prompts.** A `Suggestion` takes an `actionTitle`, such as "Check my calendar". In the list, its card shows a button with that title, which asks the card's prompt at once without going through the composer, with the reasoning effort chosen in the composer. A tap on the rest of the card still puts the prompt in the composer. `AgentSessionView` sends it; a deck of your own takes `onSuggestionSend`. Once a card is picked, its button is gone.
+  - **Screen readers.** On a card with a button, the card's text and the button are two separate stops.
+  - **Breaking: `SuggestionsView` is now `SuggestionCardDeck`.** `SuggestionsViewProps` is now `SuggestionCardDeckProps`, `open` is now `isExpanded` and `onOpenChange` is now `onExpandedChange`. The component factory slot keeps its name, `SuggestionsView`.
+  - **Core.** `Suggestion` takes an optional `id`, which keys its card when given.
+  - **Tokens.** `buttonSecondaryBorder` and `buttonSecondaryText` are synced, and the theme's `suggestions` takes `actionBorder`, `actionTitle`, `action` and `actionTitleText`.
+
+### Dependencies
+
+- **@stream-io/stream-agents** upgraded to 0.9.5 ([#28](https://github.com/GetStream/stream-agents-js/pull/28)) ([#29](https://github.com/GetStream/stream-agents-js/pull/29)) ([#33](https://github.com/GetStream/stream-agents-js/pull/33))
+
 ## 0.9.4 ([compare](https://github.com/GetStream/stream-agents-js/compare/%40stream-io%2Fstream-agents-react-native%400.9.3...%40stream-io%2Fstream-agents-react-native%400.9.4)) (2026-12-15)
 
 ### Features
