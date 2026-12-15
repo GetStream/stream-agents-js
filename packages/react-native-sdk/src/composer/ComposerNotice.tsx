@@ -23,15 +23,11 @@ export type ComposerNoticeKind = 'info' | 'error' | 'warning';
 export type ComposerNoticeProps = {
   readonly kind: ComposerNoticeKind;
   readonly text: string;
-  /** The notice's button, such as "Retry". */
   readonly action?: { readonly label: string; readonly onPress: () => void };
   readonly testID?: string;
 };
 
-/**
- * A line above the composer that says why the photos picked can't be sent yet, or why no more can
- * be added, with a button that fixes it where there is one. Screen readers hear it as it shows.
- */
+/** Why the picked photos can't be sent yet, or why no more fit, with a fix where there is one. */
 export const ComposerNotice = ({
   action,
   kind,

@@ -69,33 +69,33 @@ const weightOf = ({ weight }: Weighted): CSSProperties | undefined =>
 
 type Accessibility = {
   'aria-description'?: string;
-  'aria-hidden'?: boolean;
   'aria-label'?: string;
-  'aria-live'?: 'assertive' | 'polite';
 };
 
+/** Where `@a2ui/react` puts what names a part: the element it hands this to. */
+type AccessibilityRef = ReactA2uiComponentProps<unknown>['accessibilityRef'];
+
 // What the agent tells assistive technology about a part, with its `accessibility`, as the A2UI
-// elements tell it: what to call it, what more to say about it, whether to announce its changes,
-// and whether to leave it out.
+// elements tell it: what to call it and what more to say about it. Whether to announce its
+// changes, and whether to leave it out, `@a2ui/react` sets on the element it hosts the part in.
 const accessibilityOf = ({ accessibility }: Weighted): Accessibility => {
-  const { description, hidden, label, live } =
-    a2uiAccessibilityOf(accessibility);
+  const { description, label } = a2uiAccessibilityOf(accessibility);
   return {
     ...(label ? { 'aria-label': label } : {}),
     ...(description ? { 'aria-description': description } : {}),
-    ...(live ? { 'aria-live': live } : {}),
-    ...(hidden ? { 'aria-hidden': true } : {}),
   };
 };
 
 // A part that comes in when it shows, carrying its weight and what the agent tells assistive
-// technology about it: the props of its element, and the scope of what shows with it.
-const usePart = (props: Weighted) => {
+// technology about it: the props of its element, and the scope of what shows with it. Its
+// element takes `accessibilityRef`, so `@a2ui/react` names it there and not on its host again.
+const usePart = (props: Weighted, accessibilityRef?: AccessibilityRef) => {
   const { props: entrance, scope } = useAIUIEntrance();
   return {
     part: {
       ...entrance,
       ...accessibilityOf(props),
+      ref: accessibilityRef,
       style: { ...entrance.style, ...weightOf(props) },
     },
     scope,
@@ -127,11 +127,15 @@ type ButtonProps = Checked &
  * button in the accent colour, which the spec means to read as a link, as it does on iOS.
  */
 export const A2UIButton = ({
+  accessibilityRef,
   buildChild,
   context,
   props,
 }: ReactA2uiComponentProps<ButtonProps>) => {
-  const { part, scope } = usePart(props);
+  const {
+    part: { ref, ...part },
+    scope,
+  } = usePart(props, accessibilityRef);
   const isDisabled = props.isValid === false;
   const followUp =
     props.variant === 'borderless' ? followUpPlaceOf(context) : undefined;
@@ -157,6 +161,7 @@ export const A2UIButton = ({
         part.className,
       )}
       disabled={isDisabled}
+      elementRef={ref}
       onClick={() => {
         if (!isDisabled && typeof props.action === 'function') props.action();
       }}
@@ -175,10 +180,11 @@ type CardProps = Weighted & { child?: unknown };
 
 /** A2UI's Card: a box of its own in the reply, as Stream's cards are. */
 export const A2UICard = ({
+  accessibilityRef,
   buildChild,
   props,
 }: ReactA2uiComponentProps<CardProps>) => {
-  const { part, scope } = usePart(props);
+  const { part, scope } = usePart(props, accessibilityRef);
   return (
     <div
       {...part}
@@ -197,19 +203,25 @@ type TextProps = Weighted & { text?: unknown; variant?: unknown };
  * way the host allows, since the agent writes them, rather than wherever they point. As a
  * Button's label it is the button's words.
  */
-export const A2UIText = ({ props }: ReactA2uiComponentProps<TextProps>) =>
+export const A2UIText = ({
+  accessibilityRef,
+  props,
+}: ReactA2uiComponentProps<TextProps>) =>
   useContext(A2UILabelContext) ? (
     <span className="str-agents__a2ui-text str-agents__a2ui-text--label">
       {textOf(props.text)}
     </span>
   ) : (
-    <A2UITextPart {...props} />
+    <A2UITextPart {...props} accessibilityRef={accessibilityRef} />
   );
 
 // A Text that is a part of its own, coming in when it shows.
-const A2UITextPart = (props: TextProps) => {
+const A2UITextPart = ({
+  accessibilityRef,
+  ...props
+}: TextProps & { accessibilityRef?: AccessibilityRef }) => {
   const engine = useWebA2UIEngine();
-  const { part } = usePart(props);
+  const { part } = usePart(props, accessibilityRef);
   const text = textOf(props.text);
   const variant = typeof props.variant === 'string' ? props.variant : 'body';
   const classes = cx(
@@ -251,13 +263,19 @@ type TextFieldProps = Checked &
 
 /** A2UI's TextField as Stream's text input, or a text area for long text. */
 export const A2UITextField = ({
+  accessibilityRef,
   context,
   props,
 }: ReactA2uiComponentProps<TextFieldProps>) => {
   // What names and describes the field goes on its input; the rest on the part.
   const {
-    part: { 'aria-description': description, 'aria-label': name, ...part },
-  } = usePart(props);
+    part: {
+      'aria-description': description,
+      'aria-label': name,
+      ref: input,
+      ...part
+    },
+  } = usePart(props, accessibilityRef);
   const named = { 'aria-description': description, 'aria-label': name };
   const id = useId();
   const problemsId = `${id}-problems`;
@@ -304,6 +322,7 @@ export const A2UITextField = ({
               id={id}
               onChange={(event) => change(event.target.value)}
               placeholder={placeholder}
+              ref={input}
               rows={3}
               value={value}
             />
@@ -316,6 +335,7 @@ export const A2UITextField = ({
         aria-describedby={errors.length ? problemsId : undefined}
         error={errors.length > 0}
         id={id}
+        inputRef={input}
         label={label || undefined}
         onChange={(event) => change(event.target.value)}
         placeholder={placeholder}
@@ -356,10 +376,11 @@ type ChoicePickerProps = Checked &
  * or several. A filterable one has a search field above its options.
  */
 export const A2UIChoicePicker = ({
+  accessibilityRef,
   props,
 }: ReactA2uiComponentProps<ChoicePickerProps>) => {
   const strings = useAgentStrings();
-  const { part } = usePart(props);
+  const { part } = usePart(props, accessibilityRef);
   const id = useId();
   const [filter, setFilter] = useState('');
   const errors = errorsOf(props);
@@ -511,9 +532,12 @@ type IconProps = Weighted & { name?: unknown };
  * it said which. An icon none of them draws takes its place but shows nothing, rather than its
  * name as words. An icon the agent draws as an SVG path shows as it.
  */
-export const A2UIIcon = ({ props }: ReactA2uiComponentProps<IconProps>) => {
+export const A2UIIcon = ({
+  accessibilityRef,
+  props,
+}: ReactA2uiComponentProps<IconProps>) => {
   const engine = useWebA2UIEngine();
-  const { part } = usePart(props);
+  const { part } = usePart(props, accessibilityRef);
   const classes = cx('str-agents__a2ui-icon', part.className);
   const { name } = props;
   if (typeof name === 'object' && name !== null && 'svgPath' in name) {
@@ -521,7 +545,7 @@ export const A2UIIcon = ({ props }: ReactA2uiComponentProps<IconProps>) => {
     // A drawn icon says nothing unless the agent named it.
     const spoken = part['aria-label']
       ? { role: 'img' }
-      : { 'aria-hidden': part['aria-hidden'] ?? true };
+      : { 'aria-hidden': true };
     return (
       <svg
         {...part}
@@ -591,6 +615,7 @@ const useComponentType = (context: ComponentContext, id: string) => {
  * runs; another trigger opens from the keyboard too.
  */
 export const A2UIModal = ({
+  accessibilityRef,
   buildChild,
   context,
   props,
@@ -643,7 +668,10 @@ export const A2UIModal = ({
           if (event.target === event.currentTarget) setOpen(false);
         }}
         onClose={() => setOpen(false)}
-        ref={dialog}
+        ref={(element) => {
+          dialog.current = element;
+          accessibilityRef?.(element);
+        }}
       >
         <div className="str-agents__a2ui-modal__content">
           <button
@@ -675,8 +703,11 @@ const FITS: Record<string, string> = { scaleDown: 'scale-down' };
  * A2UI's Image, loading only what the renderer's `mediaUrl` allows, before it draws, so an
  * image the agent links to never reaches what the app doesn't want it to.
  */
-export const A2UIImage = ({ props }: ReactA2uiComponentProps<ImageProps>) => {
-  const { part } = usePart(props);
+export const A2UIImage = ({
+  accessibilityRef,
+  props,
+}: ReactA2uiComponentProps<ImageProps>) => {
+  const { part } = usePart(props, accessibilityRef);
   const engine = useWebA2UIEngine();
   const src = aiUIMediaSource(props.url, engine?.mediaURL);
   const variant = typeof props.variant === 'string' ? props.variant : 'default';
@@ -702,8 +733,11 @@ export const A2UIImage = ({ props }: ReactA2uiComponentProps<ImageProps>) => {
 type VideoProps = Weighted & { posterUrl?: unknown; url?: unknown };
 
 /** A2UI's Video, loading only what the renderer's `mediaUrl` allows. */
-export const A2UIVideo = ({ props }: ReactA2uiComponentProps<VideoProps>) => {
-  const { part } = usePart(props);
+export const A2UIVideo = ({
+  accessibilityRef,
+  props,
+}: ReactA2uiComponentProps<VideoProps>) => {
+  const { part } = usePart(props, accessibilityRef);
   const engine = useWebA2UIEngine();
   const src = aiUIMediaSource(props.url, engine?.mediaURL);
   const poster = aiUIMediaSource(props.posterUrl, engine?.mediaURL);
@@ -724,9 +758,10 @@ type AudioPlayerProps = Weighted & { description?: unknown; url?: unknown };
 
 /** A2UI's AudioPlayer, loading only what the renderer's `mediaUrl` allows. */
 export const A2UIAudioPlayer = ({
+  accessibilityRef,
   props,
 }: ReactA2uiComponentProps<AudioPlayerProps>) => {
-  const { part } = usePart(props);
+  const { part } = usePart(props, accessibilityRef);
   const engine = useWebA2UIEngine();
   const src = aiUIMediaSource(props.url, engine?.mediaURL);
   if (!src) return null;

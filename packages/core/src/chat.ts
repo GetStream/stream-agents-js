@@ -6,7 +6,7 @@
  * ```
  *
  * The conversation is read through this package's own Stream Chat client, unless the app
- * handed its stream-chat 10 client over with `client.use({ chat })`.
+ * handed its stream-chat 9 or 10 client over with `client.use({ chat })`.
  */
 
 export { LiveUI } from './live-ui.js';

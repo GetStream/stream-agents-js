@@ -5,10 +5,16 @@ import { agentsLoggerSystem, described } from './logger.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:stream');
 
-/** The parts of a chat client this package touches: its own, or the app's `StreamChat`. */
+/**
+ * The parts of a chat client this package touches: its own, or the app's `StreamChat`
+ * (stream-chat 9 or 10). Structural, so either major fits without this package's types naming
+ * one; tests/stream-chat-types.ts checks that both do.
+ */
 export interface ChatClient {
-  /** Who it is connected as. */
+  /** Who it is connected as, in stream-chat 10 and on this package's own client. */
   readonly userId?: string | undefined;
+  /** Who it is connected as, in stream-chat 9 (a deprecated alias of `userId` in 10). */
+  readonly userID?: string | undefined;
   channel(type: string, id: string): unknown;
   connectUser(
     user: { id: string },
@@ -26,6 +32,7 @@ export interface VideoClient {
 
 /** Stream clients the app already holds, handed over with `client.use`. */
 export interface StreamClients {
+  /** The app's `StreamChat`, stream-chat 9 or 10. */
   chat?: ChatClient;
   video?: VideoClient;
 }
@@ -54,7 +61,7 @@ export function registerVideo(StreamVideoClient: VideoConstructor): void {
 
 /**
  * The chat and video clients: the app's, or else built from the identity `setUser` gave. The
- * chat client built here is this package's own; the app's is a stream-chat 10 `StreamChat`.
+ * chat client built here is this package's own; the app's is a stream-chat 9 or 10 `StreamChat`.
  *
  * One of each per key and user, however many sessions ask: a second connection as the same
  * person is a second socket for nothing, and on a phone the SDKs refuse one outright. Each
@@ -96,7 +103,11 @@ export class StreamPeers {
   /** The connected chat client for the current user. */
   async chat(): Promise<ChatClient> {
     if (this.given.chat) {
-      return this.sameUser('chat', this.given.chat, this.given.chat.userId);
+      return this.sameUser(
+        'chat',
+        this.given.chat,
+        this.given.chat.userId ?? this.given.chat.userID,
+      );
     }
     return this.shared('chat', this.chats, async () => {
       const credentials = await this.credentials('chat');

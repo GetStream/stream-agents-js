@@ -38,7 +38,6 @@ export type DictationViewProps = {
   readonly onSend: () => void;
 };
 
-/** The design's spinner, turning, still under Reduce Motion. */
 export const Spinner = ({ size = 20 }: { readonly size?: number }) => {
   const {
     composer: { border, primaryButtonBackground },
