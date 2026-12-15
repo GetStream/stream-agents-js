@@ -74,5 +74,10 @@
   },
   "installConfig": {
     "hoistingLimits": "workspaces"
+  },
+  "reanimated": {
+    "staticFeatureFlags": {
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
   }
 }
