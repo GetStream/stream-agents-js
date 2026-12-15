@@ -23,6 +23,7 @@ import {
   useState,
 } from 'react';
 import {
+  AccessibilityInfo,
   Platform,
   Pressable,
   type ScrollViewInstance,
@@ -70,13 +71,15 @@ import {
   SelectedChatOptionChip,
 } from './ChatOptions';
 import { ComposerButton } from './ComposerButton';
+import { ComposerNotice } from './ComposerNotice';
 import { DictationView } from './DictationView';
 import { EditingMessageChip } from './EditingMessageChip';
-import { mediaPicker } from './mediaPicker';
+import { mediaPicker, type PickedPhoto } from './mediaPicker';
 import {
   type ComposerAttachment,
   MessageComposerState,
 } from './MessageComposerState';
+import { loadPhotos } from './photoLoading';
 import { photoSources } from './photos';
 import { SelectedAttachmentsRow } from './SelectedAttachmentsRow';
 import { DICTATION_DENIED, useComposerDictation } from './useComposerDictation';
@@ -306,9 +309,12 @@ export const MessageComposerInputView = ({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentHeight = useRef(0);
   const [focused, setFocused] = useState(false);
-  // An edit sends text only.
+  // An edit sends text only. Nothing is sent while a photo picked can't be sent yet.
+  const pending = attachments.some(({ status }) => status !== undefined);
   const canSend =
-    !disabled && (text.trim() !== '' || (!editing && attachments.length > 0));
+    !disabled &&
+    !pending &&
+    (text.trim() !== '' || (!editing && attachments.length > 0));
   const hasTray = attachments.length > 0 || !!editing || !!selectedChatOption;
   const stacked = focused || text !== '' || hasTray;
 
@@ -457,7 +463,7 @@ export const MessageComposerInputView = ({
         {trailing}
         <ComposerPrimaryButton
           canSend={canSend}
-          disabled={disabled}
+          disabled={disabled || pending}
           isAnswering={answering}
           onSend={onSend}
           onStartVoice={onStartVoice}
@@ -545,8 +551,29 @@ export const DefaultMessageComposerFactory: MessageComposerFactory =
     ),
   });
 
-/** The most photos picked from the library at once. */
-const MAX_PICKED_PHOTOS = 3;
+/** The most photos and files a question is asked with, by default. */
+const MAX_ATTACHMENTS = 10;
+
+/**
+ * What the notice over the composer says of the photos picked, the most pressing first: that one
+ * is gone, that one couldn't be read, that they are still being read, or that no more fit.
+ */
+const attachmentNotice = (
+  attachments: readonly ComposerAttachment[],
+  full: boolean,
+): 'expired' | 'failed' | 'loading' | 'full' | undefined => {
+  const has = (status: ComposerAttachment['status']) =>
+    attachments.some((attachment) => attachment.status === status);
+  return has('expired')
+    ? 'expired'
+    : has('failed')
+      ? 'failed'
+      : has('loading')
+        ? 'loading'
+        : full
+          ? 'full'
+          : undefined;
+};
 
 export type MessageComposerProps = {
   /** The conversation the person writes in. */
@@ -565,6 +592,11 @@ export type MessageComposerProps = {
    * `react-native-image-picker` or `expo-image-picker`. True by default.
    */
   readonly enableAttachments?: boolean | undefined;
+  /**
+   * The most photos a question is asked with: the picker offers only those still free, and none
+   * once there are this many. 10 by default.
+   */
+  readonly maxAttachments?: number | undefined;
   /** Whether the person can dictate, where the app has the native dictation module. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
   /** The language dictation listens for, such as `es-ES`. The device's by default. */
@@ -592,7 +624,7 @@ export type MessageComposerProps = {
   readonly keyboardOffset?: number | undefined;
   /**
    * The pictures a question is asked with, from the photos picked. By default each is sent
-   * inline, as a data URI of the bytes the picker read at a JPEG quality of 0.7; pass your own
+   * inline, as a data URI of its bytes, read once it was picked, at a JPEG quality of 0.7; pass your own
    * to shrink them further, such as with `expo-image-manipulator`, or to upload them. The draft
    * stays until it settles.
    */
@@ -621,6 +653,7 @@ export const MessageComposer = ({
   header,
   images = photoSources,
   keyboardOffset,
+  maxAttachments = MAX_ATTACHMENTS,
   onStartVoice,
   placeholder,
   state,
@@ -653,6 +686,7 @@ export const MessageComposer = ({
   const { status } = useStateStore(state.state, statusShown);
   const answering = isAnswering(status);
   const {
+    attachments,
     chatOptions: offered,
     editing,
     pickerShown,
@@ -680,8 +714,43 @@ export const MessageComposer = ({
   const level = useDictationAudioLevel();
   const denied = dictation.error === DICTATION_DENIED;
 
-  const canPickPhotos = enableAttachments && mediaPicker !== undefined;
-  const hasPicker = canPickPhotos || offered.length > 0;
+  const offersPhotos = enableAttachments && mediaPicker !== undefined;
+  const full = offersPhotos && attachments.length >= maxAttachments;
+  const canPickPhotos = offersPhotos && !full;
+  const hasPicker = offersPhotos || offered.length > 0;
+  const photosNotice = attachmentNotice(attachments, full);
+
+  // Each photo picked shows at once, while its bytes are read; no more than there is room for.
+  const attach = (picked: readonly PickedPhoto[]) => {
+    const room = maxAttachments - composer.getSnapshot().attachments.length;
+    const added = composer.addAttachments(picked.slice(0, Math.max(room, 0)));
+    if (added.length) {
+      AccessibilityInfo.announceForAccessibility(
+        strings.photosAttached(composer.getSnapshot().attachments.length),
+      );
+      loadPhotos(composer, added);
+    }
+  };
+  const pickPhotos = async () => {
+    const room = maxAttachments - composer.getSnapshot().attachments.length;
+    if (room > 0) {
+      attach((await mediaPicker?.pickPhotos(room)) ?? []);
+    }
+  };
+  const retry = () =>
+    loadPhotos(
+      composer,
+      composer
+        .getSnapshot()
+        .attachments.filter((attachment) => attachment.status === 'failed'),
+    );
+  const chooseAgain = () => {
+    composer
+      .getSnapshot()
+      .attachments.filter((attachment) => attachment.status === 'expired')
+      .forEach(({ id }) => composer.removeAttachment(id));
+    void pickPhotos();
+  };
   const {
     ComposerInputTrailingView,
     ComposerInputView,
@@ -711,6 +780,37 @@ export const MessageComposer = ({
           >
             {backdrop ? (
               <Backdrop below={offset.opened} color={backdrop} />
+            ) : null}
+            {photosNotice === 'expired' ? (
+              <ComposerNotice
+                action={{ label: strings.chooseAgain, onPress: chooseAgain }}
+                kind="warning"
+                testID="ai-composer-photos-expired"
+                text={strings.photoAccessExpired}
+              />
+            ) : photosNotice === 'failed' ? (
+              <ComposerNotice
+                action={{ label: strings.retry, onPress: retry }}
+                kind="error"
+                testID="ai-composer-photos-failed"
+                text={strings.photosFailed(
+                  attachments.filter(
+                    (attachment) => attachment.status === 'failed',
+                  ).length,
+                )}
+              />
+            ) : photosNotice === 'loading' ? (
+              <ComposerNotice
+                kind="info"
+                testID="ai-composer-photos-loading"
+                text={strings.photosLoading}
+              />
+            ) : photosNotice === 'full' ? (
+              <ComposerNotice
+                kind="info"
+                testID="ai-composer-attachments-full"
+                text={strings.attachmentLimitReached}
+              />
             ) : null}
             {denied ? (
               <Animated.View
@@ -800,7 +900,11 @@ export const MessageComposer = ({
                         leading={
                           hasPicker ? (
                             <LeadingComposerView
-                              disabled={disabled || !!editing}
+                              disabled={
+                                disabled ||
+                                !!editing ||
+                                (full && offered.length === 0)
+                              }
                               expanded={pickerShown}
                               onTap={() =>
                                 composer.setPickerShown(!pickerShown)
@@ -834,16 +938,9 @@ export const MessageComposer = ({
                     <ComposerPickerView
                       composer={composer}
                       enableAttachments={canPickPhotos}
-                      onPickPhotos={async () => {
-                        composer.addAttachments(
-                          (await mediaPicker?.pickPhotos(MAX_PICKED_PHOTOS)) ??
-                            [],
-                        );
-                      }}
+                      onPickPhotos={pickPhotos}
                       onTakePhoto={async () => {
-                        composer.addAttachments(
-                          (await mediaPicker?.takePhoto()) ?? [],
-                        );
+                        attach((await mediaPicker?.takePhoto()) ?? []);
                       }}
                     />
                   </View>

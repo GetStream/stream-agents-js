@@ -38,7 +38,8 @@ export type DictationViewProps = {
   readonly onSend: () => void;
 };
 
-const Spinner = () => {
+/** The design's spinner, turning, still under Reduce Motion. */
+export const Spinner = ({ size = 20 }: { readonly size?: number }) => {
   const {
     composer: { border, primaryButtonBackground },
   } = useAgentTheme();
@@ -60,6 +61,7 @@ const Spinner = () => {
     <Animated.View style={style}>
       <LoadingIcon
         color={primaryButtonBackground ?? '#005FFF'}
+        size={size}
         track={border ?? '#D5DBE1'}
       />
     </Animated.View>
