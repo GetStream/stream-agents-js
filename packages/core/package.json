@@ -94,6 +94,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stream-chat": "^10.6.0",
+    "stream-chat-v9": "npm:stream-chat@^9",
     "typescript": "~6.0.3",
     "vite": "^8.4.2",
     "ws": "^8.23.1",
@@ -103,7 +104,7 @@
     "@a2ui/web_core": "~0.15.0",
     "@stream-io/video-client": "^1.0.0",
     "react": ">=18",
-    "stream-chat": "^10.0.2"
+    "stream-chat": "^9.0.0 || ^10.0.2"
   },
   "peerDependenciesMeta": {
     "@a2ui/web_core": {
