@@ -53,10 +53,7 @@ export type SuggestionCardDeckProps = CoreSuggestionsViewProps & {
   readonly isExpanded?: boolean | undefined;
   /** Called as a tap on the stack opens the list, and as a pick from the stack opens it. */
   readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
-  /**
-   * Called with what a card asks when its button is tapped, to ask it at once, without the
-   * composer. A card shows a button, titled by its `actionTitle`, only when this is given.
-   */
+  /** Asks a card's prompt when its `actionTitle` button is tapped. Cards show no button without it. */
   readonly onSuggestionSend?: ((prompt: string) => void) | undefined;
 };
 

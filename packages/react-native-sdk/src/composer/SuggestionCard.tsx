@@ -33,15 +33,9 @@ export type SuggestionContentProps = {
   readonly card: Suggestion;
   /** Its place among the starters, from the front of the stack. */
   readonly index: number;
-  /**
-   * Asks the card's prompt at once, without the composer: for the button titled by the card's
-   * `actionTitle`. Not given when nothing sends it.
-   */
+  /** Asks the card's prompt at once, for its `actionTitle` button. */
   readonly onSend?: (() => void) | undefined;
-  /**
-   * Picks the card, as a tap on it does: for the part of the card around its button, which a
-   * screen reader reaches on its own while the card has a button. Not given once a card is picked.
-   */
+  /** Picks the card from the part around its button. Not given once a card is picked. */
   readonly onPick?: (() => void) | undefined;
 };
 
@@ -128,7 +122,6 @@ const mix = (t: number, from: number, to: number) => {
   return from + (to - from) * t;
 };
 
-/** What a screen reader says for a starter card: its title, and the line that says more. */
 export const cardLabel = (card: Suggestion) =>
   card.description ? `${card.title}, ${card.description}` : card.title;
 
