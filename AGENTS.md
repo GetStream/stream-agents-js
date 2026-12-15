@@ -13,7 +13,7 @@ Yarn 4 monorepo for the Stream Agents JS SDKs: `@stream-io/stream-agents` (`pack
 ## Versioning: stay on 0.x
 
 - All packages are versioned independently and stay on `0.x.y`.
-- **Every changeset bumps `patch`, breaking changes included.** Never `minor` or `major`. Say in the summary when a change breaks something; the bump type stays `patch`. CI and the release workflow also reject any version `>= 1.0.0`.
+- **Every changeset bumps `patch` by default, breaking changes included.** Use `minor` only when explicitly told to for that change, and never `major`. Say in the summary when a change breaks something; the bump type stays `patch`. CI and the release workflow also reject any version `>= 1.0.0`.
 - Never edit `version` fields or `CHANGELOG.md` by hand; the Release workflow does that from the changesets.
 
 ## Commands (same as CI)
