@@ -19,36 +19,50 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@a2ui/markdown-it@npm:^0.2.2":
-  version: 0.2.5
-  resolution: "@a2ui/markdown-it@npm:0.2.5"
+"@a2ui/markdown-it@npm:^0.2.6":
+  version: 0.2.6
+  resolution: "@a2ui/markdown-it@npm:0.2.6"
   dependencies:
     dompurify: "npm:^3.4.17"
     markdown-it: "npm:^14.2.0"
   peerDependencies:
-    "@a2ui/web_core": ^0.17.0
-  checksum: 10/de61d1c9581ee2b4c5dfea596c429c149ada76bbc79780969d71ac14fe6221cc64cc9770beeb709b8ee84c90bc35f103b00e714ba69b96c90e0759a05681f6cb
+    "@a2ui/web_core": ^0.18.0
+  checksum: 10/4766f3df87d64b5fa88a58c5c1f845ec2081dcfa52a6db06e3b78b1c487c79856ce2ab8b0070289c2bf292d49b9f8ac92228d2987d69ddefceb5c18d6deb6d47
   languageName: node
   linkType: hard
 
-"@a2ui/react@npm:0.15.0":
-  version: 0.15.0
-  resolution: "@a2ui/react@npm:0.15.0"
+"@a2ui/react@npm:0.17.1":
+  version: 0.17.1
+  resolution: "@a2ui/react@npm:0.17.1"
   dependencies:
-    "@a2ui/markdown-it": "npm:^0.2.2"
-    "@a2ui/web_core": "npm:^0.15.0"
+    "@a2ui/markdown-it": "npm:^0.2.6"
+    "@a2ui/web_core": "npm:^0.18.0"
     clsx: "npm:^2.1.1"
     markdown-it: "npm:^14.2.0"
     zod: "npm:^3.25.76"
   peerDependencies:
-    react: ^18.0.0 || ^19.0.0
-    react-dom: ^18.0.0 || ^19.0.0
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0
+    react-dom: ^17.0.0 || ^18.0.0 || ^19.0.0
     zod: ^3.25.76
-  checksum: 10/e06dbbb33b2b51e3f8de89c48a65d26a4656dd54a7bb15fe364cdc7078eb73752b8a9eefab5726c7ecb986e81baf990818d624f386744c5754475593fb535cac
+  checksum: 10/347349b823294485d826febb182e8e9391977621f784474d6cdfe5e248e18a2c7d5f3cdf2ae5fb912046ac570b96580fb0cb78b9ada9410d5c630a0e8c7f981f
   languageName: node
   linkType: hard
 
-"@a2ui/web_core@npm:0.15.0, @a2ui/web_core@npm:^0.15.0, @a2ui/web_core@npm:~0.15.0":
+"@a2ui/web_core@npm:0.18.0, @a2ui/web_core@npm:^0.18.0, @a2ui/web_core@npm:~0.18.0":
+  version: 0.18.0
+  resolution: "@a2ui/web_core@npm:0.18.0"
+  dependencies:
+    "@lit/context": "npm:^1.1.6"
+    "@preact/signals-core": "npm:^1.14.2"
+    lit: "npm:^3.3.3"
+    validate-color: "npm:^2.2.4"
+    zod: "npm:^3.25.76"
+    zod-to-json-schema: "npm:^3.25.2"
+  checksum: 10/ff1e9d4f5a33e6e36a7f9ebe4bc30a4864bbc7edf8a4b99b8adc8c7af5d084a9ecf053975d808357e467fd63fb3e6880bcd6f804c30fff78e37aa2f35c46200d
+  languageName: node
+  linkType: hard
+
+"@a2ui/web_core@npm:~0.15.0":
   version: 0.15.0
   resolution: "@a2ui/web_core@npm:0.15.0"
   dependencies:
@@ -2736,7 +2750,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openuidev/devtools@npm:^0.3.1":
+"@openuidev/devtools@npm:^0.3.2":
   version: 0.3.2
   resolution: "@openuidev/devtools@npm:0.3.2"
   dependencies:
@@ -2753,18 +2767,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openuidev/lang-core@npm:^1.0.2":
-  version: 1.2.1
-  resolution: "@openuidev/lang-core@npm:1.2.1"
-  dependencies:
-    ci-info: "npm:^4.4.0"
+"@openuidev/lang-core@npm:^1.3.0":
+  version: 1.3.0
+  resolution: "@openuidev/lang-core@npm:1.3.0"
   peerDependencies:
     "@modelcontextprotocol/sdk": ">=1.0.0"
     zod: ^3.25.0 || ^4.0.0
   peerDependenciesMeta:
     "@modelcontextprotocol/sdk":
       optional: true
-  checksum: 10/e11370f9b9dca6b151f43fefd1d805f0f16ed2d0601953e595b2289347878cc672711555c0d65501a8286afe093f5930f967b442a056af691c478cc513d4795f
+  checksum: 10/03fae0457a718d6183ee79cdf823dffb661f186db583a3a8c58f06747d3c76ebfda6bc9e2c2f359ff93cb153525c1a31ffeae5e701881147e99849f4bcda17d8
   languageName: node
   linkType: hard
 
@@ -2775,9 +2787,54 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openuidev/react-headless@npm:0.18.1":
-  version: 0.18.1
-  resolution: "@openuidev/react-headless@npm:0.18.1"
+"@openuidev/react-components@npm:~0.0.8":
+  version: 0.0.8
+  resolution: "@openuidev/react-components@npm:0.0.8"
+  dependencies:
+    "@floating-ui/react-dom": "npm:^2.1.2"
+    "@radix-ui/react-accordion": "npm:^1.2.2"
+    "@radix-ui/react-aspect-ratio": "npm:^1.1.1"
+    "@radix-ui/react-checkbox": "npm:^1.1.3"
+    "@radix-ui/react-label": "npm:^2.1.1"
+    "@radix-ui/react-radio-group": "npm:^1.2.2"
+    "@radix-ui/react-select": "npm:^2.1.5"
+    "@radix-ui/react-separator": "npm:^1.1.7"
+    "@radix-ui/react-slider": "npm:^1.2.2"
+    "@radix-ui/react-slot": "npm:^1.2.4"
+    "@radix-ui/react-switch": "npm:^1.1.2"
+    "@radix-ui/react-tabs": "npm:^1.1.2"
+    "@radix-ui/react-toggle-group": "npm:^1.1.2"
+    "@radix-ui/react-tooltip": "npm:^1.2.7"
+    "@tanstack/react-table": "npm:^8.21.3"
+    clsx: "npm:^2.1.1"
+    d3-scale: "npm:^4.0.2"
+    d3-selection: "npm:^3.0.0"
+    d3-shape: "npm:^3.2.0"
+    date-fns: "npm:^4.1.0"
+    goober: "npm:2.1.19"
+    katex: "npm:^0.16.0"
+    lodash-es: "npm:^4.17.21"
+    lucide-react: "npm:^0.562.0"
+    react-day-picker: "npm:^9.5.1"
+    react-markdown: "npm:^10.1.0"
+    react-syntax-highlighter: "npm:^16.1.1"
+    rehype-katex: "npm:^7.0.1"
+    remark-breaks: "npm:^4.0.0"
+    remark-gfm: "npm:^4.0.1"
+    remark-math: "npm:^6.0.0"
+    unist-util-visit: "npm:^5.1.0"
+  peerDependencies:
+    react: ^18.3.1 || ^19.0.0
+    react-dom: ^18.0.0 || ^19.0.0
+    zod: ^3.25.0 || ^4.0.0
+    zustand: ^4.5.5
+  checksum: 10/08c32a0fa4ed1e1d33c7420148b4398bf577e2b4a4d7910b3569b7110ccb141767f67457f7acf102112a6c6a5682ed1efdfe3aac272a2af6b9832926a34a0c8a
+  languageName: node
+  linkType: hard
+
+"@openuidev/react-headless@npm:0.20.5":
+  version: 0.20.5
+  resolution: "@openuidev/react-headless@npm:0.20.5"
   dependencies:
     "@ag-ui/core": "npm:^0.0.53"
     "@openuidev/observability": "npm:^0.0.4"
@@ -2788,16 +2845,16 @@ __metadata:
   peerDependenciesMeta:
     ai:
       optional: true
-  checksum: 10/1b2f3ebc3a4610a0815ccfcef39c5464ab72cfaa170b7aecc1e065e3356f0555877f3d784e94f472b57284b957408da419bb095269193784119d10121102cea0
+  checksum: 10/bad2047354b70bcba493f5aa68d554cfc6d324cc9c9269ec7a37b5775f77c035772b9b1114f97301772027c58a695e7206e77c4c2589e93a419dc82eb5f71925
   languageName: node
   linkType: hard
 
-"@openuidev/react-lang@npm:1.0.2":
-  version: 1.0.2
-  resolution: "@openuidev/react-lang@npm:1.0.2"
+"@openuidev/react-lang@npm:1.3.0":
+  version: 1.3.0
+  resolution: "@openuidev/react-lang@npm:1.3.0"
   dependencies:
-    "@openuidev/devtools": "npm:^0.3.1"
-    "@openuidev/lang-core": "npm:^1.0.2"
+    "@openuidev/devtools": "npm:^0.3.2"
+    "@openuidev/lang-core": "npm:^1.3.0"
     "@openuidev/observability": "npm:^0.0.4"
   peerDependencies:
     "@modelcontextprotocol/sdk": ">=1.0.0"
@@ -2812,15 +2869,16 @@ __metadata:
       optional: true
     react-native:
       optional: true
-  checksum: 10/2baaf8a409c2c1534c7d0d734bd9ef46bd74aad1ffc60e0ee0a35908326897145490618a5435002b65910dd5ae84533bb1a9f505be40c988e84351c56a368e7e
+  checksum: 10/db4792841386376591443ccb78eee118d95f92d309805e0599baabe9ec62376582f8485dbc63d9487350bc632f4c9801b42b359c7fc638a7519c800f30ac9274
   languageName: node
   linkType: hard
 
-"@openuidev/react-ui@npm:0.18.1":
-  version: 0.18.1
-  resolution: "@openuidev/react-ui@npm:0.18.1"
+"@openuidev/react-ui@npm:0.20.5":
+  version: 0.20.5
+  resolution: "@openuidev/react-ui@npm:0.20.5"
   dependencies:
     "@floating-ui/react-dom": "npm:^2.1.2"
+    "@openuidev/react-components": "npm:~0.0.8"
     "@radix-ui/react-accordion": "npm:^1.2.2"
     "@radix-ui/react-aspect-ratio": "npm:^1.1.1"
     "@radix-ui/react-checkbox": "npm:^1.1.3"
@@ -2855,13 +2913,13 @@ __metadata:
     tiny-invariant: "npm:^1.3.3"
     unist-util-visit: "npm:^5.1.0"
   peerDependencies:
-    "@openuidev/react-headless": ">=0.14.0 <0.19.0"
-    "@openuidev/react-lang": ">=1.0.0 <2.0.0"
+    "@openuidev/react-headless": ">=0.18.2 <0.21.0"
+    "@openuidev/react-lang": ">=1.2.0 <2.0.0"
     react: ^18.3.1 || ^19.0.0
     react-dom: ^18.0.0 || ^19.0.0
     zod: ^3.25.0 || ^4.0.0
     zustand: ^4.5.5
-  checksum: 10/5f29800ee1b63fb94bbe41ab22681ed2631e29350284c4cc81eeabcf436527ba4f41d5ad025ccfa5cb42530ca464f5a1686e4d0de93b64337a2ad18eb9c99328
+  checksum: 10/0fd03b0e133baf3fec519f49a08de600a6c398651ac8d72f124ed455d5268cadbdba72f209400c11b36aef4f38542c83d48a67a62a8d5431c4050c77f213cea8
   languageName: node
   linkType: hard
 
@@ -4409,7 +4467,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/crew-assistant-app@workspace:sample-apps/react-native/crew-assistant"
   dependencies:
-    "@a2ui/web_core": "npm:~0.15.0"
+    "@a2ui/web_core": "npm:~0.18.0"
     "@babel/plugin-transform-export-namespace-from": "npm:^7.29.17"
     "@react-native-community/netinfo": "npm:12.0.1"
     "@react-native/jest-preset": "npm:0.88.1"
@@ -4496,11 +4554,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/react-assistant@workspace:sample-apps/react/react-assistant"
   dependencies:
-    "@a2ui/react": "npm:0.15.0"
-    "@a2ui/web_core": "npm:0.15.0"
-    "@openuidev/react-headless": "npm:0.18.1"
-    "@openuidev/react-lang": "npm:1.0.2"
-    "@openuidev/react-ui": "npm:0.18.1"
+    "@a2ui/react": "npm:0.17.1"
+    "@a2ui/web_core": "npm:0.18.0"
+    "@openuidev/react-headless": "npm:0.20.5"
+    "@openuidev/react-lang": "npm:1.3.0"
+    "@openuidev/react-ui": "npm:0.20.5"
     "@stream-io/state-store": "npm:^1.4.1"
     "@stream-io/stream-agents": "workspace:*"
     "@stream-io/stream-agents-react": "workspace:*"
@@ -4529,7 +4587,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/react-native-assistant@workspace:sample-apps/react-native/react-native-assistant"
   dependencies:
-    "@a2ui/web_core": "npm:~0.15.0"
+    "@a2ui/web_core": "npm:~0.18.0"
     "@babel/plugin-transform-export-namespace-from": "npm:^7.29.17"
     "@config-plugins/react-native-webrtc": "npm:^15.0.2"
     "@react-native-community/netinfo": "npm:12.0.1"
@@ -4600,7 +4658,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/stream-agents-react-native@workspace:packages/react-native-sdk"
   dependencies:
-    "@a2ui/web_core": "npm:~0.15.0"
+    "@a2ui/web_core": "npm:~0.18.0"
     "@babel/core": "npm:^7.29.17"
     "@legendapp/list": "npm:^3.9.2"
     "@react-native/babel-preset": "npm:0.88.1"
@@ -4630,7 +4688,7 @@ __metadata:
     typescript: "npm:~6.0.3"
     victory-native: "npm:^42.0.1"
   peerDependencies:
-    "@a2ui/web_core": ~0.15.0
+    "@a2ui/web_core": ~0.18.0
     "@react-native-clipboard/clipboard": "*"
     "@react-native-community/netinfo": "*"
     "@shopify/react-native-skia": ">=2.0.0"
@@ -4688,10 +4746,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/stream-agents-react@workspace:packages/react-sdk"
   dependencies:
-    "@a2ui/react": "npm:0.15.0"
-    "@a2ui/web_core": "npm:~0.15.0"
-    "@openuidev/react-lang": "npm:1.0.2"
-    "@openuidev/react-ui": "npm:0.18.1"
+    "@a2ui/react": "npm:0.17.1"
+    "@a2ui/web_core": "npm:~0.18.0"
+    "@openuidev/react-lang": "npm:1.3.0"
+    "@openuidev/react-ui": "npm:0.20.5"
     "@stream-io/stream-agents": "workspace:^"
     "@stream-io/video-client": "npm:^1.68.1"
     "@types/node": "npm:^22.20.7"
@@ -4711,10 +4769,10 @@ __metadata:
     zod: "npm:^4.6.7"
     zustand: "npm:^4.5.7"
   peerDependencies:
-    "@a2ui/react": ~0.15.0
-    "@a2ui/web_core": ~0.15.0
-    "@openuidev/react-lang": ~1.0.2
-    "@openuidev/react-ui": ~0.18.1
+    "@a2ui/react": ~0.17.1
+    "@a2ui/web_core": ~0.18.0
+    "@openuidev/react-lang": ~1.3.0
+    "@openuidev/react-ui": ~0.20.3
     "@stream-io/stream-agents": "workspace:^"
     "@stream-io/video-client": ^1.0.0
     chart.js: ^4.4.0
@@ -4749,7 +4807,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@stream-io/stream-agents@workspace:packages/core"
   dependencies:
-    "@a2ui/web_core": "npm:~0.15.0"
+    "@a2ui/web_core": "npm:~0.18.0"
     "@stream-io/logger": "npm:^2.1.0"
     "@stream-io/node-sdk": "npm:^0.9.9"
     "@stream-io/state-store": "npm:^1.4.1"
@@ -4768,7 +4826,7 @@ __metadata:
     ws: "npm:^8.23.1"
     zod: "npm:^4.6.7"
   peerDependencies:
-    "@a2ui/web_core": ~0.15.0
+    "@a2ui/web_core": ~0.18.0
     "@stream-io/video-client": ^1.0.0
     react: ">=18"
     stream-chat: ^9.0.0 || ^10.0.2
@@ -6805,7 +6863,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ci-info@npm:^4.2.0, ci-info@npm:^4.4.0":
+"ci-info@npm:^4.2.0":
   version: 4.5.0
   resolution: "ci-info@npm:4.5.0"
   checksum: 10/7c2878b08b0d4ae0782eb8be6463710f18c0dc956dfa8f2011e4a84263a7c01496b982885bc683a455831b5244d4d4555e152b691ace73a1670cba6e98c2a76e
@@ -9078,6 +9136,15 @@ __metadata:
     define-properties: "npm:^1.2.1"
     gopd: "npm:^1.0.1"
   checksum: 10/1f1fd078fb2f7296306ef9dd51019491044ccf17a59ed49d375b576ca108ff37e47f3d29aead7add40763574a992f16a5367dd1e2173b8634ef18556ab719ac4
+  languageName: node
+  linkType: hard
+
+"goober@npm:2.1.19":
+  version: 2.1.19
+  resolution: "goober@npm:2.1.19"
+  peerDependencies:
+    csstype: ^3.0.10
+  checksum: 10/1390b08f6e2468d63e463e74e50d734b9cfd2280bf1ecf04878c666f48b8a5aac2d5c4b517b4d15fc46d32a98948f386b5fcde60799f8884351b01dc7658465f
   languageName: node
   linkType: hard
 
