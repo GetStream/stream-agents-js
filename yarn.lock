@@ -4425,7 +4425,6 @@ __metadata:
     expo-audio: "npm:58.0.12"
     expo-clipboard: "npm:~58.0.3"
     expo-constants: "npm:~58.0.11"
-    expo-image-manipulator: "npm:~58.0.14"
     expo-image-picker: "npm:~58.0.10"
     expo-linking: "npm:~58.0.12"
     expo-router: "npm:~58.0.18"
@@ -4549,7 +4548,6 @@ __metadata:
     expo-audio: "npm:~58.0.12"
     expo-clipboard: "npm:~58.0.3"
     expo-constants: "npm:~58.0.11"
-    expo-image-manipulator: "npm:~58.0.14"
     expo-image-picker: "npm:~58.0.10"
     expo-linking: "npm:~58.0.12"
     expo-router: "npm:~58.0.18"
@@ -8270,19 +8268,6 @@ __metadata:
   peerDependencies:
     expo: "*"
   checksum: 10/e37a020d1d4c116bc861ae14f39c93ff2924754d1d3d642aa80651279149d42bab2aaba5cdcb5129d6296e6b7420c967122322c967c6484660d3db00a66529b7
-  languageName: node
-  linkType: hard
-
-"expo-image-manipulator@npm:~58.0.14":
-  version: 58.0.16
-  resolution: "expo-image-manipulator@npm:58.0.16"
-  dependencies:
-    expo-image-loader: "npm:~58.0.3"
-  peerDependencies:
-    expo: "*"
-    react: "*"
-    react-native: "*"
-  checksum: 10/b61496825e4889508730ee34f07663fc89e7845b8555891d42f2cca0cd73d8cbe425ac119ebe271e30c912b69e2447011918354680c05ac439af25e3e8c86306
   languageName: node
   linkType: hard
 

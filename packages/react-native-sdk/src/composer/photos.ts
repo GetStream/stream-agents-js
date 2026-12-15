@@ -7,8 +7,8 @@ import type { ComposerAttachment } from './MessageComposerState';
  * Pictures from the composer, as the router takes them.
  *
  * A question takes an image by URL, and a photo on the device has none the router can reach. So
- * each is sent inline, as a data URI of the bytes read once it was picked, at the size and
- * quality the pickers were asked for. A photo at a web URL is sent by its URL.
+ * each is sent inline, as a data URI of the bytes read once it was picked, shrunk by `readPhoto`.
+ * A photo at a web URL is sent by its URL.
  */
 
 // An attachment without a type is a photo, as the pickers give them.

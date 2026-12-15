@@ -1,5 +1,10 @@
+import {
+  LONGEST_PHOTO_SIDE,
+  PHOTO_QUALITY,
+} from '@stream-io/stream-agents/react';
 import { Image } from 'react-native';
 
+import NativeStreamAgentsPhotos from '../native-specs/NativeStreamAgentsPhotos';
 import type {
   ComposerAttachment,
   ComposerAttachmentStatus,
@@ -24,8 +29,13 @@ export const photoReadFailure = (uri: string): Promise<PhotoReadFailure> =>
 const unreadable = (uri: string) =>
   new Error(`the photo at ${uri} could not be read`);
 
-/** A photo's bytes on the device, such as at a `file://` or `content://` URL, in base64. */
-export const readPhoto = (uri: string): Promise<string> =>
+/** A photo's bytes, in base64, and their type when it differs from the photo's own. */
+export type PhotoBytes = {
+  readonly base64: string;
+  readonly mimeType?: string | undefined;
+};
+
+const readBytes = (uri: string): Promise<string> =>
   new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.responseType = 'blob';
@@ -52,6 +62,20 @@ export const readPhoto = (uri: string): Promise<string> =>
     request.send();
   });
 
+/**
+ * A photo on the device, such as at a `file://` or `content://` URL, ready to send: shrunk to a
+ * JPEG of at most 1280 pixels a side at a quality of 0.7 by the package's native module, or its
+ * bytes as they are in an app built without it.
+ */
+export const readPhoto = (uri: string): Promise<PhotoBytes> =>
+  NativeStreamAgentsPhotos && /^(file|content):/i.test(uri)
+    ? NativeStreamAgentsPhotos.shrinkPhoto(
+        uri,
+        LONGEST_PHOTO_SIDE,
+        PHOTO_QUALITY,
+      ).then((base64) => ({ base64, mimeType: 'image/jpeg' }))
+    : readBytes(uri).then((base64) => ({ base64 }));
+
 type AttachmentUpdater = {
   readonly updateAttachment: (
     id: string,
@@ -66,7 +90,7 @@ type AttachmentUpdater = {
 export const loadPhotos = (
   composer: AttachmentUpdater,
   attachments: readonly ComposerAttachment[],
-  read: (uri: string) => Promise<string> = readPhoto,
+  read: (uri: string) => Promise<PhotoBytes> = readPhoto,
 ): void => {
   attachments.forEach(({ id, uri }) => {
     if (/^https?:\/\//i.test(uri)) {
@@ -75,7 +99,12 @@ export const loadPhotos = (
     }
     composer.updateAttachment(id, { status: 'loading' });
     read(uri).then(
-      (base64) => composer.updateAttachment(id, { base64, status: undefined }),
+      ({ base64, mimeType }) =>
+        composer.updateAttachment(id, {
+          base64,
+          ...(mimeType ? { mimeType } : {}),
+          status: undefined,
+        }),
       () =>
         photoReadFailure(uri).then((status) =>
           composer.updateAttachment(id, { status }),

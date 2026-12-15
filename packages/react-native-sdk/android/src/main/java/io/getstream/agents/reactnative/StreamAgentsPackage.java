@@ -15,6 +15,7 @@ import java.util.Map;
 public class StreamAgentsPackage extends TurboReactPackage {
   private static final String DICTATION_MODULE = "StreamAgentsDictation";
   private static final String AGENT_MODULE = "StreamAgentsAgent";
+  private static final String PHOTOS_MODULE = "StreamAgentsPhotos";
   // Compiled only when the app has Stream Video's WebRTC; null otherwise (see build.gradle).
   private static final String CAMERA_FRAMES_MODULE = "StreamAgentsCameraFrames";
 
@@ -27,6 +28,10 @@ public class StreamAgentsPackage extends TurboReactPackage {
 
     if (name.equals(AGENT_MODULE)) {
       return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsAgentModule", reactContext);
+    }
+
+    if (name.equals(PHOTOS_MODULE)) {
+      return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsPhotosModule", reactContext);
     }
 
     if (name.equals(CAMERA_FRAMES_MODULE)) {
@@ -56,6 +61,17 @@ public class StreamAgentsPackage extends TurboReactPackage {
               new ReactModuleInfo(
                       AGENT_MODULE,
                       AGENT_MODULE,
+                      false, // canOverrideExistingModule
+                      false, // needsEagerInit
+                      false, // hasConstants
+                      false, // isCxxModule
+                      true // isTurboModule
+              ));
+      moduleInfos.put(
+              PHOTOS_MODULE,
+              new ReactModuleInfo(
+                      PHOTOS_MODULE,
+                      PHOTOS_MODULE,
                       false, // canOverrideExistingModule
                       false, // needsEagerInit
                       false, // hasConstants
