@@ -89,6 +89,7 @@ type Motion = {
   readonly progress: SharedValue<number>;
   readonly pickProgress: SharedValue<number>;
   readonly pickedIndex: SharedValue<number>;
+  readonly pickedHeight: SharedValue<number>;
   readonly others: SharedValue<number>;
   readonly othersStacked: SharedValue<boolean>;
 };
@@ -144,6 +145,7 @@ const MovingCard = memo(
       held,
       others,
       othersStacked,
+      pickedHeight,
       pickedIndex,
       pickLift,
       pickProgress,
@@ -162,10 +164,14 @@ const MovingCard = memo(
       const q = pickProgress.value;
       const stacked = STACKED[Math.min(index, STACKED.length - 1)]!;
       const all = heights.value;
-      const height = all[index] ?? COMPACT_HEIGHT;
+      const heightOf = (at: number) =>
+        at === pickedIndex.value
+          ? pickedHeight.value
+          : (all[at] ?? COMPACT_HEIGHT);
+      const height = heightOf(index);
       let listTop = LIST_PADDING;
       for (let before = 0; before < index; before += 1) {
-        listTop += (all[before] ?? COMPACT_HEIGHT) + GAP;
+        listTop += heightOf(before) + GAP;
       }
       const stackTop =
         scrollY.value + stack.value.y + held.value + STACK_TOP + stacked.drop;
@@ -214,7 +220,7 @@ const MovingCard = memo(
     );
 
     const press = useCallback(() => onPress(index), [index, onPress]);
-    const sendable = onSend !== undefined && picked === undefined;
+    const sendable = onSend !== undefined && picked !== index;
     const send = useMemo(
       () => (sendable ? () => onSend?.(index) : undefined),
       [index, onSend, sendable],
@@ -239,6 +245,7 @@ const MovingCard = memo(
       <Animated.View
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={hidden ? 'none' : 'auto'}
         style={[surface, styles.moving, frame]}
       >
         <Pressable
@@ -304,6 +311,7 @@ export const SuggestionCardDeck = ({
   const others = useSharedValue(1);
   const othersStacked = useSharedValue(false);
   const pickedIndex = useSharedValue(-1);
+  const pickedHeight = useSharedValue(0);
   const pickProgress = useSharedValue(0);
   const progress = useSharedValue(0);
   const scrollY = useSharedValue(0);
@@ -334,6 +342,7 @@ export const SuggestionCardDeck = ({
       held,
       others,
       othersStacked,
+      pickedHeight,
       pickedIndex,
       pickLift,
       pickProgress,
@@ -347,6 +356,7 @@ export const SuggestionCardDeck = ({
       held,
       others,
       othersStacked,
+      pickedHeight,
       pickedIndex,
       pickLift,
       pickProgress,
@@ -416,6 +426,9 @@ export const SuggestionCardDeck = ({
     if (measured.current[index] === height) return;
     measured.current[index] = height;
     heights.value = [...measured.current];
+    if (index === pickedIndex.value) {
+      pickedHeight.value = withSpring(height, LAND_SPRING);
+    }
     const done = measured.current.filter((each) => each !== undefined).length;
     if (done >= cards.length) setMeasuredCount(done);
   });
@@ -461,6 +474,7 @@ export const SuggestionCardDeck = ({
     onSuggestionTap(cards[index]!.prompt),
   );
   const pick = useStableCallback((index: number) => {
+    pickedHeight.value = heights.value[index] ?? COMPACT_HEIGHT;
     pickedIndex.value = index;
     others.value = withTiming(0, { duration: 150 });
     pickProgress.value = withSpring(1, LAND_SPRING, (finished) => {

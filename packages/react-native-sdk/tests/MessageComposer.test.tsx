@@ -611,6 +611,9 @@ describe('SuggestionCardDeck', () => {
     expect(
       screen.queryByText('Check my calendar', { includeHiddenElements: false }),
     ).toBeNull();
+    expect(
+      screen.getByText('Summarize inbox', { includeHiddenElements: true }),
+    ).toBeTruthy();
 
     rerender(<SuggestionCardDeck {...props} onSuggestionSend={undefined} />);
     expect(screen.queryByText('Check my calendar')).toBeNull();
