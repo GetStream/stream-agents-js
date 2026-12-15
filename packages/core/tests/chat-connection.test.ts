@@ -1,5 +1,5 @@
 import { tokenFor } from './tokens.js';
-import { CoordinatorSocketError } from '@stream-io/ws/coordinator';
+import { CoordinatorSocketError } from '@stream-io/ws';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
