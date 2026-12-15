@@ -15,12 +15,14 @@
  */
 
 // The basic catalog's functions, ported from `@a2ui/web_core` 0.15.0
-// (`src/common/basic_functions.js` and `src/catalogs/basic/v1/functions/basic_functions.js`). The
+// (`src/common/basic_functions.js` and `src/catalogs/basic/v1/functions/basic_functions.js`), with
+// the regex dialect and the numbers written as text of 0.18.0. The
 // package only exports them from entries that also define its web components, which React Native
 // cannot load. Their schemas come from the basic catalog's own document; drop this file once the
 // package exports them on their own.
 import {
   A2uiExpressionError,
+  analyzeRegex,
   computed,
   createFunctionImplementation,
   type DataContext,
@@ -29,8 +31,8 @@ import {
   type FunctionImplementation,
   getValue,
   isAtLeastVersion,
-  isSafeRegex,
   isSignal,
+  MAX_REGEX_VALUE_CODE_POINTS,
 } from '@a2ui/web_core';
 
 /** The locale formatting falls back to when neither the app nor the device names one it has. */
@@ -85,26 +87,62 @@ const validateRequired = (value: unknown): Validation => {
   return { valid, ...(valid ? {} : { message: 'This field is required.' }) };
 };
 
-const validateRegex = (value: unknown, pattern: string): Validation => {
-  if (!isSafeRegex(pattern)) {
+// The patterns compiled last, the most recently used last, as the A2UI core keeps them.
+const REGEX_CACHE_SIZE = 256;
+const regexes = new Map<string, RegExp>();
+
+// A pattern of the A2UI regex dialect, compiled in Unicode mode as the A2UI core runs it: a
+// portable subset of ECMAScript's, without the patterns that could backtrack catastrophically.
+const compiledRegex = (pattern: string) => {
+  const cached = regexes.get(pattern);
+  if (cached) {
+    regexes.delete(pattern);
+    regexes.set(pattern, cached);
+    return cached;
+  }
+  const analysis = analyzeRegex(pattern);
+  if (!analysis.ok) {
     throw new A2uiExpressionError(
-      `Unsafe regex pattern (catastrophic backtracking risk): ${pattern}`,
+      `Invalid or unsafe regex pattern (${analysis.reason}): ${pattern}`,
       'regex',
     );
   }
+  let compiled: RegExp;
   try {
-    const valid = new RegExp(pattern).test(String(value ?? ''));
-    return {
-      valid,
-      ...(valid ? {} : { message: 'Value does not match required pattern.' }),
-    };
+    compiled = new RegExp(pattern, 'u');
   } catch (error) {
     throw new A2uiExpressionError(
-      `Invalid regex pattern: ${pattern}`,
+      `Invalid regex pattern (UNSUPPORTED_SYNTAX): ${pattern}`,
       'regex',
       error,
     );
   }
+  if (regexes.size >= REGEX_CACHE_SIZE) {
+    const oldest = regexes.keys().next().value;
+    if (oldest !== undefined) regexes.delete(oldest);
+  }
+  regexes.set(pattern, compiled);
+  return compiled;
+};
+
+const validateRegex = (value: unknown, pattern: string): Validation => {
+  const compiled = compiledRegex(pattern);
+  const text = String(value ?? '');
+  // A value longer than the A2UI core matches against fails, rather than being matched.
+  let codePoints = 0;
+  for (const _ of text) {
+    if (++codePoints > MAX_REGEX_VALUE_CODE_POINTS) {
+      return {
+        message: 'Value exceeds the maximum length for pattern matching.',
+        valid: false,
+      };
+    }
+  }
+  const valid = compiled.test(text);
+  return {
+    valid,
+    ...(valid ? {} : { message: 'Value does not match required pattern.' }),
+  };
 };
 
 const validateLength = (
@@ -123,13 +161,28 @@ const validateLength = (
   return { valid: true };
 };
 
+const DECIMAL_NUMBER =
+  /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
+
+// A number, or one written as decimal text, as a TextField of numbers keeps it. Anything else,
+// blank text, `null` and a missing value included, is no number rather than 0.
+const parseNumericValue = (value: unknown) => {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return DECIMAL_NUMBER.test(trimmed) ? Number(trimmed) : Number.NaN;
+  }
+  return Number.NaN;
+};
+
 const validateNumeric = (
   value: unknown,
   min?: number,
   max?: number,
 ): Validation => {
-  const number = Number(value);
-  if (isNaN(number))
+  const number = parseNumericValue(value);
+  if (!Number.isFinite(number))
     return { message: 'Value must be a valid number.', valid: false };
   if (min !== undefined && !isNaN(min) && number < min) {
     return { message: `Minimum value is ${min}.`, valid: false };
@@ -171,7 +224,7 @@ const formatNumber = (
   grouping?: boolean,
   locale = DEFAULT_LOCALE,
 ) =>
-  isNaN(value)
+  !Number.isFinite(value)
     ? ''
     : numberFormat(locale, {
         maximumFractionDigits: decimals,
@@ -188,7 +241,7 @@ const formatCurrency = (
   grouping?: boolean,
   locale = DEFAULT_LOCALE,
 ) => {
-  if (isNaN(value)) return '';
+  if (!Number.isFinite(value)) return '';
   const currency = String(code).toUpperCase();
   const options = {
     ...(decimals === undefined
@@ -380,6 +433,7 @@ const pluralize = (
   if (value === 0 && forms.zero !== undefined) category = 'zero';
   else if (value === 1 && forms.one !== undefined) category = 'one';
   else if (value === 2 && forms.two !== undefined) category = 'two';
+  else if (!Number.isFinite(value)) category = 'other';
   else {
     let rules = pluralRulesByLocale.get(locale);
     if (!rules) {
@@ -453,6 +507,34 @@ const formatString = (template: string, context: DataContext) => {
 type Args = Record<string, unknown>;
 type Execute = (args: Args, context: DataContext) => unknown;
 
+// The functions whose `value` may also be text, `null` or missing, as the A2UI core runs them.
+const NUMBERS_AS_TEXT = new Set([
+  'formatCurrency',
+  'formatNumber',
+  'numeric',
+  'pluralize',
+]);
+
+type Schema = { parse: (args: unknown, ...rest: unknown[]) => unknown };
+
+// `schema`, whose `value` may also be text, `null` or `undefined`, as a number the person typed
+// or a binding to nothing arrives. The rest of the arguments are checked as the schema has them,
+// and what the catalog writes for the agent is the schema's own: only the call is widened.
+const withNumberAsText = <T extends Schema>(schema: T): T => {
+  const widened = Object.create(schema) as T;
+  widened.parse = (args, ...rest) => {
+    if (typeof args === 'object' && args !== null && 'value' in args) {
+      const { value } = args as Args;
+      if (value === null || value === undefined || typeof value === 'string') {
+        const parsed = schema.parse({ ...args, value: 0 }, ...rest);
+        return { ...(parsed as Args), value };
+      }
+    }
+    return schema.parse(args, ...rest);
+  };
+  return widened;
+};
+
 /**
  * The basic catalog's functions, for the function definitions `apis` of its document, with
  * `openUrl` run by `openUrl`, which decides which links open. Formatting follows `locale`, or the device's.
@@ -473,7 +555,7 @@ export const basicFunctionsOf = (
     openUrlSchemes &&
     new Set(openUrlSchemes.map((scheme) => scheme.toLowerCase()));
   const resolved = resolveLocale(locale);
-  const number = (value: unknown) => Number(value);
+  const number = parseNumericValue;
   const optionalNumber = (value: unknown) =>
     value === undefined ? undefined : Number(value);
   const executors: Record<string, Execute> = {
@@ -528,13 +610,18 @@ export const basicFunctionsOf = (
   };
   return [...apis.values()].flatMap((api) => {
     const execute = executors[api.name];
-    return execute
-      ? [
-          createFunctionImplementation(
-            api as never,
-            execute as never,
-          ) as FunctionImplementation,
-        ]
-      : [];
+    if (!execute) return [];
+    const implementation = createFunctionImplementation(
+      api as never,
+      execute as never,
+    ) as FunctionImplementation;
+    return [
+      NUMBERS_AS_TEXT.has(api.name)
+        ? {
+            ...implementation,
+            schema: withNumberAsText(implementation.schema as Schema),
+          }
+        : implementation,
+    ] as FunctionImplementation[];
   });
 };

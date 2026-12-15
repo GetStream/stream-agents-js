@@ -30,8 +30,7 @@ export type SelectedAttachmentsRowProps = {
 /**
  * The photos picked for the next question as thumbnails, in a row that scrolls sideways when
  * they don't fit, and any other file with its name, type and size. Each has a control on its
- * corner that removes it. A photo still being read shows as a placeholder with a spinner; one
- * that couldn't be read shows a retry badge, and one no longer there an error badge.
+ * corner that removes it.
  */
 export const SelectedAttachmentsRow = ({
   attachments,

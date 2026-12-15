@@ -309,7 +309,6 @@ export const MessageComposerInputView = ({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentHeight = useRef(0);
   const [focused, setFocused] = useState(false);
-  // An edit sends text only. Nothing is sent while a photo picked can't be sent yet.
   const pending = attachments.some(({ status }) => status !== undefined);
   const canSend =
     !disabled &&
@@ -551,13 +550,8 @@ export const DefaultMessageComposerFactory: MessageComposerFactory =
     ),
   });
 
-/** The most photos and files a question is asked with, by default. */
 const MAX_ATTACHMENTS = 10;
 
-/**
- * What the notice over the composer says of the photos picked, the most pressing first: that one
- * is gone, that one couldn't be read, that they are still being read, or that no more fit.
- */
 const attachmentNotice = (
   attachments: readonly ComposerAttachment[],
   full: boolean,
@@ -592,10 +586,7 @@ export type MessageComposerProps = {
    * `react-native-image-picker` or `expo-image-picker`. True by default.
    */
   readonly enableAttachments?: boolean | undefined;
-  /**
-   * The most photos a question is asked with: the picker offers only those still free, and none
-   * once there are this many. 10 by default.
-   */
+  /** The most photos a question is asked with. 10 by default. */
   readonly maxAttachments?: number | undefined;
   /** Whether the person can dictate, where the app has the native dictation module. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
@@ -720,7 +711,6 @@ export const MessageComposer = ({
   const hasPicker = offersPhotos || offered.length > 0;
   const photosNotice = attachmentNotice(attachments, full);
 
-  // Each photo picked shows at once, while its bytes are read; no more than there is room for.
   const attach = (picked: readonly PickedPhoto[]) => {
     const room = maxAttachments - composer.getSnapshot().attachments.length;
     const added = composer.addAttachments(picked.slice(0, Math.max(room, 0)));

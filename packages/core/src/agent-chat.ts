@@ -1,4 +1,6 @@
 import { StateStore } from '@stream-io/state-store';
+import type { Channel as StreamChatChannel } from 'stream-chat';
+import type { Channel as StreamChat9Channel } from 'stream-chat-v9';
 
 import { writtenByAgent } from './agent-messages.js';
 import {
@@ -6,6 +8,7 @@ import {
   RouterError,
   ToolCallNotShownError,
 } from './errors/index.js';
+import { onPruned } from './branches.js';
 import { ChatChannel } from './chat-connection.js';
 import { LiveUI } from './live-ui.js';
 import { agentsLoggerSystem, described } from './logger.js';
@@ -52,7 +55,7 @@ export type AgentActivity =
   | { readonly kind: 'working'; readonly skills: readonly string[] }
   | { readonly kind: 'failed'; readonly context: string };
 
-/** A Stream Chat message, as this package's own chat client or stream-chat 10 hands it over. */
+/** A Stream Chat message, as this package's own chat client or stream-chat 9 or 10 hands it over. */
 export interface AgentChatMessage {
   readonly id: string;
 }
@@ -121,7 +124,7 @@ export interface AgentChatSendOptions {
  * ```
  *
  * It reads the channel on whichever client `session.chat()` opens it on: this package's own, or
- * the app's stream-chat 10 client handed over with `client.use({ chat })`.
+ * the app's stream-chat 9 or 10 client handed over with `client.use({ chat })`.
  */
 export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
   /**
@@ -859,7 +862,7 @@ function responseOptions({
   };
 }
 
-// Reading a channel, on this package's own chat client or stream-chat 10.
+// Reading a channel, on this package's own chat client or stream-chat 9 or 10.
 
 interface ReaderEvents {
   /** The channel's messages, oldest first, each time they change. */
@@ -881,37 +884,17 @@ interface ChannelReader {
   stop(): void;
 }
 
-interface Subscription {
-  unsubscribe(): void;
-}
-
-interface ChatEvent {
-  readonly type: string;
-  readonly message?: AgentChatMessage;
-}
-
 /** What this module reads of a stream-chat 10 channel. */
-interface ChannelV10 {
-  readonly messagePaginator: {
-    pageSize: number;
-    readonly hasMoreTail: boolean;
-    readonly lastQueryError?: Error;
-    readonly state: {
-      subscribeWithSelector<O extends Readonly<Record<string, unknown>>>(
-        selector: (value: {
-          items?: readonly AgentChatMessage[] | undefined;
-          hasMoreTail: boolean;
-        }) => O,
-        handler: (value: O) => void,
-      ): () => void;
-    };
-    toTail(): Promise<unknown>;
-  };
-  on(type: string, handler: (event: ChatEvent) => void): Subscription;
-  activate(): () => void;
-  watch(options: { messages: { limit: number } }): Promise<unknown>;
-  reload(): Promise<unknown>;
-}
+type ChannelV10 = Pick<
+  StreamChatChannel,
+  'messagePaginator' | 'on' | 'activate' | 'watch' | 'reload'
+>;
+
+/** What this module reads of a stream-chat 9 channel. */
+type ChannelV9 = Pick<
+  StreamChat9Channel,
+  'state' | 'on' | 'query' | 'watch' | 'getClient'
+>;
 
 function readerFor(
   channel: unknown,
@@ -921,16 +904,33 @@ function readerFor(
   if (channel instanceof ChatChannel) {
     return readerOwn(channel, pageSize, events);
   }
-  if (
-    typeof channel !== 'object' ||
-    channel === null ||
-    !('messagePaginator' in channel)
-  ) {
+  if (typeof channel !== 'object' || channel === null) {
     throw new TypeError(
-      'Expected a channel of session.chat() or of a stream-chat 10 client',
+      'Expected a channel of session.chat() or of a stream-chat 9 or 10 client',
     );
   }
-  return readerV10(channel as ChannelV10, pageSize, events);
+  if ('messagePaginator' in channel) {
+    return readerV10(channel as ChannelV10, pageSize, events);
+  }
+  if (isChannelV9(channel)) {
+    return readerV9(channel, pageSize, events);
+  }
+  throw new TypeError(
+    'Expected a channel of session.chat() or of a stream-chat 9 or 10 client',
+  );
+}
+
+/** A stream-chat 9 channel, by the parts readerV9 reads. */
+function isChannelV9(channel: object): channel is ChannelV9 {
+  const candidate = channel as Partial<Record<keyof ChannelV9, unknown>>;
+  const state = candidate.state as { messages?: unknown } | undefined;
+  return (
+    Array.isArray(state?.messages) &&
+    typeof candidate.on === 'function' &&
+    typeof candidate.watch === 'function' &&
+    typeof candidate.query === 'function' &&
+    typeof candidate.getClient === 'function'
+  );
 }
 
 /** stream-chat 10: the messages are the channel's paginator's, which keeps them current. */
@@ -978,6 +978,99 @@ function readerV10(
       await channel.reload();
     },
     stop() {
+      for (const stop of stops.splice(0)) {
+        stop();
+      }
+    },
+  };
+}
+
+/** stream-chat 9: the messages are `channel.state.messages`, read again on each change. */
+function readerV9(
+  channel: ChannelV9,
+  pageSize: number,
+  events: ReaderEvents,
+): ChannelReader {
+  const stops: (() => void)[] = [];
+  let hasOlderMessages = false;
+  // Once an older page came back short, a later read of the latest page doesn't bring it back.
+  let reachedStart = false;
+  let stopped = false;
+  const publish = () =>
+    events.messages(
+      [...channel.state.messages] as AgentChatMessage[],
+      hasOlderMessages,
+    );
+  const watchLatest = async () => {
+    const watched = await channel.watch({ messages: { limit: pageSize } });
+    if (stopped) {
+      return;
+    }
+    hasOlderMessages =
+      !reachedStart && (watched.messages?.length ?? 0) >= pageSize;
+    publish();
+  };
+  return {
+    async start() {
+      const subscription = channel.on((event) => {
+        // Chat's rewind events are newer than stream-chat 9's list of event types.
+        const type: string = event.type;
+        if (type === 'message.updated' && event.message) {
+          events.updated(event.message as AgentChatMessage);
+        }
+        // A rewind is pruned from the state before the channel's listeners run (see followRewinds).
+        if (
+          type === 'message.new' ||
+          type === 'message.updated' ||
+          type === 'message.deleted' ||
+          type === 'channel.truncated' ||
+          type === 'channel.rewound' ||
+          type === 'notification.channel_rewound'
+        ) {
+          publish();
+        }
+      });
+      stops.push(() => subscription.unsubscribe());
+      // Dropped by a rewind of this device's, which the channel says nothing of.
+      stops.push(onPruned(channel, publish));
+      const reconnected = channel
+        .getClient()
+        .on('connection.changed', (event) => {
+          if (event.online) {
+            watchLatest().catch((error: unknown) => {
+              if (!stopped) {
+                events.failed(
+                  error instanceof Error ? error : new Error(String(error)),
+                );
+              }
+            });
+          }
+        });
+      stops.push(() => reconnected.unsubscribe());
+      // A channel this client read before shows what it had at once, while the latest page loads.
+      if (channel.state.messages.length > 0) {
+        publish();
+      }
+      await watchLatest();
+    },
+    async loadOlder(loaded) {
+      const oldest = loaded[0]?.id;
+      if (!oldest) {
+        return;
+      }
+      const page = await channel.query({
+        messages: { id_lt: oldest, limit: pageSize },
+      });
+      if (stopped) {
+        return;
+      }
+      hasOlderMessages = page.messages.length >= pageSize;
+      reachedStart = !hasOlderMessages;
+      publish();
+    },
+    readLatest: watchLatest,
+    stop() {
+      stopped = true;
       for (const stop of stops.splice(0)) {
         stop();
       }

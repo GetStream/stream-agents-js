@@ -73,7 +73,7 @@
     "simple-markdown": "^0.7.3"
   },
   "devDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@babel/core": "^7.29.17",
     "@react-native/babel-preset": "0.88.1",
     "@react-native/jest-preset": "0.88.1",
@@ -100,7 +100,7 @@
     "victory-native": "^42.0.1"
   },
   "peerDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@react-native-clipboard/clipboard": "*",
     "@react-native-community/netinfo": "*",
     "@shopify/react-native-skia": ">=2.0.0",

@@ -5,6 +5,7 @@ import {
   type ComponentProps,
   type HTMLAttributes,
   type ReactNode,
+  type Ref,
   useId,
 } from 'react';
 
@@ -12,6 +13,8 @@ import { cx } from '../internal/utils.js';
 
 export type UIButtonProps = ComponentProps<'button'> & {
   appearance?: 'solid' | 'outline' | 'ghost' | undefined;
+  /** The button element, as `ref` would give it on React 18 too. */
+  elementRef?: Ref<HTMLButtonElement> | undefined;
   size?: 'md' | 'sm' | undefined;
   variant?: 'primary' | 'secondary' | undefined;
 };
@@ -21,6 +24,7 @@ export const UIButton = ({
   appearance,
   children,
   className,
+  elementRef,
   size,
   variant,
   ...props
@@ -28,6 +32,7 @@ export const UIButton = ({
   <button
     type="button"
     {...props}
+    ref={elementRef}
     className={cx(
       'str-agents__ui-button',
       variant && `str-agents__ui-button--${variant}`,
@@ -77,6 +82,8 @@ export type UITextInputProps = Omit<ComponentProps<'input'>, 'className'> & {
   className?: string | undefined;
   /** Marks the input invalid. */
   error?: boolean | undefined;
+  /** The input element, as `ref` would give it on React 18 too. */
+  inputRef?: Ref<HTMLInputElement> | undefined;
   /** The label above the input. */
   label?: string | undefined;
 };
@@ -86,6 +93,7 @@ export const UITextInput = ({
   className,
   error = false,
   id: idProp,
+  inputRef,
   label,
   ...inputProps
 }: UITextInputProps) => {
@@ -112,6 +120,7 @@ export const UITextInput = ({
             className="str-agents__ui-text-input__input"
             id={id}
             {...inputProps}
+            ref={inputRef}
           />
         </div>
       </div>

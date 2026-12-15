@@ -10,13 +10,9 @@ import type {
   ComposerAttachmentStatus,
 } from './MessageComposerState';
 
-/** Why a picked photo's bytes couldn't be read. */
 export type PhotoReadFailure = Exclude<ComposerAttachmentStatus, 'loading'>;
 
-/**
- * Why reading the photo at `uri` failed: `expired` when the photo itself can't be opened any more,
- * because it was deleted or the app lost access to it, and `failed` when it is still there.
- */
+/** `expired` when the photo can't be opened any more, `failed` when it is still there. */
 export const photoReadFailure = (uri: string): Promise<PhotoReadFailure> =>
   new Promise((resolve) => {
     Image.getSize(
@@ -78,10 +74,7 @@ type AttachmentUpdater = {
   ) => void;
 };
 
-/**
- * Reads the bytes of each photo, `loading` until they are in: then it can be sent, or it is
- * `failed` or `expired`. A photo at a web URL is sent by its URL, so it is not read.
- */
+/** Reads each local photo's bytes, marking it `loading` until it can be sent, `failed` or `expired`. */
 export const loadPhotos = (
   composer: AttachmentUpdater,
   attachments: readonly ComposerAttachment[],
