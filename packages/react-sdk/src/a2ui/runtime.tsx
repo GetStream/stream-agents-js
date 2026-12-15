@@ -141,10 +141,14 @@ const showingNoSecrets =
   (rendered) => {
     const props = withSecretsMasked(rendered.context, rendered.props);
     if (props === rendered.props) return View(rendered);
+    const { accessibilityRef, validationErrorsRef } = rendered;
     const masked = {
       buildChild: rendered.buildChild,
       context: rendered.context,
       props,
+      // Where `@a2ui/react` names the part and points to its problems, kept for the view.
+      ...(accessibilityRef ? { accessibilityRef } : {}),
+      ...(validationErrorsRef ? { validationErrorsRef } : {}),
     };
     // Read only if the view reads it, as `@a2ui/react` hands it over.
     Object.defineProperty(masked, 'metadata', {
