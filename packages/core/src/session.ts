@@ -7,7 +7,6 @@ import {
   EventsOverrunError,
   RouterError,
   SocketClosedError,
-  SocketSilentError,
   ToolCallNotYoursError,
   reportListenerError,
 } from './errors/index.js';
@@ -21,11 +20,8 @@ import {
   RECONNECT_DEFAULTS,
   type ReconnectOptions,
   type Resumption,
-  retryStrategyOf,
   reconnectOptionsOf,
   timeoutSignal,
-  wait,
-  Watchdog,
 } from './reconnect.js';
 import {
   Responses,
@@ -33,7 +29,14 @@ import {
   randomUUID,
   type CreateResponseOptions,
 } from './responses.js';
-import { Socket, type Frame, flag, nested, number, text } from './socket.js';
+import {
+  RouterConnection,
+  RouterSocket,
+  type RouterDialling,
+  type RouterSocketOwner,
+  type RouterWaiting,
+} from './router-socket.js';
+import { type Frame, flag, nested, number, text } from './socket.js';
 import { SessionFold, isLive, type SessionInput } from './session-state.js';
 import { Speech } from './speech.js';
 import type { SessionState } from './state-types.js';
@@ -308,7 +311,14 @@ export class Session {
    */
   readonly speech: Pick<Speech, 'heard' | 'subscribe'>;
   /** @internal What says the device lost and regained its network. Tests give their own. */
-  network: Network = deviceNetwork;
+  get network(): Network {
+    return this.networkSource;
+  }
+  set network(source: Network) {
+    this.networkSource = source;
+    this.socket?.link.follow(source);
+  }
+  private networkSource: Network = deviceNetwork;
   /** @internal The shortest healthcheck interval taken at the router's word. Tests lower it. */
   healthcheckFloorMs: number = HEALTHCHECK_INTERVAL_MS.min;
   /** @internal How long `close()` lets a question being asked again reach the router. Tests lower it. */
@@ -319,7 +329,7 @@ export class Session {
    * (`watch: false`). Turns go in through `responses.create` and come back out of
    * `responses.items`.
    */
-  private socket: Socket | undefined;
+  private socket: RouterConnection | undefined;
   /**
    * What `state` is made from. Everything that moves the state goes into it, and what acts,
    * such as `decide` or the next dial, reads it or the fields below, never the published value:
@@ -358,23 +368,18 @@ export class Session {
   private askingAgain:
     | { readonly done: Promise<void>; readonly stop: AbortController }
     | undefined;
-  /** Dials in a row that did not get a lasting socket back, which the next wait grows with. */
-  /** The waits between dials, and how many there were since a socket last held. */
-  private retry = retryStrategyOf();
   /**
-   * When the first of drops in a row happened, none of whose sockets lasted: the window to give
-   * up in is counted from it, so a link that takes the socket and drops it at once is not given
-   * the whole window again on each.
+   * Where the socket waits while it is away, as it last said, and whether that is shown yet: not
+   * before everything its last connection carried has been read.
    */
-  private outage: number | undefined;
-  /** Starts the waits, and the window, over once a socket has lasted. */
-  private steady: ReturnType<typeof setTimeout> | undefined;
-  /** Watches the socket carrying the conversation for going quiet, once it sends healthchecks. */
-  private watchdog: Watchdog | undefined;
+  private away: RouterWaiting | undefined;
+  private showingAway = false;
+  /** The look-up a failed dial started, which the next dial waits for. */
+  private lookingUp: Promise<'ended' | 'refused' | undefined> | undefined;
+  /** What a look-up after a failed dial found, which closed the socket. */
+  private foundGone: Disconnected | undefined;
   /** Aborts once this side stops watching: every wait, dial and look-up of a reconnect with it. */
   private readonly unwatching = new AbortController();
-  /** Cuts the wait before the next dial short, while there is one. */
-  private hurry: (() => void) | undefined;
   /**
    * What was sent to answer each tool call, kept until the router says the call settled (finished,
    * ran or cancelled), and the socket it last went on. An answer written into a socket that was dropping is lost with it,
@@ -383,7 +388,7 @@ export class Session {
    */
   private readonly answers = new Map<
     string,
-    { frames: Frame[]; sentOn: Socket | undefined }
+    { frames: Frame[]; sentOn: RouterConnection | undefined }
   >();
   /**
    * The Stream Chat channel and the video call, each opened on first use, and the peers'
@@ -501,7 +506,7 @@ export class Session {
     client: StreamAgents,
     created: Schemas['Session'],
     // Its socket, how it is dialled to be opened later (`start: false`), or neither (`watch: false`).
-    watched: (Dialling & { socket?: Socket }) | undefined,
+    watched: (Dialling & { socket?: RouterConnection }) | undefined,
     options: SessionOptions,
   ) {
     const socket = watched?.socket;
@@ -510,7 +515,6 @@ export class Session {
     this.socketPath = watched?.path ?? '';
     this.socketQuery = watched?.query ?? {};
     this.redialing = watched?.redialing;
-    this.retry = retryStrategyOf(this.redialing);
     this.tools = options.tools;
     this.fold = new SessionFold({
       session: created,
@@ -555,7 +559,12 @@ export class Session {
     // do not inherit it. A backend never calls setUser, so its sessions are never let go of this
     // way. The client holds it weakly.
     this.unfollowUser = client.onUser(this.userFollower);
+    // Whatever stops the watching ends the socket with it, away or not.
+    this.unwatching.signal.addEventListener('abort', () =>
+      this.socket?.close(),
+    );
     if (socket) {
+      socket.link.owner = this.owning();
       this.finished = this.watch();
     } else if (watched) {
       this.finished = new Promise<void>((settle) => {
@@ -698,7 +707,7 @@ export class Session {
       );
     }
     this.apply({ type: 'connection', connection: { kind: 'connecting' } });
-    let socket: Socket;
+    let socket: RouterConnection;
     try {
       const resume = this.resume;
       if (resume) {
@@ -754,6 +763,8 @@ export class Session {
       );
     }
     this.socket = socket;
+    socket.link.owner = this.owning();
+    socket.link.follow(this.networkSource);
     this.unstarted = undefined;
     this.apply({ type: 'connection', connection: { kind: 'connected' } });
     unstarted.settle(this.watch());
@@ -1053,7 +1064,7 @@ export class Session {
    * `closed` is over here, and is carried on with `sessions.attach(id)`.
    */
   reconnect(): void {
-    this.hurry?.();
+    this.socket?.link.dialNow();
   }
 
   /**
@@ -1221,7 +1232,7 @@ export class Session {
    * saying what does work, beats a property read on undefined: this is the difference
    * between a page and a server, and it is the first thing a caller writing a page hits.
    */
-  private held(): Socket {
+  private held(): RouterConnection {
     if (!this.socket && this.unstarted && !this.ended) {
       throw new ConfigurationError(
         "this conversation's socket has not been started: call start() first, or use " +
@@ -1571,22 +1582,13 @@ export class Session {
     let ended: Disconnected = { kind: 'closed', reason: 'ended' };
     try {
       let socket = this.held();
+      socket.link.follow(this.networkSource);
       let resumed = false;
       while (true) {
         this.connected(socket, resumed);
-        // A socket that went quiet for several healthchecks is dropped, and dialled again like any
-        // other that dropped. Watched from its own first healthcheck, not its open: a node from
-        // before healthchecks sends none, and a quiet conversation on it is no dead socket.
-        const watchdog = new Watchdog((silentForMs) =>
-          socket.drop(new SocketSilentError(silentForMs)),
-        );
-        this.watchdog = watchdog;
-        try {
-          await this.read(socket, resumed, watchdog);
-        } finally {
-          watchdog.stop();
-        }
-        clearTimeout(this.steady);
+        // A connection that went quiet for several healthchecks is dropped by the socket itself,
+        // and dialled again like any other that dropped.
+        await this.read(socket, resumed);
         const dropped = socket.closedBy;
         if (this.unwatching.signal.aborted || this.letGo === 'closed') {
           ended = { kind: 'closed', reason: 'user' };
@@ -1610,8 +1612,8 @@ export class Session {
         this.log.info(
           `socket dropped: ${dropped.code !== undefined ? dropped.message : described(dropped)}`,
         );
-        const next = await this.redial(dropped);
-        if (!(next instanceof Socket)) {
+        const next = await this.redial(socket);
+        if (!(next instanceof RouterConnection)) {
           ended = next;
           break;
         }
@@ -1627,165 +1629,134 @@ export class Session {
       };
       throw cause;
     } finally {
+      this.socket?.close();
       this.end(ended);
     }
   }
 
   /** Marks `socket` as the one carrying the conversation, and sends it what is still unanswered. */
-  private connected(socket: Socket, resumed: boolean): void {
+  private connected(socket: RouterConnection, resumed: boolean): void {
     if (resumed) {
       this.apply({ type: 'connection', connection: { kind: 'connected' } });
       for (const kept of this.answers.values()) {
         this.sendAnswers(kept, socket);
       }
     }
-    // A socket that lasts starts the waits over; one that drops at once carries them on, so a
-    // link that accepts and drops is not dialled twice a second.
-    clearTimeout(this.steady);
-    if (this.redialing) {
-      this.steady = setTimeout(() => {
-        this.retry.reset();
-        this.outage = undefined;
-      }, this.redialing.steadyMs);
-      (this.steady as { unref?: () => void }).unref?.();
+  }
+
+  /**
+   * What the socket asks of the session that owns it: which drops are dialled again, what a dial
+   * after the first asks with, and whether the conversation is still there to dial.
+   */
+  private owning(): RouterSocketOwner {
+    return {
+      redials: (connection) => this.redials(connection),
+      resumeQuery: () => this.resumeQuery(),
+      // Dialling reopens a session the router ended, and a call's in writing, without the agent
+      // on the call: one on a call is looked up first, and left ended.
+      goneBeforeDial: async () => {
+        // The look-up a failed dial started is waited for: its answer comes before the next dial.
+        const lookingUp = this.lookingUp;
+        this.lookingUp = undefined;
+        const gone = await lookingUp;
+        return gone ?? (this.fold.state.isOnCall ? this.lookUp() : undefined);
+      },
+      waiting: (state) => {
+        this.away = state;
+        if (this.showingAway) {
+          this.showAway();
+        }
+      },
+      dialFailed: (cause, attempt) => {
+        this.log.info(
+          `reconnect attempt ${attempt} failed (${described(cause)})`,
+        );
+        // A browser is told nothing about why the socket was refused: the session says. A call's
+        // is looked up before its next dial anyway.
+        if (this.fold.state.isOnCall) {
+          return;
+        }
+        const socket = this.socket;
+        this.lookingUp = this.lookUp();
+        void this.lookingUp.then((gone) => {
+          if (gone && this.showingAway && socket === this.socket) {
+            this.foundGone = this.confirmedGone(gone, cause);
+            socket?.close();
+          }
+        });
+      },
+    };
+  }
+
+  /** Shows where the socket waits, in the state and in the log. */
+  private showAway(): void {
+    const away = this.away;
+    if (!away) {
+      return;
+    }
+    if (away.kind === 'offline') {
+      // Nothing to dial while the device has no network: wait for it.
+      this.log.debug('reconnect held until the network is back');
+    } else {
+      this.log.debug(
+        `reconnect attempt ${away.attempt} in ${Math.max(0, Math.round(away.retryAt - Date.now()))} ms`,
+      );
+    }
+    this.apply({ type: 'connection', connection: away });
+  }
+
+  /** Whether the conversation is gone, looked up within the time a dial gets. */
+  private async lookUp(): Promise<'ended' | 'refused' | undefined> {
+    const { connectTimeoutMs } = this.redialing ?? RECONNECT_DEFAULTS;
+    // A router that answers nothing answers this neither.
+    const late = timeoutSignal(connectTimeoutMs);
+    try {
+      return await this.gone(anySignal([this.unwatching.signal, late.signal]));
+    } finally {
+      late.clear();
     }
   }
 
   /**
-   * Dials the socket again, waiting longer between each try, until it opens, this side stops
-   * watching, the router says the conversation is gone or refuses it, or the window runs out.
-   * Returns the socket, or where the connection ended up instead.
+   * Waits for the socket to come back after `dropped`, its last connection. The socket dials,
+   * waiting longer between each try, until one opens, this side stops watching, the router says
+   * the conversation is gone or refuses it, or the window runs out. Returns the next connection,
+   * or where the connection ended up instead.
    */
-  private async redial(dropped: Error): Promise<Socket | Disconnected> {
-    const { giveUpAfterMs, connectTimeoutMs } =
-      this.redialing ?? RECONNECT_DEFAULTS;
-    const stopping = this.unwatching.signal;
-    this.outage ??= Date.now();
-    const since = this.outage;
-    const deadline = since + giveUpAfterMs;
-    let cause = dropped;
-    // Woken by the network coming back or by `reconnect()`: dial at once rather than wait.
-    let now = false;
-    while (!stopping.aborted) {
-      if (Date.now() >= deadline) {
-        this.log.warn(
-          `stopped reconnecting, no attempt got through within ${giveUpAfterMs} ms (${described(cause)})`,
-        );
-        return { kind: 'closed', reason: 'gave_up', cause };
-      }
-      const hurried = new AbortController();
-      this.hurry = () => hurried.abort();
-      const stopWatchingNetwork = this.network.watch(this.hurry);
-      const until = anySignal([stopping, hurried.signal]);
-      try {
-        if (this.network.offline()) {
-          // Nothing to dial while the device has no network: wait for it.
-          this.log.debug('reconnect held until the network is back');
-          this.apply({
-            type: 'connection',
-            connection: { kind: 'offline', since, cause },
-          });
-          await wait(deadline - Date.now(), until);
-          now = hurried.signal.aborted;
-          continue;
-        }
-        // Counted either way, so a dial hurried along does not start the waits over.
-        const waited = this.retry.nextDelay();
-        const delay = now ? 0 : Math.min(waited, deadline - Date.now());
-        now = false;
-        this.log.debug(
-          `reconnect attempt ${this.retry.attempt} in ${Math.round(delay)} ms`,
-        );
-        this.apply({
-          type: 'connection',
-          connection: {
-            kind: 'reconnecting',
-            attempt: this.retry.attempt,
-            retryAt: Date.now() + delay,
-            since,
-            cause,
-          },
-        });
-        await wait(delay, until);
-      } finally {
-        stopWatchingNetwork();
-        this.hurry = undefined;
-      }
-      if (stopping.aborted || this.network.offline()) {
-        continue;
-      }
-      // Dialling reopens a session the router ended, and a call's in writing, without the agent
-      // on the call: one on a call is looked up first, and left ended.
-      const onCall = this.fold.state.isOnCall;
-      // Looked up within the time a dial gets: a router that answers nothing answers this neither.
-      const lookUp = async () => {
-        const late = timeoutSignal(connectTimeoutMs);
-        try {
-          return await this.gone(anySignal([stopping, late.signal]));
-        } finally {
-          late.clear();
-        }
-      };
-      if (onCall) {
-        const gone = await lookUp();
-        if (gone) {
-          return this.confirmedGone(gone, cause);
-        }
-        if (stopping.aborted) {
-          break;
-        }
-      }
-      // A dial into a network that went quiet is never answered: it fails after a while instead.
-      const late = timeoutSignal(connectTimeoutMs);
-      try {
-        const dialing = anySignal([stopping, late.signal]);
-        const socket = await Socket.dial(
-          this.client.backend,
-          this.socketPath,
-          this.resumeQuery(),
-          dialing,
-        );
-        if (stopping.aborted) {
-          socket.close();
-          break;
-        }
-        return socket;
-      } catch (failure) {
-        if (stopping.aborted) {
-          break;
-        }
-        cause = late.signal.aborted
-          ? new SocketClosedError(
-              `the router did not open the socket within ${connectTimeoutMs} ms`,
-            )
-          : failure instanceof Error
-            ? failure
-            : new Error(String(failure));
-        this.log.info(
-          `reconnect attempt ${this.retry.attempt} failed (${described(cause)})`,
-        );
-        // Said now, not once the look-up below is answered, which can take as long as a dial.
-        this.apply({
-          type: 'connection',
-          connection: {
-            kind: 'reconnecting',
-            attempt: this.retry.attempt,
-            retryAt: Date.now(),
-            since,
-            cause,
-          },
-        });
-        // A browser is told nothing about why the socket was refused: the session says. A call's
-        // is looked up before its next dial anyway.
-        const gone = onCall ? undefined : await lookUp();
-        if (gone) {
-          return this.confirmedGone(gone, cause);
-        }
-      } finally {
-        late.clear();
-      }
+  private async redial(
+    dropped: RouterConnection,
+  ): Promise<RouterConnection | Disconnected> {
+    const { giveUpAfterMs } = this.redialing ?? RECONNECT_DEFAULTS;
+    // Shown from here on, everything the connection that dropped carried having been read.
+    this.showingAway = true;
+    this.showAway();
+    let next: Awaited<ReturnType<RouterSocket['next']>>;
+    try {
+      next = await dropped.link.next(dropped);
+    } finally {
+      this.showingAway = false;
+      this.away = undefined;
     }
-    return { kind: 'closed', reason: 'user' };
+    if (next instanceof RouterConnection) {
+      return next;
+    }
+    switch (next.reason) {
+      case 'gave_up':
+        this.log.warn(
+          `stopped reconnecting, no attempt got through within ${giveUpAfterMs} ms (${described(next.cause)})`,
+        );
+        return { kind: 'closed', reason: 'gave_up', cause: next.cause };
+      case 'gone':
+        return this.confirmedGone(next.gone, next.cause);
+      case 'ended':
+        return {
+          kind: 'closed',
+          reason: 'ended',
+          ...(next.cause ? { cause: next.cause } : {}),
+        };
+      default:
+        return this.foundGone ?? { kind: 'closed', reason: 'user' };
+    }
   }
 
   /** Where the connection ends up once the router said the conversation is gone, said in the log. */
@@ -1933,15 +1904,13 @@ export class Session {
     await asking.done;
   }
 
-  /** Reads one socket until it closes, telling `watchdog` of everything that arrives. */
+  /** Reads one connection until it drops. */
   private async read(
-    socket: Socket,
+    socket: RouterConnection,
     resumed: boolean,
-    watchdog: Watchdog,
   ): Promise<void> {
     try {
       for await (const message of socket.messages()) {
-        watchdog.heard();
         if (message instanceof Uint8Array) {
           continue;
         }
@@ -1951,7 +1920,7 @@ export class Session {
           // drop every socket the moment it opens, or never notice a dead one.
           const interval =
             number(message, 'interval_ms') || DEFAULT_HEALTHCHECK_MS;
-          watchdog.heard(
+          socket.healthchecked(
             Math.min(
               HEALTHCHECK_INTERVAL_MS.max,
               Math.max(this.healthcheckFloorMs, interval),
@@ -2021,7 +1990,10 @@ export class Session {
    * Folds one frame into the state, answering the model's tool calls on the way. Returns the
    * event to tell of it, or undefined for a frame that is the session's own business.
    */
-  private take(socket: Socket, message: Frame): SessionEvent | undefined {
+  private take(
+    socket: RouterConnection,
+    message: Frame,
+  ): SessionEvent | undefined {
     if (message.type === 'resumed') {
       this.resumed(message);
     }
@@ -2298,8 +2270,8 @@ export class Session {
 
   /** Sends everything kept for one call on `socket`, which it then counts as sent on. */
   private sendAnswers(
-    kept: { frames: Frame[]; sentOn: Socket | undefined },
-    socket: Socket,
+    kept: { frames: Frame[]; sentOn: RouterConnection | undefined },
+    socket: RouterConnection,
   ): void {
     if (!socket.open) {
       return;
@@ -2315,8 +2287,8 @@ export class Session {
    * that heard nothing for a whole healthcheck interval may be gone without a word, and a frame
    * written into it would be lost until the watchdog drops it: the router is told over HTTP.
    */
-  private writable(socket: Socket): boolean {
-    return socket.open && !(socket === this.socket && this.watchdog?.quiet());
+  private writable(socket: RouterConnection): boolean {
+    return socket.open && !socket.quiet();
   }
 
   /**
@@ -2324,7 +2296,7 @@ export class Session {
    * dialled again, or dropped in a way that will be. A conversation that is over, or a socket
    * that closed for good, takes nothing more.
    */
-  private comingBack(socket: Socket): void {
+  private comingBack(socket: RouterConnection): void {
     if (this.ended) {
       throw new SocketClosedError('the conversation has ended');
     }
@@ -2344,7 +2316,7 @@ export class Session {
    * again would only fall behind again, nor a call the router stopped on its way down
    * (`restartEndedCall`).
    */
-  private redials(socket: Socket): boolean {
+  private redials(socket: RouterConnection): boolean {
     const dropped = socket.closedBy;
     const code =
       dropped instanceof SocketClosedError ? dropped.code : undefined;
@@ -2364,7 +2336,7 @@ export class Session {
    * it. A chat moved onto a call since is carried on in writing, as on Swift and Kotlin, and so
    * is one whose call has stopped.
    */
-  private restartEndedCall(socket: Socket): boolean {
+  private restartEndedCall(socket: RouterConnection): boolean {
     const dropped = socket.closedBy;
     return (
       dropped instanceof SocketClosedError &&
@@ -2379,7 +2351,6 @@ export class Session {
    * connection, everything in flight settled and nothing waiting for the person, all at once.
    */
   private end(ended: Disconnected): void {
-    clearTimeout(this.steady);
     this.answers.clear();
     // The button goes back to whatever it did before, rather than trying a socket that is gone.
     this.detachStop?.();
@@ -3081,11 +3052,7 @@ function confirmedGone(gone: 'ended' | 'refused', cause: Error): Disconnected {
 }
 
 /** Where a session's socket is dialled, with what, and how it is dialled again once it drops. */
-interface Dialling {
-  path: string;
-  query: Record<string, string>;
-  redialing: Required<ReconnectOptions> | undefined;
-}
+type Dialling = RouterDialling;
 
 /** How session `id`'s socket is dialled. Throws for reconnect options that make no sense. */
 function dialling(id: string, options: SessionOptions): Dialling {
@@ -3112,22 +3079,10 @@ function dialling(id: string, options: SessionOptions): Dialling {
 }
 
 /** Opens the socket, giving up after the dial timeout, or when `stopping` aborts. */
-async function dial(
+function dial(
   client: StreamAgents,
   how: Dialling,
   stopping?: AbortSignal,
-): Promise<Socket> {
-  // A network that answers nothing would otherwise hold the open for minutes.
-  const { connectTimeoutMs } = how.redialing ?? RECONNECT_DEFAULTS;
-  const late = timeoutSignal(connectTimeoutMs);
-  const signal = stopping ? anySignal([late.signal, stopping]) : late.signal;
-  return Socket.dial(client.backend, how.path, how.query, signal)
-    .catch((cause: unknown) => {
-      throw late.signal.aborted
-        ? new SocketClosedError(
-            `the router did not open the socket within ${connectTimeoutMs} ms`,
-          )
-        : cause;
-    })
-    .finally(late.clear);
+): Promise<RouterConnection> {
+  return RouterSocket.open(client.backend, how, stopping);
 }

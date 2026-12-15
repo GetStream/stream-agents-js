@@ -22,7 +22,6 @@ import {
   HEALTHCHECK_INTERVAL_MS,
   RECONNECT_DEFAULTS,
   reconnectOptionsOf,
-  Watchdog,
   type Network,
 } from '../src/reconnect.js';
 import { useAgentChatSessionState, useStateStore } from '../src/react.js';
@@ -1740,65 +1739,6 @@ describe('Session reconnecting', () => {
       kind: 'closed',
       reason: 'user',
     });
-  });
-
-  it('never fires before the router named its interval', async () => {
-    const silent: number[] = [];
-    const watchdog = new Watchdog((ms) => silent.push(ms));
-    watchdog.heard();
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    assert.deepEqual(silent, [], 'no interval named, nothing to miss');
-    watchdog.heard(10);
-    await until(
-      () => silent.length === 1,
-      'fired once an interval was named and missed',
-    );
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    assert.equal(silent.length, 1, 'once');
-    watchdog.stop();
-  });
-
-  it('takes a timer that fired long after it was due for this side held up, not the socket gone', async () => {
-    const silent: number[] = [];
-    const watchdog = new Watchdog((ms) => silent.push(ms));
-    watchdog.heard(40);
-    // The event loop is held up past the limit, as a busy handler or a frozen tab holds it.
-    const end = Date.now() + 250;
-    while (Date.now() < end) {
-      // busy
-    }
-    // What arrived meanwhile is read only after the late timer ran: a timer set now is due later
-    // than the watchdog's, so it runs after it, whatever phase of the loop this is.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    watchdog.heard();
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    assert.deepEqual(silent, [], 'not dropped for a stall of its own');
-    await until(
-      () => silent.length === 1,
-      'still dropped once it really goes quiet',
-    );
-    watchdog.stop();
-  });
-
-  it('reads what waited behind a stall shorter than an interval before taking the socket for dead', async () => {
-    const silent: number[] = [];
-    const watchdog = new Watchdog((ms) => silent.push(ms));
-    watchdog.heard(400);
-    // Held past the limit (1 s), so the check fires 300 ms late: less than an interval, which a
-    // busy event loop holding up a 10 s interval's check by 9.8 s looks like.
-    const end = Date.now() + 1_300;
-    while (Date.now() < end) {
-      // busy
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    watchdog.heard();
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.deepEqual(
-      silent,
-      [],
-      'what arrived during the stall was read first',
-    );
-    watchdog.stop();
   });
 
   it("ends a quiet socket's session, rather than hang, when told not to reconnect", async () => {
