@@ -73,8 +73,18 @@ export type ConnectionFailedParams = SessionErrorStateProps;
  * <AgentSessionView state={state} componentFactory={{ ReplyActions: AIReplyActionsView }} />
  * ```
  */
+/** What the `TopBar` slot renders: the bar over the conversation. */
+export type TopBarParams = {
+  readonly hasMessages: boolean;
+  /**
+   * Puts the starters back on their stack: defined while they are open as a list, when the bar's
+   * leading button becomes a close X that calls it.
+   */
+  readonly onCloseSuggestions?: (() => void) | undefined;
+};
+
 export type AgentSessionComponentFactory = {
-  readonly TopBar: ComponentType<{ readonly hasMessages: boolean }>;
+  readonly TopBar: ComponentType<TopBarParams>;
   readonly EmptyView: ComponentType;
   readonly ConnectingView: ComponentType;
   readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;

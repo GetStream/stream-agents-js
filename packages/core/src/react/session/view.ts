@@ -25,7 +25,12 @@ export type AgentSessionView = ReturnType<typeof sessionShown> & {
   readonly body: 'connecting' | 'failed' | 'conversation';
   /** Whether the session is opening, over a conversation that already shows. */
   readonly connecting: boolean;
-  /** Asks a starter as the composer would ask it: with the reasoning effort picked there. */
+  /**
+   * Asks a starter as the composer would ask it: with the reasoning effort picked there.
+   *
+   * @deprecated The views now put a starter picked in the composer, to send from there: set its
+   * text instead, as the React SDK's `useStarters` does.
+   */
   readonly askSuggestion: (suggestion: string) => void;
   /** Tries the session again after it failed or went offline. */
   readonly retry: () => void;

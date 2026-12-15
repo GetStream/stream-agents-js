@@ -618,6 +618,13 @@ const MessageListContent = ({
           </div>
         )}
       </div>
+      <div
+        aria-hidden
+        className="str-agents__message-list__edge"
+        // Turns going on under the composer: its top edge fades them out.
+        data-shown={!isEndInView && turns.length > 0 ? '' : undefined}
+        style={{ bottom: bottomInset }}
+      />
       {!isEndInView && turns.length > 0 && (
         <button
           aria-label={strings.scrollToLatest}

@@ -1254,8 +1254,18 @@
   width: 1rem;
   height: 1rem;
 }
+/* The sparkle while the agent thinks: fading to 0.3 over a second and back over another. */
 .str-agents__reasoning--thinking .str-agents__reasoning__icon svg {
-  animation: str-agents__shimmer 1.6s ease-in-out infinite;
+  animation: str-agents__sparkle 2s var(--str-agents__ease) infinite;
+}
+@keyframes str-agents__sparkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 .str-agents__reasoning__title {
   flex-shrink: 0;
@@ -1400,6 +1410,24 @@
 }
 .str-agents__message-list__loading-older svg {
   animation: str-agents__spin 0.9s linear infinite;
+}
+/* Where the turns go on under the composer, its top edge fades them out. */
+.str-agents__message-list__edge {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1.5rem;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--str-agents__background-core-app)
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--str-agents__ease-out);
+}
+.str-agents__message-list__edge[data-shown] {
+  opacity: 1;
 }
 .str-agents__message-list__scroll-to-latest {
   all: unset;
@@ -1763,8 +1791,9 @@
   animation-delay: 0.4s;
 }
 /* The starters: a stack of cards, the one in front with up to two peeking out beneath it, that
-   opens into a grid of all of them (data-open). The open grid keeps the stack's height, which the
-   view sets, and rises over what is above it, so nothing around it moves. */
+   opens into a list of all of them (data-open). The open list keeps the stack's height, which the
+   view sets, and rises over what is above it, so nothing around it moves; it scrolls once it is
+   taller than the room the view measured above it. */
 .str-agents__suggestions {
   position: relative;
   z-index: 1;
@@ -1779,7 +1808,7 @@
   /* One column no wider than the deck, so a long line ends in an ellipsis rather than widening it. */
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
-  width: min(100%, 32rem);
+  width: min(100%, 30rem);
 }
 .str-agents__suggestions[data-count='2'] .str-agents__suggestions__deck {
   padding-bottom: 6px;
@@ -1787,9 +1816,7 @@
 .str-agents__suggestions[data-count='3'] .str-agents__suggestions__deck {
   padding-bottom: 12px;
 }
-/* Stacked: every card in one cell, the ones behind narrower and lower, only their edge showing.
-   Placed by layout, not by transform, so the view can glide each card from one place to the
-   other. */
+/* Stacked: every card in one cell, the ones behind narrower and lower, only their edge showing. */
 .str-agents__suggestions__item[data-depth] {
   position: relative;
   grid-area: 1 / 1;
@@ -1817,35 +1844,132 @@
   opacity: 0;
   visibility: hidden;
 }
-.str-agents__suggestions__item > * {
-  transition: opacity 0.25s ease-out;
-}
 .str-agents__suggestions__item[data-depth='1'] > *,
 .str-agents__suggestions__item[data-depth='2'] > * {
   opacity: 0;
 }
-/* Open: all of them, two across where they fit, rising from the stack's foot. */
+/* The stack rises 24px into place and fades in, the back card first, 40ms apart. */
+.str-agents__suggestions__item[data-depth] {
+  animation: str-agents__suggestion-enter 360ms var(--str-agents__ease-spring)
+    backwards;
+}
+.str-agents__suggestions__item[data-depth='0'] {
+  animation-delay: 80ms;
+}
+.str-agents__suggestions__item[data-depth='1'] {
+  animation-delay: 40ms;
+}
+@keyframes str-agents__suggestion-enter {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+/* A press on the front card sinks it a little; it springs back on release. */
+.str-agents__suggestions__item[data-depth='0'] {
+  transition:
+    background-color 0.1s ease-in-out,
+    box-shadow 0.24s ease-out,
+    scale 240ms var(--str-agents__ease-spring),
+    translate 240ms var(--str-agents__ease-spring);
+}
+.str-agents__suggestions__item[data-depth='0']:active {
+  scale: 0.97;
+  transition-duration: 0.1s, 0.24s, 120ms, 120ms;
+  transition-timing-function:
+    ease-in-out, ease-out, var(--str-agents__ease-out),
+    var(--str-agents__ease-out);
+}
+@media (hover: hover) {
+  .str-agents__suggestions__item[data-depth='0']:hover:not(:active) {
+    translate: 0 -2px;
+    box-shadow: var(--str-agents__shadow-elevation-3);
+  }
+}
+/* Open: every card in a column, rising from the stack's foot, scrolling past the room above. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__deck {
   position: absolute;
   bottom: var(--str-agents__spacing-xxs);
-  inset-inline: var(--str-agents__spacing-xxs);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  left: 50%;
   gap: var(--str-agents__spacing-xs);
-  width: auto;
-  max-width: var(--str-agents__composer-max-width);
-  margin-inline: auto;
-  padding-bottom: 0;
+  box-sizing: border-box;
+  max-height: var(--str-agents__suggestions-room, 70vh);
+  padding: var(--str-agents__spacing-xxs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  translate: -50% 0;
+}
+/* A list taller than the room: the edges with more cards beyond them fade. */
+.str-agents__suggestions__deck:is([data-more-before], [data-more-after]) {
+  --str-agents__fade-before: 0px;
+  --str-agents__fade-after: 0px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--str-agents__fade-before),
+    #000 calc(100% - var(--str-agents__fade-after)),
+    transparent
+  );
+}
+.str-agents__suggestions__deck[data-more-before] {
+  --str-agents__fade-before: 1.5rem;
+}
+.str-agents__suggestions__deck[data-more-after] {
+  --str-agents__fade-after: 1.5rem;
+}
+/* While its cards rise from below its foot, the list doesn't scroll, or its scrollbar would show. */
+.str-agents__suggestions__deck[data-settling] {
+  overflow-y: hidden;
+}
+/* Each card rises 32px and fades in, the front card first, 40ms apart. */
+.str-agents__suggestions[data-open] .str-agents__suggestions__item {
+  animation: str-agents__suggestion-fan 380ms var(--str-agents__ease-spring)
+    backwards;
+  animation-delay: calc(var(--str-agents__index, 0) * 40ms);
+}
+@keyframes str-agents__suggestion-fan {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+.str-agents__suggestions[data-open] .str-agents__suggestions__description {
+  overflow: visible;
+  white-space: normal;
+}
+/* A card picked: the others fade away before it is asked. */
+.str-agents__suggestions__deck[data-chosen]
+  .str-agents__suggestions__item:not([data-chosen]) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--str-agents__ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
-  .str-agents__suggestions__item > * {
-    transition: none;
+  .str-agents__suggestions__item[data-depth],
+  .str-agents__suggestions[data-open] .str-agents__suggestions__item {
+    animation-name: str-agents__fade-in;
+    animation-duration: 150ms;
+    animation-timing-function: ease;
+    animation-delay: 0ms;
+  }
+  .str-agents__suggestions__item[data-depth='0'],
+  .str-agents__suggestions__item[data-depth='0']:active,
+  .str-agents__suggestions__item[data-depth='0']:hover {
+    scale: none;
+    translate: none;
+    transition: background-color 0.1s ease-in-out;
+  }
+}
+@keyframes str-agents__fade-in {
+  from {
+    opacity: 0;
   }
 }
 .str-agents__suggestions__item {
   all: unset;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--str-agents__spacing-sm);
   width: 100%;
   padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
@@ -1867,6 +1991,12 @@
 .str-agents__suggestions__item:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
+}
+.str-agents__suggestions__head {
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-sm);
+  min-width: 0;
 }
 .str-agents__suggestions__icon {
   display: inline-flex;
@@ -1904,6 +2034,18 @@
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* The card's button in the open list: outlined, across the card. */
+.str-agents__suggestions__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--str-agents__button-visual-height-sm);
+  border: 1px solid var(--str-agents__border-core-default);
+  border-radius: var(--str-agents__radius-full);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: 600;
+  line-height: 20px;
 }
 @media (prefers-reduced-motion: reduce) {
   .str-agents__typing-indicator__dot {

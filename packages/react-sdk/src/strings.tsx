@@ -20,6 +20,23 @@ export const defaultAgentStrings = {
   transcribing: 'Transcribing…',
   dictationLevel: 'Microphone level',
 
+  // The starters: the front card of their stack, which opens them into a list.
+  showAllSuggestions: (title: string) => `${title}, show all suggestions`,
+
+  // The composer: the files picked, as a screen reader hears of them.
+  attachmentsAdded: (count: number) =>
+    count === 1 ? '1 file added' : `${count} files added`,
+  attachmentRemoved: (name: string) => `${name} removed`,
+  attachmentFailed: (name: string) => `${name} couldn't be read`,
+  // The most photos a message takes: under the menu's photos while no more fit, and when pasted,
+  // dropped or picked photos were left out.
+  attachmentLimit: (max: number) =>
+    max === 1 ? 'One photo per message' : `Up to ${max} photos per message`,
+  attachmentsLeftOut: (max: number) =>
+    max === 1
+      ? 'Only one photo can go with a message.'
+      : `Only ${max} photos can go with a message. The rest were left out.`,
+
   // The composer: its menu and its main button.
   camera: 'Camera',
   agentActions: 'Agent actions',

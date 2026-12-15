@@ -3,11 +3,11 @@ import {
   type MessageListActions,
   type SuggestionItem,
   useAgentSessionView,
-  useMessageComposerState,
 } from '@stream-io/stream-agents/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { MessageComposerState } from '../composer/MessageComposerState.js';
+import { useStarters } from '../composer/useStarters.js';
 import type { AIUIHost } from '../generative-ui/AIUIHost.js';
 import { cx } from '../internal/utils.js';
 import {
@@ -25,8 +25,9 @@ export type AgentSessionViewProps = {
    */
   readonly ui?: AIUIHost | undefined;
   /**
-   * Starters offered while the conversation is empty and nothing is attached in the composer.
-   * Picking one asks it with the way to ask picked in the composer.
+   * Starters offered while the conversation and the composer are empty, and the person isn't
+   * dictating. Picking one puts what it asks in the composer, with focus, to send as it is or
+   * change first.
    */
   readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
@@ -38,6 +39,8 @@ export type AgentSessionViewProps = {
   readonly className?: string | undefined;
 };
 
+const NO_STARTERS: readonly SuggestionItem[] = [];
+
 const SessionBody = ({
   actions,
   className,
@@ -47,11 +50,9 @@ const SessionBody = ({
   ui,
 }: AgentSessionViewProps) => {
   const factory = useComponentFactory();
-  // The composer's, so a suggestion is asked as the composer would ask it: with the reasoning
-  // effort of the way to ask picked there.
+  // The composer's, which a starter picked is put in.
   const [composerState] = useState(() => new MessageComposerState());
   const {
-    askSuggestion,
     body: shows,
     connecting,
     connection,
@@ -59,8 +60,16 @@ const SessionBody = ({
     isOffline,
     retry,
   } = useAgentSessionView(state, composerState);
-  // A picked photo is the start of a question of the person's own, so the starters step aside.
-  const { attachments } = useMessageComposerState(composerState);
+  // Starters, while the conversation is empty: a pick goes into the composer. (Dictation puts
+  // them away too, in the stylesheet: it is the composer's own.)
+  const root = useRef<HTMLDivElement>(null);
+  const starters = useStarters(
+    composerState,
+    hasMessages ? NO_STARTERS : suggestions,
+    root,
+  );
+  // While the starters are open as a list, the top bar can close them.
+  const [closeSuggestions, setCloseSuggestions] = useState<() => void>();
   const body = (() => {
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
@@ -86,10 +95,10 @@ const SessionBody = ({
             </div>
           )}
         </div>
-        {suggestions.length > 0 && !hasMessages && !attachments.length && (
+        {starters.suggestions.length > 0 && (
           <factory.SuggestionsView
-            onSuggestionTap={askSuggestion}
-            suggestions={suggestions}
+            {...starters}
+            onListOpenChange={(close) => setCloseSuggestions(() => close)}
           />
         )}
         <factory.MessageComposer composerState={composerState} state={state} />
@@ -97,8 +106,14 @@ const SessionBody = ({
     );
   })();
   return (
-    <div className={cx('str-agents', 'str-agents__session', className)}>
-      <factory.TopBar hasMessages={hasMessages} />
+    <div
+      className={cx('str-agents', 'str-agents__session', className)}
+      ref={root}
+    >
+      <factory.TopBar
+        hasMessages={hasMessages}
+        onCloseSuggestions={closeSuggestions}
+      />
       {body}
     </div>
   );

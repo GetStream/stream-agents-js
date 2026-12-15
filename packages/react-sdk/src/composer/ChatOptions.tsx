@@ -3,9 +3,16 @@ import {
   type ChatOptionsListProps,
   thinkHarderChatOptionWith,
   toggledChatOption,
+  useIsomorphicLayoutEffect,
   useMessageComposerState,
 } from '@stream-io/stream-agents/react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   IconAIReasoning,
@@ -13,7 +20,7 @@ import {
   IconImage,
   IconXmarkSmall,
 } from '../icons.js';
-import { cx } from '../internal/utils.js';
+import { cx, useReducedMotion } from '../internal/utils.js';
 import { type AgentStrings, useAgentStrings } from '../strings.js';
 import type { MessageComposerState } from './MessageComposerState.js';
 
@@ -68,24 +75,45 @@ export type ComposerPickerParams = {
   readonly onPickPhotos: () => void;
   /** Opens the camera to take a photo, where the browser can: undefined where it can't. */
   readonly onTakePhoto?: (() => void) | undefined;
+  /**
+   * The most photos a message takes, once that many are attached: the camera and photos then show
+   * they can't add more. Undefined while more fit.
+   */
+  readonly attachmentLimit?: number | undefined;
 };
+
+/** How long the menu takes to shrink away as it closes. */
+const CLOSE_MS = 160;
 
 type AttachItemProps = {
   readonly icon: ReactNode;
   readonly title: string;
   readonly onSelect: () => void;
+  /** Why the item can't be picked now, under its title: it stays in reach, to be read. */
+  readonly unavailable?: string | undefined;
 };
 
-const AttachItem = ({ icon, onSelect, title }: AttachItemProps) => (
+const AttachItem = ({
+  icon,
+  onSelect,
+  title,
+  unavailable,
+}: AttachItemProps) => (
   <button
+    aria-disabled={unavailable ? true : undefined}
     className="str-agents__chat-options__item"
-    onClick={onSelect}
+    onClick={unavailable ? undefined : onSelect}
     role="menuitem"
     type="button"
   >
     <span className="str-agents__chat-options__item-icon">{icon}</span>
     <span className="str-agents__chat-options__item-text">
       <span className="str-agents__chat-options__item-title">{title}</span>
+      {unavailable && (
+        <span className="str-agents__chat-options__item-description">
+          {unavailable}
+        </span>
+      )}
     </span>
   </button>
 );
@@ -93,18 +121,44 @@ const AttachItem = ({ icon, onSelect, title }: AttachItemProps) => (
 /**
  * The menu of the composer's leading button: the camera where the browser can take a photo, the
  * photos, then the ways to ask as the agent's actions. Picking a way to ask again takes it back.
- * Escape or a click outside closes it.
+ * Up and Down (Home and End) move between its items; Escape or a click outside closes it. It grows
+ * from the button as it opens and shrinks back into it as it closes.
  */
 export const MessageComposerPickerView = ({
   composer,
+  attachmentLimit,
   enableAttachments,
   onPickPhotos,
   onTakePhoto,
 }: ComposerPickerParams) => {
   const strings = useAgentStrings();
+  const full =
+    attachmentLimit === undefined
+      ? undefined
+      : strings.attachmentLimit(attachmentLimit);
   const { chatOptions, pickerShown, selectedChatOption } =
     useMessageComposerState(composer);
   const menu = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+  // The menu stays a moment after it closes, out of reach, to shrink away. Worked out as it
+  // renders, so the menu never leaves the page between open and shrinking.
+  const [closing, setClosing] = useState(false);
+  const [wasShown, setWasShown] = useState(pickerShown);
+  if (wasShown !== pickerShown) {
+    setWasShown(pickerShown);
+    setClosing(!pickerShown && !reducedMotion);
+  }
+  useEffect(() => {
+    if (!closing) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setClosing(false), CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [closing]);
+  // Out of reach while it shrinks. Set on the element, not as a prop: React 18 has no `inert`.
+  useIsomorphicLayoutEffect(() => {
+    menu.current?.toggleAttribute('inert', !pickerShown);
+  });
   useEffect(() => {
     const element = menu.current;
     if (!pickerShown || !element) {
@@ -144,15 +198,40 @@ export const MessageComposerPickerView = ({
       }
     };
   }, [composer, pickerShown]);
-  if (!pickerShown) {
+  if (!pickerShown && !closing) {
     return null;
   }
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"], [role="menuitemradio"]',
+      ),
+    ];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const to = (
+      {
+        ArrowDown: (at + 1) % items.length,
+        // From no item, up goes to the last.
+        ArrowUp:
+          at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length,
+        Home: 0,
+        End: items.length - 1,
+      } as Record<string, number>
+    )[event.key];
+    if (to !== undefined && items.length) {
+      event.preventDefault();
+      items[to]?.focus();
+    }
+  };
   return (
     <div
-      aria-label={strings.chatOptions}
+      aria-hidden={pickerShown ? undefined : true}
+      aria-label={pickerShown ? strings.chatOptions : undefined}
       className="str-agents__chat-options__list"
+      data-closing={pickerShown ? undefined : ''}
+      onKeyDown={onKeyDown}
       ref={menu}
-      role="menu"
+      role={pickerShown ? 'menu' : undefined}
     >
       {onTakePhoto && (
         <AttachItem
@@ -162,6 +241,7 @@ export const MessageComposerPickerView = ({
             onTakePhoto();
           }}
           title={strings.camera}
+          unavailable={full}
         />
       )}
       {enableAttachments && (
@@ -172,6 +252,7 @@ export const MessageComposerPickerView = ({
             onPickPhotos();
           }}
           title={strings.photos}
+          unavailable={full}
         />
       )}
       {chatOptions.length > 0 && (

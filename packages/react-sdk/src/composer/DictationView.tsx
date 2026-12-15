@@ -18,7 +18,8 @@ export type DictationViewProps = {
 
 /**
  * The composer while the person dictates: cancel, the microphone's level as a waveform, stop and
- * send. Once they stop, it says it is writing out what they said until the text is in.
+ * send. Once they stop, it says it is writing out what they said until the text is in. Escape
+ * cancels, as the cancel button does.
  */
 export const DictationView = ({
   onCancel,
@@ -30,7 +31,17 @@ export const DictationView = ({
   const dictating = phase === 'dictating';
   const getLevel = useMicrophoneLevel(dictating);
   return (
-    <div className="str-agents__dictation" data-phase={phase}>
+    <div
+      className="str-agents__dictation"
+      data-phase={phase}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
       <button
         aria-label={strings.cancelDictation}
         className="str-agents__message-composer__round-button str-agents__dictation__cancel"

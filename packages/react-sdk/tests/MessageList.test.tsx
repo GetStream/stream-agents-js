@@ -24,6 +24,43 @@ afterEach(() => {
 });
 
 describe('MessageList', () => {
+  it('fades the edge above the composer while turns go on under it', async () => {
+    // The turns' content ends 1000px down; the list shows 400px of it, 80 of them under the composer.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+      1000,
+    );
+    const state = AgentSessionState.preview({
+      messages: [question('q1', 'Hi'), reply('a1', 'Hello.')],
+      reply: null,
+    });
+    const { container } = render(
+      <MessageList bottomInset={80} state={state} />,
+    );
+    const edge = container.querySelector<HTMLElement>(
+      '.str-agents__message-list__edge',
+    )!;
+    expect(edge.style.bottom).toBe('80px');
+    const scroller = container.querySelector<HTMLElement>(
+      '.str-agents__message-list__scroller',
+    )!;
+    Object.defineProperty(scroller, 'clientHeight', {
+      configurable: true,
+      value: 400,
+    });
+    const scrollTo = async (top: number) => {
+      act(() => {
+        scroller.scrollTop = top;
+        scroller.dispatchEvent(new Event('scroll'));
+      });
+      await act(() => new Promise((done) => requestAnimationFrame(done)));
+    };
+    await scrollTo(300);
+    expect(edge.hasAttribute('data-shown')).toBe(true);
+    // The end in view: only the room left for the composer is under it.
+    await scrollTo(700);
+    expect(edge.hasAttribute('data-shown')).toBe(false);
+  });
+
   it('shows the agent thinking under a reply being written whose steps are all over', () => {
     const steps: MessagePart[] = [
       {

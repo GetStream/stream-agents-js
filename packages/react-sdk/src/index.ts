@@ -10,6 +10,7 @@ export {
   ComponentFactoryProvider,
   type ConnectionFailedParams,
   type ToolViewParams,
+  type TopBarParams,
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
 } from './session/AgentSessionComponentFactory.js';
@@ -175,6 +176,7 @@ export {
   SuggestionsView,
   type SuggestionsViewProps,
 } from './composer/SuggestionsView.js';
+export { type Starters, useStarters } from './composer/useStarters.js';
 
 export * from './generative-ui/index.js';
 

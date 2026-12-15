@@ -15,7 +15,7 @@ type AgentSessionComponentFactory = {…}
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
-    TopBar: ComponentType<{ readonly hasMessages: boolean; }>
+    TopBar: ComponentType<TopBarParams>
     UserMessage: ComponentType<UserMessageParams>
 const AgentSessionView: ({ componentFactory, ...props }: AgentSessionViewProps) => JSX.Element
 type AgentSessionViewProps = {…}
@@ -35,6 +35,11 @@ type AgentStrings = {…}
     agentFailed: string
     allow: string
     answerNotSent: string
+    attachmentFailed: (name: string) => string
+    attachmentLimit: (max: number) => string
+    attachmentRemoved: (name: string) => string
+    attachmentsAdded: (count: number) => string
+    attachmentsLeftOut: (max: number) => string
     camera: string
     cancel: string
     cancelDictation: string
@@ -99,6 +104,7 @@ type AgentStrings = {…}
     search: string
     send: string
     share: string
+    showAllSuggestions: (title: string) => string
     signInCouldntOpen: string
     signInDidntComplete: string
     signInExpired: string
@@ -424,6 +430,7 @@ type ComposerEditing = {…}
 type ComposerInputParams = ComposerInputParams<MessageComposerState> & { readonly onStartVoice?: (() => void) | undefined; }
 type ComposerInputTrailingParams = ComposerInputTrailingParams<MessageComposerState> & { readonly onStartDictation?: (() => void) | undefined; }
 type ComposerPickerParams = {…}
+    attachmentLimit?: number | undefined
     composer: MessageComposerState
     enableAttachments: boolean
     onPickPhotos: () => void
@@ -466,7 +473,7 @@ const DefaultAgentSessionComponentFactory: {…}
     SuggestionsView: ComponentType<SuggestionsViewProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
-    TopBar: ComponentType<{ readonly hasMessages: boolean; }>
+    TopBar: ComponentType<TopBarParams>
     UserMessage: ComponentType<UserMessageParams>
 const defaultAgentStrings: {…}
     addAttachments: string
@@ -477,6 +484,11 @@ const defaultAgentStrings: {…}
     agentFailed: string
     allow: string
     answerNotSent: string
+    attachmentFailed: (name: string) => string
+    attachmentLimit: (max: number) => string
+    attachmentRemoved: (name: string) => string
+    attachmentsAdded: (count: number) => string
+    attachmentsLeftOut: (max: number) => string
     camera: string
     cancel: string
     cancelDictation: string
@@ -541,6 +553,7 @@ const defaultAgentStrings: {…}
     search: string
     send: string
     share: string
+    showAllSuggestions: (title: string) => string
     signInCouldntOpen: string
     signInDidntComplete: string
     signInExpired: string
@@ -1131,7 +1144,7 @@ type LeadingComposerParams = {…}
     expanded: boolean
     onTap: () => void
     opensMenu: boolean
-const MessageComposer: ({ chatOptions, className, composerFactory, composerState, dictationLang, disabled, enableAttachments, enableVoiceDictation, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
+const MessageComposer: ({ chatOptions, className, composerFactory, composerState, dictationLang, disabled, enableAttachments, enableVoiceDictation, maxAttachments, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
 type MessageComposerFactory = {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
@@ -1139,7 +1152,7 @@ type MessageComposerFactory = {…}
     LeadingComposerView: ComponentType<LeadingComposerParams>
     TrailingComposerView: ComponentType<TrailingComposerParams>
 const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, onSend, onStartVoice, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
-const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
+const MessageComposerPickerView: ({ composer, attachmentLimit, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
 type MessageComposerProps = {…}
     chatOptions?: ReadonlyArray<ChatOption> | undefined
     className?: string | undefined
@@ -1149,6 +1162,7 @@ type MessageComposerProps = {…}
     disabled?: boolean | undefined
     enableAttachments?: boolean | undefined
     enableVoiceDictation?: boolean | undefined
+    maxAttachments?: number | undefined
     onStartVoice?: (() => void) | undefined
     placeholder?: string | undefined
     state: AgentSessionState
@@ -1219,10 +1233,11 @@ type ReplyActionsParams = {…}
     text: string
 const requiredAIUIParameter: (name: string, type: AIUIJSONSchema, description?: string) => AIUIParameter
 const safeAttachmentUrl: (url: string | undefined) => string | undefined
-const SelectedAttachmentsRow: ({ attachments, className, onRemove, }: SelectedAttachmentsRowProps) => JSX.Element | null
+const SelectedAttachmentsRow: ({ attachments, className, onFailedChange, onRemove, }: SelectedAttachmentsRowProps) => JSX.Element
 type SelectedAttachmentsRowProps = {…}
     attachments: ReadonlyArray<ComposerAttachment>
     className?: string | undefined
+    onFailedChange?: ((ids: readonly string[]) => void) | undefined
     onRemove: (id: string) => void
 const SelectedChatOptionChip: ({ className, onRemove, option, }: SelectedChatOptionChipProps) => JSX.Element
 type SelectedChatOptionChipProps = {…}
@@ -1251,6 +1266,9 @@ type SpeechToTextButtonProps = {…}
     onStart?: (() => void) | undefined
     onTranscript: (text: string) => void
 type SpeechToTextError = string
+type Starters = {…}
+    onSuggestionTap: (prompt: string) => void
+    suggestions: ReadonlyArray<SuggestionItem>
 const StreamingMessageView: ({ className, codeBlocks, imageUrl, onWritingChange, text, }: StreamingMessageViewProps) => JSX.Element
 type StreamingMessageViewProps = {…}
     className?: string | undefined
@@ -1260,8 +1278,8 @@ type StreamingMessageViewProps = {…}
     text: string
 const StreamingReasoningView: ({ className, footnote, maxExpandedHeight, ...props }: StreamingReasoningViewProps) => JSX.Element
 type StreamingReasoningViewProps = Omit<ReasoningStateProps, 'stepKey'> & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; readonly className?: string | undefined; }
-const SuggestionsView: ({ className, onSuggestionTap, suggestions, }: SuggestionsViewProps) => JSX.Element | null
-type SuggestionsViewProps = SuggestionsViewProps & { readonly className?: string | undefined; }
+const SuggestionsView: ({ className, onListOpenChange, onSuggestionTap, suggestions, }: SuggestionsViewProps) => JSX.Element | null
+type SuggestionsViewProps = SuggestionsViewProps & { readonly onListOpenChange?: ((close: (() => void) | undefined) => void) | undefined; readonly className?: string | undefined; }
 const taskPlanViews: (plans: TaskPlans, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
 const thinkHarderChatOption: (strings: AgentStrings, reasoningEffort?: string) => ChatOption
 const ToolApprovalCard: ({ approval, className, onDecide, }: ToolApprovalCardProps) => JSX.Element
@@ -1289,6 +1307,9 @@ type ToolCallsPanelProps = {…}
 type ToolViewParams = {…}
     actions: ToolCallActions
     call: AIToolCall
+type TopBarParams = {…}
+    hasMessages: boolean
+    onCloseSuggestions?: (() => void) | undefined
 type TrailingComposerParams = {…}
     composer: MessageComposerState
 function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
@@ -1314,6 +1335,7 @@ type UseSpeechToTextOptions = {…}
     onError?: ((error: SpeechToTextError) => void) | undefined
     onStart?: (() => void) | undefined
     onTranscript?: ((text: string) => void) | undefined
+const useStarters: (composer: MessageComposerState, suggestions: readonly SuggestionItem[], root: RefObject<HTMLElement | null>) => Starters
 const VoiceWaveform: ({ className, getLevel }: VoiceWaveformProps) => JSX.Element
 type VoiceWaveformProps = {…}
     className?: string | undefined

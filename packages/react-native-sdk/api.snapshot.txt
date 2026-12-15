@@ -935,9 +935,11 @@ type StreamingMessageViewRef = {…}
 const StreamingReasoningView: ({ footnote, maxExpandedHeight, ...props }: StreamingReasoningViewProps) => JSX.Element
 type StreamingReasoningViewProps = ReasoningStateProps & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; }
 type Suggestion = {…}
+    actionTitle?: string | undefined
     description?: string | undefined
     icon?: ReactNode
     prompt?: string | undefined
+    shortTitle?: string | undefined
     title: string
 const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
 const SuggestionCardContent: ({ card }: SuggestionContentProps) => JSX.Element
