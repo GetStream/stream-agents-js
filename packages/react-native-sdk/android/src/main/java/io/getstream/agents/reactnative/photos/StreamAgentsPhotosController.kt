@@ -20,11 +20,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Shrinks the photos picked in the composer, one at a time off the JS thread: each comes back as a
- * JPEG turned upright, at most a given size on its longer side, with transparent areas painted
- * white and no metadata.
- */
 internal class StreamAgentsPhotosController(private val context: Context) {
   private val executor = Executors.newSingleThreadExecutor()
 

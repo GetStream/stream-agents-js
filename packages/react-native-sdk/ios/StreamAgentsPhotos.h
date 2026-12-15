@@ -8,7 +8,6 @@
 #error "Unable to find generated codegen spec header for StreamAgentsPhotos."
 #endif
 
-// Shrinks the photos picked in the composer before they are sent.
 @interface StreamAgentsPhotos : NSObject <NativeStreamAgentsPhotosSpec>
 @end
 

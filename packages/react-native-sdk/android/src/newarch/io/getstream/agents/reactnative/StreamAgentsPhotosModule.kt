@@ -4,10 +4,6 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import io.getstream.agents.reactnative.photos.StreamAgentsPhotosController
 
-/**
- * The `StreamAgentsPhotos` TurboModule, which shrinks the photos picked in the composer. The
- * implementation is in [StreamAgentsPhotosController].
- */
 class StreamAgentsPhotosModule(
   reactContext: ReactApplicationContext,
 ) : NativeStreamAgentsPhotosSpec(reactContext) {

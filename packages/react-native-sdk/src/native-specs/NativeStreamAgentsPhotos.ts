@@ -1,7 +1,6 @@
 import type { TurboModule } from 'react-native';
 import { TurboModuleRegistry } from 'react-native';
 
-/** Codegen spec of the native module that shrinks the photos picked in the composer. */
 export interface Spec extends TurboModule {
   /**
    * The photo at `uri`, a `file://` URL or, on Android, a `content://` one, as a JPEG in base64:
@@ -15,6 +14,4 @@ export interface Spec extends TurboModule {
   ): Promise<string>;
 }
 
-// `get` rather than `getEnforcing`, so importing the package never throws in an app built without
-// its native code, such as one that has not rebuilt since installing it.
 export default TurboModuleRegistry.get<Spec>('StreamAgentsPhotos');

@@ -29,7 +29,6 @@ export const photoReadFailure = (uri: string): Promise<PhotoReadFailure> =>
 const unreadable = (uri: string) =>
   new Error(`the photo at ${uri} could not be read`);
 
-/** A photo's bytes, in base64, and their type when it differs from the photo's own. */
 export type PhotoBytes = {
   readonly base64: string;
   readonly mimeType?: string | undefined;
@@ -62,11 +61,7 @@ const readBytes = (uri: string): Promise<string> =>
     request.send();
   });
 
-/**
- * A photo on the device, such as at a `file://` or `content://` URL, ready to send: shrunk to a
- * JPEG of at most 1280 pixels a side at a quality of 0.7 by the package's native module, or its
- * bytes as they are in an app built without it.
- */
+/** A local photo shrunk to a JPEG natively, or its original bytes in an app built without the module. */
 export const readPhoto = (uri: string): Promise<PhotoBytes> =>
   NativeStreamAgentsPhotos && /^(file|content):/i.test(uri)
     ? NativeStreamAgentsPhotos.shrinkPhoto(

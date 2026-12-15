@@ -4,7 +4,6 @@
 
 #import <ImageIO/ImageIO.h>
 
-/** `image` drawn over white, or itself when it has no alpha channel. */
 static CGImageRef StreamAgentsOpaqueImage(CGImageRef image)
 {
   CGImageAlphaInfo alpha = CGImageGetAlphaInfo(image);
@@ -30,7 +29,6 @@ static CGImageRef StreamAgentsOpaqueImage(CGImageRef image)
   return opaque ?: CGImageRetain(image);
 }
 
-/** The photo at `url` as a JPEG of at most `longestSide` pixels a side, or nil when it can't be read. */
 static NSData *_Nullable StreamAgentsShrunkPhoto(NSURL *url, double longestSide, double quality)
 {
   CGImageSourceRef source = CGImageSourceCreateWithURL(
