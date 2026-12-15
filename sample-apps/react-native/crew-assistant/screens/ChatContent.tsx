@@ -103,7 +103,7 @@ const ComposerArea = ({
 
   return (
     <MessageComposer
-      composerFactory={COMPOSER}
+      viewFactory={COMPOSER}
       enableVoiceDictation={false}
       header={
         <>

@@ -159,9 +159,9 @@ export {
   useComposerDictation,
 } from './composer/useComposerDictation';
 export {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from './composer/SuggestionsView';
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from './composer/SuggestionCardDeck';
 export {
   SuggestionCardContent,
   type SuggestionCardState,

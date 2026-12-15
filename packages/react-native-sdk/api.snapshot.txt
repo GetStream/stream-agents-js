@@ -19,6 +19,8 @@ type AgentColors = {…}
     borderCoreOpacitySubtle: string
     borderCoreSubtle: string
     buttonPrimaryText: string
+    buttonSecondaryBorder: string
+    buttonSecondaryText: string
     controlRemoveControlBg: string
     controlRemoveControlBorder: string
     controlRemoveControlIcon: string
@@ -42,7 +44,7 @@ type AgentSessionComponentFactory = {…}
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
     SuggestionContent: ComponentType<SuggestionContentProps>
-    SuggestionsView: ComponentType<SuggestionsViewProps>
+    SuggestionsView: ComponentType<SuggestionCardDeckProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     TopBar: ComponentType<TopBarProps>
     UserMessage: ComponentType<UserMessageParams>
@@ -181,7 +183,7 @@ type AgentTheme = {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
-    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; systemCaret: string; }
+    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; systemCaret: string; }
     composer: { background?: string; border?: string; text?: string; placeholder?: string; caret?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
@@ -190,7 +192,7 @@ type AgentTheme = {…}
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
     shapes: { composer: number; userBubble: number; card: number; banner: number; captionBand: number; menu: number; }
-    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; }
+    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; actionBorder?: string; actionTitle?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; action?: ViewStyle; actionTitleText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const AgentThemeProvider: ({ children, style, theme, }: AgentThemeProviderProps) => React.JSX.Element
 type AgentThemeProviderProps = {…}
@@ -270,9 +272,9 @@ type AIMessagePartViewProps = {…}
     showToolCalls?: boolean | undefined
 type AIReplyActions = {…}
     branch: BranchSwitch | undefined
-    onRate: ((rating: MessageRating | null) => void) | undefined
+    onRate: ((rating: AIMessageRating | null) => void) | undefined
     onRegenerate: (() => void) | undefined
-    rating: MessageRating | undefined
+    rating: AIMessageRating | undefined
 const AIReplyActionsView: ({ actions, text, }: AIReplyActionsViewProps) => JSX.Element | null
 type AIReplyActionsViewProps = {…}
     actions: AIReplyActions | undefined
@@ -526,7 +528,7 @@ const darkAgentTheme: {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
-    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; systemCaret: string; }
+    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; systemCaret: string; }
     composer: { background?: string; border?: string; text?: string; placeholder?: string; caret?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
@@ -535,7 +537,7 @@ const darkAgentTheme: {…}
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
     shapes: { composer: number; userBubble: number; card: number; banner: number; captionBand: number; menu: number; }
-    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; }
+    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; actionBorder?: string; actionTitle?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; action?: ViewStyle; actionTitleText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const decodeAIUIArguments: <Arguments = Record<string, unknown>>(args: Record<string, unknown>, parameters: AIUIParameter[]) => Arguments | undefined
 type DeepPartial<T> = T extends (...args: never[]) => unknown ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]>; } : T
@@ -552,7 +554,7 @@ const DefaultAgentSessionComponentFactory: {…}
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
     SuggestionContent: ComponentType<SuggestionContentProps>
-    SuggestionsView: ComponentType<SuggestionsViewProps>
+    SuggestionsView: ComponentType<SuggestionCardDeckProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     TopBar: ComponentType<TopBarProps>
     UserMessage: ComponentType<UserMessageParams>
@@ -670,7 +672,7 @@ const defaultAgentTheme: {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
-    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; systemCaret: string; }
+    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; systemCaret: string; }
     composer: { background?: string; border?: string; text?: string; placeholder?: string; caret?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
@@ -679,7 +681,7 @@ const defaultAgentTheme: {…}
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
     messageParts?: { successColor?: string; container?: ViewStyle; reasoning?: { container?: ViewStyle; rule?: ViewStyle; header?: ViewStyle; title?: TextStyle; summary?: TextStyle; panel?: ViewStyle; }; toolCall?: { container?: ViewStyle; title?: TextStyle; detail?: TextStyle; duration?: TextStyle; }; approvalCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; allowButton?: ViewStyle; allowButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; argumentsToggle?: ViewStyle; argumentsLabel?: TextStyle; argumentsPanel?: ViewStyle; argumentsText?: TextStyle; }; authorizationCard?: { container?: ViewStyle; title?: TextStyle; message?: TextStyle; outcome?: TextStyle; connectButton?: ViewStyle; connectButtonText?: TextStyle; declineButton?: ViewStyle; declineButtonText?: TextStyle; failure?: TextStyle; }; unsupported?: { container?: ViewStyle; text?: TextStyle; }; }
     shapes: { composer: number; userBubble: number; card: number; banner: number; captionBand: number; menu: number; }
-    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; }
+    suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; actionBorder?: string; actionTitle?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; action?: ViewStyle; actionTitleText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
 const defaultAIIcons: {…}
     Archive: ({ color, size }: AgentIconProps) => JSX.Element
@@ -835,7 +837,7 @@ type MarkdownStyle<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSe
     url?: TextStyle
     view?: ViewStyle
 const mergeAgentTheme: (style: DeepPartial<AgentTheme> | undefined, theme?: AgentTheme) => AgentTheme
-const MessageComposer: ({ chatOptions, composerFactory, composerState, dictationLanguage, disabled, enableAttachments, enableVoiceDictation, header, images, keyboardOffset, maxAttachments, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
+const MessageComposer: ({ chatOptions, viewFactory, composerState, dictationLanguage, disabled, enableAttachments, enableVoiceDictation, header, images, keyboardOffset, maxAttachments, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
 type MessageComposerFactory = {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
@@ -846,7 +848,6 @@ const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, l
 const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
 type MessageComposerProps = {…}
     chatOptions?: ReadonlyArray<ChatOption> | undefined
-    composerFactory?: Partial<MessageComposerFactory> | undefined
     composerState?: MessageComposerState | undefined
     dictationLanguage?: string | undefined
     disabled?: boolean | undefined
@@ -859,6 +860,7 @@ type MessageComposerProps = {…}
     onStartVoice?: (() => void) | undefined
     placeholder?: string | undefined
     state: AgentSessionState
+    viewFactory?: Partial<MessageComposerFactory> | undefined
 class MessageComposerState: typeof MessageComposerState
     new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'chatOptions' | 'text' | 'selectedChatOption'>> | undefined): MessageComposerState
     addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => ReadonlyArray<ComposerAttachment>
@@ -967,12 +969,16 @@ type StreamingMessageViewRef = {…}
 const StreamingReasoningView: ({ footnote, maxExpandedHeight, ...props }: StreamingReasoningViewProps) => JSX.Element
 type StreamingReasoningViewProps = ReasoningStateProps & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; }
 type Suggestion = {…}
+    actionTitle?: string | undefined
     description?: string | undefined
     icon?: ReactNode
+    id?: string | undefined
     prompt?: string | undefined
     title: string
 const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
-const SuggestionCardContent: ({ card }: SuggestionContentProps) => JSX.Element
+const SuggestionCardContent: ({ card, index, onPick, onSend, }: SuggestionContentProps) => JSX.Element
+const SuggestionCardDeck: ({ isExpanded, onExpandedChange, onSuggestionSend, onSuggestionTap, suggestions, }: SuggestionCardDeckProps) => JSX.Element | null
+type SuggestionCardDeckProps = SuggestionsViewProps & { readonly isExpanded?: boolean | undefined; readonly onExpandedChange?: ((expanded: boolean) => void) | undefined; readonly onSuggestionSend?: ((prompt: string) => void) | undefined; }
 type SuggestionCardState = {…}
     listWidth: number
     progress: SharedValue<number>
@@ -981,9 +987,9 @@ type SuggestionCardState = {…}
 type SuggestionContentProps = {…}
     card: Suggestion
     index: number
+    onPick?: (() => void) | undefined
+    onSend?: (() => void) | undefined
 type SuggestionItem = string | Suggestion
-const SuggestionsView: ({ onOpenChange, onSuggestionTap, open: openProp, suggestions, }: SuggestionsViewProps) => JSX.Element | null
-type SuggestionsViewProps = SuggestionsViewProps & { readonly open?: boolean | undefined; readonly onOpenChange?: ((open: boolean) => void) | undefined; }
 const thinkHarderChatOption: (strings: AgentStrings, reasoningEffort?: string) => ChatOption
 const ToolApprovalCard: ({ approval, onDecide, }: ToolApprovalCardProps) => JSX.Element
 type ToolApprovalCardProps = {…}

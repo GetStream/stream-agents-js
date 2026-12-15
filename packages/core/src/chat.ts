@@ -26,6 +26,7 @@ export {
   type MessageAttachment,
   type MessageBranch,
   type MessagePart,
+  type AIMessageRating,
   type MessageRating,
   type MessageRole,
   type OtherPart,

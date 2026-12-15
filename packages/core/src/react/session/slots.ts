@@ -9,7 +9,7 @@ import type {
   AIToolCall,
   MessageAttachment,
   MessagePart,
-  MessageRating,
+  AIMessageRating,
   MessageRole,
   OtherPart,
 } from '../../agent-session-state.js';
@@ -81,11 +81,11 @@ export type AttachmentParams = {
 /** What a reply offers besides copying and sharing it, for `AIReplyActionsView`. */
 export type AIReplyActions = {
   /** How the person rated the reply, if they did. */
-  readonly rating: MessageRating | undefined;
+  readonly rating: AIMessageRating | undefined;
   /** Asks the agent for a new reply in its place. */
   readonly onRegenerate: (() => void) | undefined;
   /** Rates the reply, or takes the rating back with null. */
-  readonly onRate: ((rating: MessageRating | null) => void) | undefined;
+  readonly onRate: ((rating: AIMessageRating | null) => void) | undefined;
   /** Which of the reply's versions shows, when it was written again. */
   readonly branch: BranchSwitch | undefined;
 };

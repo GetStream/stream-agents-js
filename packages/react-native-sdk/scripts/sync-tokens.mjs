@@ -48,6 +48,8 @@ const COLORS = [
   'badgeBgError',
   'badgeBorder',
   'buttonPrimaryText',
+  'buttonSecondaryBorder',
+  'buttonSecondaryText',
   'controlRemoveControlBg',
   'controlRemoveControlBorder',
   'controlRemoveControlIcon',

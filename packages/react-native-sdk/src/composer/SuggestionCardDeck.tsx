@@ -39,19 +39,25 @@ import { useEmptyLift } from '../session/list/emptyLift';
 import { useAgentStrings } from '../strings';
 import { useAgentTheme } from '../theme';
 import {
+  cardLabel,
   SuggestionCardContext,
   type SuggestionCardState,
   type SuggestionContentProps,
 } from './SuggestionCard';
 
-export type SuggestionsViewProps = CoreSuggestionsViewProps & {
+export type SuggestionCardDeckProps = CoreSuggestionsViewProps & {
   /**
    * Whether all the starters show as a list over the conversation, rather than as a stack. Pass it
-   * with `onOpenChange` to close the list from outside, such as from a close button in the header.
+   * with `onExpandedChange` to close the list from outside, such as from a close button in the header.
    */
-  readonly open?: boolean | undefined;
+  readonly isExpanded?: boolean | undefined;
   /** Called as a tap on the stack opens the list, and as a pick from the stack opens it. */
-  readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
+  /**
+   * Called with what a card asks when its button is tapped, to ask it at once, without the
+   * composer. A card shows a button, titled by its `actionTitle`, only when this is given.
+   */
+  readonly onSuggestionSend?: ((prompt: string) => void) | undefined;
 };
 
 const LAND_SPRING = { ...FOLD_SPRING, energyThreshold: 1e-5 };
@@ -120,6 +126,7 @@ const MovingCard = memo(
     motion,
     onMeasure,
     onPress,
+    onSend,
     picked,
   }: {
     readonly card: Suggestion;
@@ -130,6 +137,7 @@ const MovingCard = memo(
     readonly motion: Motion;
     readonly onMeasure: (index: number, height: number) => void;
     readonly onPress: (index: number) => void;
+    readonly onSend: ((index: number) => void) | undefined;
     readonly picked: number | undefined;
   }) => {
     const surface = useCardSurface();
@@ -208,12 +216,18 @@ const MovingCard = memo(
       [compactWidth, content, contentWidth],
     );
 
+    const press = useCallback(() => onPress(index), [index, onPress]);
+    const sendable = onSend !== undefined && picked === undefined;
+    const send = useMemo(
+      () => (sendable ? () => onSend?.(index) : undefined),
+      [index, onSend, sendable],
+    );
+    const pick = picked === undefined ? press : undefined;
     const inside = useMemo(
-      () => <Content card={card} index={index} />,
-      [Content, card, index],
+      () => <Content card={card} index={index} onPick={pick} onSend={send} />,
+      [Content, card, index, pick, send],
     );
 
-    const press = useCallback(() => onPress(index), [index, onPress]);
     const layOut = useCallback(
       (event: LayoutChangeEvent) =>
         onMeasure(index, event.nativeEvent.layout.height + 2 * BORDER),
@@ -223,6 +237,7 @@ const MovingCard = memo(
 
     const isPicked = picked === index;
     const hidden = picked !== undefined && !isPicked;
+    const drillIn = Boolean(card.actionTitle) && send !== undefined;
     return (
       <Animated.View
         accessibilityElementsHidden={hidden}
@@ -230,11 +245,12 @@ const MovingCard = memo(
         style={[surface, styles.moving, frame]}
       >
         <Pressable
-          accessibilityLabel={
-            card.description ? `${card.title}, ${card.description}` : card.title
-          }
+          accessibilityLabel={drillIn ? undefined : cardLabel(card)}
           accessibilityRole={picked === undefined ? 'button' : undefined}
+          accessible={drillIn ? false : undefined}
           disabled={picked !== undefined}
+          focusable={drillIn ? false : undefined}
+          importantForAccessibility={drillIn ? 'no' : undefined}
           onPress={press}
           style={StyleSheet.absoluteFill}
         >
@@ -257,17 +273,18 @@ MovingCard.displayName = 'MovingCard';
  * the next two peeking out beneath it. A tap on the stack opens the list of them all over the
  * conversation, each card moving from its place in the stack to its place in the list and growing
  * to show all of itself, and the list scrolls under the composer. Picking one hands on what it asks
- * and moves its card above the composer as the others fade. Closing the list, with `open`, moves
+ * and moves its card above the composer as the others fade. Closing the list, with `isExpanded`, moves
  * them back into the stack. A lone starter is picked from the stack.
  *
  * The list covers the conversation in the composer's `backdrop`.
  */
-export const SuggestionsView = ({
-  onOpenChange,
+export const SuggestionCardDeck = ({
+  isExpanded,
+  onExpandedChange,
+  onSuggestionSend,
   onSuggestionTap,
-  open: openProp,
   suggestions,
-}: SuggestionsViewProps) => {
+}: SuggestionCardDeckProps) => {
   const strings = useAgentStrings();
   const { SuggestionContent } = useComponentFactory();
   const {
@@ -276,7 +293,7 @@ export const SuggestionsView = ({
   } = useAgentTheme();
   const cards = useMemo(() => suggestions.map(suggestionCard), [suggestions]);
   const [ownOpen, setOwnOpen] = useState(false);
-  const open = openProp ?? ownOpen;
+  const open = isExpanded ?? ownOpen;
   const [phase, setPhase] = useState<Phase>('stack');
   const [picked, setPicked] = useState<number>();
   const [coverWidth, setCoverWidth] = useState<number>();
@@ -441,7 +458,7 @@ export const SuggestionsView = ({
   const several = cards.length > 1;
   const setOpen = useStableCallback((next: boolean) => {
     setOwnOpen(next);
-    onOpenChange?.(next);
+    onExpandedChange?.(next);
   });
   const handOn = useStableCallback((index: number) =>
     onSuggestionTap(cards[index]!.prompt),
@@ -455,6 +472,10 @@ export const SuggestionsView = ({
     setPicked(index);
     if (!open) setOpen(true);
   });
+  const sendCard = useStableCallback((index: number) =>
+    onSuggestionSend?.(cards[index]!.prompt),
+  );
+  const onSend = onSuggestionSend ? sendCard : undefined;
   const onStackPress = useStableCallback(() =>
     several ? setOpen(true) : pick(0),
   );
@@ -478,11 +499,7 @@ export const SuggestionsView = ({
       >
         <Pressable
           accessibilityHint={several ? strings.showAllSuggestions : undefined}
-          accessibilityLabel={
-            front.description
-              ? `${front.title}, ${front.description}`
-              : front.title
-          }
+          accessibilityLabel={cardLabel(front)}
           accessibilityRole="button"
           onPress={onStackPress}
           style={StyleSheet.absoluteFill}
@@ -538,10 +555,11 @@ export const SuggestionsView = ({
                       }
                       contentWidth={coverWidth - 2 * (SIDE + BORDER)}
                       index={index}
-                      key={`${index}:${card.title}`}
+                      key={card.id ?? `${index}:${card.title}`}
                       motion={motion}
                       onMeasure={onMeasure}
                       onPress={onCardPress}
+                      onSend={onSend}
                       picked={picked}
                     />
                   ))

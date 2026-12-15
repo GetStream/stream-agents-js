@@ -42,6 +42,8 @@ export type TrailingComposerParams<
  * question it asks, its title unless given.
  */
 export type Suggestion = {
+  /** What tells the card apart from the others, for when the starters change. Its place unless given. */
+  readonly id?: string | undefined;
   /** What the card says, such as "What's on my calendar today?". */
   readonly title: string;
   /** A line under the title, such as "List today's meetings with their times". */
@@ -50,6 +52,11 @@ export type Suggestion = {
   readonly icon?: ReactNode;
   /** What picking it asks. Its title unless given. */
   readonly prompt?: string | undefined;
+  /**
+   * The title of the card's button, such as "Check my calendar", where a view shows one. The button
+   * asks `prompt` at once, without the composer. No button unless given.
+   */
+  readonly actionTitle?: string | undefined;
 };
 
 /** A starter: its text, or a card that says more. */

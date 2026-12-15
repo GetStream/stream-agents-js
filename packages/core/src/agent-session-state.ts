@@ -199,7 +199,10 @@ export type MessageBranch = {
 };
 
 /** How the person rated a reply. */
-export type MessageRating = 'positive' | 'negative';
+export type AIMessageRating = 'positive' | 'negative';
+
+/** @deprecated Use `AIMessageRating`. */
+export type MessageRating = AIMessageRating;
 
 /** One message of an `AgentSessionState`'s conversation. */
 export type AIMessage = {
@@ -294,7 +297,7 @@ export type AgentSessionStateValue = {
   /** Whether another version of a message is on its way (`switchBranch`). */
   readonly isSwitchingBranch: boolean;
   /** How the person rated replies on this device, by the reply's id. */
-  readonly ratings: Readonly<Record<string, MessageRating>>;
+  readonly ratings: Readonly<Record<string, AIMessageRating>>;
 };
 
 /**
@@ -636,12 +639,12 @@ export class AgentSessionState {
   }
 
   /** Rates `reply`, or takes the rating back with null. Kept on this device. */
-  rate(reply: AIMessage, rating: MessageRating | null): void {
+  rate(reply: AIMessage, rating: AIMessageRating | null): void {
     const { ratings } = this.state.getLatestValue();
     if ((ratings[reply.id] ?? null) === rating) {
       return;
     }
-    const next: Record<string, MessageRating> = { ...ratings };
+    const next: Record<string, AIMessageRating> = { ...ratings };
     if (rating) {
       next[reply.id] = rating;
     } else {
