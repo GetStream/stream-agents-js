@@ -44,12 +44,18 @@ import {
 } from '../message/ReplyMarkdown';
 import { AIThinkingView } from '../reasoning/StreamingReasoningView';
 import { useAgentTheme } from '../theme';
+import { type AgentSessionComponentFactory } from './component-factory/types';
+import { AssistantMessageItem } from '../message/AssistantMessageItem';
+import { UserMessageItem } from '../message/UserMessageItem';
 import {
-  type AgentSessionComponentFactory,
   ComponentFactoryProvider,
-  DefaultAgentSessionComponentFactory,
-  useComponentFactory,
-} from './AgentSessionComponentFactory';
+  Nothing,
+  useComponentOverrides,
+} from './component-factory/context';
+import {
+  DefaultSessionEmptyState,
+  DefaultSessionFooter,
+} from './SessionStates';
 import { EditingComposerContext } from './editing';
 import { AIChatList } from './list/AIChatList';
 
@@ -152,7 +158,11 @@ const EntryView = ({
   thinkingSince,
   ui,
 }: EntryViewProps) => {
-  const { AssistantMessage, ReplyActions, UserMessage } = useComponentFactory();
+  const {
+    AssistantMessage = AssistantMessageItem,
+    ReplyActions = Nothing,
+    UserMessage = UserMessageItem,
+  } = useComponentOverrides();
   const { message, pending } = entry;
   const isReply = !!message && message.role !== 'user';
   const { isWriting, onWritingChange, wasWatched } = useReplyWriting(
@@ -210,7 +220,7 @@ const EntryView = ({
     hasOtherReplyVersions(message);
   const isWritingUI = showsUI && document.isStreaming;
   const showsActions =
-    ReplyActions !== DefaultAgentSessionComponentFactory.ReplyActions &&
+    ReplyActions !== Nothing &&
     !message.isGenerating &&
     !isWriting &&
     hasAnswer &&
@@ -254,7 +264,7 @@ const reportRowError = (error: unknown) => {
 
 const Row = memo(({ row }: { row: MessageListRow }) => {
   const context = useContext(ListContext);
-  const { Footer } = useComponentFactory();
+  const { Footer = DefaultSessionFooter } = useComponentOverrides();
   const { conversation } = useAgentTheme();
   const clock = context?.clock;
   const turn = useMemo(
@@ -393,7 +403,10 @@ const MessageListContent = ({
   suggestionsView,
   ui,
 }: MessageListProps) => {
-  const { EmptyView, Footer } = useComponentFactory();
+  const {
+    EmptyView = DefaultSessionEmptyState,
+    Footer = DefaultSessionFooter,
+  } = useComponentOverrides();
   const {
     hasOlderMessages,
     isSwitchingBranch,

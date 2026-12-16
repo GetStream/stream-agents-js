@@ -1,0 +1,91 @@
+import type { AIToolCall } from '@stream-io/stream-agents/chat';
+import type {
+  AIReplyActions,
+  AssistantMessageParams,
+  AttachmentParams,
+  BranchSwitch,
+  OtherPartParams,
+  ReplyActionsParams,
+  ToolAuthorizationParams,
+  ToolCallActions,
+  UserMessageParams,
+} from '@stream-io/stream-agents/react';
+import type { ComponentType } from 'react';
+
+import type { MessageComposerProps } from '../../composer/MessageComposer.js';
+import type {
+  SuggestionCardDeckProps,
+  SuggestionContentProps,
+} from '../../composer/SuggestionCardDeck.js';
+import type { MessageListProps } from '../MessageList.js';
+import type {
+  DefaultSessionFooterProps,
+  OfflineBannerProps,
+  SessionErrorStateProps,
+} from '../SessionStates.js';
+
+// What the slots render, from the views' shared core, for the views here that read them.
+export type {
+  AIReplyActions,
+  AssistantMessageParams,
+  AttachmentParams,
+  BranchSwitch,
+  OtherPartParams,
+  ReplyActionsParams,
+  ToolAuthorizationParams,
+  UserMessageParams,
+};
+
+/** What a view of the `ToolViews` slot renders: one call to its tool, in place of the call's row. */
+export type ToolViewParams = {
+  readonly call: AIToolCall;
+  readonly actions: ToolCallActions;
+};
+
+/** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
+export type ConnectionFailedParams = SessionErrorStateProps;
+
+/** What the `TopBar` slot renders: the bar over the conversation. */
+export type TopBarProps = {
+  readonly hasMessages: boolean;
+  /** Whether the starters are open as a list, when the bar's leading button can close them. */
+  readonly suggestionsOpen: boolean;
+  /** Puts the starters back on their stack, such as from a close button in place of the leading one. */
+  readonly closeSuggestions: () => void;
+};
+
+/**
+ * The views of `AgentSessionView` and `MessageList`, one per slot: the counterpart of iOS's
+ * `AgentSessionComponentFactory`. Pass the slots to change as `componentFactory`; the rest are
+ * `DefaultAgentSessionComponentFactory`'s. `ReplyActions` renders nothing by default: pass
+ * `AIReplyActionsView`, or your own, to show actions under replies.
+ *
+ * ```tsx
+ * <AgentSessionView state={state} componentFactory={{ ReplyActions: AIReplyActionsView }} />
+ * ```
+ */
+export type AgentSessionComponentFactory = {
+  readonly TopBar: ComponentType<TopBarProps>;
+  readonly EmptyView: ComponentType;
+  readonly ConnectingView: ComponentType;
+  readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;
+  readonly OfflineBanner: ComponentType<OfflineBannerProps>;
+  readonly Footer: ComponentType<DefaultSessionFooterProps>;
+  readonly SuggestionsView: ComponentType<SuggestionCardDeckProps>;
+  /** The inside of each starter card in `SuggestionsView`: `SuggestionCardContent` by default. */
+  readonly SuggestionContent: ComponentType<SuggestionContentProps>;
+  readonly MessageList: ComponentType<MessageListProps>;
+  readonly MessageComposer: ComponentType<MessageComposerProps>;
+  readonly UserMessage: ComponentType<UserMessageParams>;
+  readonly AssistantMessage: ComponentType<AssistantMessageParams>;
+  readonly Attachment: ComponentType<AttachmentParams>;
+  readonly ReplyActions: ComponentType<ReplyActionsParams>;
+  readonly ToolAuthorization: ComponentType<ToolAuthorizationParams>;
+  readonly OtherPart: ComponentType<OtherPartParams>;
+  /**
+   * Views of their own for some tools' calls, by the tool's name, shown in place of the call's
+   * row: such as `userQuestionViews(questions)` for the agent's questions and
+   * `taskPlanViews(plans)` for its plan. None by default.
+   */
+  readonly ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>;
+};

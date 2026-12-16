@@ -15,7 +15,7 @@ import {
 
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { cx, useReducedMotion } from '../internal/utils.js';
-import { useComponentFactory } from '../session/AgentSessionComponentFactory.js';
+import { useComponentOverrides } from '../session/component-factory/context.js';
 import { useAgentTranslation } from '../i18n/index.js';
 
 export type SuggestionCardDeckProps = CoreSuggestionsViewProps & {
@@ -118,7 +118,7 @@ export const SuggestionCardDeck = ({
   suggestions,
 }: SuggestionCardDeckProps) => {
   const { t } = useAgentTranslation();
-  const { SuggestionContent } = useComponentFactory();
+  const { SuggestionContent = SuggestionCardContent } = useComponentOverrides();
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   // A list taller than the room scrolls: the edges with more beyond them fade.

@@ -26,8 +26,8 @@ import {
   type AgentSessionComponentFactory,
   type AIReplyActions,
   type AttachmentParams,
-  ComponentFactoryProvider,
-} from '../src/session/AgentSessionComponentFactory';
+} from '../src/session/component-factory/types';
+import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { EditingComposerContext } from '../src/session/editing';
 import { AgentThemeProvider, mergeAgentTheme } from '../src/theme';
 import { approval, reply, toolCall } from './fixtures';

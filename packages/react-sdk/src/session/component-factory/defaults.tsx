@@ -1,0 +1,52 @@
+import { useMemo } from 'react';
+
+import { MessageComposer } from '../../composer/MessageComposer.js';
+import {
+  SuggestionCardContent,
+  SuggestionCardDeck,
+} from '../../composer/SuggestionCardDeck.js';
+import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView.js';
+import { AssistantMessageItem } from '../../message/AssistantMessageItem.js';
+import { UserMessageItem } from '../../message/UserMessageItem.js';
+import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard.js';
+import { MessageList } from '../MessageList.js';
+import {
+  DefaultSessionConnectingState,
+  DefaultSessionEmptyState,
+  DefaultSessionFooter,
+  OfflineBanner,
+  SessionErrorState,
+} from '../SessionStates.js';
+import { NO_TOOL_VIEWS, Nothing, useComponentOverrides } from './context.js';
+import type { AgentSessionComponentFactory } from './types.js';
+
+/** The views `AgentSessionView` and `MessageList` show unless told otherwise. */
+export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
+  Object.freeze({
+    TopBar: Nothing,
+    EmptyView: DefaultSessionEmptyState,
+    ConnectingView: DefaultSessionConnectingState,
+    ConnectionFailedView: SessionErrorState,
+    OfflineBanner,
+    Footer: DefaultSessionFooter,
+    SuggestionsView: SuggestionCardDeck,
+    SuggestionContent: SuggestionCardContent,
+    MessageList,
+    MessageComposer,
+    UserMessage: UserMessageItem,
+    AssistantMessage: AssistantMessageItem,
+    Attachment: AIMessageAttachmentView,
+    ReplyActions: Nothing,
+    ToolAuthorization: ToolAuthorizationCard,
+    OtherPart: Nothing,
+    ToolViews: NO_TOOL_VIEWS,
+  });
+
+/** The views of the nearest `AgentSessionView` or `MessageList`, else the defaults. */
+export const useComponentFactory = (): AgentSessionComponentFactory => {
+  const overrides = useComponentOverrides();
+  return useMemo(
+    () => ({ ...DefaultAgentSessionComponentFactory, ...overrides }),
+    [overrides],
+  );
+};

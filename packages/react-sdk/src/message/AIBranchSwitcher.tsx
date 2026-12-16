@@ -1,6 +1,6 @@
 import { IconChevronLeft, IconChevronRight } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import type { BranchSwitch } from '../session/AgentSessionComponentFactory.js';
+import type { BranchSwitch } from '../session/component-factory/types.js';
 import { useAgentTranslation } from '../i18n/index.js';
 
 export type AIBranchSwitcherProps = BranchSwitch & {

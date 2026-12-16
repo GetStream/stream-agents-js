@@ -15,7 +15,7 @@ import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
 import type {
   BranchSwitch,
   UserMessageParams,
-} from '../src/session/AgentSessionComponentFactory';
+} from '../src/session/component-factory/types';
 import { MessageList, type MessageListProps } from '../src/session/MessageList';
 import { renderList, reply, update, user } from './list';
 

@@ -34,12 +34,13 @@ import Animated, {
 
 import { FOLD_SPRING } from '../internal/motion';
 import { primitives } from '../internal/tokens';
-import { useComponentFactory } from '../session/AgentSessionComponentFactory';
+import { useComponentOverrides } from '../session/component-factory/context';
 import { useEmptyLift } from '../session/list/emptyLift';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 import {
   cardLabel,
+  SuggestionCardContent,
   SuggestionCardContext,
   type SuggestionCardState,
   type SuggestionContentProps,
@@ -290,7 +291,7 @@ export const SuggestionCardDeck = ({
   suggestions,
 }: SuggestionCardDeckProps) => {
   const { t } = useAgentTranslation();
-  const { SuggestionContent } = useComponentFactory();
+  const { SuggestionContent = SuggestionCardContent } = useComponentOverrides();
   const {
     composer: { backdrop },
     suggestions: theme,

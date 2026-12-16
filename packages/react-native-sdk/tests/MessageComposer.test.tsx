@@ -22,7 +22,7 @@ import {
   useSuggestionCard,
 } from '../src/composer/SuggestionCard';
 import { SuggestionCardDeck } from '../src/composer/SuggestionCardDeck';
-import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
+import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { englishT, question, reply } from './fixtures';
 
 const asked = (state: AgentSessionState) =>

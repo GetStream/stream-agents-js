@@ -42,9 +42,18 @@ import { useAgentTranslation } from '../i18n/index.js';
 import {
   type AgentSessionComponentFactory,
   type AssistantMessageParams,
+} from './component-factory/types.js';
+import { AssistantMessageItem } from '../message/AssistantMessageItem.js';
+import { UserMessageItem } from '../message/UserMessageItem.js';
+import {
   ComponentFactoryProvider,
-  useComponentFactory,
-} from './AgentSessionComponentFactory.js';
+  Nothing,
+  useComponentOverrides,
+} from './component-factory/context.js';
+import {
+  DefaultSessionEmptyState,
+  DefaultSessionFooter,
+} from './SessionStates.js';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -132,8 +141,11 @@ AssistantMessageView.displayName = 'AssistantMessageView';
 
 const EntryView = memo(
   ({ entry, offers, showToolCalls, thinkingSince, ui }: EntryViewProps) => {
-    const { AssistantMessage, ReplyActions, UserMessage } =
-      useComponentFactory();
+    const {
+      AssistantMessage = AssistantMessageItem,
+      ReplyActions = Nothing,
+      UserMessage = UserMessageItem,
+    } = useComponentOverrides();
     const { message, pending } = entry;
     const isReply = !!message && message.role !== 'user';
     const { isWriting, onWritingChange } = useReplyWriting(
@@ -247,7 +259,7 @@ const TurnView = ({
   ui,
   uiVersion,
 }: TurnViewProps) => {
-  const { Footer } = useComponentFactory();
+  const { Footer = DefaultSessionFooter } = useComponentOverrides();
   const { id } = turn;
   const firstStepId = turn.rows[0]?.firstStepId;
   // The same while the turn's thinking is, so its views don't draw again for a reply's words.
@@ -321,7 +333,10 @@ const MessageListContent = ({
   ui,
 }: MessageListProps) => {
   const { t } = useAgentTranslation();
-  const { EmptyView, Footer } = useComponentFactory();
+  const {
+    EmptyView = DefaultSessionEmptyState,
+    Footer = DefaultSessionFooter,
+  } = useComponentOverrides();
   const {
     hasOlderMessages,
     isSwitchingBranch,

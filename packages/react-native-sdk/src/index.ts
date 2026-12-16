@@ -16,12 +16,14 @@ export {
 } from './session/AgentSessionView';
 export {
   type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
   type ConnectionFailedParams,
   type TopBarProps,
+} from './session/component-factory/types';
+export { ComponentFactoryProvider } from './session/component-factory/context';
+export {
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
-} from './session/AgentSessionComponentFactory';
+} from './session/component-factory/defaults';
 export { MessageList, type MessageListProps } from './session/MessageList';
 export {
   DefaultSessionConnectingState,

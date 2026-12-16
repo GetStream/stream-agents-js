@@ -7,13 +7,15 @@ export {
 } from './session/AgentSessionView.js';
 export {
   type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
   type ConnectionFailedParams,
   type ToolViewParams,
   type TopBarProps,
+} from './session/component-factory/types.js';
+export { ComponentFactoryProvider } from './session/component-factory/context.js';
+export {
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
-} from './session/AgentSessionComponentFactory.js';
+} from './session/component-factory/defaults.js';
 export { MessageList, type MessageListProps } from './session/MessageList.js';
 export {
   DefaultSessionConnectingState,

@@ -23,32 +23,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PACKAGES = ['core', 'react-sdk', 'react-native-sdk'];
 
 /**
- * The cycles still waiting to be untied, by package, each as its files relative to `src`,
- * sorted. Delete an entry in the change that unties it: a stale entry fails the check too, so
- * this list only ever shrinks.
+ * Cycles waiting to be untied, by package, each as its files relative to `src`, sorted. Empty:
+ * no package has one. A change that cannot avoid one names it here, and the change that unties
+ * it deletes the entry: a stale entry fails the check too.
  */
-export const ALLOWED = {
-  'react-sdk': [
-    [
-      'composer/SuggestionCardDeck.tsx',
-      'message/AIMessagePartView.tsx',
-      'message/AssistantMessageItem.tsx',
-      'message/UserMessageItem.tsx',
-      'session/AgentSessionComponentFactory.tsx',
-      'session/MessageList.tsx',
-    ],
-  ],
-  'react-native-sdk': [
-    [
-      'composer/SuggestionCardDeck.tsx',
-      'message/AIMessagePartView.tsx',
-      'message/AssistantMessageItem.tsx',
-      'message/UserMessageItem.tsx',
-      'session/AgentSessionComponentFactory.tsx',
-      'session/MessageList.tsx',
-    ],
-  ],
-};
+export const ALLOWED = {};
 
 /** Whether an import or export runs: it brings in at least one value, or only runs the module. */
 function isRuntime(statement) {

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
-import type { BranchSwitch } from '../session/AgentSessionComponentFactory';
+import type { BranchSwitch } from '../session/component-factory/types';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 

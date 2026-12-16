@@ -13,7 +13,7 @@ import {
   AIThinkingView,
   StreamingReasoningView,
 } from '../src/reasoning/StreamingReasoningView';
-import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
+import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { AIToolCallView } from '../src/tools/AIToolCallView';
 import { ToolApprovalCard } from '../src/tools/ToolApprovalCard';
 import { ToolAuthorizationCard } from '../src/tools/ToolAuthorizationCard';
