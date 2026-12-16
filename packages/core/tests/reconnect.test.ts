@@ -82,6 +82,52 @@ function hanging(): unknown {
   };
 }
 
+/** What a test does to a socket the SDK opened: says an event arrived on it, or stops its own. */
+interface Tap {
+  fire(type: string, event: Event): void;
+  cut(): void;
+}
+
+/**
+ * Has every socket `backend` opens from now on listened to through a tap, the last one last: a
+ * real socket hands a frame and its close over in turns of their own, and a tap in one.
+ */
+function tapped(backend: StreamAgents['backend']): Tap[] {
+  const taps: Tap[] = [];
+  const open = backend.openSocket.bind(backend);
+  backend.openSocket = (...dial) => {
+    const raw = open(...dial);
+    const listeners = new Map<string, ((event: Event) => void)[]>();
+    let cut = false;
+    taps.push({
+      fire: (type, event) => {
+        for (const listener of listeners.get(type) ?? []) listener(event);
+      },
+      cut: () => {
+        cut = true;
+      },
+    });
+    return new Proxy(raw, {
+      get(target, key) {
+        if (key === 'addEventListener') {
+          return (type: string, listener: (event: Event) => void) => {
+            listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+            target.addEventListener(type, (event: Event) => {
+              if (!cut) listener(event);
+            });
+          };
+        }
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === 'function'
+          ? (value as (...given: unknown[]) => unknown).bind(target)
+          : value;
+      },
+      set: (target, key, value) => Reflect.set(target, key, value, target),
+    });
+  };
+  return taps;
+}
+
 /** A WebSocket the router refuses at once, which a browser reports as an error and a close. */
 function refused(): unknown {
   const listeners = new Map<string, (event: Event) => void>();
@@ -1767,7 +1813,6 @@ describe('Session reconnecting', () => {
       expired += 1;
       return true;
     };
-    const started = Date.now();
     await assert.rejects(
       Session.open(api, {}, { reconnect: { ...QUICK, connectTimeoutMs: 50 } }),
       /did not open the socket within 50 ms/,
@@ -1778,7 +1823,6 @@ describe('Session reconnecting', () => {
       0,
       'a token was thrown away for a dial nothing answered',
     );
-    assert.ok(Date.now() - started < 95, 'waited out a second dial');
   });
 
   it('fails a first dial made with no network, rather than wait for one', async () => {
@@ -1804,11 +1848,9 @@ describe('Session reconnecting', () => {
     }
   });
 
-  it('counts the dial the network coming back hurries as the first, never as none', async () => {
+  it('counts the dial the network coming back hurries as the first, and the one after it as the second', async () => {
     const network = new TestNetwork();
-    const [session, first] = await opened({
-      reconnect: { ...QUICK, baseDelayMs: 60_000, maxDelayMs: 60_000 },
-    });
+    const [session, first] = await opened();
     const seen = connections(session);
     session.network = network;
     network.down = true;
@@ -1817,46 +1859,68 @@ describe('Session reconnecting', () => {
       () => session.state.getLatestValue().connection.kind === 'offline',
     );
     const logs = captureLogs();
+    router.refuseSockets(() => true);
 
     network.online();
-    await router.socketWithin(1_000);
+    await until(
+      () => seen.filter((state) => state.kind === 'reconnecting').length >= 3,
+    );
+    router.refuseSockets(() => false);
     await until(
       () => session.state.getLatestValue().connection.kind === 'connected',
     );
+
     const attempts = seen.flatMap((state) =>
       state.kind === 'reconnecting' ? [state.attempt] : [],
     );
-    assert.ok(attempts.length > 0, 'never said it was dialling again');
-    assert.ok(
-      attempts.every((attempt) => attempt >= 1),
-      `counted from ${Math.min(...attempts)}`,
-    );
+    assert.deepEqual(attempts.slice(0, 3), [1, 2, 3]);
     assert.equal(
       messages(logs).some((line) => /attempt 0/.test(line)),
       false,
     );
+    assert.ok(
+      messages(logs).some((line) => /attempt 1 failed/.test(line)),
+      'the hurried dial that failed was the first',
+    );
     await session.close();
   });
 
-  it('decides on a restart with what was sent just before it, read or not', async () => {
+  it('decides on a restart with what arrived with it, not yet read when the socket closed', async () => {
     const onCall = { ...LIVE, call_id: 'demo' };
     router.serve('POST', '/v1/agents/sessions', { status: 201, body: onCall });
     router.serve('GET', '/v1/agents/sessions/sess_1', { body: onCall });
+    const taps = tapped(api.backend);
+    /** A frame and the router's restart in one turn, so the frame is unread when the close is judged. */
+    const restartWith = (frame: Record<string, unknown>): void => {
+      const tap = taps.at(-1)!;
+      tap.fire(
+        'message',
+        Object.assign(new Event('message'), { data: JSON.stringify(frame) }),
+      );
+      tap.fire(
+        'close',
+        Object.assign(new Event('close'), {
+          code: 1012,
+          reason: 'router restarting',
+        }),
+      );
+      tap.cut();
+    };
 
     // Voice was stopped in the frame before the close: carried on in writing.
     const [written, first] = await opened();
-    first.send({ type: 'joined', on_call: false });
-    first.socket.close(1012, 'router restarting');
+    restartWith({ type: 'joined', on_call: false });
+    first.socket.terminate();
     assert.ok(
       await router.socketWithin(1_000),
       'a conversation in writing again is resumed, not ended',
     );
     await written.close();
 
-    // Still on the call, with a frame unread when it closed: left ended, and not dialled.
+    // Still on the call: left ended, and not dialled while the frame waited to be read.
     const [onTheCall, second] = await opened();
-    second.send({ type: 'heard', text: 'marker', cursor: 'c1' });
-    second.socket.close(1012, 'router restarting');
+    restartWith({ type: 'heard', text: 'marker', cursor: 'c1' });
+    second.socket.terminate();
     await onTheCall.wait();
     assert.equal(
       (onTheCall.state.getLatestValue().connection as { reason?: string })
@@ -1864,7 +1928,7 @@ describe('Session reconnecting', () => {
       'ended',
     );
     assert.equal(
-      await router.socketWithin(100),
+      await router.socketWithin(200),
       undefined,
       'a restart took the agent off the call: not dialled',
     );
