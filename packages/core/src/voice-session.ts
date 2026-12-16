@@ -17,7 +17,7 @@ import {
 } from './frames.js';
 import type { StreamAgents } from './client.js';
 import type { AgentHandle } from './handle.js';
-import { publishChanged } from './publish.js';
+import { publishChanged } from './internal/state.js';
 import { Session } from './session.js';
 import { isLive } from './session-state.js';
 import type { SessionState } from './state-types.js';

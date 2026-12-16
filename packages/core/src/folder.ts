@@ -25,7 +25,7 @@ import type {
 } from './agent.js';
 import type { Schemas } from './client.js';
 import { ConfigurationError } from './errors/index.js';
-import { trimEnd } from './trim.js';
+import { trimEnd } from './internal/trim.js';
 import {
   compileUIPrompt,
   type UIBlueprint,

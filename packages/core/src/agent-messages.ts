@@ -15,6 +15,7 @@ import { millisecondsOf } from './internal/time.js';
 import { supportBranchOf } from './branches.js';
 import { messageField } from './message-field.js';
 import type { SessionState, ToolCall } from './state-types.js';
+import { intOf, nonBlank, objectOf, stringOf } from './internal/guards.js';
 
 /**
  * @internal How the Stream Chat messages of a conversation with an agent read as `AIMessage`s:
@@ -726,26 +727,4 @@ function webPage(link: string | undefined): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-function objectOf(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-/** A string that is not empty, or undefined for anything else. */
-function stringOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-/** The text, or undefined for none or only spaces. */
-function nonBlank(value: string | undefined): string | undefined {
-  return value !== undefined && value.trim() !== '' ? value : undefined;
-}
-
-function intOf(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.trunc(value)
-    : undefined;
 }

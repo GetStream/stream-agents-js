@@ -7,6 +7,7 @@ import type { AudioSource, ImageSource, UIAction } from './responses.js';
 import type { AttachOptions, Session } from './session.js';
 import type { CreateSessionOptions } from './sessions.js';
 import type { Tools } from './tools.js';
+import { wait } from './internal/abort.js';
 
 /**
  * A conversation with an agent as a screen shows it, the counterpart of `AgentSessionState` in
@@ -895,7 +896,7 @@ class PreviewDriver implements Driver {
         this.state.partialNext({
           status: Object.freeze({ kind: 'thinking', label: undefined }),
         });
-        await delay(PREVIEW_THINKING_MS, signal);
+        await wait(PREVIEW_THINKING_MS, signal);
         const words = (await reply(question)).split(' ');
         if (signal.aborted) {
           return;
@@ -925,7 +926,7 @@ class PreviewDriver implements Driver {
           this.state.partialNext({
             messages: [...messages.slice(0, -1), written],
           });
-          await delay(PREVIEW_WORD_MS, signal);
+          await wait(PREVIEW_WORD_MS, signal);
         }
         this.state.partialNext({ status: IDLE });
       } catch (error) {
@@ -944,25 +945,6 @@ class PreviewDriver implements Driver {
       }
     })();
   }
-}
-
-/** Resolves after `ms`, or at once once `signal` aborts. */
-function delay(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
 }
 
 /** Who a sign-in that expired or failed is for, in words: the connector, else its card's title. */

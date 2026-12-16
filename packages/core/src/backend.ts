@@ -1,26 +1,37 @@
 import { ConfigurationError } from './errors/index.js';
-import { trimEnd } from './trim.js';
+import { trimEnd } from './internal/trim.js';
+import { MAX_TIMER_MS } from './internal/time.js';
 
 /** Stream's hosted router in the nearest healthy region, which is where a client goes when nothing says otherwise. */
 export const DEFAULT_URL = 'https://accelerate.gcp.stream-io-api.com';
 
 /** The environment the same variables are read from as in the Go and Python clients. */
 export const URL_ENV = 'STREAM_ACCELERATION_URL';
+
 /** Holds this SDK to the hosted router in one region, such as us-east4. */
 export const REGION_ENV = 'STREAM_ACCELERATION_REGION';
+
 /** Local noauth app identifier. */
 export const APP_ENV = 'STREAM_ACCELERATION_APP_ID';
+
 /** Local noauth organization identifier. */
 export const ORGANIZATION_ENV = 'STREAM_ACCELERATION_ORGANIZATION_ID';
+
 /** Alias for APP_ENV kept for local development scripts. */
 export const CUSTOMER_ENV = 'STREAM_ACCELERATION_CUSTOMER_ID';
+
 export const API_KEY_ENV = 'STREAM_API_KEY';
+
 export const API_SECRET_ENV = 'STREAM_API_SECRET';
+
 export const AUTHENTICATE_ENV = 'STREAM_ACCELERATION_AUTHENTICATE';
+
 /** Query parameter carrying the public API key id on HTTP and WebSockets. */
 export const API_KEY_PARAM = 'api_key';
+
 /** WebSocket subprotocol negotiated with the router. */
 export const WS_PROTOCOL = 'stream-agents.v1';
+
 /** WebSocket subprotocol prefix carrying the JWT. */
 export const WS_AUTH_PROTOCOL_PREFIX = 'stream-auth.';
 
@@ -46,16 +57,16 @@ const DEFAULT_MAX_RETRIES = 2;
 /** How long a request waits for the router to start answering when nothing says. */
 const DEFAULT_TIMEOUT_MS = 60_000;
 
-/** The longest delay a timer takes, 2^31 - 1 milliseconds; a longer one fires at once. */
-const MAX_TIMER_MS = 2_147_483_647;
-
 /**
  * The rule the router and the proxy hold usage categories to. A team is a category of its
  * own, team:<name>, which is why its name is shorter and has no ':'.
  */
 const TEAM_PREFIX = 'team:';
+
 const MAX_CATEGORIES = 10;
+
 const TEAM = /^[A-Za-z0-9_.-]{1,59}$/;
+
 const CATEGORY = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 /** The team, or a ConfigurationError naming why the router would refuse it. */
@@ -145,7 +156,9 @@ export interface UserTokenOptions {
  * release of this SDK.
  */
 const REGION = /^[a-z]+-[a-z]+[0-9]+$/;
+
 const REGION_PREFIX = 'https://accelerate-';
+
 const REGION_SUFFIX = '.gcp.stream-io-api.com';
 
 /**

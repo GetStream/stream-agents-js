@@ -32,7 +32,7 @@ import {
 } from './guests.js';
 import { AgentHandle } from './handle.js';
 import { Memories } from './memories.js';
-import { ON_ARRIVAL, ON_RETRY } from './request-hooks.js';
+import { ON_ARRIVAL, ON_RETRY } from './internal/request-hooks.js';
 import { Router, type RouterOptions } from './router.js';
 import { ScheduledTasks } from './scheduled-tasks.js';
 import { Simulations } from './simulations.js';
@@ -40,12 +40,14 @@ import { SpendLimits } from './spend-limits.js';
 import type { ClientState } from './state-types.js';
 import { StreamPeers, type StreamClients } from './stream.js';
 import { Teams } from './teams.js';
-import { anySignal, Tools } from './tools.js';
+import { anySignal } from './internal/abort.js';
+import { Tools } from './tools.js';
 import {
   agentsLoggerSystem,
   type AgentsLoggerScope,
   type ConfigureLoggersOptions,
 } from './logger.js';
+import { pause } from './internal/abort.js';
 
 export interface StreamAgentsOptions extends BackendOptions {
   /**
@@ -857,6 +859,7 @@ const TRANSIENT = new Set([429, 502, 503, 504]);
 
 /** The first wait before a retry; each one after doubles it, up to `MAX_BACKOFF_MS`. */
 const BASE_BACKOFF_MS = 250;
+
 const MAX_BACKOFF_MS = 4_000;
 
 /** The longest `Retry-After` waited out; a router asking for longer is reported instead. */
@@ -869,25 +872,6 @@ const MAX_RETRY_AFTER_MS = 30_000;
 function backoff(retries: number): number {
   const ceiling = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** retries);
   return ceiling / 2 + Math.random() * (ceiling / 2);
-}
-
-/** Waits, or rejects with the signal's reason as soon as it aborts. */
-function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const aborted = () => {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', aborted);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', aborted, { once: true });
-  });
 }
 
 /** Puts the path parameters into the template, so `{id}` is never sent literally. */

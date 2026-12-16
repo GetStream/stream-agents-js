@@ -14,15 +14,17 @@ import {
   type InboundMessage,
 } from './inbound.js';
 import { agentsLoggerSystem } from './logger.js';
-import { type ConnectionState, reconnectDelay, wait } from './reconnect.js';
-import { publishChanged } from './publish.js';
+import { type ConnectionState, reconnectDelay } from './reconnect.js';
+import { wait } from './internal/abort.js';
+import { publishChanged } from './internal/state.js';
 import { createResponse, type AgentResponse } from './responses.js';
 import type { Session } from './session.js';
 import { isLive } from './session-state.js';
 import { Socket, number as numberOf, text, type Frame } from './socket.js';
 import type { DispatchState } from './state-types.js';
 import { Holds, socketLine, toolCallContextOf } from './tool_line.js';
-import { anySignal, type Tools } from './tools.js';
+import { anySignal } from './internal/abort.js';
+import { type Tools } from './tools.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:dispatch');
 

@@ -12,7 +12,7 @@ import { onPruned } from './branches.js';
 import { ChatChannel } from './chat-connection.js';
 import { LiveUI } from './live-ui.js';
 import { agentsLoggerSystem, described } from './logger.js';
-import { publishChanged } from './publish.js';
+import { publishChanged, sameItems } from './internal/state.js';
 import { mergeReasoning, reasoningWindowOf } from './reasoning.js';
 import type {
   AudioSource,
@@ -675,7 +675,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
           : undefined;
     }
     const messages =
-      shown && !sameMessages(shown, current.messages) ? shown : undefined;
+      shown && !sameItems(shown, current.messages) ? shown : undefined;
     // An incognito reply's thinking is read out of its turns as its message is made.
     const thought = this.thought !== current.reasoning;
     if (activityChanged || messages || thought) {
@@ -751,14 +751,6 @@ function activityOf(
     return { kind: 'working', skills: activity.skills };
   }
   return undefined;
-}
-
-/** Whether two lists hold the same messages in the same order, so there is nothing to show afresh. */
-function sameMessages(a: readonly object[], b: readonly object[]): boolean {
-  return (
-    a === b ||
-    (a.length === b.length && a.every((message, index) => message === b[index]))
-  );
 }
 
 function sameActivity(

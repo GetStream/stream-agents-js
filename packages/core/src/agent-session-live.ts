@@ -31,13 +31,16 @@ import type {
   ThinkingStatus,
 } from './agent-session-state.js';
 import { ConfigurationError, RouterError } from './errors/index.js';
-import { publishChanged, sameItems } from './publish.js';
+import { publishChanged, sameItems } from './internal/state.js';
 import { followNetwork } from './reconnect.js';
-import { type AudioSource, type ImageSource, randomUUID } from './responses.js';
+import { type AudioSource, type ImageSource } from './responses.js';
+import { randomUUID } from './internal/ids.js';
 import type { Session } from './session.js';
 import { isLive } from './session-state.js';
 import { text } from './socket.js';
 import type { SessionState, ToolCall } from './state-types.js';
+import { isAbortError } from './internal/abort.js';
+import { MAX_TIMER_MS } from './internal/time.js';
 
 /** @internal Where a live `AgentSessionState` gets its session from, and how it lets go of it. */
 export interface LiveSource {
@@ -66,24 +69,29 @@ type Request = AgentTransportRequest<AIMessage>;
 /** What the person reads while the device has no network. */
 const OFFLINE_MESSAGE =
   "You're offline. Check your internet connection and try again.";
+
 /** What the person reads when the agent could not write its reply, or did not start it in time. */
 const COULD_NOT_ANSWER = "The agent couldn't answer.";
+
 /** What a skill working on the answer says when the router names none. */
 const CHECKING_SOURCES = 'Checking sources…';
 
 /** How long a switch to another version may take before it shows as failed: the kit's own. */
 const SWITCH_TIMEOUT_MS = 30_000;
+
 /** How long the agent may take to start its reply unless `replyTimeoutMs` says otherwise. */
 const REPLY_TIMEOUT_MS = 5 * 60_000;
-/** The longest `setTimeout` waits: anything longer fires at once. */
-const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 const IDLE: ThinkingStatus = Object.freeze({ kind: 'idle' });
+
 const STREAMING: ThinkingStatus = Object.freeze({ kind: 'streaming' });
+
 const CONNECTING: SessionConnectionState = Object.freeze({
   kind: 'connecting',
 });
+
 const READY: SessionConnectionState = Object.freeze({ kind: 'ready' });
+
 const NO_CALLS: readonly AIToolCall[] = Object.freeze([]);
 
 /** How an answer to a tool call is going: on its way, or failed so the person can answer again. */
@@ -93,6 +101,7 @@ interface Decision {
 }
 
 const SENDING: Decision = Object.freeze({ isSending: true, failed: false });
+
 const DECISION_FAILED: Decision = Object.freeze({
   isSending: false,
   failed: true,
@@ -927,7 +936,7 @@ export class LiveDriver implements Driver {
     if (
       timeout === null ||
       !Number.isFinite(timeout) ||
-      timeout > MAX_TIMEOUT_MS
+      timeout > MAX_TIMER_MS
     ) {
       return;
     }
@@ -1535,8 +1544,4 @@ function failureOf(error: unknown): Failure {
 /** Whether a request never reached the router: the device's network, or the router, could not be reached. */
 function reachedNothing(error: unknown): boolean {
   return error instanceof RouterError && error.status === 0;
-}
-
-function isAbortError(error: unknown): boolean {
-  return (error as { name?: unknown } | undefined)?.name === 'AbortError';
 }

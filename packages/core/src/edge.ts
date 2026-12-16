@@ -6,7 +6,7 @@ import {
   signToken,
 } from './backend.js';
 import { ConfigurationError, errorOf } from './errors/index.js';
-import { trimEnd } from './trim.js';
+import { trimEnd } from './internal/trim.js';
 
 /** Where Stream's API is. The video paths are served from the same host as chat's. */
 const STREAM_API = 'https://chat.stream-io-api.com';

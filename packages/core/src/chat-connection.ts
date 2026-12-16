@@ -4,6 +4,8 @@ import { VERSION, type StreamUser, type WebSocketLike } from './backend.js';
 import { millisecondsOf } from './internal/time.js';
 import { agentsLoggerSystem, described } from './logger.js';
 import { deviceNetwork, reconnectDelay, Watchdog } from './reconnect.js';
+import { deferred } from './internal/deferred.js';
+import { isRecord } from './internal/guards.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:stream');
 
@@ -12,18 +14,25 @@ export const CHAT_URL = 'https://chat.stream-io-api.com';
 
 /** How often the socket is pinged. Stream Chat drops a socket it heard nothing from for longer. */
 const PING_INTERVAL_MS = 25_000;
+
 const RETRY_BASE_MS = 500;
+
 const RETRY_MAX_MS = 15_000;
+
 /** Stream Chat's error code for an expired token. */
 const TOKEN_EXPIRED = 40;
+
 const CONNECT_TIMEOUT_MS = 10_000;
+
 const REQUEST_TIMEOUT_MS = 30_000;
+
 /** The events after which a channel is no longer the user's to read. */
 const LEAVES_CHANNEL = new Set([
   'channel.deleted',
   'notification.channel_deleted',
   'notification.removed_from_channel',
 ]);
+
 /** The close code of a socket closed on purpose. */
 const CLOSED_NORMALLY = 1000;
 
@@ -1000,32 +1009,10 @@ function refusedForGood(cause: unknown): cause is ChatRequestError {
   );
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isMessage(value: unknown): value is ChatMessage {
   return (
     typeof value === 'object' &&
     value !== null &&
     typeof (value as { id?: unknown }).id === 'string'
   );
-}
-
-interface Deferred<T> {
-  readonly promise: Promise<T>;
-  resolve(value: T): void;
-  reject(error: Error): void;
-}
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  // Nobody may be waiting when it is rejected.
-  promise.catch(() => undefined);
-  return { promise, resolve, reject };
 }

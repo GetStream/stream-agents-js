@@ -24,23 +24,23 @@ import {
   type Resumption,
   reconnectDelay,
   reconnectOptionsOf,
-  timeoutSignal,
-  wait,
   Watchdog,
 } from './reconnect.js';
+import { timeoutSignal, wait } from './internal/abort.js';
 import {
   Responses,
   createResponse,
-  randomUUID,
   type CreateResponseOptions,
 } from './responses.js';
+import { randomUUID } from './internal/ids.js';
 import { Socket, type Frame, flag, nested, number, text } from './socket.js';
 import { SessionFold, isLive, type SessionInput } from './session-state.js';
 import { Speech } from './speech.js';
 import type { SessionState } from './state-types.js';
 import type { ChatClient, VideoClient } from './stream.js';
 import { Holds, socketLine, toolCallContextOf } from './tool_line.js';
-import { anySignal, type ToolApproval, Tools } from './tools.js';
+import { anySignal } from './internal/abort.js';
+import { type ToolApproval, Tools } from './tools.js';
 
 /** The router's healthcheck interval when a healthcheck names none. */
 const DEFAULT_HEALTHCHECK_MS = 10_000;

@@ -15,7 +15,7 @@ import {
   type TurnUI,
 } from './conversation.js';
 import type { ConnectionState } from './reconnect.js';
-import { randomUUID } from './responses.js';
+import { randomUUID } from './internal/ids.js';
 import type { Participant, ToolApprovalRequest } from './session.js';
 import { flag, number, text, type Frame } from './socket.js';
 import type { SpeechSnapshot } from './speech.js';
@@ -26,6 +26,7 @@ import type {
   ToolCall,
 } from './state-types.js';
 import { toolCallStateOf } from './tool-calls.js';
+import { sameItems } from './internal/state.js';
 
 /**
  * Something that moves a session's state: a frame off its socket, or one of the few things that
@@ -254,7 +255,7 @@ export class SessionFold {
         break;
       }
       case 'approvals':
-        if (!sameList(input.approvals, this.current.approvals)) {
+        if (!sameItems(input.approvals, this.current.approvals)) {
           this.change({ approvals: Object.freeze([...input.approvals]) });
         }
         break;
@@ -755,7 +756,7 @@ export class SessionFold {
   private act(): void {
     const next = this.activity();
     const was = this.current.activity;
-    if (next.kind !== was.kind || !sameList(next.skills, was.skills)) {
+    if (next.kind !== was.kind || !sameItems(next.skills, was.skills)) {
       this.change({ activity: next });
     }
   }
@@ -1148,13 +1149,6 @@ export function isLive({
 }: Pick<SessionState, 'connection'>): boolean {
   return (
     connection.kind !== 'disconnected' || connection.reason === 'unwatched'
-  );
-}
-
-function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return (
-    a === b ||
-    (a.length === b.length && a.every((each, index) => each === b[index]))
   );
 }
 

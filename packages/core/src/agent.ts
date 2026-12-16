@@ -11,7 +11,7 @@ import {
 import { Session, type AttachOptions, type SessionOptions } from './session.js';
 import { isLive } from './session-state.js';
 import { Tools } from './tools.js';
-import { trimEnd, trimStart } from './trim.js';
+import { trimEnd, trimStart } from './internal/trim.js';
 import type { UIDeclaration } from './ui-catalog.js';
 import type { InboundCall, InboundMessage } from './inbound.js';
 

@@ -4,6 +4,7 @@ import {
   clipped,
 } from './errors/index.js';
 import type { Schemas } from './client.js';
+import { anySignal } from './internal/abort.js';
 
 /** A JSON Schema object describing what a tool takes. */
 export type ParameterSchema = Readonly<Record<string, unknown>>;
@@ -760,30 +761,4 @@ export function render(output: unknown): string | ToolOutputPart[] {
 /** What an error says of itself: its message, or the thing thrown as text. */
 function errorText(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
-}
-
-/**
- * A signal that aborts when any of `signals` does, as `AbortSignal.any`, which some runtimes the
- * package runs in, such as React Native's Hermes, do not have.
- */
-export function anySignal(signals: readonly AbortSignal[]): AbortSignal {
-  if (signals.length === 1) {
-    return signals[0]!;
-  }
-  if (typeof AbortSignal.any === 'function') {
-    return AbortSignal.any([...signals]);
-  }
-  const controller = new AbortController();
-  for (const signal of signals) {
-    if (signal.aborted) {
-      controller.abort(signal.reason);
-      return controller.signal;
-    }
-  }
-  for (const signal of signals) {
-    signal.addEventListener('abort', () => controller.abort(signal.reason), {
-      once: true,
-    });
-  }
-  return controller.signal;
 }

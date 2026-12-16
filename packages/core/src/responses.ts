@@ -6,8 +6,9 @@ import type {
   WaitOptions,
 } from './live-response.js';
 import type { SessionEvent } from './session.js';
-import { onArrival, onRetry } from './request-hooks.js';
+import { onArrival, onRetry } from './internal/request-hooks.js';
 import { ConfigurationError, UnnamedTurnError } from './errors/index.js';
+import { randomUUID } from './internal/ids.js';
 
 /** How many items are read per request while unwinding. */
 const ITEM_PAGE = 200;
@@ -19,6 +20,7 @@ type WatchResponse = (requestId: string) => LiveResponse | undefined;
 
 /** An image handed to the model alongside the question. */
 export type ImageSource = Schemas['ImageSource'];
+
 /** A voice note for the model: a web URL or a data URI of the recording. */
 export type AudioSource = Schemas['AudioSource'];
 
@@ -659,31 +661,4 @@ async function startedBy(
     return undefined;
   }
   return latest;
-}
-
-/**
- * A random version 4 UUID, as `crypto.randomUUID`, which React Native's Hermes and a page served
- * over plain http do not have. Made from `crypto.getRandomValues` where the runtime has that, and
- * from `Math.random` only where it has neither, since a request id only has to differ from the
- * others a session sends; an app need not install a polyfill first.
- */
-export function randomUUID(): string {
-  const crypto: Partial<Crypto> | undefined = globalThis.crypto;
-  if (typeof crypto?.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  const bytes = new Uint8Array(16);
-  if (typeof crypto?.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    bytes.forEach((_, index) => {
-      bytes[index] = Math.floor(Math.random() * 256);
-    });
-  }
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
