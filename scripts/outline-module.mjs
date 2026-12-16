@@ -3,7 +3,7 @@
 // top-level declarations of the same file it refers to. For planning how to split a large
 // module: declarations that refer only to each other are a piece that can move together.
 //
-//   node scripts/outline-module.mjs packages/core/src/session.ts [more files...]
+//   node scripts/outline-module.mjs packages/core/src/session/session.ts [more files...]
 //
 // Lines read:   12-40     29L E Function     loadFolder  // Reads an agent folder.
 //                              -> readInside, AGENT_FILE
