@@ -163,6 +163,9 @@ export class ChatConnection {
       network,
       logger,
       timing: { handshakeTimeoutMs: this.connectTimeoutMs },
+      // Refused for good on the dial after a drop, it is closed rather than dialled for ever:
+      // whoever holds it then asks for another.
+      refusedRedial: 'stop',
     });
     this.tokens = tokens;
     this.socket = socket;
