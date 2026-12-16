@@ -21,6 +21,15 @@ import {
 } from './reconnect.js';
 import type { Frame, Message } from './socket.js';
 
+/** How long a dial waits for the owner to read out the connection that dropped before it. */
+const READ_OUT_MS = 1_000;
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    (timer as { unref?: () => void }).unref?.();
+  });
+
 /**
  * The core says nothing in the log here: whoever owns the socket says what dropped, each dial and
  * why it stopped, in its own words and under its own name.
@@ -118,9 +127,19 @@ export class RouterConnection {
   private bufferedBytes = 0;
   /** The router's healthcheck interval, once it named one on this connection. */
   private interval: number | undefined;
+  private readOut: () => void = () => undefined;
+  /** @internal Settles once the reader has taken everything this connection carried. */
+  readonly read = new Promise<void>((resolve) => {
+    this.readOut = resolve;
+  });
 
   /** @internal */
   constructor(readonly link: RouterSocket) {}
+
+  /** @internal Whether something arrived that the reader has not taken yet. */
+  get unread(): boolean {
+    return this.arrived.length > 0;
+  }
 
   /**
    * Why the connection stopped, when it did not end normally. Undefined while it is open, after
@@ -144,23 +163,27 @@ export class RouterConnection {
 
   /** Yields what arrives until the connection drops. There is one reader. */
   async *messages(): AsyncGenerator<Message> {
-    while (true) {
-      const next = this.arrived.shift();
-      if (next !== undefined) {
-        this.bufferedBytes -= next.bytes;
-        yield next.message;
-        continue;
+    try {
+      while (true) {
+        const next = this.arrived.shift();
+        if (next !== undefined) {
+          this.bufferedBytes -= next.bytes;
+          yield next.message;
+          continue;
+        }
+        if (this.ended) {
+          return;
+        }
+        const waited = await new Promise<IteratorResult<Message>>((resolve) => {
+          this.waiting.push(resolve);
+        });
+        if (waited.done) {
+          return;
+        }
+        yield waited.value;
       }
-      if (this.ended) {
-        return;
-      }
-      const waited = await new Promise<IteratorResult<Message>>((resolve) => {
-        this.waiting.push(resolve);
-      });
-      if (waited.done) {
-        return;
-      }
-      yield waited.value;
+    } finally {
+      this.readOut();
     }
   }
 
@@ -269,6 +292,11 @@ export class RouterSocket {
   private since: number | undefined;
   private cause: Error | undefined;
   private silenceLimit = 0;
+  /**
+   * A dropped connection whose owner had not read all of it when the drop was judged: what is
+   * unread may change whether it is dialled again, so the next dial waits for the reader.
+   */
+  private unsettled: RouterConnection | undefined;
   private giveUp: ReturnType<typeof setTimeout> | undefined;
   private readonly nexts: ((next: RouterConnection | RouterEnd) => void)[] = [];
   private readonly stopState: () => void;
@@ -301,7 +329,7 @@ export class RouterSocket {
             ? { kind: 'offline', since, cause }
             : {
                 kind: 'reconnecting',
-                attempt: this.retry.attempt,
+                attempt: this.attempt,
                 retryAt: state.retryAt,
                 since,
                 cause,
@@ -367,6 +395,10 @@ export class RouterSocket {
     this.stopSource?.();
     this.source = source;
     this.stopSource = source.watch(() => {
+      if (!this.connectedOnce) {
+        // The first dial is not held for the network: it is tried, and fails if there is none.
+        return;
+      }
       const was = this.monitor.isOffline;
       this.readNetwork();
       if (this.monitor.isOffline === was) {
@@ -417,6 +449,14 @@ export class RouterSocket {
     void this.managed.disconnect(0, 4009, 'receive buffer exceeded');
   }
 
+  /**
+   * Which dial in a row this is, from 1. The waits carry on over a connection that did not last,
+   * and a dial hurried by the network coming back starts them over: that one is the first again.
+   */
+  private get attempt(): number {
+    return Math.max(1, this.retry.attempt);
+  }
+
   private get connectTimeoutMs(): number {
     return (this.how.redialing ?? RECONNECT_DEFAULTS).connectTimeoutMs;
   }
@@ -460,6 +500,14 @@ export class RouterSocket {
       peer: 'the router',
       prepare: async () => {
         this.late = false;
+        const unsettled = this.unsettled;
+        this.unsettled = undefined;
+        if (unsettled) {
+          // The owner closes the socket if what it reads says not to dial; the turn after the
+          // last of it is read is for that.
+          await Promise.race([unsettled.read, wait(READ_OUT_MS)]);
+          await wait(0);
+        }
         if (this.connectedOnce) {
           this.goneAs = await this.owner?.goneBeforeDial?.();
           if (this.goneAs) {
@@ -536,17 +584,26 @@ export class RouterSocket {
     error: SocketError<string>,
     context: FailureContext,
   ): FailureVerdict {
-    // Asked now, since the core holds the next dial for a network that is gone.
-    this.readNetwork();
+    if (context.everConnected) {
+      // Asked now, since the core holds the next dial for a network that is gone. Not before the
+      // first connection: a first dial with no network fails, it is not waited out.
+      this.readNetwork();
+    }
 
     if (context.wasLive) {
       const connection = this.current;
       const dropped = this.droppedBy(error);
       connection?.end(dropped);
-      // Closed by the router on purpose, which is how it says the conversation is over.
-      if (!dropped || !connection || !this.owner?.redials(connection)) {
+      const redials = connection ? this.owner?.redials(connection) : false;
+      // Closed by the router on purpose, which is how it says the conversation is over. What the
+      // owner has not read yet may still change its mind: it is asked to dial, and closes the
+      // socket itself once it has read it all and would not.
+      if (!dropped || !connection || (!redials && !connection.unread)) {
         this.end = { reason: 'ended', ...(dropped ? { cause: dropped } : {}) };
         return 'stop';
+      }
+      if (!redials) {
+        this.unsettled = connection;
       }
       this.since = context.failingSince;
       this.cause = dropped;
@@ -557,8 +614,10 @@ export class RouterSocket {
     if (!context.everConnected) {
       // A browser is not told why an upgrade was refused, so a token the router no longer
       // takes looks like any other refusal: it is tried once more with a new one.
+      // One that was never answered says nothing of the token, and is not tried again.
       if (
         error.kind === 'closed' &&
+        !this.late &&
         !this.refreshed &&
         this.backend.expireToken(this.sent?.carried, this.sent?.sentFor)
       ) {
@@ -582,11 +641,11 @@ export class RouterSocket {
     if (this.windowOut()) {
       return 'stop';
     }
-    if (error.kind === 'closed') {
+    if (error.kind === 'closed' && !this.late) {
       // The next dial asks for a new token, should this one have been why.
       this.backend.expireToken(this.sent?.carried, this.sent?.sentFor);
     }
-    this.owner?.dialFailed?.(cause, this.retry.attempt);
+    this.owner?.dialFailed?.(cause, this.attempt);
     return 'retry';
   }
 
@@ -625,7 +684,9 @@ export class RouterSocket {
    */
   private droppedBy(error: SocketError<string>): SocketClosedError | undefined {
     if (error.kind === 'silent') {
-      return new SocketSilentError(this.silenceLimit);
+      return new SocketSilentError(
+        Math.max(this.silenceLimit, this.managed.silentForMs),
+      );
     }
     const code = error.closeCode;
     if (code === undefined) {

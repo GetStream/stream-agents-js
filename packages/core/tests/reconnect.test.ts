@@ -1755,6 +1755,121 @@ describe('Session reconnecting', () => {
     assert.equal(await router.socketWithin(100), undefined);
   });
 
+  it('tries a first dial nothing answers once, since a dial that timed out says nothing of the token', async () => {
+    const backend = api.backend;
+    let dials = 0;
+    let expired = 0;
+    backend.openSocket = () => {
+      dials += 1;
+      return hanging() as ReturnType<typeof backend.openSocket>;
+    };
+    backend.expireToken = () => {
+      expired += 1;
+      return true;
+    };
+    const started = Date.now();
+    await assert.rejects(
+      Session.open(api, {}, { reconnect: { ...QUICK, connectTimeoutMs: 50 } }),
+      /did not open the socket within 50 ms/,
+    );
+    assert.equal(dials, 1, 'dialled again after a timeout');
+    assert.equal(
+      expired,
+      0,
+      'a token was thrown away for a dial nothing answered',
+    );
+    assert.ok(Date.now() - started < 95, 'waited out a second dial');
+  });
+
+  it('fails a first dial made with no network, rather than wait for one', async () => {
+    const backend = api.backend;
+    backend.expireToken = () => true;
+    router.refuseSockets(() => true);
+    const device = new TestNetworkSource();
+    setNetworkSource(device);
+    device.set(true);
+    try {
+      const opening = Session.open(api, {}, { reconnect: QUICK });
+      const outcome = await Promise.race([
+        opening.then(
+          () => 'opened',
+          () => 'failed',
+        ),
+        new Promise((resolve) => setTimeout(() => resolve('waiting'), 1_000)),
+      ]);
+      assert.equal(outcome, 'failed');
+    } finally {
+      setNetworkSource(undefined);
+      router.refuseSockets(() => false);
+    }
+  });
+
+  it('counts the dial the network coming back hurries as the first, never as none', async () => {
+    const network = new TestNetwork();
+    const [session, first] = await opened({
+      reconnect: { ...QUICK, baseDelayMs: 60_000, maxDelayMs: 60_000 },
+    });
+    const seen = connections(session);
+    session.network = network;
+    network.down = true;
+    first.socket.terminate();
+    await until(
+      () => session.state.getLatestValue().connection.kind === 'offline',
+    );
+    const logs = captureLogs();
+
+    network.online();
+    await router.socketWithin(1_000);
+    await until(
+      () => session.state.getLatestValue().connection.kind === 'connected',
+    );
+    const attempts = seen.flatMap((state) =>
+      state.kind === 'reconnecting' ? [state.attempt] : [],
+    );
+    assert.ok(attempts.length > 0, 'never said it was dialling again');
+    assert.ok(
+      attempts.every((attempt) => attempt >= 1),
+      `counted from ${Math.min(...attempts)}`,
+    );
+    assert.equal(
+      messages(logs).some((line) => /attempt 0/.test(line)),
+      false,
+    );
+    await session.close();
+  });
+
+  it('decides on a restart with what was sent just before it, read or not', async () => {
+    const onCall = { ...LIVE, call_id: 'demo' };
+    router.serve('POST', '/v1/agents/sessions', { status: 201, body: onCall });
+    router.serve('GET', '/v1/agents/sessions/sess_1', { body: onCall });
+
+    // Voice was stopped in the frame before the close: carried on in writing.
+    const [written, first] = await opened();
+    first.send({ type: 'joined', on_call: false });
+    first.socket.close(1012, 'router restarting');
+    assert.ok(
+      await router.socketWithin(1_000),
+      'a conversation in writing again is resumed, not ended',
+    );
+    await written.close();
+
+    // Still on the call, with a frame unread when it closed: left ended, and not dialled.
+    const [onTheCall, second] = await opened();
+    second.send({ type: 'heard', text: 'marker', cursor: 'c1' });
+    second.socket.close(1012, 'router restarting');
+    await onTheCall.wait();
+    assert.equal(
+      (onTheCall.state.getLatestValue().connection as { reason?: string })
+        .reason,
+      'ended',
+    );
+    assert.equal(
+      await router.socketWithin(100),
+      undefined,
+      'a restart took the agent off the call: not dialled',
+    );
+  });
+
   it('gives up on a first dial nothing answers', async () => {
     const backend = api.backend;
     backend.openSocket = () =>
