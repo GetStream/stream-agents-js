@@ -1,12 +1,11 @@
 // What the React views share for a round of the model's thinking: its clock, its header and its state.
+export { headingsAsBold, splitReasoningParagraphs } from './text.js';
 export {
-  headingsAsBold,
   type ReasoningState,
   type ReasoningStateProps,
-  splitReasoningParagraphs,
   useReasoningState,
   useTextReveal,
-} from './reasoning.js';
+} from './hooks.js';
 export {
   AIThinkingClock,
   type AIThinkingTurn,

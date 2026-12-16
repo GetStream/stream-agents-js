@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { act } from 'react';
 
-import type { ReasoningPart } from '../src/agent-session-state.js';
+import type { ReasoningPart } from '../src/agent-session/types.js';
 import {
   AIThinkingClock,
   AIThinkingTurnContext,
@@ -13,10 +13,7 @@ import {
   useReasoningState,
   useTextReveal,
 } from '../src/react.js';
-import {
-  opensByDefault,
-  reasoningTitle,
-} from '../src/react/reasoning/reasoning.js';
+import { opensByDefault, reasoningTitle } from '../src/react/reasoning/text.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 import { english } from './translate.js';

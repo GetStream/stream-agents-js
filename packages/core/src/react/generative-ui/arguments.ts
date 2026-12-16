@@ -1,4 +1,4 @@
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 
 import type { AIUIJSONSchema, AIUIParameter } from './component-definition.js';
 import { aiUIParametersOf } from './component-definition.js';

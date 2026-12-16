@@ -11,18 +11,16 @@ import { useEffect } from 'react';
 import { Image, Pressable, Text } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { thinkHarderChatOption } from '../src/composer/ChatOptions';
+import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
   MessageComposer,
   type MessageComposerProps,
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
-import {
-  type SuggestionContentProps,
-  useSuggestionCard,
-} from '../src/composer/SuggestionCard';
-import { SuggestionCardDeck } from '../src/composer/SuggestionCardDeck';
-import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
+import { type SuggestionContentProps } from '../src/composer/suggestions/SuggestionCardContent';
+import { useSuggestionCard } from '../src/composer/suggestions/context';
+import { SuggestionCardDeck } from '../src/composer/suggestions/SuggestionCardDeck';
+import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { englishT, question, reply } from './fixtures';
 
 const asked = (state: AgentSessionState) =>

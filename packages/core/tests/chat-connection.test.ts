@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { followRewinds } from '../src/branches.js';
+import { followRewinds } from '../src/chat/branches/rewinds.js';
 import { setNetworkSource } from '../src/index.js';
-import {
-  ChatConnection,
-  ChatRequestError,
-  type ChatChannel,
-  type ChatTransport,
-} from '../src/chat-connection.js';
+import { ChatConnection } from '../src/chat/connection/connection.js';
+import { ChatRequestError } from '../src/chat/connection/errors.js';
+import { type ChatChannel } from '../src/chat/connection/channel.js';
+import { type ChatTransport } from '../src/chat/connection/types.js';
 import { TestNetworkSource } from './device.js';
 import { TestRouter, type Connection } from './router.js';
 import { until } from './stream-chat.js';

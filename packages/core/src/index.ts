@@ -10,29 +10,27 @@
  * `@stream-io/stream-agents/node`.
  */
 
+export { Backend } from './backend/backend.js';
 export {
-  Backend,
   DEFAULT_URL,
-  VERSION,
   type BackendOptions,
   type StreamCredentials,
   type StreamUser,
   type TokenSource,
-  type UserTokenOptions,
-  type VerifiedToken,
   type WebSocketConstructor,
   type WebSocketLike,
-} from './backend.js';
+} from './backend/options.js';
+export { VERSION } from './backend/client-info.js';
+export { type UserTokenOptions, type VerifiedToken } from './backend/tokens.js';
 
+export { StreamAgents, type StreamAgentsOptions } from './client/client.js';
 export {
-  StreamAgents,
-  type StreamAgentsOptions,
   type Method,
   type PathsWith,
   type RequestOptions,
   type Result,
   type Schemas,
-} from './client.js';
+} from './client/client.js';
 
 export {
   agentsLoggerSystem,
@@ -43,7 +41,7 @@ export {
   type Sink,
 } from './logger.js';
 
-export { AgentHandle } from './handle.js';
+export { AgentHandle } from './resources/handle.js';
 
 export {
   Connections,
@@ -53,20 +51,23 @@ export {
   type ConnectionFilter,
   type ConnectionOptions,
   type ConnectionUser,
-} from './connections.js';
+} from './resources/connections.js';
 
-export { Memories } from './memories.js';
+export { Memories } from './resources/memories.js';
 
 export {
   SimulationRuns,
   Simulations,
   type SimulationRunQuery,
-} from './simulations.js';
-export { ScheduledTasks, type ScheduledTaskQuery } from './scheduled-tasks.js';
-export { Router, type RouterOptions } from './router.js';
-
+} from './resources/simulations.js';
 export {
-  SpendLimits,
+  ScheduledTasks,
+  type ScheduledTaskQuery,
+} from './resources/scheduled-tasks.js';
+export { Router, type RouterOptions } from './resources/router.js';
+
+export { SpendLimits } from './resources/spend-limits/spend-limits.js';
+export {
   type GrantFilter,
   type GrantSpec,
   type LimitFilter,
@@ -77,12 +78,16 @@ export {
   type LimitSubject,
   type LimitTarget,
   type SubjectIds,
-} from './spend-limits.js';
-export { Teams, type TeamLimit, type TeamLimitTarget } from './teams.js';
-export { USD, type Amount } from './usd.js';
-
+} from './resources/spend-limits/types.js';
 export {
-  Sessions,
+  Teams,
+  type TeamLimit,
+  type TeamLimitTarget,
+} from './resources/teams.js';
+export { USD, type Amount } from './resources/usd.js';
+
+export { Sessions } from './resources/sessions/sessions.js';
+export {
   type CreateSessionOptions,
   type SessionFilter,
   type SessionQuery,
@@ -90,12 +95,12 @@ export {
   type SessionSort,
   type SessionSortField,
   type SessionSpec,
-} from './sessions.js';
+} from './resources/sessions/types.js';
 
+export { AgentResponse } from './session/responses/agent-response.js';
+export { Items } from './session/responses/items.js';
+export { Responses } from './session/responses/responses.js';
 export {
-  AgentResponse,
-  Items,
-  Responses,
   type AudioSource,
   type BranchResponseOptions,
   type Branching,
@@ -103,26 +108,28 @@ export {
   type ImageSource,
   type ResponseRef,
   type UIAction,
-} from './responses.js';
-export type { FinalResponse, WaitOptions } from './live-response.js';
+} from './session/responses/types.js';
+export type { FinalResponse, WaitOptions } from './session/live-response.js';
 
 export {
   branchErrorOf,
   supportBranchOf,
   type BranchErrorCode,
-  type RewoundTo,
   type SupportBranch,
-} from './branches.js';
+} from './chat/branches/marks.js';
+export { type RewoundTo } from './chat/branches/rewinds.js';
 
+export { browserStore } from './resources/guests/stores.js';
 export {
-  browserStore,
   claimGuestUser,
   forgetGuest,
   guestUser,
+} from './resources/guests/guests.js';
+export {
   type Guest,
   type GuestStore,
   type GuestUserOptions,
-} from './guests.js';
+} from './resources/guests/types.js';
 
 export {
   CallFailedError,
@@ -141,13 +148,13 @@ export {
   type RouterErrorType,
 } from './errors/index.js';
 
-export { Socket, flag, text, type Frame, type Message } from './socket.js';
+export { Socket, type Frame, type Message } from './socket/socket.js';
+export { flag, text } from './socket/fields.js';
 
+export { ToolCallContext } from './tools/context.js';
+export { ToolOutput, type ToolOutputPart } from './tools/output.js';
+export { Tools } from './tools/tools.js';
 export {
-  ToolCallContext,
-  ToolOutput,
-  type ToolOutputPart,
-  Tools,
   type ParameterSchema,
   type StandardIssue,
   type StandardToolSchema,
@@ -159,47 +166,50 @@ export {
   type ToolLine,
   type ToolUser,
   type ToolsOptions,
-} from './tools.js';
+} from './tools/types.js';
 export {
   type AskedQuestion,
   openQuestion,
-  type PlanItem,
-  type PlanItemStatus,
-  type TaskPlan,
-  TaskPlans,
-  type TaskPlansValue,
   type UserAnswer,
   type UserQuestion,
   type UserQuestionKind,
   UserQuestions,
   type UserQuestionsValue,
-} from './client-cards.js';
-
-export { LiveReasoning } from './reasoning.js';
+} from './tools/cards/user-questions.js';
 export {
-  compileUIPrompt,
-  uiPascalName,
-  validateOpenUIProgram,
+  type PlanItem,
+  type PlanItemStatus,
+  type TaskPlan,
+  TaskPlans,
+  type TaskPlansValue,
+} from './tools/cards/task-plans.js';
+
+export { LiveReasoning } from './session/reasoning.js';
+export { compileUIPrompt, uiPascalName } from './ui/prompt.js';
+export { validateOpenUIProgram } from './ui/openui-validate.js';
+export {
   type UIBlueprint,
   type UIDeclaration,
   type UIPortableComponent,
-} from './ui-catalog.js';
+} from './ui/types.js';
 
 export {
   RECONNECT_DEFAULTS,
-  setNetworkSource,
-  setPlatformNetworkSource,
   type ConnectionState,
-  type NetworkSource,
   type ReconnectOptions,
   type Resumption,
-} from './reconnect.js';
+} from './socket/reconnect.js';
+export {
+  setNetworkSource,
+  setPlatformNetworkSource,
+  type NetworkSource,
+} from './socket/network.js';
 export {
   toolCallTitle,
   turnToolCalls,
   type ToolCallStatus,
-} from './tool-calls.js';
-export { mergeOpenUIStatements } from './openui-program.js';
+} from './session/tool-calls.js';
+export { mergeOpenUIStatements } from './ui/openui-program.js';
 export {
   type ReasoningStep,
   type ToolCallStep,
@@ -208,8 +218,8 @@ export {
   type Turn,
   type TurnStep,
   type TurnUI,
-} from './conversation.js';
-export { isLive } from './session-state.js';
+} from './session/conversation.js';
+export { isLive } from './session/fold/is-live.js';
 export type {
   AgentFailure,
   ClientState,
@@ -217,27 +227,26 @@ export type {
   SessionActivity,
   SessionState,
   ToolCall,
-} from './state-types.js';
+} from './session/state-types.js';
 
 export {
   CameraFrames,
   type CameraFrame,
   type CameraTrackSampler,
   registerCameraTrackSampler,
-} from './frames.js';
+} from './voice/camera-frames.js';
 
-export type {
-  ChatChannel,
-  ChatChannelState,
-  ChatMessage,
-} from './chat-connection.js';
-export type { ChatClient, StreamClients, VideoClient } from './stream.js';
+export type { ChatChannel } from './chat/connection/channel.js';
+export type { ChatChannelState, ChatMessage } from './chat/connection/types.js';
+export type { ChatClient, StreamClients, VideoClient } from './stream/types.js';
 
+export { Session } from './session/session.js';
+export { Voice } from './session/voice.js';
 export {
-  Session,
-  Voice,
   connectorScopeRequiredOf,
   type ConnectorScopeRequired,
+} from './session/connector-scope.js';
+export {
   type ForkOptions,
   type Participant,
   type AttachOptions,
@@ -248,19 +257,19 @@ export {
   type SessionVideo,
   type ToolApprovalRequest,
   type ToolDecision,
-} from './session.js';
+} from './session/types.js';
 
+export { Speech } from './voice/speech/speech.js';
 export {
-  Speech,
   type HeardSpeech,
   type SpeechOptions,
   type SpeechSnapshot,
-} from './speech.js';
+} from './voice/speech/types.js';
 
+export { Agent } from './agent/agent.js';
+export { daytona, type Sandbox } from './agent/sandbox.js';
+export { userIdOf } from './agent/user-id.js';
 export {
-  Agent,
-  daytona,
-  userIdOf,
   type AgentOptions,
   type CallOptions,
   type ChatOptions,
@@ -269,10 +278,9 @@ export {
   type Folder,
   type Harness,
   type Pipeline,
-  type Sandbox,
   type Skill,
   type SyncStamp,
-} from './agent.js';
+} from './agent/types.js';
 
 export {
   DEFAULT_CALL_TYPE,
@@ -281,14 +289,18 @@ export {
   type Call,
   type EdgeOptions,
   type User,
-} from './edge.js';
+} from './agent/edge.js';
 
-export type { InboundCall, InboundImage, InboundMessage } from './inbound.js';
+export type {
+  InboundCall,
+  InboundImage,
+  InboundMessage,
+} from './agent/inbound.js';
 
+export { Dispatch } from './agent/dispatch/dispatch.js';
 export {
-  Dispatch,
   type CallHandler,
   type DispatchOptions,
   type HostOptions,
   type MessageHandler,
-} from './dispatch.js';
+} from './agent/dispatch/types.js';

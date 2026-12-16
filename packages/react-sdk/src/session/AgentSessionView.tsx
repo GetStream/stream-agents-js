@@ -11,11 +11,9 @@ import { MessageComposerState } from '../composer/MessageComposerState.js';
 import { useStarters } from '../composer/useStarters.js';
 import type { AIUIHost } from '../generative-ui/AIUIHost.js';
 import { cx } from '../internal/utils.js';
-import {
-  type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
-  useComponentFactory,
-} from './AgentSessionComponentFactory.js';
+import { type AgentSessionComponentFactory } from './component-factory/types.js';
+import { ComponentFactoryProvider } from './component-factory/context.js';
+import { useComponentFactory } from './component-factory/defaults.js';
 
 export type AgentSessionViewProps = {
   /** The conversation it shows and writes in. */

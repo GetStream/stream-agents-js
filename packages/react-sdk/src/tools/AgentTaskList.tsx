@@ -13,7 +13,7 @@ import {
   IconMinusCircle,
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import type { ToolViewParams } from '../session/AgentSessionComponentFactory.js';
+import type { ToolViewParams } from '../session/component-factory/types.js';
 import { type StreamTFunction, useAgentTranslation } from '../i18n/index.js';
 import { AIToolCallView } from './AIToolCallView.js';
 import { memoToolView } from './toolViews.js';

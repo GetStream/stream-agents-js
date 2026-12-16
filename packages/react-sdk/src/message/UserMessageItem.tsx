@@ -2,10 +2,9 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { IconEdit } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import {
-  type UserMessageParams,
-  useComponentFactory,
-} from '../session/AgentSessionComponentFactory.js';
+import { type UserMessageParams } from '../session/component-factory/types.js';
+import { useComponentOverrides } from '../session/component-factory/context.js';
+import { AIMessageAttachmentView } from './AIMessageAttachmentView.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { AIBranchSwitcher } from './AIBranchSwitcher.js';
 
@@ -98,7 +97,7 @@ export const UserMessageItem = ({
   text,
 }: UserMessageItemProps) => {
   const { t } = useAgentTranslation();
-  const { Attachment } = useComponentFactory();
+  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
   const [isEditing, setIsEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   // An editor left open on a version no longer shown would save over the wrong one, and one whose

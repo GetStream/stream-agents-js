@@ -23,7 +23,7 @@ import {
   GUEST_STORAGE_KEY,
   browserStore,
   guestStorageKey,
-} from '../src/guests.js';
+} from '../src/resources/guests/stores.js';
 import { inPage, offPage } from './device.js';
 import { TestRouter, type Connection } from './router.js';
 

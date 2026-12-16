@@ -1,4 +1,4 @@
-import type { AgentSessionStateValue } from '../../agent-session-state.js';
+import type { AgentSessionStateValue } from '../../agent-session/types.js';
 import { RouterError } from '../../errors/router-error.js';
 import type { CoreTFunction } from '../i18n/types.js';
 

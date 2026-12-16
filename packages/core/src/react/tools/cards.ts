@@ -1,7 +1,7 @@
 import type {
   AIToolApproval,
   AIToolAuthorization,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 import type { CoreTFunction } from '../i18n/types.js';
 
 /**

@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from 'react';
 
-import { randomUUID } from '../../responses.js';
+import { randomUUID } from '../../internal/ids.js';
 
 /**
  * A way to ask that the person picks for their next questions, such as "Think harder", which

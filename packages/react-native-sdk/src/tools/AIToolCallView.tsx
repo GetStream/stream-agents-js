@@ -11,7 +11,7 @@ import { useAIIcons } from '../icons';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type AIToolCallViewProps = {
   readonly part: AIToolCall;

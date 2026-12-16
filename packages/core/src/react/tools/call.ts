@@ -1,4 +1,4 @@
-import type { AIToolCall } from '../../agent-session-state.js';
+import type { AIToolCall } from '../../agent-session/types.js';
 import { useNow } from '../internal/hooks.js';
 import { isToolCallFinished, isToolCallWaiting } from '../internal/status.js';
 import type { CoreTFunction } from '../i18n/types.js';

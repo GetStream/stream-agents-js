@@ -29,7 +29,7 @@ import {
 import {
   formatMoment,
   parseMoment,
-} from '../src/a2ui/components/DateTimeInput';
+} from '../src/a2ui/components/date-time/moment';
 import { A2UI_ICON_PATHS } from '../src/a2ui/components/iconPaths';
 import {
   type AIUIAction,
@@ -41,7 +41,7 @@ import {
   defineAIUIComponent,
   parseAIUIComponentDefinition,
 } from '../src';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 const definitionOf = (name: string) => {
   const definition = parseAIUIComponentDefinition(

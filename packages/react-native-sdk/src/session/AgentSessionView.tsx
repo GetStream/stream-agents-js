@@ -11,11 +11,9 @@ import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { MessageComposerState } from '../composer/MessageComposerState';
 import type { AIUIHost } from '../generative-ui/AIUIHost';
 import type { ReplyMarkdownOptions } from '../message/ReplyMarkdown';
-import {
-  type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
-  useComponentFactory,
-} from './AgentSessionComponentFactory';
+import { type AgentSessionComponentFactory } from './component-factory/types';
+import { ComponentFactoryProvider } from './component-factory/context';
+import { useComponentFactory } from './component-factory/defaults';
 
 export type AgentSessionViewProps = {
   /** The conversation it shows and writes in. */

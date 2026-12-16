@@ -9,7 +9,7 @@ import type {
   MessageAttachment,
   MessagePart,
   ToolPart,
-} from '../src/agent-session-state.js';
+} from '../src/agent-session/types.js';
 import {
   attachmentDetails,
   attachmentDisplayName,

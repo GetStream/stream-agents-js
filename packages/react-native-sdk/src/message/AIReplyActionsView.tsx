@@ -3,9 +3,9 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { type AIIcon, useAIIcons } from '../icons';
 import { setClipboardString } from '../internal/clipboard';
-import type { ReplyActionsParams } from '../session/AgentSessionComponentFactory';
+import type { ReplyActionsParams } from '../session/component-factory/types';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
 
 type ActionProps = {

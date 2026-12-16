@@ -7,7 +7,7 @@ import type {
 } from 'react-test-renderer';
 
 import { Shimmer } from '../src/internal/Shimmer';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 const NATIVE_SHIMMER = 'StreamAgentsShimmerView';
 

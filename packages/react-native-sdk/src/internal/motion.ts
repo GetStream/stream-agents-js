@@ -40,3 +40,8 @@ export const FADE_IN = FadeIn.duration(200).easing(Easing.out(Easing.ease));
 
 /** And out. */
 export const FADE_OUT = FadeOut.duration(200).easing(Easing.inOut(Easing.ease));
+
+export const mix = (t: number, from: number, to: number) => {
+  'worklet';
+  return from + (to - from) * t;
+};

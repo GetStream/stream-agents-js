@@ -8,7 +8,7 @@ import {
   ToolOutput,
   Tools,
 } from '../src/index.js';
-import { render } from '../src/tools.js';
+import { render } from '../src/tools/output.js';
 
 describe('Tools', () => {
   const nothing = new AbortController().signal;

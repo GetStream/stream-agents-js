@@ -21,7 +21,7 @@ import {
   uniqueId,
   unreachable,
 } from './target.js';
-import { signToken } from '../../src/backend.js';
+import { signToken } from '../../src/backend/tokens.js';
 
 /**
  * The SDK as a device holds it, against a real router and a real Stream app.

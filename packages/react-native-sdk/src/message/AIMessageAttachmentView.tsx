@@ -20,7 +20,7 @@ import {
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 const open = (url: string) => {
   Linking.openURL(url).catch(() => undefined);

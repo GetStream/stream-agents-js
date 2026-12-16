@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { StrictMode } from 'react';
 
-import type { AIToolCall } from '../src/agent-session-state.js';
+import type { AIToolCall } from '../src/agent-session/types.js';
 import {
   DEFAULT_LISTENING_COLORS,
   FALLBACK_COLOR,
@@ -18,7 +18,7 @@ import {
   voiceStateLabel,
   voiceToolApprovalOf,
 } from '../src/react.js';
-import type { VoicePhase } from '../src/voice-presence.js';
+import type { VoicePhase } from '../src/voice/presence.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 import { english, translator } from './translate.js';

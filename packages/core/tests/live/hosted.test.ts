@@ -15,7 +15,7 @@ import {
   uniqueId,
   unreachable,
 } from './target.js';
-import { signToken } from '../../src/backend.js';
+import { signToken } from '../../src/backend/tokens.js';
 
 /**
  * The SDK against the deployments a change is shipped to.

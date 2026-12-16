@@ -13,7 +13,7 @@ import {
   StreamingMessageView,
   type StreamingMessageViewRef,
 } from '../src/message/StreamingMessageView';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 describe('StreamingMessageView', () => {
   beforeEach(() => {

@@ -1,10 +1,8 @@
 import { useRef } from 'react';
 
-import type {
-  AgentSessionState,
-  AgentSessionStateValue,
-} from '../../agent-session-state.js';
-import type { ImageSource } from '../../responses.js';
+import type { AgentSessionState } from '../../agent-session/state.js';
+import type { AgentSessionStateValue } from '../../agent-session/types.js';
+import type { ImageSource } from '../../session/responses/types.js';
 import { isAnswering } from '../internal/status.js';
 import type { MessageComposerState } from './state.js';
 

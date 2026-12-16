@@ -1,4 +1,7 @@
-import type { WebSocketConstructor, WebSocketLike } from '../src/backend.js';
+import type {
+  WebSocketConstructor,
+  WebSocketLike,
+} from '../src/backend/options.js';
 
 /** One chat socket the SDK opened, as Stream Chat would see it. */
 export interface ChatSocket {

@@ -2,7 +2,7 @@ import type { AIToolAuthorization } from '@stream-io/stream-agents/chat';
 import { toolAuthorizationOutcome } from '@stream-io/stream-agents/react';
 
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { ToolCard, ToolCardButton } from './ToolCard';
 
 export type ToolAuthorizationCardProps = {

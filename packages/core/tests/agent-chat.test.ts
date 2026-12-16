@@ -21,7 +21,7 @@ import {
   type CreateResponseOptions,
   type ToolDecision,
 } from '../src/index.js';
-import { messageField } from '../src/message-field.js';
+import { messageField } from '../src/chat/message-field.js';
 import { captureLogs, quiet } from './logs.js';
 import { TestRouter } from './router.js';
 import { TestChannel } from './chat-channel.js';

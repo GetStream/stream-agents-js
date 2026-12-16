@@ -3,17 +3,17 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 import { StrictMode } from 'react';
 
+import { AgentSessionState } from '../src/agent-session/state.js';
 import {
-  AgentSessionState,
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
   type AIMessage,
   type AIToolCall,
   type MessagePart,
-  previewMessage,
   type ThinkingStatus,
-} from '../src/agent-session-state.js';
-import type { AgentHandle } from '../src/handle.js';
+} from '../src/agent-session/types.js';
+import { previewMessage } from '../src/agent-session/preview.js';
+import type { AgentHandle } from '../src/resources/handle.js';
 import {
   branchSwitchOf,
   type ChatOption,
@@ -34,7 +34,7 @@ import {
   useSessionFooter,
 } from '../src/react.js';
 import { RouterError } from '../src/errors/router-error.js';
-import { AIPendingMessageTracker } from '../src/react/session/entries.js';
+import { AIPendingMessageTracker } from '../src/react/session/pending-message-tracker.js';
 import { unrenderedActiveToolCalls } from '../src/react/session/footer.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
