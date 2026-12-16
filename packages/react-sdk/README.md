@@ -139,7 +139,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## What else is in the box
 
-- **Custom UI at any depth.** Restyle the views with `--str-agents__` CSS variables (the dark theme is the `str-agents__theme-dark` class), translate them with `AgentTranslationProvider` ([translations](https://github.com/GetStream/stream-agents-js/blob/main/docs/i18n-migration.md)), replace single slots with `componentFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
+- **Custom UI at any depth.** Restyle the views with `--str-agents__` CSS variables (the dark theme is the `str-agents__theme-dark` class), translate them with `AgentTranslationProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
 - **Charts and code in replies are plugins.** <a id="charts-and-code"></a>Without one, code shows plain. Install what you want drawn and register it:
 
   ```bash

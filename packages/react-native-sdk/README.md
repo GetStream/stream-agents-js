@@ -195,7 +195,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## What else is in the box
 
-- **Custom UI at any depth.** Theme the views with `AgentThemeProvider`, translate them with `AgentTranslationProvider` ([translations](https://github.com/GetStream/stream-agents-js/blob/main/docs/i18n-migration.md)), replace single slots with `componentFactory`, or build your own views on `AgentSessionState`.
+- **Custom UI at any depth.** Theme the views with `AgentThemeProvider`, translate them with `AgentTranslationProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState`.
 - **Connector sign-ins** open in the system's sign-in browser with `authSessionSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react-native).
 - **Highlighted code and charts in replies** are plugins, so an app bundles their libraries only when it shows them. Without a plugin, code shows plain and a chart as its code. Register them once, around the views:
 
