@@ -52,6 +52,11 @@ import {
 } from './AgentSessionComponentFactory';
 import { EditingComposerContext } from './editing';
 import { AIChatList } from './list/AIChatList';
+import {
+  RiseFromComposerContext,
+  RisingRow,
+  useRisesFromComposer,
+} from './list/riseFromComposer';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -136,6 +141,7 @@ const ROW_GAPS: Record<RowPosition, number> = {
 
 const REPLY_ACTIONS_IN = FadeIn.duration(200).easing(Easing.out(Easing.ease));
 const THINKING_IN = REPLY_ACTIONS_IN;
+const THINKING_AFTER_RISE = REPLY_ACTIONS_IN.delay(250);
 
 type EntryViewProps = {
   readonly entry: MessageListEntry;
@@ -276,6 +282,13 @@ const Row = memo(({ row }: { row: MessageListRow }) => {
     !(row.kind === 'entry' && row.entry.isFromUser);
   const floor = isHeld ? (turnFloor?.heights.get(row.key) ?? 0) : 0;
   const [, setFloorRaised] = useState(0);
+  const rise = useContext(RiseFromComposerContext);
+  const thinkingIn =
+    rise && !rise.reduceMotion ? THINKING_AFTER_RISE : THINKING_IN;
+  const rises = useRisesFromComposer(
+    row.key,
+    row.kind === 'entry' && row.entry.isFromUser && !!row.entry.pending,
+  );
   const onLayout = isHeld
     ? ({ nativeEvent }: LayoutChangeEvent) => {
         const height = nativeEvent.layout.height;
@@ -305,7 +318,7 @@ const Row = memo(({ row }: { row: MessageListRow }) => {
               <View style={styles.tail}>
                 <View />
                 {row.isThinking ? (
-                  <Animated.View entering={THINKING_IN}>
+                  <Animated.View entering={thinkingIn}>
                     <AIThinkingView />
                   </Animated.View>
                 ) : null}
@@ -318,19 +331,21 @@ const Row = memo(({ row }: { row: MessageListRow }) => {
           </AIUIErrorBoundary>
         </AIThinkingTurnContext.Provider>
       ) : null,
-    [Footer, context, row, turn],
+    [Footer, context, row, thinkingIn, turn],
   );
   if (!context) return null;
-  return (
-    <View
-      {...(onLayout ? { onLayout } : {})}
-      style={[
-        styles.row,
-        row.kind === 'entry' ? { paddingTop: ROW_GAPS[row.position] } : null,
-        floor > 0 ? { minHeight: floor } : null,
-        conversation?.row,
-      ]}
-    >
+  const style = [
+    styles.row,
+    row.kind === 'entry' ? { paddingTop: ROW_GAPS[row.position] } : null,
+    floor > 0 ? { minHeight: floor } : null,
+    conversation?.row,
+  ];
+  return row.kind === 'entry' && row.entry.isFromUser ? (
+    <RisingRow rises={rises} riseKey={row.key} style={style}>
+      {content}
+    </RisingRow>
+  ) : (
+    <View {...(onLayout ? { onLayout } : {})} style={style}>
       {content}
     </View>
   );
