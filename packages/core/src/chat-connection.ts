@@ -1,7 +1,7 @@
 import { StateStore } from '@stream-io/state-store';
 
 import { VERSION, type StreamUser, type WebSocketLike } from './backend.js';
-import { millisecondsOf } from './branches.js';
+import { millisecondsOf } from './internal/time.js';
 import { agentsLoggerSystem, described } from './logger.js';
 import { deviceNetwork, reconnectDelay, Watchdog } from './reconnect.js';
 

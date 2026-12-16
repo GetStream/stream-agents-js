@@ -28,10 +28,6 @@ export const PACKAGES = ['core', 'react-sdk', 'react-native-sdk'];
  * this list only ever shrinks.
  */
 export const ALLOWED = {
-  core: [
-    ['branches.ts', 'chat-connection.ts'],
-    ['client.ts', 'connections.ts', 'dispatch.ts'],
-  ],
   'react-sdk': [
     [
       'composer/SuggestionCardDeck.tsx',

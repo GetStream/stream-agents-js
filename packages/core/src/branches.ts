@@ -4,6 +4,7 @@ import type { Schemas } from './client.js';
 import { ChatChannel } from './chat-connection.js';
 import { RouterError } from './errors/index.js';
 import { messageField } from './message-field.js';
+import { millisecondsOf } from './internal/time.js';
 
 /** Where a regenerate, an edit or an activation rewound the conversation's channel to. */
 export type RewoundTo = Schemas['RewoundTo'];
@@ -418,21 +419,6 @@ function held(channel: unknown): Held[] {
     }
   }
   return found;
-}
-
-/**
- * @internal A message's `created_at` in milliseconds: a Date in stream-chat 9, unix nanoseconds
- * in 10, or the string either was given. NaN for anything else.
- */
-export function millisecondsOf(at: unknown): number {
-  if (at instanceof Date) {
-    return at.getTime();
-  }
-  if (typeof at === 'string') {
-    return Date.parse(at);
-  }
-  // Nanoseconds since 1970 pass 1e14 in 1973; milliseconds do not until the year 5138.
-  return typeof at === 'number' ? (at > 1e14 ? at / 1e6 : at) : NaN;
 }
 
 function remove(channel: unknown, messages: readonly Held[]): void {

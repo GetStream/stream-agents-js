@@ -4,6 +4,7 @@ import {
   Backend,
   DEFAULT_URL,
   regionNamedBy,
+  speakingFor,
   type BackendOptions,
   type StreamUser,
   type TokenSource,
@@ -29,7 +30,6 @@ import {
   type GuestStore,
   type GuestUserOptions,
 } from './guests.js';
-import { Dispatch } from './dispatch.js';
 import { AgentHandle } from './handle.js';
 import { Memories } from './memories.js';
 import { ON_ARRIVAL, ON_RETRY } from './request-hooks.js';
@@ -444,8 +444,19 @@ export class StreamAgents {
    * await client.runDispatch();
    * ```
    */
-  runDispatch(signal?: AbortSignal): Promise<void> {
+  async runDispatch(signal?: AbortSignal): Promise<void> {
+    // Loaded when run: the worker's code stays out of a page or an app, and `Dispatch`, which
+    // makes clients of its own, is not imported back by the client it makes.
+    const { Dispatch } = await import('./dispatch.js');
     return new Dispatch({ client: this }).host(this).run(signal);
+  }
+
+  /**
+   * @internal A client on this one's credential that speaks for `userId`, or for nobody when it
+   * is empty: what a server holding the API secret calls the router with on a user's behalf.
+   */
+  speakingFor(userId: string): StreamAgents {
+    return new StreamAgents(speakingFor(this.backend, userId));
   }
 
   /**

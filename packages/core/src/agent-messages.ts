@@ -11,7 +11,8 @@ import type {
   ThinkingStatus,
   UIPart,
 } from './agent-session-state.js';
-import { millisecondsOf, supportBranchOf } from './branches.js';
+import { millisecondsOf } from './internal/time.js';
+import { supportBranchOf } from './branches.js';
 import { messageField } from './message-field.js';
 import type { SessionState, ToolCall } from './state-types.js';
 

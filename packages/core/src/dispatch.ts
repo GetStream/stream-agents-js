@@ -1,7 +1,6 @@
 import { StateStore } from '@stream-io/state-store';
 
 import type { Agent } from './agent.js';
-import { speakingFor } from './backend.js';
 import { StreamAgents, type StreamAgentsOptions } from './client.js';
 import {
   ConfigurationError,
@@ -324,9 +323,7 @@ export class Dispatch {
         'no session is holding this message; open one with sessionFor',
       );
     }
-    const acting = new StreamAgents(
-      speakingFor(this.client.backend, message.userId),
-    );
+    const acting = this.client.speakingFor(message.userId);
     const images = (message.images ?? []).map(({ url }) => ({ url }));
     return createResponse(acting, message.sessionId, message.text, {
       images,

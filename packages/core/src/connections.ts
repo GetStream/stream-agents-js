@@ -1,5 +1,4 @@
-import { speakingFor } from './backend.js';
-import { StreamAgents, type Schemas } from './client.js';
+import type { Schemas, StreamAgents } from './client.js';
 import { ConfigurationError } from './errors/index.js';
 
 /** One account the app or one of its users holds at a connector, such as a user's Linear. */
@@ -166,11 +165,9 @@ export class Connections {
           "a user's connections are reached from a server holding the API secret, not from a device or page",
         );
       }
-      return new StreamAgents(speakingFor(backend, userId));
+      return this.client.speakingFor(userId);
     }
-    return backend.actsFor
-      ? new StreamAgents(speakingFor(backend, ''))
-      : this.client;
+    return backend.actsFor ? this.client.speakingFor('') : this.client;
   }
 }
 
