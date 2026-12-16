@@ -51,6 +51,20 @@
 .str-agents__session > .str-agents__suggestions {
   margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-md);
 }
+/* The open list of starters takes the place of the empty conversation's greeting. */
+.str-agents__empty-state {
+  transition: opacity 200ms var(--str-agents__ease-out);
+}
+.str-agents:has(.str-agents__suggestions[data-open]) .str-agents__empty-state {
+  opacity: 0;
+}
+/* The starters step aside while the person dictates: the dictation is the composer's own. */
+.str-agents__session:has(
+    > .str-agents__message-composer__form .str-agents__dictation
+  )
+  > .str-agents__suggestions {
+  display: none;
+}
 /* The composer floats at the foot of the conversation, no wider than the Wide composer. */
 .str-agents__session > .str-agents__message-composer__form {
   align-self: center;
@@ -233,6 +247,38 @@
 .str-agents__message-composer__form[data-layout='stacked'] {
   row-gap: var(--str-agents__spacing-xs);
 }
+/* A stronger edge under the pointer, a focus ring once the text has focus, and the accent's
+   while files are dragged over it. */
+.str-agents__message-composer__form {
+  transition: box-shadow 0.15s ease-out;
+}
+@media (hover: hover) {
+  .str-agents__message-composer__form:hover {
+    box-shadow:
+      var(--str-agents__shadow-elevation-2),
+      0 0 0 1px var(--str-agents__border-core-strong);
+  }
+}
+.str-agents__message-composer__form:has(
+  .str-agents__message-composer__text-input:focus-visible
+),
+.str-agents__message-composer__form:has(
+  .str-agents__message-composer__text-input:focus
+) {
+  box-shadow:
+    var(--str-agents__shadow-elevation-2),
+    0 0 0 2px var(--str-agents__border-utility-focused);
+}
+.str-agents__message-composer__form[data-dragging] {
+  box-shadow:
+    var(--str-agents__shadow-elevation-2),
+    0 0 0 2px var(--str-agents__accent-primary);
+  background-color: color-mix(
+    in srgb,
+    var(--str-agents__composer-bg),
+    var(--str-agents__accent-primary) 6%
+  );
+}
 .str-agents__message-composer__input {
   display: contents;
 }
@@ -381,12 +427,68 @@
   opacity: 1;
 }
 
-/* The files picked: square thumbnails that wrap, each with a remove control on its corner. */
+/* The files picked: square thumbnails in one row that scrolls sideways, each with a remove
+   control on its corner that shows on hover and focus, and always on a touch screen. */
 .str-agents__attachment-preview {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--str-agents__spacing-xs);
-  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xxs) 0;
+  /* Room for the remove controls, which stand out of the corners. */
+  padding: 8px 8px 0 var(--str-agents__spacing-xxs);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.str-agents__attachment-preview::-webkit-scrollbar {
+  display: none;
+}
+/* More files beyond an edge: it fades, so the next one peeks. */
+.str-agents__attachment-preview:is([data-more-before], [data-more-after]) {
+  --str-agents__fade-before: 0px;
+  --str-agents__fade-after: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--str-agents__fade-before),
+    #000 calc(100% - var(--str-agents__fade-after)),
+    transparent
+  );
+}
+.str-agents__attachment-preview:is([data-more-before], [data-more-after]):dir(
+    rtl
+  ) {
+  mask-image: linear-gradient(
+    to left,
+    transparent,
+    #000 var(--str-agents__fade-before),
+    #000 calc(100% - var(--str-agents__fade-after)),
+    transparent
+  );
+}
+.str-agents__attachment-preview[data-more-before] {
+  --str-agents__fade-before: 2rem;
+}
+.str-agents__attachment-preview[data-more-after] {
+  --str-agents__fade-after: 2rem;
+}
+/* A file added pops in from 0.6, those added together 30ms apart. */
+.str-agents__attachment-preview__item[data-arriving] {
+  animation: str-agents__attachment-arrive 240ms var(--str-agents__ease-spring)
+    backwards;
+  animation-delay: calc(var(--str-agents__index, 0) * 30ms);
+}
+@keyframes str-agents__attachment-arrive {
+  from {
+    scale: 0.6;
+  }
+}
+.str-agents__attachment-preview__item[data-failed] {
+  border-color: var(--str-agents__border-utility-error);
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__attachment-preview__item[data-arriving] {
+    animation: none;
+  }
 }
 .str-agents__attachment-preview:empty {
   display: none;
@@ -446,6 +548,21 @@
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }
+/* After the button's own rule, whose `all: unset` would otherwise show it again. */
+@media (hover: hover) and (pointer: fine) {
+  .str-agents__attachment-preview__delete-button {
+    opacity: 0;
+    transition: opacity 0.12s ease-out;
+  }
+  .str-agents__attachment-preview__item:hover
+    .str-agents__attachment-preview__delete-button,
+  .str-agents__attachment-preview__item:focus-within
+    .str-agents__attachment-preview__delete-button,
+  .str-agents__attachment-preview__item[data-failed]
+    .str-agents__attachment-preview__delete-button {
+    opacity: 1;
+  }
+}
 .str-agents__attachment-preview__item-content {
   display: flex;
   align-items: center;
@@ -494,6 +611,36 @@
   border-radius: var(--str-agents__radius-menu);
   background-color: var(--str-agents__composer-bg);
   box-shadow: var(--str-agents__shadow-elevation-2);
+}
+/* It grows from the + button, rising 8px, and shrinks back into it as it closes. */
+.str-agents__chat-options__list {
+  transform-origin: bottom left;
+  animation: str-agents__menu-open 180ms var(--str-agents__ease-out);
+}
+.str-agents__chat-options__list:dir(rtl) {
+  transform-origin: bottom right;
+}
+.str-agents__chat-options__list[data-closing] {
+  animation: str-agents__menu-close 160ms var(--str-agents__ease-in) forwards;
+  pointer-events: none;
+}
+@keyframes str-agents__menu-open {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    translate: 0 8px;
+  }
+}
+@keyframes str-agents__menu-close {
+  to {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__chat-options__list {
+    animation: str-agents__fade-in 150ms ease;
+  }
 }
 .str-agents__chat-options__group {
   display: flex;
@@ -604,6 +751,17 @@
   gap: var(--str-agents__spacing-xxs);
   min-width: 0;
 }
+/* Each row of the composer fades in over the one before: the text to the waveform, the waveform
+   to "Transcribing…", and that back to the text (data-swap), whose input view is
+   `display: contents`, so its own parts fade. */
+.str-agents__dictation,
+.str-agents__dictation__status,
+.str-agents__message-composer__form[data-swap] > *,
+.str-agents__message-composer__form[data-swap]
+  > .str-agents__message-composer__input
+  > * {
+  animation: str-agents__fade-in 200ms var(--str-agents__ease-out) backwards;
+}
 .str-agents__dictation__waveform {
   flex: 1;
   margin-inline: var(--str-agents__spacing-xs);
@@ -612,6 +770,7 @@
   display: inline-flex;
   flex: 1;
   align-items: center;
+  justify-content: center;
   gap: var(--str-agents__spacing-xs);
   padding-inline: var(--str-agents__spacing-xs);
   color: var(--str-agents__text-secondary);
@@ -620,7 +779,7 @@
 .str-agents__dictation__spinner {
   width: var(--str-agents__icon-size-md);
   height: var(--str-agents__icon-size-md);
-  animation: str-agents__spin 0.9s linear infinite;
+  animation: str-agents__spin 0.8s linear infinite;
 }
 .str-agents__voice-waveform {
   display: flex;
@@ -678,6 +837,15 @@
   }
   .str-agents__dictation__spinner {
     animation-duration: 2.7s;
+  }
+  .str-agents__dictation,
+  .str-agents__dictation__status,
+  .str-agents__message-composer__form[data-swap] > *,
+  .str-agents__message-composer__form[data-swap]
+    > .str-agents__message-composer__input
+    > * {
+    animation-duration: 150ms;
+    animation-timing-function: ease;
   }
 }
 

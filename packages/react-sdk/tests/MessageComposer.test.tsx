@@ -1,10 +1,13 @@
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type ComposerInputParams,
   defaultAgentStrings,
+  DictationView,
   MessageComposer,
+  MessageComposerInputView,
   MessageComposerState,
   thinkHarderChatOption,
   useMessageComposerState,
@@ -138,6 +141,69 @@ describe('MessageComposer', () => {
     expect(
       container.querySelector('.str-agents__chat-options__chip'),
     ).toBeNull();
+  });
+
+  it('gives the input slot the plus as leading, as React Native does', () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const seen: ComposerInputParams[] = [];
+    const Wrapped = (props: ComposerInputParams) => {
+      seen.push(props);
+      return <MessageComposerInputView {...props} />;
+    };
+    const { container, rerender } = render(
+      <MessageComposer
+        composerFactory={{ ComposerInputView: Wrapped }}
+        state={state}
+      />,
+    );
+    expect(seen.at(-1)?.leading).toBeTruthy();
+    expect(queryByLabel(container, 'Add attachments')).toBeDefined();
+
+    // An input view that leaves `leading` out has no plus.
+    const Bare = ({ leading: _leading, ...props }: ComposerInputParams) => (
+      <MessageComposerInputView {...props} leading={null} />
+    );
+    rerender(
+      <MessageComposer
+        composerFactory={{ ComposerInputView: Bare }}
+        state={state}
+      />,
+    );
+    expect(queryByLabel(container, 'Add attachments')).toBeUndefined();
+  });
+
+  it("can't take the picked way to ask back while the composer is disabled", () => {
+    const composer = new MessageComposerState({
+      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+    });
+    composer.selectChatOption(composer.getSnapshot().chatOptions[0]);
+    const { container } = render(
+      <MessageComposer
+        composerState={composer}
+        disabled
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    expect(byLabel(container, 'Remove Think harder')).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it("draws the microphone's level it is given while dictating", async () => {
+    const level = vi.fn(() => 0.5);
+    render(
+      <DictationView
+        level={level}
+        onCancel={() => undefined}
+        onSend={() => undefined}
+        onStop={() => undefined}
+        phase="dictating"
+      />,
+    );
+    await act(() => new Promise((done) => requestAnimationFrame(done)));
+    await act(() => new Promise((done) => requestAnimationFrame(done)));
+    expect(level).toHaveBeenCalled();
   });
 
   it('settles when an app writes its chat options anew on each render of a parent that follows the composer', () => {
@@ -391,6 +457,323 @@ describe('MessageComposer', () => {
   });
 });
 
+describe('MessageComposer files', () => {
+  const png = (name: string) => new File(['x'], name, { type: 'image/png' });
+  const withData = (type: string, key: string, data: object) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, key, { value: data });
+    return event;
+  };
+  const names = (composer: MessageComposerState) =>
+    composer.getSnapshot().attachments.map(({ file }) => file.name);
+
+  it('adds the pictures pasted into the text, and leaves pasted text to the text', () => {
+    const composer = new MessageComposerState();
+    const { input } = setUp(undefined, composer);
+    const paste = (files: File[], types: string[], text = '') => {
+      const event = withData('paste', 'clipboardData', {
+        files,
+        types,
+        getData: (type: string) => (type === 'text/plain' ? text : ''),
+      });
+      act(() => {
+        input.dispatchEvent(event);
+      });
+      return event;
+    };
+
+    expect(paste([png('shot.png')], ['Files']).defaultPrevented).toBe(true);
+    expect(names(composer)).toEqual(['shot.png']);
+    expect(paste([], ['text/plain'], 'Hello').defaultPrevented).toBe(false);
+    // A file copied in a file manager brings its name as text, which stays out of the draft.
+    expect(
+      paste([png('IMG_0042.png')], ['Files', 'text/plain'], 'IMG_0042.png')
+        .defaultPrevented,
+    ).toBe(true);
+    // Text of its own beside a picture goes in as text.
+    expect(
+      paste([png('chart.png')], ['Files', 'text/plain'], 'Q3 revenue')
+        .defaultPrevented,
+    ).toBe(false);
+    expect(names(composer)).toEqual(['shot.png', 'IMG_0042.png', 'chart.png']);
+    paste([new File(['x'], 'notes.txt', { type: 'text/plain' })], ['Files']);
+    expect(names(composer)).toEqual(['shot.png', 'IMG_0042.png', 'chart.png']);
+  });
+
+  it('takes the pictures dropped on it, showing it will while they are dragged over', () => {
+    const composer = new MessageComposerState();
+    const { container } = setUp(undefined, composer);
+    const form = container.querySelector('form')!;
+    const transfer = (files: File[]) => ({
+      types: ['Files'],
+      files,
+      dropEffect: 'none',
+    });
+
+    const over = withData('dragover', 'dataTransfer', transfer([]));
+    act(() => {
+      form.dispatchEvent(over);
+    });
+    expect(over.defaultPrevented).toBe(true);
+    expect(form.hasAttribute('data-dragging')).toBe(true);
+
+    act(() => {
+      form.dispatchEvent(
+        withData(
+          'drop',
+          'dataTransfer',
+          transfer([
+            png('a.png'),
+            new File(['x'], 'b.pdf', { type: 'application/pdf' }),
+          ]),
+        ),
+      );
+    });
+    expect(form.hasAttribute('data-dragging')).toBe(false);
+    expect(names(composer)).toEqual(['a.png']);
+  });
+
+  it('takes no dropped or pasted files where attachments are off', () => {
+    const composer = new MessageComposerState();
+    const { container } = render(
+      <MessageComposer
+        composerState={composer}
+        enableAttachments={false}
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    const form = container.querySelector('form')!;
+    const over = withData('dragover', 'dataTransfer', {
+      types: ['Files'],
+      files: [],
+    });
+    act(() => {
+      form.dispatchEvent(over);
+      form.dispatchEvent(
+        withData('paste', 'clipboardData', {
+          files: [png('a.png')],
+          types: ['Files'],
+          getData: () => '',
+        }),
+      );
+    });
+    expect(over.defaultPrevented).toBe(false);
+    expect(names(composer)).toEqual([]);
+  });
+
+  it('takes no more photos than maxAttachments', () => {
+    const composer = new MessageComposerState();
+    const { container } = render(
+      <MessageComposer
+        composerState={composer}
+        maxAttachments={2}
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    const paste = (files: File[]) =>
+      act(() => {
+        container.querySelector('textarea')!.dispatchEvent(
+          withData('paste', 'clipboardData', {
+            files,
+            types: ['Files'],
+            getData: () => '',
+          }),
+        );
+      });
+    paste([png('a.png')]);
+    paste([png('b.png'), png('c.png')]);
+    paste([png('d.png')]);
+    expect(names(composer)).toEqual(['a.png', 'b.png']);
+    // It says the rest were left out, until there is room again.
+    const notice = () =>
+      container.querySelector('.str-agents__message-composer__notice');
+    expect(notice()?.textContent).toBe(
+      defaultAgentStrings.attachmentsLeftOut(2),
+    );
+    click(byLabel(container, defaultAgentStrings.removeAttachment('b.png')));
+    expect(notice()).toBeNull();
+  });
+
+  it('offers no more photos from its menu once no more fit', () => {
+    const composer = new MessageComposerState();
+    const { container } = render(
+      <MessageComposer
+        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        composerState={composer}
+        maxAttachments={1}
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    const photos = () =>
+      [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        ({ textContent }) =>
+          textContent?.startsWith(defaultAgentStrings.photos),
+      )!;
+    const notice = () =>
+      container.querySelector('.str-agents__message-composer__notice');
+    click(byLabel(container, 'Add attachments'));
+    expect(photos()).toBeDefined();
+    expect(notice()).toBeNull();
+
+    // Full, it offers the ways to ask alone, and says how to add another.
+    act(() => composer.addFiles([png('a.png')]));
+    expect(photos()).toBeUndefined();
+    expect(notice()?.textContent).toBe(
+      defaultAgentStrings.attachmentLimitReached,
+    );
+  });
+
+  it('turns off its plus once no more photos fit, when photos are all it offers', () => {
+    const composer = new MessageComposerState();
+    const { container } = render(
+      <MessageComposer
+        composerState={composer}
+        maxAttachments={1}
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    expect(byLabel(container, 'Add attachments')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    act(() => composer.addFiles([png('a.png')]));
+    expect(byLabel(container, 'Add attachments')).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it("holds the question while a picture can't be read, until it is removed", () => {
+    const composer = new MessageComposerState();
+    const { container, input, state } = setUp(undefined, composer);
+    typeInto(input, 'What is this?');
+    act(() => composer.addFiles([png('broken.png')]));
+    const { id } = composer.getSnapshot().attachments[0]!;
+    act(() => composer.updateAttachment(id, { status: 'failed' }));
+    expect(
+      container.querySelector('.str-agents__message-composer__notice')
+        ?.textContent,
+    ).toBe(defaultAgentStrings.photosFailed(1));
+
+    expect(byLabel(container, 'Send')).toHaveProperty('disabled', true);
+    keyDown(input, { key: 'Enter' });
+    expect(asked(state)).toEqual([]);
+
+    click(byLabel(container, 'Remove broken.png'));
+    expect(byLabel(container, 'Send')).toHaveProperty('disabled', false);
+  });
+
+  it("marks a picture it can't read as failed", async () => {
+    const loads: { onerror: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_: string) {
+          loads.push(this);
+        }
+      },
+    );
+    try {
+      const composer = new MessageComposerState();
+      setUp(undefined, composer);
+      act(() => composer.addFiles([png('broken.png'), png('fine.png')]));
+      expect(loads).toHaveLength(2);
+      act(() => loads[0]!.onerror?.());
+      expect(
+        composer.getSnapshot().attachments.map(({ status }) => status),
+      ).toEqual(['failed', undefined]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('puts the caret after the text when the composer is focused from outside', () => {
+    const composer = new MessageComposerState();
+    const { input } = setUp(undefined, composer);
+    act(() => {
+      composer.setText('Plan my day');
+      composer.focus();
+    });
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe('Plan my day'.length);
+  });
+
+  it('lets go of focus on Escape while the text is empty, and keeps it while there is text', () => {
+    const { input } = setUp();
+    act(() => input.focus());
+    typeInto(input, 'Draft');
+    keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).toBe(input);
+
+    typeInto(input, '');
+    keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(input);
+  });
+
+  it('moves through its menu with the arrow keys, Home and End', () => {
+    const { container } = render(
+      <MessageComposer
+        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    click(byLabel(container, 'Add attachments'));
+    const items = [
+      ...container.querySelectorAll<HTMLElement>(
+        '[role="menuitem"], [role="menuitemradio"]',
+      ),
+    ];
+    expect(items).toHaveLength(2);
+    expect(document.activeElement).toBe(items[0]);
+    keyDown(items[0]!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[1]);
+    keyDown(items[1]!, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(items[0]);
+    keyDown(items[0]!, { key: 'End' });
+    expect(document.activeElement).toBe(items[1]);
+    keyDown(items[1]!, { key: 'Home' });
+    expect(document.activeElement).toBe(items[0]);
+    // From the menu itself, up goes to the last item.
+    const menu = container.querySelector<HTMLElement>('[role="menu"]')!;
+    act(() => {
+      menu.tabIndex = -1;
+      menu.focus();
+    });
+    keyDown(menu, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(items[1]);
+  });
+
+  it('keeps its menu a moment as it closes, out of reach, to shrink away', () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <MessageComposer
+          chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+          state={AgentSessionState.preview({ messages: [], reply: null })}
+        />,
+      );
+      const list = () =>
+        container.querySelector<HTMLElement>('.str-agents__chat-options__list');
+      click(byLabel(container, 'Add attachments'));
+      const open = list();
+      keyDown(document.body, { key: 'Escape' });
+      expect(container.querySelector('[role="menu"]')).toBeNull();
+      // The same menu, never gone in between, now out of reach.
+      expect(list()).toBe(open);
+      expect(list()?.hasAttribute('data-closing')).toBe(true);
+      expect(list()?.getAttribute('aria-hidden')).toBe('true');
+      expect(list()?.hasAttribute('inert')).toBe(true);
+
+      act(() => vi.advanceTimersByTime(160));
+      expect(list()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('MessageComposer main button and layout', () => {
   it('offers voice mode while there is nothing to send, send once there is, and stop while the agent answers', () => {
     const voice: string[] = [];
@@ -586,6 +969,28 @@ describe('MessageComposer dictation', () => {
     act(() => latestRecognition().hear(['never mind', true]));
 
     click(byLabel(container, 'Cancel dictation'));
+
+    expect(latestRecognition().aborts).toBe(1);
+    expect(text(container)).toBe('Draft');
+  });
+
+  it('fades the text back in as dictation ends', () => {
+    const { container, input } = setUp();
+    typeInto(input, 'Draft');
+    click(byLabel(container, 'Start dictation'));
+    const form = container.querySelector('form')!;
+    expect(form.hasAttribute('data-swap')).toBe(false);
+    click(byLabel(container, 'Cancel dictation'));
+    expect(form.hasAttribute('data-swap')).toBe(true);
+  });
+
+  it('cancels on Escape', () => {
+    const { container, input } = setUp();
+    typeInto(input, 'Draft');
+    click(byLabel(container, 'Start dictation'));
+    act(() => latestRecognition().hear(['never mind', true]));
+
+    keyDown(byLabel(container, 'Stop dictation'), { key: 'Escape' });
 
     expect(latestRecognition().aborts).toBe(1);
     expect(text(container)).toBe('Draft');

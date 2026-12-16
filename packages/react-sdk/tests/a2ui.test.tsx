@@ -79,7 +79,7 @@ const calendarCheck = defineAIUIComponent<{ end: Date; start: Date }>(
 const setup = (options: A2UIRendererOptions = {}) => {
   const sent: AIUIAction[] = [];
   const errors: A2UIError[] = [];
-  const opened: URL[] = [];
+  const opened: string[] = [];
   const ui = new AIUIHost({
     components: [placeCard, tripMap, calendarCheck],
     open: (url) => opened.push(url),
@@ -373,7 +373,7 @@ describe('a reply written in A2UI', () => {
     expect(opened).toEqual([]);
     click(read);
     await waitFor(() =>
-      expect(opened).toEqual([new URL('https://en.wikipedia.org/wiki/Ohrid')]),
+      expect(opened).toEqual(['https://en.wikipedia.org/wiki/Ohrid']),
     );
   });
 
@@ -402,7 +402,7 @@ describe('a reply written in A2UI', () => {
       }),
     ]);
     click(await waitFor(() => byRole('button', 'Open the order')));
-    await waitFor(() => expect(opened).toEqual([new URL('myapp://orders/23')]));
+    await waitFor(() => expect(opened).toEqual(['myapp://orders/23']));
   });
 
   it('opens the links of its Markdown the way the host allows, not wherever they point', async () => {
@@ -431,7 +431,7 @@ describe('a reply written in A2UI', () => {
     });
     // The browser does not follow it: the host opened it.
     expect(followed).toBe(false);
-    expect(opened).toEqual([new URL('https://en.wikipedia.org/wiki/Ohrid')]);
+    expect(opened).toEqual(['https://en.wikipedia.org/wiki/Ohrid']);
   });
 
   it('opens a Modal as a dialog from its trigger, and closes it from Escape and the backdrop', async () => {

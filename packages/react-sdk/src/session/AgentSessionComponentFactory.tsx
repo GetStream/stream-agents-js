@@ -23,9 +23,11 @@ import {
   type MessageComposerProps,
 } from '../composer/MessageComposer.js';
 import {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from '../composer/SuggestionsView.js';
+  SuggestionCardContent,
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+  type SuggestionContentProps,
+} from '../composer/SuggestionCardDeck.js';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView.js';
 import { AssistantMessageItem } from '../message/AssistantMessageItem.js';
 import { UserMessageItem } from '../message/UserMessageItem.js';
@@ -63,6 +65,15 @@ export type ToolViewParams = {
 /** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
 export type ConnectionFailedParams = SessionErrorStateProps;
 
+/** What the `TopBar` slot renders: the bar over the conversation. */
+export type TopBarProps = {
+  readonly hasMessages: boolean;
+  /** Whether the starters are open as a list, when the bar's leading button can close them. */
+  readonly suggestionsOpen: boolean;
+  /** Puts the starters back on their stack, such as from a close button in place of the leading one. */
+  readonly closeSuggestions: () => void;
+};
+
 /**
  * The views of `AgentSessionView` and `MessageList`, one per slot: the counterpart of iOS's
  * `AgentSessionComponentFactory`. Pass the slots to change as `componentFactory`; the rest are
@@ -74,13 +85,15 @@ export type ConnectionFailedParams = SessionErrorStateProps;
  * ```
  */
 export type AgentSessionComponentFactory = {
-  readonly TopBar: ComponentType<{ readonly hasMessages: boolean }>;
+  readonly TopBar: ComponentType<TopBarProps>;
   readonly EmptyView: ComponentType;
   readonly ConnectingView: ComponentType;
   readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;
   readonly OfflineBanner: ComponentType<OfflineBannerProps>;
   readonly Footer: ComponentType<DefaultSessionFooterProps>;
-  readonly SuggestionsView: ComponentType<SuggestionsViewProps>;
+  readonly SuggestionsView: ComponentType<SuggestionCardDeckProps>;
+  /** The inside of each starter card in `SuggestionsView`: `SuggestionCardContent` by default. */
+  readonly SuggestionContent: ComponentType<SuggestionContentProps>;
   readonly MessageList: ComponentType<MessageListProps>;
   readonly MessageComposer: ComponentType<MessageComposerProps>;
   readonly UserMessage: ComponentType<UserMessageParams>;
@@ -114,8 +127,11 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     Footer: (props: DefaultSessionFooterProps) => (
       <DefaultSessionFooter {...props} />
     ),
-    SuggestionsView: (props: SuggestionsViewProps) => (
-      <SuggestionsView {...props} />
+    SuggestionsView: (props: SuggestionCardDeckProps) => (
+      <SuggestionCardDeck {...props} />
+    ),
+    SuggestionContent: (props: SuggestionContentProps) => (
+      <SuggestionCardContent {...props} />
     ),
     MessageList: (props: MessageListProps) => <MessageList {...props} />,
     MessageComposer: (props: MessageComposerProps) => (

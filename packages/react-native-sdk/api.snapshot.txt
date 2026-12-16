@@ -974,6 +974,7 @@ type Suggestion = {…}
     icon?: ReactNode
     id?: string | undefined
     prompt?: string | undefined
+    shortTitle?: string | undefined
     title: string
 const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
 const SuggestionCardContent: ({ card, index, onPick, onSend, }: SuggestionContentProps) => JSX.Element

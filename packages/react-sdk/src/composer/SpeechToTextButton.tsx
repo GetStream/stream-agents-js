@@ -7,7 +7,7 @@ import {
 import { IconMicrophoneSolid } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useAgentStrings } from '../strings.js';
-import { useSpeechToText } from './useSpeechToText.js';
+import { useDictation } from './useDictation.js';
 
 export type SpeechToTextButtonProps = {
   /** Called with all that was heard so far, as the person speaks. */
@@ -45,27 +45,27 @@ export const SpeechToTextButton = ({
       console.error(`Dictation stopped: ${error}`);
     }
   });
-  const { isListening, isSupported, start, stop } = useSpeechToText({
-    lang,
+  const { isRecording, isSupported, start, stop } = useDictation({
+    language: lang,
     onError: reportError,
     onTranscript,
   });
   if (!mounted || !isSupported) {
     return null;
   }
-  const label = isListening ? strings.stopDictation : strings.startDictation;
+  const label = isRecording ? strings.stopDictation : strings.startDictation;
   return (
     <button
       aria-label={label}
-      aria-pressed={isListening}
+      aria-pressed={isRecording}
       className={cx(
         'str-agents__message-composer__round-button',
-        isListening && 'str-agents__message-composer__round-button--active',
+        isRecording && 'str-agents__message-composer__round-button--active',
         className,
       )}
       disabled={disabled}
       onClick={
-        isListening
+        isRecording
           ? stop
           : () => {
               onStart?.();

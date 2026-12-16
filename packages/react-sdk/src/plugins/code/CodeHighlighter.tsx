@@ -51,15 +51,11 @@ const join = (...names: (string | undefined)[]) =>
  * and a language `prism-react-renderer` comes without, such as Bash, only once a block is
  * written in it. A language Prism doesn't know shows as plain text.
  */
-const CodeHighlighter = ({
-  code,
-  language,
-  prism = Prism,
-}: AICodeHighlighterProps & { prism?: PrismLib | undefined }) => {
+const CodeHighlighter = ({ code, language }: AICodeHighlighterProps) => {
   const name = canonicalLanguage(language);
-  useGrammar(prism, name);
+  useGrammar(Prism, name);
   return (
-    <Highlight code={code} language={name} prism={withHookedTokenize(prism)}>
+    <Highlight code={code} language={name} prism={withHookedTokenize(Prism)}>
       {({ className, getLineProps, getTokenProps, tokens }) => (
         <pre className={join('str-agents__syntax-highlighter-pre', className)}>
           <code

@@ -1,4 +1,4 @@
-import { Prism, type PrismLib } from 'prism-react-renderer';
+import { Prism } from 'prism-react-renderer';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
@@ -268,7 +268,8 @@ describe('AIMarkdown', () => {
   });
 
   it('loads the images the app allows, over https only, and shows the others as links', () => {
-    const allowed = (url: URL) => (url.hostname === 'img.example' ? url : null);
+    const allowed = (url: string) =>
+      new URL(url).hostname === 'img.example' ? url : null;
     const markdown =
       '![ok](https://img.example/a.png) ![plain](http://img.example/b.png) ![other](https://evil.example/c.png)';
     const { container } = render(
@@ -444,43 +445,45 @@ describe('AIMarkdown plugins', () => {
     },
   );
 
-  it("gives an app's own Prism a grammar the default one already loaded", async () => {
-    // Bash is on the default Prism by now; this one starts without it, with hooks of its own.
-    const all: Record<string, ((env: unknown) => void)[]> = {};
-    const {
-      bash: _bash,
-      sh: _sh,
-      shell: _shell,
-      ...languages
-    } = Prism.languages;
-    const own = {
-      ...Prism,
-      languages,
-      hooks: {
-        all,
-        add: (name: string, callback: (env: unknown) => void) => {
-          (all[name] ??= []).push(callback);
-        },
-        run: (name: string, env: unknown) => {
-          for (const callback of all[name] ?? []) {
-            callback(env);
-          }
-        },
+  it('highlights the languages the app adds, as React Native takes them, with their aliases', async () => {
+    // Grammars as `refractor` writes them: one builds on the other through `register`.
+    const base = Object.assign(
+      (prism: { languages: Record<string, unknown> }) => {
+        prism.languages['basetalk'] = { keyword: /\bHAI\b/ };
       },
-    } as unknown as PrismLib;
-    expect(own.languages['bash']).toBeUndefined();
+      { aliases: [], displayName: 'basetalk' },
+    );
+    const lolcode = Object.assign(
+      (prism: {
+        languages: Record<string, unknown>;
+        register: (grammar: unknown) => void;
+      }) => {
+        prism.register(base);
+        prism.languages['lolcode'] = {
+          ...(prism.languages['basetalk'] as object),
+          string: /"[^"]*"/,
+        };
+      },
+      { aliases: ['lol'], displayName: 'lolcode' },
+    );
 
     const { container } = render(
-      <AIMarkdownPluginsProvider plugins={[aiCodePlugin({ prism: own })]}>
-        <AIMarkdown>{fence('bash', 'echo "hi"')}</AIMarkdown>
+      <AIMarkdownPluginsProvider
+        plugins={[aiCodePlugin({ languages: [lolcode] })]}
+      >
+        <AIMarkdown>{fence('LOL', 'HAI "hi"')}</AIMarkdown>
       </AIMarkdownPluginsProvider>,
     );
 
     await waitFor(
-      () => expect(container.querySelector('pre .token')).not.toBeNull(),
+      () =>
+        expect(container.querySelector('pre .token.keyword')).not.toBeNull(),
       5000,
     );
-    expect(own.languages['bash']).toBeDefined();
+    expect(container.querySelector('pre .token.string')?.textContent).toBe(
+      '"hi"',
+    );
+    expect(Prism.languages['basetalk']).toBeDefined();
   });
 
   it('highlights the markup around PHP code in a PHP template as markup', async () => {
@@ -504,11 +507,10 @@ describe('AIMarkdown plugins', () => {
     );
   });
 
-  it('makes one highlighter for one Prism, however often the plugin is made', () => {
-    expect(aiCodePlugin({ prism: Prism }).highlighter).toBe(
-      aiCodePlugin({ prism: Prism }).highlighter,
+  it('makes one highlighter, however often the plugin is made', () => {
+    expect(aiCodePlugin({ languages: [] }).highlighter).toBe(
+      aiCodePlugin().highlighter,
     );
-    expect(aiCodePlugin().highlighter).toBe(aiCodePlugin().highlighter);
   });
 
   it("hands an app's own highlighter the code and its language", () => {

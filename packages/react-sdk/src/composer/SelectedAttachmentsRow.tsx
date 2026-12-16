@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   formatFileSize,
   useIsomorphicLayoutEffect,
@@ -6,6 +12,7 @@ import {
 
 import { IconFile, IconXmark } from '../icons.js';
 import { cx } from '../internal/utils.js';
+import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentStrings } from '../strings.js';
 import type { ComposerAttachment } from './MessageComposerState.js';
 
@@ -45,13 +52,58 @@ const usePreviewUrls = (attachments: readonly ComposerAttachment[]) => {
   return sources;
 };
 
+/**
+ * What a screen reader hears as files come and go, and the order the newest pop in: those added
+ * together, each one 30ms after the one before.
+ */
+const useArrivals = (
+  attachments: readonly ComposerAttachment[],
+  unknownName: string,
+) => {
+  const strings = useAgentStrings();
+  const known = useRef<Map<string, string> | undefined>(undefined);
+  // Counted, so the same words said again are a new line the screen reader reads.
+  const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
+  const announce = (text: string) =>
+    setAnnouncement(({ count }) => ({ text, count: count + 1 }));
+  const [arrivals, setArrivals] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
+  useIsomorphicLayoutEffect(() => {
+    const before = known.current;
+    const now = new Map(
+      attachments.map(({ file, id }) => [id, file.name || unknownName]),
+    );
+    known.current = now;
+    // The files there from the start were not added just now.
+    if (!before) {
+      return;
+    }
+    const added = attachments.filter(({ id }) => !before.has(id));
+    const removed = [...before].filter(([id]) => !now.has(id));
+    if (added.length) {
+      setArrivals(new Map(added.map(({ id }, index) => [id, index])));
+      announce(strings.photosAttached(attachments.length));
+    } else if (removed.length === 1) {
+      announce(strings.attachmentRemoved(removed[0]![1]));
+    }
+  }, [attachments]);
+  return { announcement, arrivals };
+};
+
 export type SelectedAttachmentsRowProps = {
   readonly attachments: readonly ComposerAttachment[];
   readonly onRemove: (id: string) => void;
   readonly className?: string | undefined;
 };
 
-/** The files picked for the next question: pictures as thumbnails, others with their name and size, each with a remove button. */
+/**
+ * The files picked for the next question, in one row that scrolls sideways: pictures as square
+ * thumbnails, others with their name and size, each with a remove button that shows on hover and
+ * focus (always, on a touch screen). Left and Right move between the remove buttons. A file pops
+ * in as it is added, and a screen reader hears of each one added or removed. A picture whose
+ * `status` is `failed`, as it couldn't be read, says so.
+ */
 export const SelectedAttachmentsRow = ({
   attachments,
   className,
@@ -59,49 +111,107 @@ export const SelectedAttachmentsRow = ({
 }: SelectedAttachmentsRowProps) => {
   const strings = useAgentStrings();
   const sources = usePreviewUrls(attachments);
-  if (!attachments.length) {
-    return null;
-  }
+  const { announcement, arrivals } = useArrivals(
+    attachments,
+    strings.unknownFileName,
+  );
+  const row = useRef<HTMLDivElement>(null);
+  // More than fit scroll sideways: the edges with more beyond them fade, so the next file peeks.
+  const edges = useOverflowEdges(row, 'x');
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step =
+      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step || !row.current) {
+      return;
+    }
+    const buttons = [
+      ...row.current.querySelectorAll<HTMLButtonElement>(
+        '.str-agents__attachment-preview__delete-button',
+      ),
+    ];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) {
+      return;
+    }
+    event.preventDefault();
+    const rtl = getComputedStyle(row.current).direction === 'rtl';
+    buttons[at + (rtl ? -step : step)]?.focus();
+  };
+
   return (
-    <div className={cx('str-agents__attachment-preview', className)}>
-      {attachments.map(({ file, id }) => {
-        const name = file.name || strings.unknownFileName;
-        const source = sources[id];
-        return (
-          <div className="str-agents__attachment-preview__item" key={id}>
-            <button
-              aria-label={strings.removeAttachment(name)}
-              className="str-agents__attachment-preview__delete-button"
-              onClick={() => onRemove(id)}
-              type="button"
-            >
-              <IconXmark />
-            </button>
-            {file.type.startsWith('image/') ? (
-              <img
-                alt={name}
-                className="str-agents__attachment-preview__image"
-                src={source}
-              />
-            ) : (
-              <div className="str-agents__attachment-preview__item-content">
-                <IconFile />
-                <div className="str-agents__attachment-preview__file-metadata">
-                  <div
-                    className="str-agents__attachment-preview__file-name"
-                    title={name}
-                  >
-                    {name}
+    <>
+      <div className="str-agents__visually-hidden" role="status">
+        {announcement.text && (
+          <span key={announcement.count}>{announcement.text}</span>
+        )}
+      </div>
+      {attachments.length > 0 && (
+        <div
+          className={cx('str-agents__attachment-preview', className)}
+          data-more-after={edges.end ? '' : undefined}
+          data-more-before={edges.start ? '' : undefined}
+          onKeyDown={onKeyDown}
+          onScroll={edges.onScroll}
+          ref={row}
+        >
+          {attachments.map(({ file, id, status }, index) => {
+            const name = file.name || strings.unknownFileName;
+            const source = sources[id];
+            const arrival = arrivals.get(id);
+            const unreadable = status === 'failed';
+            const failedLabel = strings.photoFailedLabel(
+              index + 1,
+              attachments.length,
+            );
+            return (
+              <div
+                className="str-agents__attachment-preview__item"
+                data-arriving={arrival !== undefined ? '' : undefined}
+                data-failed={unreadable ? '' : undefined}
+                key={id}
+                style={
+                  arrival !== undefined
+                    ? ({ '--str-agents__index': arrival } as CSSProperties)
+                    : undefined
+                }
+                title={unreadable ? failedLabel : undefined}
+              >
+                <button
+                  aria-label={strings.removeAttachment(name)}
+                  className="str-agents__attachment-preview__delete-button"
+                  onClick={() => onRemove(id)}
+                  type="button"
+                >
+                  <IconXmark />
+                </button>
+                {file.type.startsWith('image/') && !unreadable ? (
+                  <img
+                    alt={name}
+                    className="str-agents__attachment-preview__image"
+                    src={source}
+                  />
+                ) : (
+                  <div className="str-agents__attachment-preview__item-content">
+                    <IconFile />
+                    <div className="str-agents__attachment-preview__file-metadata">
+                      <div
+                        className="str-agents__attachment-preview__file-name"
+                        title={name}
+                      >
+                        {name}
+                      </div>
+                      <div className="str-agents__attachment-preview__file-size">
+                        {unreadable ? failedLabel : formatFileSize(file.size)}
+                      </div>
+                    </div>
                   </div>
-                  <div className="str-agents__attachment-preview__file-size">
-                    {formatFileSize(file.size)}
-                  </div>
-                </div>
+                )}
               </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 };

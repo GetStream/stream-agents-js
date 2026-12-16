@@ -84,7 +84,7 @@ const calendarCheck = defineAIUIComponent<{ end: Date; start: Date }>(
 const setup = (options: OpenUIRendererOptions = {}) => {
   const sent: AIUIAction[] = [];
   const errors: OpenUIError[] = [];
-  const opened: URL[] = [];
+  const opened: string[] = [];
   const ui = new AIUIHost({
     components: [placeCard, tripMap, calendarCheck],
     open: (url) => opened.push(url),
@@ -218,11 +218,11 @@ describe('a reply written in OpenUI', () => {
     });
     // The browser does not follow it: the host opened it.
     expect(followed).toBe(false);
-    expect(opened).toEqual([new URL('https://en.wikipedia.org/wiki/Ohrid')]);
+    expect(opened).toEqual(['https://en.wikipedia.org/wiki/Ohrid']);
 
     click(byRole('button', 'Read about Ohrid'));
     await waitFor(() => expect(opened).toHaveLength(2));
-    expect(opened[1]).toEqual(new URL('https://en.wikipedia.org/wiki/Ohrid'));
+    expect(opened[1]).toEqual('https://en.wikipedia.org/wiki/Ohrid');
   });
 
   it('keeps what the person chose when the reply shows again', async () => {

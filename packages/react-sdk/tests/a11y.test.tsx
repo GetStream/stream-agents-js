@@ -22,7 +22,7 @@ import {
   defaultAgentStrings,
   MessageComposer,
   MessageComposerState,
-  SuggestionsView,
+  SuggestionCardDeck,
   thinkHarderChatOption,
 } from '../src/index.js';
 import {
@@ -304,7 +304,7 @@ describe('accessibility', () => {
   it('names the starters and the typing indicator, which speaks politely', () => {
     const { container } = render(
       <>
-        <SuggestionsView
+        <SuggestionCardDeck
           onSuggestionTap={() => undefined}
           suggestions={['Plan my day', 'Summarise my inbox']}
         />

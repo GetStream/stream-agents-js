@@ -22,6 +22,7 @@ import {
   type MessageListRow,
   type MessageListOffers,
   replyActionsOf,
+  sendSuggestion,
   sessionFailureText,
   turnsOf,
   type TurnThinkingClock,
@@ -1157,7 +1158,7 @@ describe('useAgentSessionState', () => {
 });
 
 describe('useAgentSessionView', () => {
-  /** A conversation showing `value`, recording what is asked of it. */
+  /** A conversation showing `value`, counting the times it is tried again. */
   function conversation(value: Partial<AgentSessionStateValue>) {
     const store = new StateStore({
       connection: { kind: 'connected' },
@@ -1165,21 +1166,14 @@ describe('useAgentSessionView', () => {
       isOffline: false,
       ...value,
     } as AgentSessionStateValue);
-    const asked: { text: string; reasoningEffort: unknown }[] = [];
     let retried = 0;
     const state = {
       state: store,
-      createResponse: (
-        text: string,
-        { reasoningEffort }: { reasoningEffort?: unknown } = {},
-      ) => {
-        asked.push({ text, reasoningEffort });
-      },
       retry: () => {
         retried += 1;
       },
     } as unknown as AgentSessionState;
-    return { asked, retried: () => retried, state, store };
+    return { retried: () => retried, state, store };
   }
 
   it('shows the session opening only while there is nothing to show under it', async () => {
@@ -1188,10 +1182,7 @@ describe('useAgentSessionView', () => {
         kind: 'connecting',
       } as AgentSessionStateValue['connection'],
     });
-    const view = hooked(
-      () => useAgentSessionView(state, new MessageComposerState()),
-      {},
-    );
+    const view = hooked(() => useAgentSessionView(state), {});
     assert.equal(view.current.body, 'connecting');
     store.partialNext({ hasMessages: true });
     await view.settle((shown) => shown.body === 'conversation');
@@ -1203,27 +1194,32 @@ describe('useAgentSessionView', () => {
     const { retried, state } = conversation({
       connection: { kind: 'failed' } as AgentSessionStateValue['connection'],
     });
-    const view = hooked(
-      () => useAgentSessionView(state, new MessageComposerState()),
-      {},
-    );
+    const view = hooked(() => useAgentSessionView(state), {});
     assert.equal(view.current.body, 'failed');
     view.current.retry();
     assert.equal(retried(), 1);
     await view.unmount();
   });
+});
 
-  it('asks a starter with the way to ask picked in the composer', async () => {
-    const { asked, state } = conversation({});
+describe('sendSuggestion', () => {
+  it('asks a starter with the way to ask picked in the composer', () => {
+    const asked: { text: string; reasoningEffort: unknown }[] = [];
+    const state = {
+      createResponse: (
+        text: string,
+        { reasoningEffort }: { reasoningEffort?: unknown } = {},
+      ) => {
+        asked.push({ text, reasoningEffort });
+      },
+    } as unknown as AgentSessionState;
     const composer = new MessageComposerState();
     composer.selectChatOption({
       id: 'think',
       title: 'Think harder',
       reasoningEffort: 'high',
     } as ChatOption);
-    const view = hooked(() => useAgentSessionView(state, composer), {});
-    view.current.askSuggestion('Plan a trip');
+    sendSuggestion(state, composer, 'Plan a trip');
     assert.deepEqual(asked, [{ text: 'Plan a trip', reasoningEffort: 'high' }]);
-    await view.unmount();
   });
 });

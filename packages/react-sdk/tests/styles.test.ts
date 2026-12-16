@@ -5,6 +5,13 @@ import { describe, expect, it } from 'vitest';
 
 import { SET_BY_THE_VIEWS } from './glowProperties.js';
 
+// Set on the elements by the composer's views: each card's or thumbnail's place in its stagger,
+// and the room the open starters may fill.
+const SET_BY_THE_COMPOSER: ReadonlySet<string> = new Set([
+  '--str-agents__index',
+  '--str-agents__suggestions-room',
+]);
+
 const STYLES = new URL('../src/styles/', import.meta.url);
 const css = readdirSync(STYLES)
   .filter((file) => file.endsWith('.css'))
@@ -25,7 +32,10 @@ describe('the stylesheet', () => {
     // A token read but defined nowhere leaves its property unset, which a view shows as
     // transparent or the browser's default: the missing piece of a theme.
     const undefinedTokens = [...read].filter(
-      (name) => !defined.has(name) && !SET_BY_THE_VIEWS.has(name),
+      (name) =>
+        !defined.has(name) &&
+        !SET_BY_THE_VIEWS.has(name) &&
+        !SET_BY_THE_COMPOSER.has(name),
     );
     expect(undefinedTokens).toEqual([]);
   });

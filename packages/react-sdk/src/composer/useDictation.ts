@@ -42,9 +42,12 @@ const speechRecognition = (): SpeechRecognitionConstructor | undefined => {
   return speech.SpeechRecognition ?? speech.webkitSpeechRecognition;
 };
 
-export type UseSpeechToTextOptions = {
+/** Whether the browser can dictate: whether it has a `SpeechRecognition`. */
+export const isDictationAvailable = () => !!speechRecognition();
+
+export type UseDictationOptions = {
   /** The language listened for, such as `es-ES`. The page's, else `en-US`, by default. */
-  readonly lang?: string | undefined;
+  readonly language?: string | undefined;
   /** Called with all that was heard so far, on every result. */
   readonly onTranscript?: ((text: string) => void) | undefined;
   /** Called when dictation fails or can't start, with the browser's error code. */
@@ -60,16 +63,19 @@ export type UseSpeechToTextOptions = {
   readonly continuous?: boolean | undefined;
 };
 
-/** Dictation with the browser's `SpeechRecognition`, where it has one. */
-export const useSpeechToText = ({
+/**
+ * Dictation with the browser's `SpeechRecognition`, where it has one: `start`, `stop`, `toggle`
+ * and `cancel`, as on React Native, with what is heard given to `onTranscript`.
+ */
+export const useDictation = ({
   continuous = false,
-  lang,
+  language: languageOption,
   onEnd,
   onError,
   onStart,
   onTranscript,
-}: UseSpeechToTextOptions = {}) => {
-  const [isListening, setIsListening] = useState(false);
+}: UseDictationOptions = {}) => {
+  const [isRecording, setIsRecording] = useState(false);
   const emitTranscript = useStableCallback((text: string) =>
     onTranscript?.(text),
   );
@@ -77,9 +83,9 @@ export const useSpeechToText = ({
   const emitStart = useStableCallback(() => onStart?.());
   const emitEnd = useStableCallback(() => onEnd?.());
   const recognitionRef = useRef<SpeechRecognition | null>(null);
-  const isSupported = !!speechRecognition();
+  const isSupported = isDictationAvailable();
   const language =
-    lang ??
+    languageOption ??
     (typeof document === 'undefined'
       ? undefined
       : document.documentElement.lang) ??
@@ -111,11 +117,11 @@ export const useSpeechToText = ({
     };
     recognition.onerror = (event) => emitError(event.error);
     recognition.onend = () => {
-      setIsListening(false);
+      setIsRecording(false);
       emitEnd();
     };
     recognition.onstart = () => {
-      setIsListening(true);
+      setIsRecording(true);
       emitStart();
     };
     return () => {
@@ -126,12 +132,12 @@ export const useSpeechToText = ({
       recognition.abort();
       recognitionRef.current = null;
       // Its `onend` is gone, so the abort can't say it stopped listening.
-      setIsListening(false);
+      setIsRecording(false);
     };
   }, [continuous, emitEnd, emitError, emitStart, emitTranscript, language]);
 
   const start = useStableCallback(() => {
-    if (!recognitionRef.current || isListening) {
+    if (!recognitionRef.current || isRecording) {
       return;
     }
     try {
@@ -141,15 +147,16 @@ export const useSpeechToText = ({
     }
   });
   const stop = useStableCallback(() => {
-    if (recognitionRef.current && isListening) {
+    if (recognitionRef.current && isRecording) {
       recognitionRef.current.stop();
     }
   });
   // Stops listening and drops what was heard since the last result.
-  const abort = useStableCallback(() => {
-    if (recognitionRef.current && isListening) {
+  const cancel = useStableCallback(() => {
+    if (recognitionRef.current && isRecording) {
       recognitionRef.current.abort();
     }
   });
-  return { abort, isListening, isSupported, start, stop } as const;
+  const toggle = useStableCallback(() => (isRecording ? stop() : start()));
+  return { cancel, isRecording, isSupported, start, stop, toggle } as const;
 };

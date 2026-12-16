@@ -20,6 +20,26 @@ export const defaultAgentStrings = {
   transcribing: 'Transcribing…',
   dictationLevel: 'Microphone level',
 
+  // The starters: the front card of their stack, which opens them into a list.
+  showAllSuggestions: 'Shows all the suggestions',
+
+  // The composer: the photos picked, and why they can't be sent yet.
+  photosFailed: (count: number) =>
+    count === 1
+      ? 'One photo could not be added.'
+      : `${count} photos could not be added.`,
+  attachmentLimitReached: 'Remove an attachment to add another.',
+  photosAttached: (count: number) =>
+    count === 1 ? '1 photo attached' : `${count} photos attached`,
+  photoFailedLabel: (position: number, count: number) =>
+    `Photo ${position} of ${count} failed to load`,
+  attachmentRemoved: (name: string) => `${name} removed`,
+  // Photos pasted, dropped or picked past the most a message takes.
+  attachmentsLeftOut: (max: number) =>
+    max === 1
+      ? 'Only one photo can go with a message.'
+      : `Only ${max} photos can go with a message. The rest were left out.`,
+
   // The composer: its menu and its main button.
   camera: 'Camera',
   agentActions: 'Agent actions',

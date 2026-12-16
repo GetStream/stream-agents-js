@@ -16,7 +16,7 @@ const sessionShown = ({
   isOffline,
 });
 
-/** What a whole conversation's view shows, and what its buttons and starters do. */
+/** What a whole conversation's view shows, and what its buttons do. */
 export type AgentSessionView = ReturnType<typeof sessionShown> & {
   /**
    * What fills the view: the session opening with nothing to show yet, the session that could not
@@ -25,19 +25,13 @@ export type AgentSessionView = ReturnType<typeof sessionShown> & {
   readonly body: 'connecting' | 'failed' | 'conversation';
   /** Whether the session is opening, over a conversation that already shows. */
   readonly connecting: boolean;
-  /** Asks a starter as the composer would ask it: with the reasoning effort picked there. */
-  readonly askSuggestion: (suggestion: string) => void;
   /** Tries the session again after it failed or went offline. */
   readonly retry: () => void;
 };
 
-/**
- * What `AgentSessionView` decides for `state`, whatever the platform draws: which body shows, and
- * the starters asked with `composerState`'s way to ask.
- */
+/** What `AgentSessionView` decides for `state`, whatever the platform draws: which body shows. */
 export function useAgentSessionView(
   state: AgentSessionState,
-  composerState: MessageComposerState<{ id: string }>,
 ): AgentSessionView {
   const shown = useStateStore(state.state, sessionShown);
   const connecting = shown.connection.kind === 'connecting';
@@ -50,12 +44,21 @@ export function useAgentSessionView(
           ? 'failed'
           : 'conversation',
     connecting,
-    askSuggestion: (suggestion) => {
-      const { selectedChatOption } = composerState.getSnapshot();
-      state.createResponse(suggestion, {
-        reasoningEffort: selectedChatOption?.reasoningEffort,
-      });
-    },
     retry: () => state.retry(),
   };
 }
+
+/**
+ * Asks a starter's prompt at once, as a card's `actionTitle` button does: with the reasoning effort
+ * of the way to ask picked in `composerState`.
+ */
+export const sendSuggestion = (
+  state: AgentSessionState,
+  composerState: MessageComposerState<{ id: string }>,
+  prompt: string,
+): void => {
+  state.createResponse(prompt, {
+    reasoningEffort:
+      composerState.getSnapshot().selectedChatOption?.reasoningEffort,
+  });
+};
