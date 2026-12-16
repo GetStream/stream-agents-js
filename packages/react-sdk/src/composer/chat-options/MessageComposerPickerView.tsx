@@ -1,8 +1,4 @@
 import {
-  type ChatOption,
-  type ChatOptionsListProps,
-  chatOptionWords,
-  thinkHarderChatOptionWith,
   toggledChatOption,
   useIsomorphicLayoutEffect,
   useMessageComposerState,
@@ -15,71 +11,11 @@ import {
   useState,
 } from 'react';
 
-import {
-  IconAIReasoning,
-  IconCamera,
-  IconImage,
-  IconXmarkSmall,
-} from '../icons.js';
-import { cx, useReducedMotion } from '../internal/utils.js';
-import { type StreamTFunction, useAgentTranslation } from '../i18n/index.js';
-import type { MessageComposerState } from './MessageComposerState.js';
-
-/**
- * "Think harder": a way to ask with a higher `reasoningEffort`, `high` unless told otherwise. Its
- * words come from `t`, the one `useAgentTranslation()` gives:
- *
- * ```tsx
- * const { t } = useAgentTranslation();
- * const chatOptions = useMemo(() => [thinkHarderChatOption(t)], [t]);
- * ```
- */
-export const thinkHarderChatOption: (
-  t: StreamTFunction,
-  reasoningEffort?: string,
-) => ChatOption = thinkHarderChatOptionWith(<IconAIReasoning />);
-
-/** The ways to ask, one menu item each: the counterpart of iOS's `ChatOptionsList`. */
-export const ChatOptionsList = ({
-  onSelect,
-  options,
-  selectedId,
-}: ChatOptionsListProps) => {
-  const { t } = useAgentTranslation();
-  return (
-    <>
-      {options.map((option) => {
-        const { description, title } = chatOptionWords(option, t);
-        return (
-          <button
-            aria-checked={option.id === selectedId}
-            className="str-agents__chat-options__item"
-            key={option.id}
-            onClick={() => onSelect(option)}
-            role="menuitemradio"
-            type="button"
-          >
-            {option.icon && (
-              <span className="str-agents__chat-options__item-icon">
-                {option.icon}
-              </span>
-            )}
-            <span className="str-agents__chat-options__item-text">
-              <span className="str-agents__chat-options__item-title">
-                {title}
-              </span>
-              {description && (
-                <span className="str-agents__chat-options__item-description">
-                  {description}
-                </span>
-              )}
-            </span>
-          </button>
-        );
-      })}
-    </>
-  );
-};
+import { IconCamera, IconImage } from '../../icons.js';
+import { useReducedMotion } from '../../internal/utils.js';
+import { useAgentTranslation } from '../../i18n/index.js';
+import type { MessageComposerState } from '../MessageComposerState.js';
+import { ChatOptionsList } from './ChatOptionsList.js';
 
 /** What the `ComposerPickerView` slot renders: the menu the leading button opens. */
 export type ComposerPickerParams = {
@@ -278,48 +214,5 @@ export const MessageComposerPickerView = ({
         </>
       )}
     </div>
-  );
-};
-
-export type SelectedChatOptionChipProps = {
-  readonly option: ChatOption;
-  readonly onRemove: () => void;
-  /** Whether its remove button can't be pressed, such as while the composer is disabled. */
-  readonly disabled?: boolean | undefined;
-  readonly className?: string | undefined;
-};
-
-/** The way to ask the person picked, with a button that takes it back. */
-export const SelectedChatOptionChip = ({
-  className,
-  disabled = false,
-  onRemove,
-  option,
-}: SelectedChatOptionChipProps) => {
-  const { t } = useAgentTranslation();
-  const shown = chatOptionWords(option, t);
-  const title = shown.shortTitle ?? shown.title;
-  return (
-    <span className={cx('str-agents__chat-options__chip', className)}>
-      {option.icon && (
-        <span className="str-agents__chat-options__chip-icon">
-          {option.icon}
-        </span>
-      )}
-      <span className="str-agents__chat-options__chip-title">{title}</span>
-      <button
-        aria-label={t(
-          'composer.chatOptions.remove.accessibilityLabel',
-          'Remove {{ title }}',
-          { title },
-        )}
-        className="str-agents__chat-options__chip-remove"
-        disabled={disabled}
-        onClick={onRemove}
-        type="button"
-      >
-        <IconXmarkSmall />
-      </button>
-    </span>
   );
 };

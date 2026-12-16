@@ -1,15 +1,13 @@
 import { useMemo } from 'react';
 
 import { MessageComposer } from '../../composer/MessageComposer.js';
-import {
-  SuggestionCardContent,
-  SuggestionCardDeck,
-} from '../../composer/SuggestionCardDeck.js';
+import { SuggestionCardContent } from '../../composer/suggestions/SuggestionCardContent.js';
+import { SuggestionCardDeck } from '../../composer/suggestions/SuggestionCardDeck.js';
 import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView.js';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem.js';
 import { UserMessageItem } from '../../message/UserMessageItem.js';
 import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard.js';
-import { MessageList } from '../MessageList.js';
+import { MessageList } from '../message-list/MessageList.js';
 import {
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,

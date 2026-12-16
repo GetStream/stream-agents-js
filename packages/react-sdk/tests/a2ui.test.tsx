@@ -9,7 +9,7 @@ import {
   createA2UIRenderer,
 } from '../src/a2ui.js';
 import { A2UIEngineContext } from '@stream-io/stream-agents/react/a2ui';
-import { A2UIIcon } from '../src/a2ui/basicComponents.js';
+import { A2UIIcon } from '../src/a2ui/components/Icon.js';
 import {
   type AIUIAction,
   AIUIHost,

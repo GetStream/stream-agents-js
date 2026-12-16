@@ -1,30 +1,19 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   AIThinkingClock,
-  AIThinkingTurnContext,
-  aiUIDocumentOf,
-  branchSwitchOf,
-  hasOtherReplyVersions,
   isAnswering,
   messageListShown,
   type MessageListActions,
-  type MessageListEntry,
   type MessageListTurnRows,
   NO_MESSAGE_LIST_ACTIONS,
   type MessageListOffers,
-  replyActionsOf,
-  sameMessageAttachments,
-  uiPartOf,
   useAIUIHostRefresh,
   useIsomorphicLayoutEffect,
   useLoadOlderScheduler,
   useMessageListRows,
-  useReplyWriting,
   useStateStore,
 } from '@stream-io/stream-agents/react';
 import {
-  type ComponentType,
-  memo,
   type ReactNode,
   useCallback,
   useEffect,
@@ -33,27 +22,21 @@ import {
   useState,
 } from 'react';
 
-import type { AIUIHost } from '../generative-ui/AIUIHost.js';
-import { AIUIGenerated } from '../generative-ui/AIUIView.js';
-import { IconArrowDown, IconLoading } from '../icons.js';
-import { cx, prefersReducedMotion } from '../internal/utils.js';
-import { AIThinkingView } from '../reasoning/StreamingReasoningView.js';
-import { useAgentTranslation } from '../i18n/index.js';
-import {
-  type AgentSessionComponentFactory,
-  type AssistantMessageParams,
-} from './component-factory/types.js';
-import { AssistantMessageItem } from '../message/AssistantMessageItem.js';
-import { UserMessageItem } from '../message/UserMessageItem.js';
+import type { AIUIHost } from '../../generative-ui/AIUIHost.js';
+import { IconArrowDown, IconLoading } from '../../icons.js';
+import { cx } from '../../internal/utils.js';
+import { useAgentTranslation } from '../../i18n/index.js';
+import type { AgentSessionComponentFactory } from '../component-factory/types.js';
 import {
   ComponentFactoryProvider,
-  Nothing,
   useComponentOverrides,
-} from './component-factory/context.js';
+} from '../component-factory/context.js';
 import {
   DefaultSessionEmptyState,
   DefaultSessionFooter,
-} from './SessionStates.js';
+} from '../SessionStates.js';
+import { END_SLACK, scrollScroller } from './scroll.js';
+import { TurnView } from './TurnView.js';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -79,227 +62,6 @@ export type MessageListProps = {
    */
   readonly suggestionsView?: ReactNode | undefined;
   readonly className?: string | undefined;
-};
-
-// How far from the end still counts as at the end, in pixels.
-const END_SLACK = 32;
-
-const scrollScroller = (
-  scroller: HTMLElement,
-  top: number,
-  smooth: boolean,
-) => {
-  if (typeof scroller.scrollTo !== 'function') {
-    scroller.scrollTop = top;
-    return;
-  }
-  scroller.scrollTo({
-    behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto',
-    top,
-  });
-};
-
-type EntryViewProps = {
-  readonly entry: MessageListEntry;
-  /** When the agent started thinking again between the steps of this reply, if it is. */
-  readonly thinkingSince: number | undefined;
-  readonly offers: MessageListOffers;
-  readonly ui: AIUIHost | undefined;
-  /** The host's version: what its renderers show changed when it does. */
-  readonly uiVersion: unknown;
-  readonly showToolCalls: boolean;
-};
-
-// A row draws the same while its message does: the state keeps a message that didn't change the
-// same object, so a reply streaming in at the end leaves the rows above it alone.
-const sameEntry = (
-  { entry: a, ...was }: EntryViewProps,
-  { entry: b, ...is }: EntryViewProps,
-) =>
-  a.id === b.id &&
-  a.message === b.message &&
-  a.pending?.message === b.pending?.message &&
-  a.isLatestReply === b.isLatestReply &&
-  sameMessageAttachments(a.sentAttachments, b.sentAttachments) &&
-  was.thinkingSince === is.thinkingSince &&
-  was.offers === is.offers &&
-  was.ui === is.ui &&
-  was.uiVersion === is.uiVersion &&
-  was.showToolCalls === is.showToolCalls;
-
-// A reply's view draws again when its message does, not when its actions come and go as its text is
-// typed out.
-const AssistantMessageView = memo(
-  ({
-    slot: Slot,
-    ...params
-  }: AssistantMessageParams & {
-    readonly slot: ComponentType<AssistantMessageParams>;
-  }) => <Slot {...params} />,
-);
-AssistantMessageView.displayName = 'AssistantMessageView';
-
-const EntryView = memo(
-  ({ entry, offers, showToolCalls, thinkingSince, ui }: EntryViewProps) => {
-    const {
-      AssistantMessage = AssistantMessageItem,
-      ReplyActions = Nothing,
-      UserMessage = UserMessageItem,
-    } = useComponentOverrides();
-    const { message, pending } = entry;
-    const isReply = !!message && message.role !== 'user';
-    const { isWriting, onWritingChange } = useReplyWriting(
-      isReply ? message.id : undefined,
-      !!message?.isGenerating,
-    );
-    if (!message) {
-      return pending ? (
-        <UserMessage
-          attachments={pending.attachments}
-          message={pending.message}
-          text={pending.text}
-        />
-      ) : null;
-    }
-    const { busy, state } = offers;
-    if (message.role === 'user') {
-      const canEdit =
-        offers.actions.includes('edit') && !busy && state.canEdit(message);
-      return (
-        <UserMessage
-          attachments={
-            entry.sentAttachments.length
-              ? entry.sentAttachments
-              : message.attachments
-          }
-          branch={branchSwitchOf(offers, message, 'question')}
-          message={message}
-          onEdit={canEdit ? (text) => state.edit(message, text) : undefined}
-          text={message.text}
-        />
-      );
-    }
-    // The UI the agent wrote for the reply, when one of the host's renderers shows it: in place of
-    // the reply's text, where its parts have it.
-    const part = uiPartOf(message);
-    const document = part && aiUIDocumentOf(part);
-    const content = ui && document ? ui.content(document, message.id) : null;
-    const showsUI = !!document && content !== null && content !== undefined;
-    const generatedUI = showsUI ? (
-      <AIUIGenerated
-        isStreaming={document.isStreaming}
-        onError={(error) => ui?.fail(message.id, error)}
-      >
-        {content}
-      </AIUIGenerated>
-    ) : undefined;
-    // A finished reply has its actions under it whether it answers in text or in UI, once written,
-    // and a version with neither for its switcher.
-    const hasAnswer =
-      message.text !== '' ||
-      message.attachments.length > 0 ||
-      showsUI ||
-      hasOtherReplyVersions(message);
-    const isWritingUI = showsUI && document.isStreaming;
-    return (
-      <div className="str-agents__message-list__reply">
-        <AssistantMessageView
-          attachments={message.attachments}
-          generatedUI={generatedUI}
-          isGenerating={message.isGenerating}
-          message={message}
-          onWritingChange={onWritingChange}
-          parts={message.parts}
-          showToolCalls={showToolCalls}
-          slot={AssistantMessage}
-          state={state}
-          text={showsUI ? '' : message.text}
-        />
-        {thinkingSince !== undefined && (
-          <AIThinkingView since={thinkingSince} />
-        )}
-        {!message.isGenerating && !isWriting && hasAnswer && !isWritingUI && (
-          <ReplyActions
-            actions={replyActionsOf(offers, message)}
-            isLatestReply={entry.isLatestReply}
-            message={message}
-            text={message.text}
-          />
-        )}
-      </div>
-    );
-  },
-  sameEntry,
-);
-EntryView.displayName = 'EntryView';
-
-type TurnViewProps = {
-  readonly turn: MessageListTurnRows;
-  readonly isLatest: boolean;
-  /** Whether the agent thinks under the turn, the latest. */
-  readonly thinking: boolean;
-  readonly minHeight: number | undefined;
-  readonly clock: AIThinkingClock;
-  readonly offers: MessageListOffers;
-  readonly ui: AIUIHost | undefined;
-  readonly uiVersion: unknown;
-  readonly showToolCalls: boolean;
-  readonly register: (id: string, element: HTMLDivElement | null) => void;
-};
-
-const TurnView = ({
-  clock,
-  isLatest,
-  minHeight,
-  offers,
-  register,
-  showToolCalls,
-  thinking,
-  turn,
-  ui,
-  uiVersion,
-}: TurnViewProps) => {
-  const { Footer = DefaultSessionFooter } = useComponentOverrides();
-  const { id } = turn;
-  const firstStepId = turn.rows[0]?.firstStepId;
-  // The same while the turn's thinking is, so its views don't draw again for a reply's words.
-  const thinkingTurn = useMemo(
-    () => ({ clock, firstStepId, key: id }),
-    [clock, firstStepId, id],
-  );
-  const ref = useCallback(
-    (element: HTMLDivElement | null) => register(id, element),
-    [id, register],
-  );
-  return (
-    <div
-      className={cx(
-        'str-agents__message-list__turn',
-        isLatest && 'str-agents__message-list__turn--latest',
-      )}
-      data-turn-id={id}
-      ref={ref}
-      style={minHeight === undefined ? undefined : { minHeight }}
-    >
-      <AIThinkingTurnContext.Provider value={thinkingTurn}>
-        {turn.rows.map(({ entry, key, thinkingSince }) => (
-          <EntryView
-            entry={entry}
-            key={key}
-            offers={offers}
-            showToolCalls={showToolCalls}
-            thinkingSince={thinkingSince}
-            ui={ui}
-            uiVersion={uiVersion}
-          />
-        ))}
-        {isLatest && thinking && <AIThinkingView />}
-        {turn.tail !== undefined && (
-          <Footer showToolCalls={showToolCalls} state={offers.state} />
-        )}
-      </AIThinkingTurnContext.Provider>
-    </div>
-  );
 };
 
 /**
