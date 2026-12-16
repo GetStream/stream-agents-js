@@ -1,6 +1,6 @@
-import type { Backend } from './backend/backend.js';
-import type { WebSocketLike } from './backend/options.js';
-import { SocketClosedError } from './errors/index.js';
+import type { Backend } from '../backend/backend.js';
+import type { WebSocketLike } from '../backend/options.js';
+import { SocketClosedError } from '../errors/index.js';
 
 /**
  * One JSON message on a router socket.
@@ -18,6 +18,7 @@ export type Frame = { readonly type?: string } & Readonly<
 export type Message = Frame | Uint8Array;
 
 const BUFFERED_MESSAGES = 1024;
+
 const BUFFERED_BYTES = 8 * 1024 * 1024;
 
 /**
@@ -369,29 +370,4 @@ function failureOf(event: Event): SocketClosedError | undefined {
     `the router closed the socket (${code}${reason ? `: ${reason}` : ''})`,
     code,
   );
-}
-
-/** Reads a string field, or the empty string if it is absent or another type. */
-export function text(frame: Frame, key: string): string {
-  const value = frame[key];
-  return typeof value === 'string' ? value : '';
-}
-
-/** Reads a numeric field, or zero if it is absent or another type. */
-export function number(frame: Frame, key: string): number {
-  const value = frame[key];
-  return typeof value === 'number' ? value : 0;
-}
-
-/** Reads a boolean field, false if it is absent or another type. */
-export function flag(frame: Frame, key: string): boolean {
-  return frame[key] === true;
-}
-
-/** Reads a nested object, or undefined if it is absent or another type. */
-export function nested(frame: Frame, key: string): Frame | undefined {
-  const value = frame[key];
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Frame)
-    : undefined;
 }

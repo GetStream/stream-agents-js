@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { AgentChat } from '../../chat/agent-chat/agent-chat.js';
 import {
-  AgentChat,
   type AgentChatMessage,
   type OpenAgentSession,
-} from '../../agent-chat.js';
+} from '../../chat/agent-chat/types.js';
+import { agentChatTransport } from '../../chat/transport/transport.js';
 import {
-  agentChatTransport,
   type AgentChatTransportOptions,
   type AgentTransport,
-} from '../../agent-chat-transport.js';
+} from '../../chat/transport/types.js';
 import type { AgentHandle } from '../../resources/handle.js';
 import type { CreateSessionOptions } from '../../resources/sessions/types.js';
 import type { Tools } from '../../tools/tools.js';

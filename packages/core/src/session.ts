@@ -1,6 +1,10 @@
 import { StateStore } from '@stream-io/state-store';
 
-import { followRewinds, heldIds, pruneRewound } from './branches.js';
+import {
+  followRewinds,
+  heldIds,
+  pruneRewound,
+} from './chat/branches/rewinds.js';
 import type { StreamAgents } from './client/client.js';
 import type { Schemas } from './client/client.js';
 import {
@@ -17,16 +21,14 @@ import { LiveResponse } from './live-response.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from './logger.js';
 import {
   type ConnectionState,
-  deviceNetwork,
-  type Network,
-  HEALTHCHECK_INTERVAL_MS,
   RECONNECT_DEFAULTS,
   type ReconnectOptions,
   type Resumption,
   reconnectDelay,
   reconnectOptionsOf,
-  Watchdog,
-} from './reconnect.js';
+} from './socket/reconnect.js';
+import { deviceNetwork, type Network } from './socket/network.js';
+import { HEALTHCHECK_INTERVAL_MS, Watchdog } from './socket/watchdog.js';
 import { timeoutSignal, wait } from './internal/abort.js';
 import {
   Responses,
@@ -34,11 +36,12 @@ import {
   type CreateResponseOptions,
 } from './responses.js';
 import { randomUUID } from './internal/ids.js';
-import { Socket, type Frame, flag, nested, number, text } from './socket.js';
+import { Socket, type Frame } from './socket/socket.js';
+import { flag, nested, number, text } from './socket/fields.js';
 import { SessionFold, isLive, type SessionInput } from './session-state.js';
 import { Speech } from './voice/speech/speech.js';
 import type { SessionState } from './state-types.js';
-import type { ChatClient, VideoClient } from './stream.js';
+import type { ChatClient, VideoClient } from './stream/types.js';
 import { Holds, socketLine, toolCallContextOf } from './tools/tool-line.js';
 import { anySignal } from './internal/abort.js';
 import { type ToolApproval } from './tools/types.js';

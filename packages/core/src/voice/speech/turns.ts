@@ -1,5 +1,5 @@
-import { messageField } from '../../message-field.js';
-import type { Frame } from '../../socket.js';
+import { messageField } from '../../chat/message-field.js';
+import type { Frame } from '../../socket/socket.js';
 
 /**
  * Where an utterance is in its reply's message, in code points: `start` up to `end`. A

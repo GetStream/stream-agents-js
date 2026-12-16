@@ -1,4 +1,5 @@
-import { nested, text, type Frame } from './socket.js';
+import { nested, text } from './socket/fields.js';
+import { type Frame } from './socket/socket.js';
 import type { Participant } from './session.js';
 
 /** Interactive UI streamed alongside an agent turn. */

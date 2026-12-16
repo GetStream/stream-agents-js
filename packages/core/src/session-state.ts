@@ -14,10 +14,11 @@ import {
   type TurnStep,
   type TurnUI,
 } from './conversation.js';
-import type { ConnectionState } from './reconnect.js';
+import type { ConnectionState } from './socket/reconnect.js';
 import { randomUUID } from './internal/ids.js';
 import type { Participant, ToolApprovalRequest } from './session.js';
-import { flag, number, text, type Frame } from './socket.js';
+import { flag, number, text } from './socket/fields.js';
+import { type Frame } from './socket/socket.js';
 import type { SpeechSnapshot } from './voice/speech/types.js';
 import type {
   AgentFailure,

@@ -1,22 +1,22 @@
 import type { StateStore } from '@stream-io/state-store';
 
-import { AgentChat, type OpenAgentSession } from './agent-chat.js';
+import { AgentChat } from './chat/agent-chat/agent-chat.js';
+import { type OpenAgentSession } from './chat/agent-chat/types.js';
+import { AGENT_ACTIVITY_STATES } from './chat/transport/activity.js';
+import { agentChatTransport } from './chat/transport/transport.js';
 import {
-  AGENT_ACTIVITY_STATES,
-  agentChatTransport,
   type AgentTransport,
   type AgentTransportActivity,
   type AgentTransportRequest,
-} from './agent-chat-transport.js';
+} from './chat/transport/types.js';
+import { PENDING_MESSAGE_ID, aiMessageOf } from './chat/messages/read.js';
+import { activeToolCalls } from './chat/messages/active-calls.js';
 import {
-  PENDING_MESSAGE_ID,
-  activeToolCalls,
-  aiMessageOf,
   isAnswering,
   isFinished,
-  signInPageOf,
   waitsForPerson,
-} from './agent-messages.js';
+} from './chat/messages/status.js';
+import { signInPageOf } from './chat/messages/sign-in.js';
 import type {
   AIMessage,
   AIToolCall,
@@ -32,12 +32,12 @@ import type {
 } from './agent-session-state.js';
 import { ConfigurationError, RouterError } from './errors/index.js';
 import { publishChanged, sameItems } from './internal/state.js';
-import { followNetwork } from './reconnect.js';
+import { followNetwork } from './socket/network.js';
 import { type AudioSource, type ImageSource } from './responses.js';
 import { randomUUID } from './internal/ids.js';
 import type { Session } from './session.js';
 import { isLive } from './session-state.js';
-import { text } from './socket.js';
+import { text } from './socket/fields.js';
 import type { SessionState, ToolCall } from './state-types.js';
 import { isAbortError } from './internal/abort.js';
 import { MAX_TIMER_MS } from './internal/time.js';

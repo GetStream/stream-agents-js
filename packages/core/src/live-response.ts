@@ -1,7 +1,7 @@
 import { EventsOverrunError, RouterError } from './errors/index.js';
 import type { Items } from './responses.js';
 import type { SessionEvent } from './session.js';
-import { nested, text } from './socket.js';
+import { nested, text } from './socket/fields.js';
 
 /** The answer across all steps of one question, including any work after tool calls. */
 export interface FinalResponse {

@@ -1,4 +1,4 @@
-import { skillWords } from '../../agent-messages.js';
+import { skillWords } from '../../chat/messages/labels.js';
 import type { VoicePhase } from '../../voice/presence.js';
 import type { CoreTFunction } from '../i18n/types.js';
 import { formatList } from '../internal/format.js';

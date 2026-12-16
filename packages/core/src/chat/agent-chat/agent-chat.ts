@@ -1,104 +1,39 @@
 import { StateStore } from '@stream-io/state-store';
-import type { Channel as StreamChatChannel } from 'stream-chat';
-import type { Channel as StreamChat9Channel } from 'stream-chat-v9';
-
-import { writtenByAgent } from './agent-messages.js';
 import {
   ConversationClosedError,
   RouterError,
   ToolCallNotShownError,
-} from './errors/index.js';
-import { onPruned } from './branches.js';
-import { ChatChannel } from './chat-connection.js';
-import { LiveUI } from './live-ui.js';
-import { agentsLoggerSystem, described } from './logger.js';
-import { publishChanged, sameItems } from './internal/state.js';
-import { mergeReasoning, reasoningWindowOf } from './reasoning.js';
-import type {
-  AudioSource,
-  CreateResponseOptions,
-  ImageSource,
-  UIAction,
-} from './responses.js';
-import { messageField } from './message-field.js';
-import type { Session, ToolDecision } from './session.js';
-import { isLive } from './session-state.js';
+} from '../../errors/index.js';
+import { LiveUI } from '../live-ui.js';
+import { agentsLoggerSystem, described } from '../../logger.js';
+import { publishChanged, sameItems } from '../../internal/state.js';
+import { mergeReasoning, reasoningWindowOf } from '../../reasoning.js';
+import type { CreateResponseOptions } from '../../responses.js';
+import type { Session } from '../../session.js';
+import { isLive } from '../../session-state.js';
 import type {
   AgentChatFailure,
   AgentChatState,
   SessionState,
-} from './state-types.js';
-import { TurnMessages } from './turn-messages.js';
+} from '../../state-types.js';
+import { TurnMessages } from '../turn-messages.js';
+import { activityOf, callShown, sameActivity } from './activity.js';
+import { type ChannelReader, readerFor } from './channel-readers.js';
+import type {
+  AgentChatMessage,
+  AgentChatOptions,
+  AgentChatSendOptions,
+  OpenAgentSession,
+} from './types.js';
 
 /** How many messages are read at a time, unless `pageSize` says otherwise. */
 export const AGENT_CHAT_PAGE_SIZE = 30;
-
-/**
- * Opens a conversation's session: carries on `sessionId`, or starts a new conversation without
- * one. Usually `sessions.attach(id, { tools })` or `sessions.create({ tools, … })`.
- */
-export type OpenAgentSession = (
-  sessionId: string | undefined,
-) => Promise<Session>;
-
-/**
- * What the agent is doing besides what its reply shows, from the session's socket:
- *
- * - `thinking`: the model is answering.
- * - `working`: skills are running, named in `skills`.
- * - `failed`: the agent couldn't write its reply. `context` is the part of the agent that failed,
- *   as the router names it (`llm`, or empty when it named none). It lasts until the agent answers
- *   again.
- */
-export type AgentActivity =
-  | { readonly kind: 'thinking' }
-  | { readonly kind: 'working'; readonly skills: readonly string[] }
-  | { readonly kind: 'failed'; readonly context: string };
-
-/** A Stream Chat message, as this package's own chat client or stream-chat 9 or 10 hands it over. */
-export interface AgentChatMessage {
-  readonly id: string;
-}
 
 export type {
   AgentChatFailure,
   AgentChatState,
   ReasoningText,
-} from './state-types.js';
-
-export interface AgentChatOptions {
-  /** The conversation to carry on, or undefined for a new one. */
-  sessionId?: string | undefined;
-  /** Opens the session, the first time something needs it. */
-  open: OpenAgentSession;
-  /** How many messages are read at a time. */
-  pageSize?: number;
-  /**
-   * @internal Lets go of a session in place of the chat's own choice between deleting, detaching
-   * and ending it: `done` once the chat is done with it, on `close` or when it closed while the
-   * session opened, and otherwise because its channel could not be read, to be opened again.
-   * `created` says the opening created it, as a new conversation. With it, the chat never
-   * deletes a session: whoever opens it decides what becomes of it. A session this client put on
-   * a call is still ended on `close`, whatever it says, so the agent isn't left on the line.
-   */
-  release?: (
-    session: Session,
-    done: boolean,
-    created: boolean,
-  ) => Promise<void>;
-}
-
-/** What `send` takes besides the text. */
-export interface AgentChatSendOptions {
-  images?: ImageSource[];
-  /** A voice note to answer, which the text may then leave empty. */
-  audio?: AudioSource;
-  reasoningEffort?: string;
-  /** What the person did in a reply's generated UI, which the text says in their words. */
-  uiAction?: UIAction;
-  /** The id the router answers the question once under, and stores the person's message under. */
-  requestId?: string;
-}
+} from '../../state-types.js';
 
 /**
  * A conversation with an agent held in writing: the messages of the channel the router keeps it
@@ -734,110 +669,6 @@ const followed = ({
   connection,
 });
 
-/** The failures of a written conversation's reply. A call's speech failures are not these. */
-const REPLY_FAILURES = new Set(['llm', '']);
-
-function activityOf(
-  { failure, activity }: SessionState,
-  since: number,
-): AgentActivity | undefined {
-  if (failure && failure.at > since && REPLY_FAILURES.has(failure.context)) {
-    return { kind: 'failed', context: failure.context };
-  }
-  if (activity.kind === 'responding') {
-    return { kind: 'thinking' };
-  }
-  if (activity.kind === 'working') {
-    return { kind: 'working', skills: activity.skills };
-  }
-  return undefined;
-}
-
-function sameActivity(
-  a: AgentActivity | undefined,
-  b: AgentActivity | undefined,
-): boolean {
-  if (a === undefined || b === undefined || a.kind !== b.kind) {
-    return a === b;
-  }
-  if (a.kind === 'working' && b.kind === 'working') {
-    return (
-      a.skills.length === b.skills.length &&
-      a.skills.every((skill, index) => skill === b.skills[index])
-    );
-  }
-  if (a.kind === 'failed' && b.kind === 'failed') {
-    return a.context === b.context;
-  }
-  return true;
-}
-
-/**
- * A tool call as a reply shows it waiting for the person: its `ai_tool_call` step, and the
- * request and turn the router wrote the reply for (`support_runtime`). Nothing when no loaded
- * message shows the call waiting, such as once it was answered.
- *
- * Only a message the agent wrote, `agentId`, is read, as the router reads a turn of the agent's
- * (`readsAsWritten`): a channel can hold other people, and a step one of them posted would run a
- * tool here with arguments they chose.
- */
-function callShown(
-  messages: readonly AgentChatMessage[],
-  id: string,
-  agentId: string | undefined,
-): Pick<ToolDecision, 'call'> {
-  if (!agentId) {
-    return {};
-  }
-  for (const message of messages) {
-    if (!writtenByAgent(message, agentId)) {
-      continue;
-    }
-    const attachments = messageField(message, 'attachments');
-    // An attachment's own fields are under its `custom` in stream-chat 10, as a message's are.
-    const step = (
-      Array.isArray(attachments) ? (attachments as unknown[]) : []
-    ).find(
-      (part): part is object =>
-        typeof part === 'object' &&
-        part !== null &&
-        messageField(part, 'type') === 'ai_tool_call' &&
-        messageField(part, 'id') === id,
-    );
-    const name = step && messageField(step, 'name');
-    if (
-      !step ||
-      typeof name !== 'string' ||
-      messageField(step, 'status') !== 'awaiting_approval'
-    ) {
-      continue;
-    }
-    const runtime = messageField(message, 'support_runtime') as
-      Record<string, unknown> | undefined;
-    const requestId = runtime?.['command_id'];
-    const turnId = runtime?.['turn_id'];
-    // Kept as JSON on the step, and left off one too long to show.
-    const args = messageField(step, 'arguments');
-    const target = messageField(step, 'target_user_id');
-    return {
-      call: {
-        name,
-        ...(args === undefined
-          ? {}
-          : {
-              arguments: typeof args === 'string' ? args : JSON.stringify(args),
-            }),
-        ...(typeof target === 'string' && target
-          ? { targetUserId: target }
-          : {}),
-        ...(typeof requestId === 'string' && requestId ? { requestId } : {}),
-        ...(typeof turnId === 'string' && turnId ? { turnId } : {}),
-      },
-    };
-  }
-  return {};
-}
-
 function responseOptions({
   images,
   audio,
@@ -851,274 +682,6 @@ function responseOptions({
     ...(reasoningEffort ? { reasoningEffort } : {}),
     ...(uiAction ? { uiAction } : {}),
     ...(requestId ? { requestId } : {}),
-  };
-}
-
-// Reading a channel, on this package's own chat client or stream-chat 9 or 10.
-
-interface ReaderEvents {
-  /** The channel's messages, oldest first, each time they change. */
-  messages(
-    messages: readonly AgentChatMessage[],
-    hasOlderMessages: boolean,
-  ): void;
-  /** A live update of a message, which may carry more of a reply's thinking. */
-  updated(message: AgentChatMessage): void;
-  /** Reading the channel again failed, outside any call that could reject with it. */
-  failed(error: Error): void;
-}
-
-interface ChannelReader {
-  start(): Promise<void>;
-  loadOlder(loaded: readonly AgentChatMessage[]): Promise<void>;
-  /** Reads the latest page again, into `messages`. */
-  readLatest(): Promise<void>;
-  stop(): void;
-}
-
-/** What this module reads of a stream-chat 10 channel. */
-type ChannelV10 = Pick<
-  StreamChatChannel,
-  'messagePaginator' | 'on' | 'activate' | 'watch' | 'reload'
->;
-
-/** What this module reads of a stream-chat 9 channel. */
-type ChannelV9 = Pick<
-  StreamChat9Channel,
-  'state' | 'on' | 'query' | 'watch' | 'getClient'
->;
-
-function readerFor(
-  channel: unknown,
-  pageSize: number,
-  events: ReaderEvents,
-): ChannelReader {
-  if (channel instanceof ChatChannel) {
-    return readerOwn(channel, pageSize, events);
-  }
-  if (typeof channel !== 'object' || channel === null) {
-    throw new TypeError(
-      'Expected a channel of session.chat() or of a stream-chat 9 or 10 client',
-    );
-  }
-  if ('messagePaginator' in channel) {
-    return readerV10(channel as ChannelV10, pageSize, events);
-  }
-  if (isChannelV9(channel)) {
-    return readerV9(channel, pageSize, events);
-  }
-  throw new TypeError(
-    'Expected a channel of session.chat() or of a stream-chat 9 or 10 client',
-  );
-}
-
-/** A stream-chat 9 channel, by the parts readerV9 reads. */
-function isChannelV9(channel: object): channel is ChannelV9 {
-  const candidate = channel as Partial<Record<keyof ChannelV9, unknown>>;
-  const state = candidate.state as { messages?: unknown } | undefined;
-  return (
-    Array.isArray(state?.messages) &&
-    typeof candidate.on === 'function' &&
-    typeof candidate.watch === 'function' &&
-    typeof candidate.query === 'function' &&
-    typeof candidate.getClient === 'function'
-  );
-}
-
-/** stream-chat 10: the messages are the channel's paginator's, which keeps them current. */
-function readerV10(
-  channel: ChannelV10,
-  pageSize: number,
-  events: ReaderEvents,
-): ChannelReader {
-  const stops: (() => void)[] = [];
-  return {
-    async start() {
-      const paginator = channel.messagePaginator;
-      paginator.pageSize = pageSize;
-      stops.push(
-        paginator.state.subscribeWithSelector(
-          ({ items, hasMoreTail }) => ({ items, hasMoreTail }),
-          ({ items, hasMoreTail }) =>
-            events.messages([...(items ?? [])], hasMoreTail),
-        ),
-      );
-      // Every update rather than the list kept for us: each live update carries its own window of
-      // a reply's thinking, and the list folds them into one.
-      const updates = channel.on('message.updated', (event) => {
-        if (event.message) {
-          events.updated(event.message);
-        }
-      });
-      stops.push(() => updates.unsubscribe());
-      // On screen, so it is loaded again after a reconnect: a channel that is only watched is not.
-      stops.push(channel.activate());
-      await channel.watch({ messages: { limit: pageSize } });
-    },
-    async loadOlder() {
-      const paginator = channel.messagePaginator;
-      if (!paginator.hasMoreTail) {
-        return;
-      }
-      await paginator.toTail();
-      if (paginator.lastQueryError) {
-        throw paginator.lastQueryError;
-      }
-    },
-    async readLatest() {
-      // 10's query places no messages; reload pages them in again.
-      await channel.reload();
-    },
-    stop() {
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
-    },
-  };
-}
-
-/** stream-chat 9: the messages are `channel.state.messages`, read again on each change. */
-function readerV9(
-  channel: ChannelV9,
-  pageSize: number,
-  events: ReaderEvents,
-): ChannelReader {
-  const stops: (() => void)[] = [];
-  let hasOlderMessages = false;
-  // Once an older page came back short, a later read of the latest page doesn't bring it back.
-  let reachedStart = false;
-  let stopped = false;
-  const publish = () =>
-    events.messages(
-      [...channel.state.messages] as AgentChatMessage[],
-      hasOlderMessages,
-    );
-  const watchLatest = async () => {
-    const watched = await channel.watch({ messages: { limit: pageSize } });
-    if (stopped) {
-      return;
-    }
-    hasOlderMessages =
-      !reachedStart && (watched.messages?.length ?? 0) >= pageSize;
-    publish();
-  };
-  return {
-    async start() {
-      const subscription = channel.on((event) => {
-        // Chat's rewind events are newer than stream-chat 9's list of event types.
-        const type: string = event.type;
-        if (type === 'message.updated' && event.message) {
-          events.updated(event.message as AgentChatMessage);
-        }
-        // A rewind is pruned from the state before the channel's listeners run (see followRewinds).
-        if (
-          type === 'message.new' ||
-          type === 'message.updated' ||
-          type === 'message.deleted' ||
-          type === 'channel.truncated' ||
-          type === 'channel.rewound' ||
-          type === 'notification.channel_rewound'
-        ) {
-          publish();
-        }
-      });
-      stops.push(() => subscription.unsubscribe());
-      // Dropped by a rewind of this device's, which the channel says nothing of.
-      stops.push(onPruned(channel, publish));
-      const reconnected = channel
-        .getClient()
-        .on('connection.changed', (event) => {
-          if (event.online) {
-            watchLatest().catch((error: unknown) => {
-              if (!stopped) {
-                events.failed(
-                  error instanceof Error ? error : new Error(String(error)),
-                );
-              }
-            });
-          }
-        });
-      stops.push(() => reconnected.unsubscribe());
-      // A channel this client read before shows what it had at once, while the latest page loads.
-      if (channel.state.messages.length > 0) {
-        publish();
-      }
-      await watchLatest();
-    },
-    async loadOlder(loaded) {
-      const oldest = loaded[0]?.id;
-      if (!oldest) {
-        return;
-      }
-      const page = await channel.query({
-        messages: { id_lt: oldest, limit: pageSize },
-      });
-      if (stopped) {
-        return;
-      }
-      hasOlderMessages = page.messages.length >= pageSize;
-      reachedStart = !hasOlderMessages;
-      publish();
-    },
-    readLatest: watchLatest,
-    stop() {
-      stopped = true;
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
-    },
-  };
-}
-
-/** This package's own channel: the messages are its `state`, which the socket keeps current. */
-function readerOwn(
-  channel: ChatChannel,
-  pageSize: number,
-  events: ReaderEvents,
-): ChannelReader {
-  const stops: (() => void)[] = [];
-  return {
-    async start() {
-      stops.push(
-        channel.state.subscribeWithSelector(
-          ({ messages, hasOlder, initialized }) => ({
-            messages,
-            hasOlder,
-            initialized,
-          }),
-          ({ messages, hasOlder, initialized }) => {
-            // A channel this client read before shows what it had at once, while the latest page loads.
-            if (initialized) {
-              events.messages([...messages] as AgentChatMessage[], hasOlder);
-            }
-          },
-        ),
-      );
-      // Every update rather than the list kept for us: each live update carries its own window of
-      // a reply's thinking, and the list folds them into one.
-      const updates = channel.on('message.updated', (event) => {
-        if (event.message) {
-          events.updated(event.message as AgentChatMessage);
-        }
-      });
-      stops.push(() => updates.unsubscribe());
-      // On screen, so it is read again after a reconnect.
-      stops.push(channel.activate((error) => events.failed(error)));
-      await channel.watch(pageSize);
-    },
-    async loadOlder() {
-      if (channel.state.getLatestValue().hasOlder) {
-        await channel.loadOlder(pageSize);
-      }
-    },
-    async readLatest() {
-      await channel.watch(pageSize);
-    },
-    stop() {
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
-    },
   };
 }
 

@@ -1,7 +1,7 @@
 import { StateStore } from '@stream-io/state-store';
 import type { Call, StreamVideoParticipant } from '@stream-io/video-client';
 
-import { activeToolCalls } from '../agent-messages.js';
+import { activeToolCalls } from '../chat/messages/active-calls.js';
 import type { AgentSessionState, AIToolCall } from '../agent-session-state.js';
 import { callFailure, type StreamAgentsError } from '../errors/index.js';
 import { publishChanged, sameItems } from '../internal/state.js';

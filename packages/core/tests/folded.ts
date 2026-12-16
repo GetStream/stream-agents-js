@@ -1,5 +1,5 @@
 import type { Schemas } from '../src/client/client.js';
-import type { ConnectionState } from '../src/reconnect.js';
+import type { ConnectionState } from '../src/socket/reconnect.js';
 import { SessionFold } from '../src/session-state.js';
 import type { SessionState } from '../src/state-types.js';
 

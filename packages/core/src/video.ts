@@ -10,7 +10,7 @@
 
 import { StreamVideoClient } from '@stream-io/video-client';
 
-import { registerVideo } from './stream.js';
+import { registerVideo } from './stream/video-registry.js';
 
 registerVideo(StreamVideoClient);
 

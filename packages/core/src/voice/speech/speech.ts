@@ -1,6 +1,7 @@
 import { reportListenerError } from '../../errors/index.js';
 import { agentsLoggerSystem } from '../../logger.js';
-import { flag, number, text, type Frame } from '../../socket.js';
+import { flag, number, text } from '../../socket/fields.js';
+import { type Frame } from '../../socket/socket.js';
 import {
   agentWriting,
   codePoints,

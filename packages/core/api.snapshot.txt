@@ -236,7 +236,7 @@ class ChatChannel: typeof ChatChannel
     id: string
     initialized: boolean
     loadOlder: (limit?: number) => Promise<void>
-    on: (type: string, handler: (event: ChatEvent) => void) => Subscription
+    on: (type: string, handler: Listener) => Subscription
     pageSize: any
     read: any
     reads: any

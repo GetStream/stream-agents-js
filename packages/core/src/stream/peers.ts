@@ -1,64 +1,13 @@
-import type { Backend } from './backend/backend.js';
-import type { StreamCredentials, StreamUser } from './backend/options.js';
-import { ChatConnection } from './chat-connection.js';
-import { ConfigurationError } from './errors/index.js';
-import { agentsLoggerSystem, described } from './logger.js';
+import type { Backend } from '../backend/backend.js';
+import type { StreamCredentials } from '../backend/options.js';
+import { ChatConnection } from '../chat/connection/connection.js';
+import { ConfigurationError } from '../errors/index.js';
+import { agentsLoggerSystem, described } from '../logger.js';
+import { chatUser, streamTokens } from './credentials.js';
+import type { ChatClient, StreamClients, VideoClient } from './types.js';
+import { installed, registered } from './video-registry.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:stream');
-
-/**
- * The parts of a chat client this package touches: its own, or the app's `StreamChat`
- * (stream-chat 9 or 10). Structural, so either major fits without this package's types naming
- * one; tests/stream-chat-types.ts checks that both do.
- */
-export interface ChatClient {
-  /** Who it is connected as, in stream-chat 10 and on this package's own client. */
-  readonly userId?: string | undefined;
-  /** Who it is connected as, in stream-chat 9 (a deprecated alias of `userId` in 10). */
-  readonly userID?: string | undefined;
-  channel(type: string, id: string): unknown;
-  connectUser(
-    user: { id: string },
-    token: string | (() => Promise<string>),
-  ): Promise<unknown>;
-  disconnectUser(): Promise<unknown>;
-}
-
-/** The parts of a `StreamVideoClient` this package touches. */
-export interface VideoClient {
-  readonly streamClient: { readonly userID?: string };
-  call(type: string, id: string): unknown;
-  disconnectUser(): Promise<unknown>;
-}
-
-/** Stream clients the app already holds, handed over with `client.use`. */
-export interface StreamClients {
-  /** The app's `StreamChat`, stream-chat 9 or 10. */
-  chat?: ChatClient;
-  video?: VideoClient;
-}
-
-/** `StreamVideoClient`, typed as far as this package uses it. */
-export type VideoConstructor = new (options: {
-  apiKey: string;
-  user: { id: string };
-  tokenProvider: () => Promise<string>;
-}) => VideoClient;
-
-/**
- * The Stream Video class `@stream-io/stream-agents/video` registered on import.
- *
- * That entry point is what imports the optional peer, statically, so a bundler resolves it for
- * an app that asked and never sees it in one that did not.
- */
-const registered: {
-  video?: VideoConstructor;
-} = {};
-
-/** Called by `@stream-io/stream-agents/video`. */
-export function registerVideo(StreamVideoClient: VideoConstructor): void {
-  registered.video = StreamVideoClient;
-}
 
 /**
  * The chat and video clients: the app's, or else built from the identity `setUser` gave. The
@@ -328,85 +277,4 @@ function leave<T>(cache: Map<string, Built<T>>, user: string): Built<T>[] {
     }
   }
   return left;
-}
-
-/** @internal Refreshes a connection's token only while its original user is still signed in. */
-export function streamTokens(
-  backend: Backend,
-  credentials: StreamCredentials,
-  what: string,
-): () => Promise<string> {
-  let unused: string | undefined = credentials.token;
-  const provide = async () => {
-    if (backend.userId !== credentials.user.id) {
-      throw new ConfigurationError(
-        `the ${what} connection belongs to ${credentials.user.id}; disconnect it after changing users`,
-      );
-    }
-    const token = unused ?? (await backend.streamCredentials(true))?.token;
-    if (!token) {
-      throw new ConfigurationError(
-        `there is no token for the ${what} connection`,
-      );
-    }
-    unused = undefined;
-    return token;
-  };
-  return async () => {
-    try {
-      return await provide();
-    } catch (cause) {
-      // Thrown to Stream's own client, which may log nothing of it: said here too.
-      logger.warn(
-        `a token for the Stream ${what} connection could not be had (${described(cause)})`,
-      );
-      throw cause;
-    }
-  };
-}
-
-/** The class an entry point registered, or the error saying which one to import. */
-function installed<T>(existing: T | undefined, what: string, peer: string): T {
-  if (!existing) {
-    throw new ConfigurationError(
-      `${what} needs ${peer}: install it with npm install ${peer}, then import ` +
-        `"@stream-io/stream-agents/${what}" once, beside the import of this package`,
-    );
-  }
-  return existing;
-}
-
-/** What Stream Chat takes of a user top level when connecting; the rest goes under `custom`. */
-const CONNECT_FIELDS = new Set([
-  'id',
-  'name',
-  'image',
-  'language',
-  'invisible',
-  'privacy_settings',
-]);
-
-/**
- * The user `setUser` named, as Stream Chat takes it when connecting.
- *
- * `StreamUser` keeps the app's own fields top level. Stream Chat takes them only under
- * `custom`. What the app already put under `custom` is kept there.
- */
-function chatUser(user: StreamUser): StreamUser {
-  const top: StreamUser = { id: user.id };
-  const custom: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(user)) {
-    if (CONNECT_FIELDS.has(key)) {
-      top[key] = value;
-    } else if (key !== 'custom') {
-      custom[key] = value;
-    }
-  }
-  const given = user['custom'];
-  if (typeof given === 'object' && given !== null && !Array.isArray(given)) {
-    Object.assign(custom, given);
-  } else if (given !== undefined) {
-    custom['custom'] = given;
-  }
-  return Object.keys(custom).length > 0 ? { ...top, custom } : top;
 }

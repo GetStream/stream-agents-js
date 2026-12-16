@@ -1,5 +1,6 @@
 import { DEFAULT_CALL_TYPE } from './edge.js';
-import { type Frame, text } from '../socket.js';
+import { type Frame } from '../socket/socket.js';
+import { text } from '../socket/fields.js';
 
 /** A call that arrived, as the router hands it to a worker. */
 export interface InboundCall {

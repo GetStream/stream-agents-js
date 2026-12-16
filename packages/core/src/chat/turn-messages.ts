@@ -1,6 +1,6 @@
-import type { ReasoningStep, Turn } from './conversation.js';
-import type { ToolApprovalRequest } from './session.js';
-import type { SessionState, ToolCall } from './state-types.js';
+import type { ReasoningStep, Turn } from '../conversation.js';
+import type { ToolApprovalRequest } from '../session.js';
+import type { SessionState, ToolCall } from '../state-types.js';
 
 /**
  * The turns of a conversation kept in no channel, an incognito session's, as the Stream Chat

@@ -24,8 +24,9 @@ import { Responses } from '../src/responses.js';
 import { Folded } from './folded.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { TestRouter, claimsOf, wsTokenOf, type Connection } from './router.js';
-import { registerVideo, type VideoConstructor } from '../src/stream.js';
-import { ChatChannel } from '../src/chat-connection.js';
+import { registerVideo } from '../src/stream/video-registry.js';
+import { type VideoConstructor } from '../src/stream/types.js';
+import { ChatChannel } from '../src/chat/connection/channel.js';
 import { ChatSockets } from './chat-socket.js';
 import {
   EVENT_PATH,

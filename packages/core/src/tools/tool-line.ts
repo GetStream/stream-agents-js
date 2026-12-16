@@ -1,4 +1,5 @@
-import { type Frame, nested, text } from '../socket.js';
+import { type Frame } from '../socket/socket.js';
+import { nested, text } from '../socket/fields.js';
 import { ToolCallContext } from './context.js';
 import { type ToolLine } from './types.js';
 import { objectOf } from '../internal/guards.js';

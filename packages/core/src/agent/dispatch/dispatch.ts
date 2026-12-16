@@ -14,13 +14,17 @@ import {
   type InboundMessage,
 } from '../inbound.js';
 import { agentsLoggerSystem } from '../../logger.js';
-import { type ConnectionState, reconnectDelay } from '../../reconnect.js';
+import {
+  type ConnectionState,
+  reconnectDelay,
+} from '../../socket/reconnect.js';
 import { wait } from '../../internal/abort.js';
 import { publishChanged } from '../../internal/state.js';
 import { createResponse, type AgentResponse } from '../../responses.js';
 import type { Session } from '../../session.js';
 import { isLive } from '../../session-state.js';
-import { Socket, number as numberOf, text, type Frame } from '../../socket.js';
+import { Socket, type Frame } from '../../socket/socket.js';
+import { number as numberOf, text } from '../../socket/fields.js';
 import type { DispatchState } from '../../state-types.js';
 import { Holds, socketLine, toolCallContextOf } from '../../tools/tool-line.js';
 import { anySignal } from '../../internal/abort.js';

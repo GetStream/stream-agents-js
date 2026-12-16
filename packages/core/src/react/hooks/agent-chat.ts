@@ -1,4 +1,5 @@
-import type { AgentChat, AgentChatMessage } from '../../agent-chat.js';
+import type { AgentChat } from '../../chat/agent-chat/agent-chat.js';
+import type { AgentChatMessage } from '../../chat/agent-chat/types.js';
 import { useStateStore } from '@stream-io/state-store/react-bindings';
 import type { Session } from '../../session.js';
 import type { SessionState } from '../../state-types.js';

@@ -1,4 +1,4 @@
-import type { Turn, TurnUI } from './conversation.js';
+import type { Turn, TurnUI } from '../conversation.js';
 import { messageField } from './message-field.js';
 
 /**

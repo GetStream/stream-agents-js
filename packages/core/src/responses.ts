@@ -1,4 +1,4 @@
-import type { RewoundTo } from './branches.js';
+import type { RewoundTo } from './chat/branches/rewinds.js';
 import type { StreamAgents } from './client/client.js';
 import type { Schemas } from './client/client.js';
 import type {

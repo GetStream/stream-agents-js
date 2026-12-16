@@ -115,9 +115,9 @@ export {
   branchErrorOf,
   supportBranchOf,
   type BranchErrorCode,
-  type RewoundTo,
   type SupportBranch,
-} from './branches.js';
+} from './chat/branches/marks.js';
+export { type RewoundTo } from './chat/branches/rewinds.js';
 
 export { browserStore } from './resources/guests/stores.js';
 export {
@@ -148,7 +148,8 @@ export {
   type RouterErrorType,
 } from './errors/index.js';
 
-export { Socket, flag, text, type Frame, type Message } from './socket.js';
+export { Socket, type Frame, type Message } from './socket/socket.js';
+export { flag, text } from './socket/fields.js';
 
 export { ToolCallContext } from './tools/context.js';
 export { ToolOutput, type ToolOutputPart } from './tools/output.js';
@@ -194,13 +195,15 @@ export {
 
 export {
   RECONNECT_DEFAULTS,
-  setNetworkSource,
-  setPlatformNetworkSource,
   type ConnectionState,
-  type NetworkSource,
   type ReconnectOptions,
   type Resumption,
-} from './reconnect.js';
+} from './socket/reconnect.js';
+export {
+  setNetworkSource,
+  setPlatformNetworkSource,
+  type NetworkSource,
+} from './socket/network.js';
 export {
   toolCallTitle,
   turnToolCalls,
@@ -233,12 +236,9 @@ export {
   registerCameraTrackSampler,
 } from './voice/camera-frames.js';
 
-export type {
-  ChatChannel,
-  ChatChannelState,
-  ChatMessage,
-} from './chat-connection.js';
-export type { ChatClient, StreamClients, VideoClient } from './stream.js';
+export type { ChatChannel } from './chat/connection/channel.js';
+export type { ChatChannelState, ChatMessage } from './chat/connection/types.js';
+export type { ChatClient, StreamClients, VideoClient } from './stream/types.js';
 
 export {
   Session,

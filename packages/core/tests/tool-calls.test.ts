@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { createElement } from 'react';
 
-import { activeToolCalls } from '../src/agent-messages.js';
+import { activeToolCalls } from '../src/chat/messages/active-calls.js';
 import type { AIToolCall } from '../src/agent-session-state.js';
 import type { Turn } from '../src/conversation.js';
 import {

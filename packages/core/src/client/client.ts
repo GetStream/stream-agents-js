@@ -31,7 +31,8 @@ import { ScheduledTasks } from '../resources/scheduled-tasks.js';
 import { Simulations } from '../resources/simulations.js';
 import { SpendLimits } from '../resources/spend-limits/spend-limits.js';
 import type { ClientState } from '../state-types.js';
-import { StreamPeers, type StreamClients } from '../stream.js';
+import { StreamPeers } from '../stream/peers.js';
+import { type StreamClients } from '../stream/types.js';
 import { Teams } from '../resources/teams.js';
 import { Tools } from '../tools/tools.js';
 import {

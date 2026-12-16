@@ -8,14 +8,16 @@ import type {
   MessageBranch,
   MessagePart,
   SourcePart,
-  ThinkingStatus,
   UIPart,
-} from './agent-session-state.js';
-import { millisecondsOf } from './internal/time.js';
-import { supportBranchOf } from './branches.js';
-import { messageField } from './message-field.js';
-import type { SessionState, ToolCall } from './state-types.js';
-import { intOf, nonBlank, objectOf, stringOf } from './internal/guards.js';
+} from '../../agent-session-state.js';
+import { millisecondsOf } from '../../internal/time.js';
+import { supportBranchOf } from '../branches/marks.js';
+import { messageField } from '../message-field.js';
+import { intOf, nonBlank, objectOf, stringOf } from '../../internal/guards.js';
+import { humanized } from './labels.js';
+import { launchUrlOf, webPage } from './sign-in.js';
+import { asksPerson, spokenByAgent, writtenByAgent } from './status.js';
+import type { MessageReading } from './types.js';
 
 /**
  * @internal How the Stream Chat messages of a conversation with an agent read as `AIMessage`s:
@@ -27,56 +29,8 @@ import { intOf, nonBlank, objectOf, stringOf } from './internal/guards.js';
 /** The id the person's question shows under while it is on its way, whichever question it is. */
 export const PENDING_MESSAGE_ID = '__pending_user_message__';
 
-/** What reading a message needs besides the message: who is in the conversation, and its thinking. */
-export interface MessageReading {
-  /** The agent's user id, who writes its replies. Empty when it is not known. */
-  readonly agentId: string;
-  /** The user the agent joins a call as, who writes its spoken replies. Empty when it is not known. */
-  readonly voiceAgentId?: string;
-  /** The person signed in here, whom a step's `target_user_id` names when it waits for them. */
-  readonly person: string;
-  /**
-   * Whether the messages are an incognito session's turns, which its own socket carried rather
-   * than a channel anybody in it can post to.
-   */
-  readonly isTurn: boolean;
-  /** The whole of a round of a reply's thinking, from its live updates, or undefined. */
-  reasoningText(messageId: string, stepId: string): string | undefined;
-  /**
-   * When call `id` began, on this device's clock, in milliseconds since the epoch: when it was
-   * first seen, less how long it had run by then. Undefined for one first seen once it ended.
-   */
-  began(
-    id: string,
-    status: AIToolCallStatus,
-    durationMs: number | undefined,
-  ): number | undefined;
-}
-
 /** The newest version of a step (`v`) and of a reply's `ai_ui` field this SDK reads. */
 const SUPPORTED_VERSION = 1;
-
-/** The statuses a call ends in. */
-const FINISHED: ReadonlySet<string> = new Set([
-  'completed',
-  'failed',
-  'cancelled',
-]);
-
-/** Whether a call is over, one way or another. One in a status this SDK does not know is not. */
-export function isFinished(status: AIToolCallStatus): boolean {
-  return FINISHED.has(status);
-}
-
-/** Whether the agent is on the latest question: thinking about it, or writing its reply. */
-export function isAnswering(status: ThinkingStatus): boolean {
-  return status.kind === 'thinking' || status.kind === 'streaming';
-}
-
-/** Whether a call waits for the person to allow it or to sign in. */
-export function waitsForPerson(status: AIToolCallStatus): boolean {
-  return status === 'awaiting_approval' || status === 'awaiting_authorization';
-}
 
 /**
  * `message` as an `AIMessage`: each of its steps a part, in the order the agent took them, then
@@ -140,237 +94,6 @@ export function aiMessageOf(
     createdAt: Number.isFinite(at) ? new Date(at) : undefined,
   });
 }
-
-/**
- * Whether the agent wrote `message`, `agentId`: a reply the router wrote, rather than a message
- * somebody else in the channel posted, which can carry a step under a real call's id.
- */
-export function writtenByAgent(
-  message: object,
-  agentId: string | undefined,
-): boolean {
-  if (!agentId) {
-    return false;
-  }
-  const author = messageField(message, 'user') as { id?: unknown } | undefined;
-  return author?.id === agentId;
-}
-
-/** Whether `message` is a reply the agent spoke on a call, which the router writes as the user it joined as. */
-function spokenByAgent(message: object, reading: MessageReading): boolean {
-  const voiceAgentId = reading.voiceAgentId;
-  if (
-    !voiceAgentId ||
-    voiceAgentId === reading.person ||
-    messageField(message, 'source') !== 'agent'
-  ) {
-    return false;
-  }
-  const author = messageField(message, 'user') as { id?: unknown } | undefined;
-  return author?.id === voiceAgentId;
-}
-
-/**
- * Whether the call a step of `message` shows is for `person` to answer here: the agent wrote the
- * message, or the session's own socket carried it, and the step waits for them or names nobody.
- * Anybody in the channel can post a step under a real call's id, with arguments, or a page to
- * sign in at, of their choosing.
- */
-export function asksPerson(
-  message: object,
-  step: object,
-  reading: MessageReading,
-): boolean {
-  if (!reading.isTurn && !writtenByAgent(message, reading.agentId)) {
-    return false;
-  }
-  const target = stringOf(messageField(step, 'target_user_id'));
-  return target === undefined || target === reading.person;
-}
-
-/**
- * The page to sign in at for call `id`, with its handoff token in its fragment, as the newest of
- * `messages` that asks the person to sign in for it shows it, or undefined when none does. Read
- * from the replies themselves, never from a card: a card is the app's to hand over.
- */
-export function signInPageOf(
-  messages: readonly AIMessage[],
-  id: string,
-): string | undefined {
-  for (let at = messages.length - 1; at >= 0; at--) {
-    for (const part of messages[at]!.parts) {
-      if (
-        part.type === 'tool' &&
-        part.call.id === id &&
-        part.call.status === 'awaiting_authorization' &&
-        part.call.authorization?.url
-      ) {
-        return part.call.authorization.url;
-      }
-    }
-  }
-  return undefined;
-}
-
-/**
- * `url` with `handoffToken` in its fragment, which no server and no Referer sees: what a native
- * app's web authentication session opens as it is, and what a page's popup reads the token from
- * to post it to the launch page once that asks.
- */
-export function launchUrlOf(
-  url: string,
-  handoffToken: string | undefined,
-): string {
-  if (!handoffToken) {
-    return url;
-  }
-  const hash = url.indexOf('#');
-  // The page reads its fragment as form parameters, where `+` is a space and `&` and `=` part
-  // them, so the token is percent-encoded.
-  return `${hash < 0 ? url : url.slice(0, hash)}#handoff_token=${encodeURIComponent(handoffToken)}`;
-}
-
-/** What skills are working on, in words: "Working on web search and calendar", or undefined for none. */
-export function workingLabel(skills: readonly string[]): string | undefined {
-  return skills.length > 0
-    ? `Working on ${skills.map(skillWords).join(' and ')}`
-    : undefined;
-}
-
-/** A skill's name in words: `trip_planning` is "trip planning". */
-export function skillWords(skill: string): string {
-  return skill.replace(/_/g, ' ');
-}
-
-/** A tool's name in words: `get_live_weather` is "Get live weather", `searchDocs` "Search docs". */
-export function humanized(name: string): string {
-  let spaced = '';
-  let previous = '';
-  for (const character of name) {
-    if (
-      previous &&
-      /[\p{Ll}\p{N}]/u.test(previous) &&
-      /\p{Lu}/u.test(character)
-    ) {
-      spaced += ' ';
-    }
-    spaced += character === '_' || character === '-' ? ' ' : character;
-    previous = character;
-  }
-  const words = spaced.split(/\s+/).filter(Boolean).join(' ').toLowerCase();
-  return words ? words[0]!.toUpperCase() + words.slice(1) : 'Running tool';
-}
-
-/**
- * The calls of the agent's latest answer, every turn of it since the person last spoke: all of
- * them until the agent starts to talk; then only those running, waiting on the person, or failed;
- * none once the answer is done. A call first seen here is taken to have begun as long ago as it
- * has run, on this device's clock, which is kept in `startedAt`; `made` keeps each call as last
- * made, so one that did not change is the same object. Both forget the calls of earlier answers.
- */
-export function activeToolCalls(
-  state: Pick<SessionState, 'turns' | 'toolCalls' | 'activity'>,
-  startedAt: Map<string, number>,
-  made: Map<string, { readonly from: ToolCall; readonly call: AIToolCall }>,
-  now: number,
-): readonly AIToolCall[] {
-  const answer: ToolCall[] = [];
-  let first = state.turns.length;
-  while (first > 0 && state.turns[first - 1]!.speaker === 'agent') {
-    first -= 1;
-  }
-  const turns = state.turns.slice(first);
-  for (const turn of turns) {
-    for (const step of turn.steps ?? []) {
-      const call =
-        step.kind === 'tool_call' ? state.toolCalls.get(step.id) : undefined;
-      if (call) {
-        answer.push(call);
-      }
-    }
-  }
-  const ids = new Set(answer.map((call) => call.tool_call_id));
-  for (const id of startedAt.keys()) {
-    if (!ids.has(id)) {
-      startedAt.delete(id);
-    }
-  }
-  for (const id of made.keys()) {
-    if (!ids.has(id)) {
-      made.delete(id);
-    }
-  }
-  for (const call of answer) {
-    if (!startedAt.has(call.tool_call_id)) {
-      startedAt.set(call.tool_call_id, now - Math.max(0, call.duration_ms));
-    }
-  }
-  const active =
-    state.activity.kind === 'responding' ||
-    state.activity.kind === 'working' ||
-    turns.some((turn) => turn.done !== true);
-  if (!active) {
-    return [];
-  }
-  const calls = answer.map((from) => {
-    const known = made.get(from.tool_call_id);
-    if (known?.from === from) {
-      return known.call;
-    }
-    const call = socketCallOf(from, startedAt.get(from.tool_call_id) ?? now);
-    made.set(from.tool_call_id, { from, call });
-    return call;
-  });
-  const talking = turns.some((turn) => turn.text.trim() !== '');
-  // A failure stays: it says what went wrong, and a call screen has no reply to show it on later.
-  return talking
-    ? calls.filter(
-        (call) => !isFinished(call.status) || call.status === 'failed',
-      )
-    : calls;
-}
-
-/** A call as the session's socket last reported it, titled by what it is doing. */
-function socketCallOf(state: ToolCall, startedAt: number): AIToolCall {
-  const status: AIToolCallStatus = SOCKET_STATUS[state.status] ?? state.status;
-  const finished = isFinished(status);
-  const base = nonBlank(state.display_title) ?? humanized(state.tool);
-  // What whoever runs it last said, then the router's own progress; nothing once it ended.
-  const progress = finished
-    ? undefined
-    : (nonBlank(state.summary) ?? nonBlank(state.progress));
-  let detail: string | undefined;
-  if (
-    (status === 'failed' || status === 'cancelled') &&
-    nonBlank(state.error)
-  ) {
-    detail = state.error;
-  } else if (progress && progress !== base) {
-    detail = base;
-  }
-  return Object.freeze({
-    id: state.tool_call_id,
-    name: state.tool,
-    title: progress ?? base,
-    status,
-    detail,
-    startedAt,
-    durationMs:
-      state.duration_ms > 0 || finished ? state.duration_ms : undefined,
-    executor: 'server',
-    approval: undefined,
-    authorization: undefined,
-  });
-}
-
-/** A call's status on the session's socket, as a reply's step says it. */
-const SOCKET_STATUS: Partial<Record<string, AIToolCallStatus>> = {
-  in_progress: 'running',
-  waiting: 'awaiting_approval',
-  success: 'completed',
-  failed: 'failed',
-  cancelled: 'cancelled',
-};
 
 /** One attachment of a message as a part: a step the router wrote, or undefined for anything else. */
 function partOf(
@@ -711,20 +434,4 @@ function branchOf(
 function fieldsOf(attachment: object): Readonly<Record<string, unknown>> {
   const { custom, ...own } = attachment as Record<string, unknown>;
   return Object.freeze({ ...objectOf(custom), ...own });
-}
-
-/** A web page's address, or undefined for anything that is not an `http` or `https` one with a host. */
-function webPage(link: string | undefined): string | undefined {
-  if (!link) {
-    return undefined;
-  }
-  try {
-    const url = new URL(link);
-    return (url.protocol === 'http:' || url.protocol === 'https:') &&
-      url.host !== ''
-      ? link
-      : undefined;
-  } catch {
-    return undefined;
-  }
 }
