@@ -5,11 +5,13 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   type AnimatedRef,
   measure,
+  runOnJS,
   runOnUI,
   useAnimatedRef,
   useAnimatedStyle,
@@ -77,51 +79,50 @@ export const RisingRow = ({
   const ref = useAnimatedRef<Animated.View>();
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(0);
-  const rose = useRef(false);
+  const [placed, setPlaced] = useState<string>();
+  const waiting = rises && placed !== riseKey;
 
   useLayoutEffect(() => {
     const current = riseRef.current;
-    if (!rises) {
-      if (rose.current) {
-        rose.current = false;
-        opacity.value = 0;
-        translateY.value = 0;
-      }
-      return;
-    }
-    rose.current = true;
-    if (!current) {
-      opacity.value = 1;
-      return;
-    }
+    if (!rises || !current) return;
     current.risen.add(riseKey);
     const { below, root } = current;
     runOnUI(() => {
       'worklet';
       const list = measure(root);
       const frame = measure(ref);
-      if (list && frame) {
-        translateY.value = list.pageY + list.height - below.value - frame.pageY;
-        translateY.value = withSpring(0, FOLD_SPRING);
-      }
+      translateY.value =
+        list && frame
+          ? list.pageY + list.height - below.value - frame.pageY
+          : 0;
+      translateY.value = withSpring(0, FOLD_SPRING);
+      opacity.value = 0;
       opacity.value = withTiming(1, { duration: 120 });
+      // Shown once the start above has reached the view. A frame for the values to be applied,
+      // another so React's next commit carries them rather than the row's last ones. I don't
+      // particularly like this hack or the hoops we need to jump through here, but because of
+      // the row itself getting recycled on a shared value level I don't think there's anything
+      // else we can immediately do.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => runOnJS(setPlaced)(riseKey)),
+      );
     })();
   }, [opacity, ref, riseKey, rises, translateY]);
 
-  const animatedStyle = useAnimatedStyle(
-    () =>
-      rises
-        ? {
-            opacity: opacity.value,
-            transform: [{ translateY: translateY.value }],
-          }
-        : RESTING,
-    [rises],
+  const animatedStyle = useAnimatedStyle(() =>
+    rises
+      ? {
+          opacity: opacity.value,
+          transform: [{ translateY: translateY.value }],
+        }
+      : RESTING,
   );
 
   return (
     <Animated.View ref={ref} style={[style, animatedStyle]}>
-      {children}
+      <View style={waiting ? styles.waiting : undefined}>{children}</View>
     </Animated.View>
   );
 };
+
+const styles = StyleSheet.create({ waiting: { opacity: 0 } });
