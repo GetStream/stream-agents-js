@@ -1,4 +1,5 @@
-import type { Backend, WebSocketLike } from './backend.js';
+import type { Backend } from './backend/backend.js';
+import type { WebSocketLike } from './backend/options.js';
 import { SocketClosedError } from './errors/index.js';
 
 /**

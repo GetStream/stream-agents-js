@@ -1,6 +1,6 @@
 import type { AgentActivity, AgentChatMessage } from './agent-chat.js';
-import type { StreamUser } from './backend.js';
-import type { Schemas } from './client.js';
+import type { StreamUser } from './backend/options.js';
+import type { Schemas } from './client/client.js';
 import type { Turn } from './conversation.js';
 import type { ConnectionState } from './reconnect.js';
 import type { Session, ToolApprovalRequest } from './session.js';

@@ -1,6 +1,6 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import type { Schemas } from '../client.js';
+import type { Schemas } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
 import { SIMULATIONS_DIR } from './constants.js';
 import { insideAgent, missing, skipped, syncedFile } from './files.js';

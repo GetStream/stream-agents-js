@@ -1,4 +1,5 @@
-import type { Backend, StreamCredentials, StreamUser } from './backend.js';
+import type { Backend } from './backend/backend.js';
+import type { StreamCredentials, StreamUser } from './backend/options.js';
 import { ChatConnection } from './chat-connection.js';
 import { ConfigurationError } from './errors/index.js';
 import { agentsLoggerSystem, described } from './logger.js';

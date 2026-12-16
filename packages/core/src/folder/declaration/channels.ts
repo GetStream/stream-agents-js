@@ -1,4 +1,4 @@
-import type { Schemas } from '../../client.js';
+import type { Schemas } from '../../client/client.js';
 import { ConfigurationError } from '../../errors/index.js';
 import { mapping } from '../yaml/block.js';
 import { scalar, uncomment } from '../yaml/scalars.js';

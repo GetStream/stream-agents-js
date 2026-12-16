@@ -1,6 +1,6 @@
 import type { Channel as StreamChat9Channel } from 'stream-chat-v9';
 
-import type { Schemas } from './client.js';
+import type { Schemas } from './client/client.js';
 import { ChatChannel } from './chat-connection.js';
 import { RouterError } from './errors/index.js';
 import { messageField } from './message-field.js';

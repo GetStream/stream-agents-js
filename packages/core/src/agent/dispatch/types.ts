@@ -1,4 +1,4 @@
-import type { StreamAgents, StreamAgentsOptions } from '../../client.js';
+import type { StreamAgents, StreamAgentsOptions } from '../../client/client.js';
 import type { InboundCall, InboundMessage } from '../inbound.js';
 
 export interface DispatchOptions {

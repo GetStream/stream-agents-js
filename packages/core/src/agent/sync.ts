@@ -1,4 +1,4 @@
-import type { Schemas } from '../client.js';
+import type { Schemas } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
 import type { Declaration, Harness, Pipeline, Skill } from './types.js';
 

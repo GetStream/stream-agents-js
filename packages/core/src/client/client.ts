@@ -1,53 +1,47 @@
 import { StateStore } from '@stream-io/state-store';
 
+import { Backend } from '../backend/backend.js';
+import type {
+  BackendOptions,
+  StreamUser,
+  TokenSource,
+} from '../backend/options.js';
+import { speakingFor } from '../backend/backend.js';
 import {
-  Backend,
-  DEFAULT_URL,
-  regionNamedBy,
-  speakingFor,
-  type BackendOptions,
-  type StreamUser,
-  type TokenSource,
   type UserTokenOptions,
   type VerifiedToken,
-} from './backend.js';
-import { Connections } from './connections.js';
+} from '../backend/tokens.js';
+import { Connections } from '../resources/connections.js';
 import {
-  ConfigurationError,
-  errorOf,
-  retryAfterMs,
-  RouterError,
-} from './errors/index.js';
-import type { components, paths } from './generated/api.js';
-import {
-  ANONYMOUS_GUEST_REFUSED,
-  browserStore,
   claimGuestUser,
   forgetGuest,
   guestTokens,
   guestUser,
+} from '../resources/guests/guests.js';
+import { browserStore } from '../resources/guests/stores.js';
+import {
   type Guest,
   type GuestStore,
   type GuestUserOptions,
-} from './guests.js';
-import { AgentHandle } from './handle.js';
-import { Memories } from './memories.js';
-import { ON_ARRIVAL, ON_RETRY } from './internal/request-hooks.js';
-import { Router, type RouterOptions } from './router.js';
-import { ScheduledTasks } from './scheduled-tasks.js';
-import { Simulations } from './simulations.js';
-import { SpendLimits } from './spend-limits.js';
-import type { ClientState } from './state-types.js';
-import { StreamPeers, type StreamClients } from './stream.js';
-import { Teams } from './teams.js';
-import { anySignal } from './internal/abort.js';
-import { Tools } from './tools.js';
+} from '../resources/guests/types.js';
+import { AgentHandle } from '../resources/handle.js';
+import { Memories } from '../resources/memories.js';
+import { Router, type RouterOptions } from '../resources/router.js';
+import { ScheduledTasks } from '../resources/scheduled-tasks.js';
+import { Simulations } from '../resources/simulations.js';
+import { SpendLimits } from '../resources/spend-limits/spend-limits.js';
+import type { ClientState } from '../state-types.js';
+import { StreamPeers, type StreamClients } from '../stream.js';
+import { Teams } from '../resources/teams.js';
+import { Tools } from '../tools.js';
 import {
   agentsLoggerSystem,
   type AgentsLoggerScope,
   type ConfigureLoggersOptions,
-} from './logger.js';
-import { pause } from './internal/abort.js';
+} from '../logger.js';
+import { isGuest, type UserFollower, userOf } from './user.js';
+import { sendRequest } from './request.js';
+import type { components, paths } from '../generated/api.js';
 
 export interface StreamAgentsOptions extends BackendOptions {
   /**
@@ -449,7 +443,7 @@ export class StreamAgents {
   async runDispatch(signal?: AbortSignal): Promise<void> {
     // Loaded when run: the worker's code stays out of a page or an app, and `Dispatch`, which
     // makes clients of its own, is not imported back by the client it makes.
-    const { Dispatch } = await import('./agent/dispatch/dispatch.js');
+    const { Dispatch } = await import('../agent/dispatch/dispatch.js');
     return new Dispatch({ client: this }).host(this).run(signal);
   }
 
@@ -534,395 +528,11 @@ export class StreamAgents {
     return this.send('delete', path, options[0]);
   }
 
-  private async send<T>(
+  private send<T>(
     method: Method,
     template: string,
     options: unknown,
   ): Promise<T> {
-    const {
-      path,
-      query,
-      body,
-      signal,
-      headers,
-      idempotent,
-      [ON_RETRY]: resending,
-      [ON_ARRIVAL]: arrived,
-    } = (options ?? {}) as {
-      path?: Record<string, string | number>;
-      query?: Record<string, unknown>;
-      body?: unknown;
-      signal?: AbortSignal;
-      headers?: Record<string, string>;
-      idempotent?: boolean;
-      [ON_RETRY]?: () => void;
-      [ON_ARRIVAL]?: () => void;
-    };
-
-    const operation = `${method.toUpperCase()} ${template}`;
-    const anonymously =
-      operation === 'POST /v1/agents/guests' && this.backend.anonymous;
-    const retryable =
-      idempotent ??
-      (method === 'get' || method === 'put' || method === 'delete');
-    const url = new URL(this.backend.routerUrl + fill(template, path));
-    for (const [name, value] of Object.entries({
-      ...this.backend.query(),
-      ...query,
-    })) {
-      if (value === undefined || value === null) {
-        continue;
-      }
-      for (const one of Array.isArray(value) ? value : [value]) {
-        url.searchParams.append(name, String(one));
-      }
-    }
-
-    // The token the last attempt carried, so a 401 forgets that one and not a newer one, and
-    // the user it was sent for, read before the token, so a 401 is retried only as them.
-    let sent: string | undefined;
-    let sentFor = '';
-    const attempt = async (): Promise<Response> => {
-      sentFor = this.backend.userId;
-      const credentials = await this.backend.headers(anonymously);
-      sent = credentials['Authorization']?.replace(/^Bearer /, '');
-      const request: RequestInit = {
-        method: method.toUpperCase(),
-        headers: { ...credentials, ...headers },
-      };
-      if (body !== undefined) {
-        request.headers = {
-          ...request.headers,
-          'Content-Type': 'application/json',
-        };
-        request.body = JSON.stringify(body);
-      }
-      // Timed only until the answer begins: the timer is cleared once fetch resolves, so the
-      // body that follows, an event stream above all, is read for as long as it takes.
-      const { timeoutMs } = this.backend;
-      const late = timeoutMs > 0 ? new AbortController() : undefined;
-      const timer = late
-        ? setTimeout(() => late.abort(), timeoutMs)
-        : undefined;
-      const stops = [signal, late?.signal].filter(
-        (each): each is AbortSignal => each !== undefined,
-      );
-      if (stops.length > 0) {
-        request.signal = anySignal(stops);
-      }
-      // Read before the request goes: a network that drops while it is on its way may have
-      // carried it, and saying offline by the time it fails proves nothing.
-      const offline =
-        (globalThis as { navigator?: { onLine?: boolean } }).navigator
-          ?.onLine === false;
-      try {
-        const response = await this.backend.request(url.toString(), request);
-        // A refusal is the router not acting on it, whatever it was refused for.
-        if (response.status < 400 || response.status >= 500) {
-          arrived?.();
-        }
-        return response;
-      } catch (cause) {
-        if (!offline && !neverConnected(cause)) {
-          arrived?.();
-        }
-        // The caller's own abort is theirs to see as it is: reported as a router that could
-        // not be reached, a caller retrying those would send again what it just cancelled.
-        if (signal?.aborted) {
-          throw signal.reason ?? cause;
-        }
-        // A request that never arrived is reported as such rather than as a status, because
-        // a caller retrying on a network failure and one retrying on a 500 are different. One
-        // the router did not start answering in time is the same: it may never have arrived.
-        const why = late?.signal.aborted
-          ? `the router did not start answering within ${timeoutMs} ms`
-          : `could not reach the router: ${String(cause)}`;
-        throw new RouterError(0, operation, why, {
-          cause,
-          idempotent: retryable,
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-    };
-
-    let retries = 0;
-    let refreshed = false;
-    let movedTo: string | undefined;
-    while (true) {
-      let response: Response;
-      try {
-        response = await attempt();
-      } catch (cause) {
-        if (
-          !(cause instanceof RouterError) ||
-          !retryable ||
-          retries >= this.backend.maxRetries
-        ) {
-          throw cause;
-        }
-        await pause(backoff(retries), signal);
-        retries += 1;
-        resending?.();
-        continue;
-      }
-
-      // An app kept in one geography whose request came in through another is refused before the
-      // router does anything, naming the app's region: the request is sent there once, and the
-      // region kept for every later request and socket once it takes one. Only from the nearest
-      // region, and only to a region's URL, since the request carries the app's token.
-      const refused = await wrongRegion(response, operation);
-      if (movedTo !== undefined) {
-        if (!refused) {
-          this.backend.keepRegion(movedTo);
-        }
-      } else if (
-        refused &&
-        this.backend.url === DEFAULT_URL &&
-        url.origin === DEFAULT_URL
-      ) {
-        movedTo = regionNamedBy(response);
-        if (movedTo !== undefined) {
-          url.host = new URL(movedTo).host;
-          await response.body?.cancel();
-          continue;
-        }
-      }
-
-      // A 401 is the token having expired more often than anything else, so a token function
-      // is asked for a fresh one and the request sent once more. Once: a second refusal is the
-      // token being wrong rather than old, and asking again would only ask the app's backend
-      // the same question in a loop.
-      if (
-        response.status === 401 &&
-        !refreshed &&
-        !anonymously &&
-        this.backend.expireToken(sent, sentFor)
-      ) {
-        refreshed = true;
-        await response.body?.cancel();
-        continue;
-      }
-
-      // A router that is busy or being replaced says so with these, and answers the same
-      // request a moment later. Only one that is safe to send twice is, and only a few times:
-      // past that the failure is the caller's to see rather than this client's to hide.
-      if (
-        retryable &&
-        TRANSIENT.has(response.status) &&
-        retries < this.backend.maxRetries
-      ) {
-        const after = retryAfterMs(response);
-        if (after === undefined || after <= MAX_RETRY_AFTER_MS) {
-          await response.body?.cancel();
-          await pause(after ?? backoff(retries), signal);
-          retries += 1;
-          resending?.();
-          continue;
-        }
-      }
-
-      if (anonymously && response.status === 401) {
-        throw new ConfigurationError(ANONYMOUS_GUEST_REFUSED);
-      }
-      if (!response.ok) {
-        throw await errorOf(response, operation, 'the router', retryable);
-      }
-      const mediaType = response.headers
-        .get('Content-Type')
-        ?.split(';')[0]
-        ?.trim()
-        .toLowerCase();
-      if (
-        response.status === 204 ||
-        (response.headers.get('Content-Length') === '0' &&
-          mediaType !== 'text/plain' &&
-          mediaType !== 'text/event-stream')
-      ) {
-        return undefined as T;
-      }
-      if (mediaType === 'text/event-stream') {
-        if (!response.body) {
-          throw new RouterError(
-            response.status,
-            operation,
-            'the router returned no event stream',
-          );
-        }
-        return response.body as T;
-      }
-      let content: string;
-      try {
-        content = await response.text();
-      } catch (cause) {
-        if (signal?.aborted) {
-          throw signal.reason ?? cause;
-        }
-        if (retryable && retries < this.backend.maxRetries) {
-          await pause(backoff(retries), signal);
-          retries += 1;
-          resending?.();
-          continue;
-        }
-        throw new RouterError(
-          0,
-          operation,
-          "the connection ended before the router's response was read",
-          {
-            cause,
-            idempotent: retryable,
-            requestId: response.headers.get('X-Request-Id') || undefined,
-          },
-        );
-      }
-      if (mediaType === 'text/plain') {
-        return content as T;
-      }
-      try {
-        return JSON.parse(content) as T;
-      } catch (cause) {
-        throw new RouterError(
-          response.status,
-          operation,
-          'the router returned invalid JSON',
-          {
-            cause,
-            requestId: response.headers.get('X-Request-Id') || undefined,
-          },
-        );
-      }
-    }
+    return sendRequest<T>(this.backend, method, template, options);
   }
-}
-
-/**
- * The failure codes of a connection that never opened, as Node names them: nothing was sent.
- * A browser names none, so one there counts as never sent only when it said it was offline as
- * the request started.
- */
-const NEVER_CONNECTED: ReadonlySet<string> = new Set([
-  'ECONNREFUSED',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'ENETUNREACH',
-  'EHOSTUNREACH',
-  'UND_ERR_CONNECT_TIMEOUT',
-  // A certificate that did not verify: the handshake ended before anything was sent over it.
-  'CERT_HAS_EXPIRED',
-  'CERT_NOT_YET_VALID',
-  'CERT_REVOKED',
-  'DEPTH_ZERO_SELF_SIGNED_CERT',
-  'SELF_SIGNED_CERT_IN_CHAIN',
-  'UNABLE_TO_GET_ISSUER_CERT',
-  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-]);
-
-/** The prefixes of Node's codes for a TLS handshake that failed, before any request went over it. */
-const HANDSHAKE_FAILED = ['ERR_SSL_', 'ERR_TLS_'];
-
-/** Whether a response is the router's 403 `wrong_region`, read from a copy so the body stays. */
-async function wrongRegion(
-  response: Response,
-  operation: string,
-): Promise<boolean> {
-  return (
-    response.status === 403 &&
-    (await errorOf(response.clone(), operation)).code === 'wrong_region'
-  );
-}
-
-/** Whether a failed fetch never opened its connection, so the router cannot have seen it. */
-function neverConnected(cause: unknown): boolean {
-  for (
-    let at: unknown = cause;
-    at instanceof Object;
-    at = (at as { cause?: unknown }).cause
-  ) {
-    const code = (at as { code?: unknown }).code;
-    if (
-      typeof code === 'string' &&
-      (NEVER_CONNECTED.has(code) ||
-        HANDSHAKE_FAILED.some((prefix) => code.startsWith(prefix)))
-    ) {
-      return true;
-    }
-    if (at === (at as { cause?: unknown }).cause) {
-      break;
-    }
-  }
-  return false;
-}
-
-/** The answers that say the router could not take the request just now, rather than that it was wrong. */
-const TRANSIENT = new Set([429, 502, 503, 504]);
-
-/** The first wait before a retry; each one after doubles it, up to `MAX_BACKOFF_MS`. */
-const BASE_BACKOFF_MS = 250;
-
-const MAX_BACKOFF_MS = 4_000;
-
-/** The longest `Retry-After` waited out; a router asking for longer is reported instead. */
-const MAX_RETRY_AFTER_MS = 30_000;
-
-/**
- * How long to wait before retry `retries` (from 0): doubling, with half of it random so a
- * burst of clients refused together does not come back together.
- */
-function backoff(retries: number): number {
-  const ceiling = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** retries);
-  return ceiling / 2 + Math.random() * (ceiling / 2);
-}
-
-/** Puts the path parameters into the template, so `{id}` is never sent literally. */
-function fill(
-  template: string,
-  path: Record<string, string | number> | undefined,
-): string {
-  return template.replace(/\{(\w+)\}/g, (_, name: string) => {
-    const value = path?.[name];
-    if (value === undefined) {
-      // Nothing was sent: this is a mistake in the call, which no retry would fix.
-      throw new ConfigurationError(`${template} needs a ${name}`);
-    }
-    const segment = String(value);
-    // Encoding leaves these alone, and the URL would then lose or climb a segment: a tool named
-    // ".." taken off a session would delete the session itself.
-    if (segment === '' || segment === '.' || segment === '..') {
-      throw new ConfigurationError(
-        `${template} cannot take ${JSON.stringify(segment)} as its ${name}`,
-      );
-    }
-    return encodeURIComponent(segment);
-  });
-}
-
-/** @internal What a client tells whose client it is now: `followUser` with their id, or the empty string. */
-export interface UserFollower {
-  followUser(userId: string): void;
-}
-
-/**
- * Who `backend` acts for: the person `setUser` named, only an id when that is all it was given,
- * or undefined for nobody. `before` itself when it still says the same.
- */
-function userOf(
-  backend: Backend,
-  before: ClientState['user'],
-): ClientState['user'] {
-  const named = backend.identity;
-  if (named) {
-    return named;
-  }
-  if (!backend.userId) {
-    return undefined;
-  }
-  return before?.id === backend.userId
-    ? before
-    : Object.freeze({ id: backend.userId });
-}
-
-/** Whether `setUser` was handed a guest, which carries the token it was minted with. */
-function isGuest(user: StreamUser | string | Guest): user is Guest {
-  return typeof user === 'object' && typeof user['token'] === 'string';
 }

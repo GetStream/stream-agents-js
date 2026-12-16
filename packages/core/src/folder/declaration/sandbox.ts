@@ -1,4 +1,4 @@
-import type { Schemas } from '../../client.js';
+import type { Schemas } from '../../client/client.js';
 import { ConfigurationError } from '../../errors/index.js';
 import { listItem } from '../yaml/block.js';
 import { flowList } from '../yaml/flow.js';

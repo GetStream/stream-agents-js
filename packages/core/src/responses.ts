@@ -1,5 +1,6 @@
 import type { RewoundTo } from './branches.js';
-import type { StreamAgents, Schemas } from './client.js';
+import type { StreamAgents } from './client/client.js';
+import type { Schemas } from './client/client.js';
 import type {
   FinalResponse,
   LiveResponse,

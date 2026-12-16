@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { StateStore } from '@stream-io/state-store';
 
-import type { Schemas } from '../src/client.js';
+import type { Schemas } from '../src/client/client.js';
 import { SessionFold } from '../src/session-state.js';
 import type {
   AgentChatState,

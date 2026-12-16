@@ -1,5 +1,5 @@
 import type { Declaration } from '../../agent/types.js';
-import type { Schemas } from '../../client.js';
+import type { Schemas } from '../../client/client.js';
 import { ConfigurationError } from '../../errors/index.js';
 
 /** Takes a Go duration, and a bare number as seconds. */

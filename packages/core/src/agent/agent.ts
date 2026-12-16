@@ -1,4 +1,5 @@
-import { StreamAgents, type Schemas } from '../client.js';
+import { StreamAgents } from '../client/client.js';
+import { type Schemas } from '../client/client.js';
 import { Dispatch } from './dispatch/dispatch.js';
 import { DEFAULT_CALL_TYPE, Edge } from './edge.js';
 import {

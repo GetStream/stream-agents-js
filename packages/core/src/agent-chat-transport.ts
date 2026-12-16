@@ -12,7 +12,7 @@ import {
   type RewoundTo,
   type SupportBranch,
 } from './branches.js';
-import type { Schemas } from './client.js';
+import type { Schemas } from './client/client.js';
 import { AgentBranchError, RouterError } from './errors/index.js';
 import { messageField } from './message-field.js';
 import type { AudioSource, ImageSource, UIAction } from './responses.js';

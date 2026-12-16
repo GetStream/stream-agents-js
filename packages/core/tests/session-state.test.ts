@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Schemas } from '../src/client.js';
+import type { Schemas } from '../src/client/client.js';
 import type { ConnectionState } from '../src/reconnect.js';
 import type { ToolApprovalRequest } from '../src/session.js';
 import {

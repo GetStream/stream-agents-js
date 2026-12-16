@@ -1,4 +1,5 @@
-import type { StreamAgents, Schemas } from './client.js';
+import type { StreamAgents } from '../client/client.js';
+import type { Schemas } from '../client/client.js';
 
 /** Where a router's calls are made from: a stored router config, and cost labels. */
 export interface RouterOptions {

@@ -1,10 +1,5 @@
-import {
-  API_KEY_ENV,
-  API_SECRET_ENV,
-  REDACTED,
-  env,
-  signToken,
-} from '../backend.js';
+import { API_KEY_ENV, API_SECRET_ENV, env } from '../backend/options.js';
+import { REDACTED, signToken } from '../backend/tokens.js';
 import { ConfigurationError, errorOf } from '../errors/index.js';
 import { trimEnd } from '../internal/trim.js';
 

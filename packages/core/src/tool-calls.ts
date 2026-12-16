@@ -1,4 +1,4 @@
-import type { Schemas } from './client.js';
+import type { Schemas } from './client/client.js';
 import type { Turn } from './conversation.js';
 import { nested, number, text, type Frame } from './socket.js';
 import type { SessionState, ToolCall } from './state-types.js';

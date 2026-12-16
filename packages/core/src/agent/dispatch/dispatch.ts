@@ -1,7 +1,7 @@
 import { StateStore } from '@stream-io/state-store';
 
 import type { Agent } from '../agent.js';
-import { StreamAgents } from '../../client.js';
+import { StreamAgents } from '../../client/client.js';
 import {
   ConfigurationError,
   HostingRefusedError,

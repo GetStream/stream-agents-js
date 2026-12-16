@@ -3,7 +3,7 @@ import {
   ConfigurationError,
   clipped,
 } from './errors/index.js';
-import type { Schemas } from './client.js';
+import type { Schemas } from './client/client.js';
 import { anySignal } from './internal/abort.js';
 
 /** A JSON Schema object describing what a tool takes. */

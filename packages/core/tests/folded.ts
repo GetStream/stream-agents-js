@@ -1,4 +1,4 @@
-import type { Schemas } from '../src/client.js';
+import type { Schemas } from '../src/client/client.js';
 import type { ConnectionState } from '../src/reconnect.js';
 import { SessionFold } from '../src/session-state.js';
 import type { SessionState } from '../src/state-types.js';

@@ -1,5 +1,6 @@
-import type { BackendOptions } from '../backend.js';
-import type { StreamAgents, Schemas } from '../client.js';
+import type { BackendOptions } from '../backend/options.js';
+import type { StreamAgents } from '../client/client.js';
+import type { Schemas } from '../client/client.js';
 import type { Edge } from './edge.js';
 import type { SessionOptions } from '../session.js';
 import type { Tools } from '../tools.js';

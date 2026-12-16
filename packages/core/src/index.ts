@@ -10,29 +10,27 @@
  * `@stream-io/stream-agents/node`.
  */
 
+export { Backend } from './backend/backend.js';
 export {
-  Backend,
   DEFAULT_URL,
-  VERSION,
   type BackendOptions,
   type StreamCredentials,
   type StreamUser,
   type TokenSource,
-  type UserTokenOptions,
-  type VerifiedToken,
   type WebSocketConstructor,
   type WebSocketLike,
-} from './backend.js';
+} from './backend/options.js';
+export { VERSION } from './backend/client-info.js';
+export { type UserTokenOptions, type VerifiedToken } from './backend/tokens.js';
 
+export { StreamAgents, type StreamAgentsOptions } from './client/client.js';
 export {
-  StreamAgents,
-  type StreamAgentsOptions,
   type Method,
   type PathsWith,
   type RequestOptions,
   type Result,
   type Schemas,
-} from './client.js';
+} from './client/client.js';
 
 export {
   agentsLoggerSystem,
@@ -43,7 +41,7 @@ export {
   type Sink,
 } from './logger.js';
 
-export { AgentHandle } from './handle.js';
+export { AgentHandle } from './resources/handle.js';
 
 export {
   Connections,
@@ -53,20 +51,23 @@ export {
   type ConnectionFilter,
   type ConnectionOptions,
   type ConnectionUser,
-} from './connections.js';
+} from './resources/connections.js';
 
-export { Memories } from './memories.js';
+export { Memories } from './resources/memories.js';
 
 export {
   SimulationRuns,
   Simulations,
   type SimulationRunQuery,
-} from './simulations.js';
-export { ScheduledTasks, type ScheduledTaskQuery } from './scheduled-tasks.js';
-export { Router, type RouterOptions } from './router.js';
-
+} from './resources/simulations.js';
 export {
-  SpendLimits,
+  ScheduledTasks,
+  type ScheduledTaskQuery,
+} from './resources/scheduled-tasks.js';
+export { Router, type RouterOptions } from './resources/router.js';
+
+export { SpendLimits } from './resources/spend-limits/spend-limits.js';
+export {
   type GrantFilter,
   type GrantSpec,
   type LimitFilter,
@@ -77,12 +78,16 @@ export {
   type LimitSubject,
   type LimitTarget,
   type SubjectIds,
-} from './spend-limits.js';
-export { Teams, type TeamLimit, type TeamLimitTarget } from './teams.js';
-export { USD, type Amount } from './usd.js';
-
+} from './resources/spend-limits/types.js';
 export {
-  Sessions,
+  Teams,
+  type TeamLimit,
+  type TeamLimitTarget,
+} from './resources/teams.js';
+export { USD, type Amount } from './resources/usd.js';
+
+export { Sessions } from './resources/sessions/sessions.js';
+export {
   type CreateSessionOptions,
   type SessionFilter,
   type SessionQuery,
@@ -90,7 +95,7 @@ export {
   type SessionSort,
   type SessionSortField,
   type SessionSpec,
-} from './sessions.js';
+} from './resources/sessions/types.js';
 
 export {
   AgentResponse,
@@ -114,15 +119,17 @@ export {
   type SupportBranch,
 } from './branches.js';
 
+export { browserStore } from './resources/guests/stores.js';
 export {
-  browserStore,
   claimGuestUser,
   forgetGuest,
   guestUser,
+} from './resources/guests/guests.js';
+export {
   type Guest,
   type GuestStore,
   type GuestUserOptions,
-} from './guests.js';
+} from './resources/guests/types.js';
 
 export {
   CallFailedError,

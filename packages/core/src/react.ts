@@ -31,9 +31,9 @@ import {
 } from './agent-chat-transport.js';
 import type { Turn } from './conversation.js';
 import { useStateStore } from '@stream-io/state-store/react-bindings';
-import type { AgentHandle } from './handle.js';
+import type { AgentHandle } from './resources/handle.js';
 import type { Session, SessionEvent } from './session.js';
-import type { CreateSessionOptions } from './sessions.js';
+import type { CreateSessionOptions } from './resources/sessions/types.js';
 import type { SessionState, ToolCall } from './state-types.js';
 import { Tools, type Tool } from './tools.js';
 

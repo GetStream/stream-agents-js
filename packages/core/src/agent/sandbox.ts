@@ -1,4 +1,4 @@
-import type { Schemas } from '../client.js';
+import type { Schemas } from '../client/client.js';
 
 /** Where code the agent writes gets run. */
 export interface Sandbox {

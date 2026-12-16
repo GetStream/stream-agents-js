@@ -4,7 +4,7 @@ import {
   AgentSessionState,
   type AgentSessionStateOptions,
 } from '../../agent-session-state.js';
-import type { AgentHandle } from '../../handle.js';
+import type { AgentHandle } from '../../resources/handle.js';
 
 /**
  * A conversation with `agent` for as long as the component is mounted: made in an effect and

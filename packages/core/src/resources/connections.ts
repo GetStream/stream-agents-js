@@ -1,5 +1,6 @@
-import type { Schemas, StreamAgents } from './client.js';
-import { ConfigurationError } from './errors/index.js';
+import type { Schemas } from '../client/client.js';
+import type { StreamAgents } from '../client/client.js';
+import { ConfigurationError } from '../errors/index.js';
 
 /** One account the app or one of its users holds at a connector, such as a user's Linear. */
 export type Connection = Schemas['Connection'];

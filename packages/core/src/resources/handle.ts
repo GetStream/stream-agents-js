@@ -1,6 +1,7 @@
-import type { StreamAgents, Schemas } from './client.js';
-import { ConfigurationError } from './errors/index.js';
-import { Sessions } from './sessions.js';
+import type { StreamAgents } from '../client/client.js';
+import type { Schemas } from '../client/client.js';
+import { ConfigurationError } from '../errors/index.js';
+import { Sessions } from './sessions/sessions.js';
 
 /**
  * An agent, addressed by the name it is configured under.

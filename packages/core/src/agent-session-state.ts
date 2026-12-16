@@ -2,10 +2,10 @@ import { StateStore } from '@stream-io/state-store';
 
 import { LiveDriver, type LiveSource } from './agent-session-live.js';
 import { ConfigurationError } from './errors/index.js';
-import type { AgentHandle } from './handle.js';
+import type { AgentHandle } from './resources/handle.js';
 import type { AudioSource, ImageSource, UIAction } from './responses.js';
 import type { AttachOptions, Session } from './session.js';
-import type { CreateSessionOptions } from './sessions.js';
+import type { CreateSessionOptions } from './resources/sessions/types.js';
 import type { Tools } from './tools.js';
 import { wait } from './internal/abort.js';
 

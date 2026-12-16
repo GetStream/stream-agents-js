@@ -13,7 +13,7 @@ import {
   previewMessage,
   type ThinkingStatus,
 } from '../src/agent-session-state.js';
-import type { AgentHandle } from '../src/handle.js';
+import type { AgentHandle } from '../src/resources/handle.js';
 import {
   branchSwitchOf,
   type ChatOption,

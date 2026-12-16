@@ -1,52 +1,43 @@
-import { ConfigurationError } from './errors/index.js';
-import { trimEnd } from './internal/trim.js';
-import { MAX_TIMER_MS } from './internal/time.js';
-
-/** Stream's hosted router in the nearest healthy region, which is where a client goes when nothing says otherwise. */
-export const DEFAULT_URL = 'https://accelerate.gcp.stream-io-api.com';
-
-/** The environment the same variables are read from as in the Go and Python clients. */
-export const URL_ENV = 'STREAM_ACCELERATION_URL';
-
-/** Holds this SDK to the hosted router in one region, such as us-east4. */
-export const REGION_ENV = 'STREAM_ACCELERATION_REGION';
-
-/** Local noauth app identifier. */
-export const APP_ENV = 'STREAM_ACCELERATION_APP_ID';
-
-/** Local noauth organization identifier. */
-export const ORGANIZATION_ENV = 'STREAM_ACCELERATION_ORGANIZATION_ID';
-
-/** Alias for APP_ENV kept for local development scripts. */
-export const CUSTOMER_ENV = 'STREAM_ACCELERATION_CUSTOMER_ID';
-
-export const API_KEY_ENV = 'STREAM_API_KEY';
-
-export const API_SECRET_ENV = 'STREAM_API_SECRET';
-
-export const AUTHENTICATE_ENV = 'STREAM_ACCELERATION_AUTHENTICATE';
-
-/** Query parameter carrying the public API key id on HTTP and WebSockets. */
-export const API_KEY_PARAM = 'api_key';
-
-/** WebSocket subprotocol negotiated with the router. */
-export const WS_PROTOCOL = 'stream-agents.v1';
-
-/** WebSocket subprotocol prefix carrying the JWT. */
-export const WS_AUTH_PROTOCOL_PREFIX = 'stream-auth.';
-
-/**
- * Written in by the build, `vite.config.ts`, from package.json. Undefined where the source runs
- * without it, as in the tests.
- */
-declare const __SDK_VERSION__: string | undefined;
-
-/** This SDK's release, the version npm published. */
-export const VERSION: string =
-  typeof __SDK_VERSION__ === 'string' ? __SDK_VERSION__ : '0.0.0-development';
-
-/** How long a token minted here lasts. */
-const TOKEN_VALIDITY_SECONDS = 60 * 60;
+import { ConfigurationError } from '../errors/index.js';
+import { trimEnd } from '../internal/trim.js';
+import { MAX_TIMER_MS } from '../internal/time.js';
+import { categoryClaims, checkedCategories } from './categories.js';
+import { clientHeaders, clientName, runsOnNode } from './client-info.js';
+import {
+  API_KEY_ENV,
+  API_KEY_PARAM,
+  API_SECRET_ENV,
+  APP_ENV,
+  AUTHENTICATE_ENV,
+  type BackendOptions,
+  boolean,
+  CUSTOMER_ENV,
+  DEFAULT_URL,
+  env,
+  globalWebSocket,
+  hasEnvironment,
+  type NodeWebSocketConstructor,
+  ORGANIZATION_ENV,
+  type StreamCredentials,
+  type StreamUser,
+  type TokenSource,
+  type WebSocketConstructor,
+  type WebSocketLike,
+  WS_AUTH_PROTOCOL_PREFIX,
+  WS_PROTOCOL,
+} from './options.js';
+import { hosted, keptRegions, routerUrl } from './region.js';
+import {
+  expiresSoon,
+  EXPIRY_MARGIN_MS,
+  REDACTED,
+  signToken,
+  TOKEN_VALIDITY_SECONDS,
+  unsignedToken,
+  type UserTokenOptions,
+  type VerifiedToken,
+  verifyToken,
+} from './tokens.js';
 
 /** How many tokens of its own a backend keeps signed at once. */
 const MINTED_LIMIT = 64;
@@ -56,308 +47,6 @@ const DEFAULT_MAX_RETRIES = 2;
 
 /** How long a request waits for the router to start answering when nothing says. */
 const DEFAULT_TIMEOUT_MS = 60_000;
-
-/**
- * The rule the router and the proxy hold usage categories to. A team is a category of its
- * own, team:<name>, which is why its name is shorter and has no ':'.
- */
-const TEAM_PREFIX = 'team:';
-
-const MAX_CATEGORIES = 10;
-
-const TEAM = /^[A-Za-z0-9_.-]{1,59}$/;
-
-const CATEGORY = /^[A-Za-z0-9_.:-]{1,64}$/;
-
-/** The team, or a ConfigurationError naming why the router would refuse it. */
-export function checkTeam(team: string): string {
-  if (typeof team !== 'string' || !TEAM.test(team)) {
-    throw new ConfigurationError(
-      `team ${JSON.stringify(team)} is not 1 to 59 characters of A-Z, a-z, 0-9, _ . and -`,
-    );
-  }
-  return team;
-}
-
-/** The usage category, or a ConfigurationError naming why the router would refuse it. */
-export function checkCategory(category: string): string {
-  if (typeof category !== 'string' || !CATEGORY.test(category)) {
-    throw new ConfigurationError(
-      `usage category ${JSON.stringify(category)} is not 1 to 64 characters of A-Z, a-z, 0-9, _ . : and -`,
-    );
-  }
-  // In any case, as the proxy reads it: Team:finance would be a second team.
-  if (category.slice(0, TEAM_PREFIX.length).toLowerCase() === TEAM_PREFIX) {
-    throw new ConfigurationError(
-      `usage category ${JSON.stringify(category)} names a team: pass it as team instead`,
-    );
-  }
-  return category;
-}
-
-/**
- * The categories each once and sorted, as the proxy keeps them, or a ConfigurationError
- * naming the one the router would refuse.
- */
-function checkedCategories(
-  team: string | undefined,
-  categories: readonly string[],
-): readonly string[] {
-  if (typeof categories === 'string') {
-    throw new ConfigurationError(
-      `usageCategories is a list of categories, not the one string ${JSON.stringify(categories)}`,
-    );
-  }
-  const kept = [...new Set(categories.map(checkCategory))].sort();
-  if (team !== undefined) {
-    checkTeam(team);
-  }
-  const count = kept.length + (team === undefined ? 0 : 1);
-  if (count > MAX_CATEGORIES) {
-    throw new ConfigurationError(
-      `at most ${MAX_CATEGORIES} usage categories, the team included; these are ${count}`,
-    );
-  }
-  return kept;
-}
-
-/** The `team` and `usage_categories` claims, each only when there is one. */
-function categoryClaims(
-  team: string | undefined,
-  categories: readonly string[],
-): Record<string, unknown> {
-  return {
-    ...(team ? { team } : {}),
-    ...(categories.length > 0 ? { usage_categories: [...categories] } : {}),
-  };
-}
-
-/** The claims of a token `verifyUserToken` found this app signed, and still valid. */
-export interface VerifiedToken {
-  readonly user_id: string;
-  /** When it stops working, in seconds since 1970. */
-  readonly exp: number;
-  readonly [claim: string]: unknown;
-}
-
-/** What a user token is minted with beside the user it names. */
-export interface UserTokenOptions {
-  /** The team the user's work is counted under, such as `finance`. */
-  team?: string;
-  /** The customer's own groupings the user's work is counted against. */
-  usageCategories?: readonly string[];
-  /** How long it lasts. Defaults to an hour. */
-  validitySeconds?: number;
-}
-
-/**
- * The shape of a region name, such as us-east4 or europe-west4. Only the shape is checked:
- * which regions are served is the hosted router's to say, so offering another needs no
- * release of this SDK.
- */
-const REGION = /^[a-z]+-[a-z]+[0-9]+$/;
-
-const REGION_PREFIX = 'https://accelerate-';
-
-const REGION_SUFFIX = '.gcp.stream-io-api.com';
-
-/**
- * The hosted router held to one region: requests to it are served there and nowhere else,
- * even when that region is full or down.
- */
-export function regionUrl(name: string): string {
-  if (!REGION.test(name)) {
-    throw new ConfigurationError(
-      `${JSON.stringify(name)} is not a region, such as us-east4`,
-    );
-  }
-  return REGION_PREFIX + name + REGION_SUFFIX;
-}
-
-/** Whether url is the hosted router, nearest or in some region, which is always behind the proxy. */
-function hosted(url: string): boolean {
-  if (url === DEFAULT_URL) {
-    return true;
-  }
-  if (!url.startsWith(REGION_PREFIX) || !url.endsWith(REGION_SUFFIX)) {
-    return false;
-  }
-  return REGION.test(url.slice(REGION_PREFIX.length, -REGION_SUFFIX.length));
-}
-
-/**
- * The region each app was sent to by a 403 `wrong_region`, by API key, for as long as the
- * process runs: every client of the app on `DEFAULT_URL` goes there from then on.
- */
-const keptRegions = new Map<string, string>();
-
-/**
- * The region a refusal names in `Stream-Region-URL`, when it is exactly a URL `regionUrl` makes,
- * and otherwise undefined: the request sent there carries the app's token.
- *
- * @internal
- */
-export function regionNamedBy(response: Response): string | undefined {
-  const named = response.headers.get('Stream-Region-URL');
-  return named && named !== DEFAULT_URL && hosted(named) ? named : undefined;
-}
-
-/** A token the SDK was handed, or a function that fetches a fresh one. */
-export type TokenSource = string | (() => string | Promise<string>);
-
-/**
- * Somebody a client is acting for, as Stream knows them.
- *
- * Only the id is needed here, because it is the token that says who they are and the app's
- * own backend that minted it. The name and the rest are carried so chat and video have
- * something to show without a second lookup.
- */
-export interface StreamUser {
-  id: string;
-  name?: string;
-  image?: string;
-  [custom: string]: unknown;
-}
-
-/** What Stream's own chat and video clients connect with. */
-export interface StreamCredentials {
-  apiKey: string;
-  user: StreamUser;
-  token: string;
-}
-
-/** The subset of the WebSocket constructor this SDK uses. */
-export type WebSocketLike = Pick<
-  WebSocket,
-  'send' | 'close' | 'addEventListener' | 'removeEventListener' | 'readyState'
-> & { binaryType: string };
-
-/**
- * A WebSocket class, as a page passes one: called with the URL and optional subprotocols, so
- * the browser's own `WebSocket` is one.
- */
-export type WebSocketConstructor = new (
-  url: string,
-  protocols?: string | string[],
-) => WebSocketLike;
-
-/**
- * Node's own WebSocket, which also takes headers beside the subprotocols as its second argument.
- */
-type NodeWebSocketConstructor = new (
-  url: string,
-  init: { headers: Record<string, string>; protocols?: string[] },
-) => WebSocketLike;
-
-export interface BackendOptions {
-  /**
-   * The router's base URL. Falls back to `region`, then `STREAM_ACCELERATION_URL`, then
-   * `STREAM_ACCELERATION_REGION`, then Stream's hosted router, so only a self-hosted or
-   * local router needs it.
-   */
-  url?: string;
-  /**
-   * Holds this SDK to the hosted router in one region, such as `us-east4`. It cannot be
-   * passed together with `url`.
-   */
-  region?: string;
-  /**
-   * App identifier placed in unsigned noauth JWTs for a local router (`ROUTER_AUTH_MODE=noauth`).
-   * Falls back to `customerId`, `STREAM_ACCELERATION_APP_ID`, then `STREAM_ACCELERATION_CUSTOMER_ID`.
-   */
-  appId?: string;
-  /**
-   * Organization identifier placed in unsigned noauth JWTs. Falls back to
-   * `STREAM_ACCELERATION_ORGANIZATION_ID`.
-   */
-  organizationId?: string;
-  /**
-   * Alias for `appId` in noauth mode. Falls back to `STREAM_ACCELERATION_CUSTOMER_ID`.
-   */
-  customerId?: string;
-  /**
-   * The public half of a Stream credential. Falls back to `STREAM_API_KEY`.
-   *
-   * Beside `customerId` it is Stream's alone: the router is still reached by customer id,
-   * and the key is what chat and video connect with once `setUser` names somebody.
-   */
-  apiKey?: string;
-  /**
-   * The secret belonging to that key, which mints a server-side token.
-   *
-   * Server side only. A secret in a browser is a secret published, and every caller
-   * holding one can rewrite every agent in the app, so `token` is what a browser passes.
-   * Falls back to `STREAM_API_SECRET`.
-   */
-  apiSecret?: string;
-  /**
-   * A token an app's own backend minted for this end user to hold.
-   *
-   * This is the browser's credential. What it names is what the router lets the caller
-   * reach: the conversations that user owns, and nothing an agent is configured with.
-   */
-  token?: TokenSource;
-  /**
-   * The end user this SDK is acting for.
-   *
-   * With `apiSecret` it is sent as a header, which is how a backend says which of its
-   * users it is acting for; the sessions it opens then belong to that user, so the user's
-   * own device can reach them afterwards. With `token` it is already in the token and
-   * this is ignored. With `customerId` it is sent as `user_id` in the query, which a router
-   * with nothing in front of it reads the same way: the app's backend acting for that user.
-   * A page names its user with `setUser` instead, and is then that user.
-   */
-  userId?: string;
-  /**
-   * Whether the router is reached with the app's key and a signed token, as the hosted
-   * router and a self-hosted one in `api_key` mode are, rather than by customer id.
-   *
-   * Off, a router reached by customer id is told the app in an unsigned token. On, every
-   * request carries `?api_key=` and a token signed with the secret, or the user's own token.
-   *
-   * On for the hosted router, which is always behind the proxy. Anywhere else it is opt-in
-   * rather than inferred from holding a credential, because a Stream key and secret are in
-   * the environment for plenty of reasons that have nothing to do with this router.
-   * Falls back to `STREAM_ACCELERATION_AUTHENTICATE`.
-   */
-  authenticate?: boolean;
-  /**
-   * The customer's team the work is counted under, such as `finance`: its spend and its spend
-   * limits. 1 to 59 characters of A-Z, a-z, 0-9, _ . and -.
-   *
-   * Signed into every token minted here. A token handed in carries whatever it was signed with, so
-   * neither this nor `usageCategories` can be passed beside one: mint it with
-   * `createUserToken` instead.
-   */
-  team?: string;
-  /**
-   * The customer's own groupings the work is counted against, such as `project:onboarding`:
-   * at most 10 together with the team, each 1 to 64 characters of A-Z, a-z, 0-9, _ . : and -,
-   * and none starting `team:`. Kept sorted, each once. Carried the way `team` is.
-   */
-  usageCategories?: readonly string[];
-  /**
-   * How many times a request that is safe to send twice is sent again after the router could
-   * not be reached or answered 429, 502, 503 or 504, waiting longer before each. Defaults to 2;
-   * 0 reports the first failure.
-   */
-  maxRetries?: number;
-  /**
-   * How long a request waits for the router to start answering, in milliseconds, before it is
-   * given up as one that never arrived: a connection that went quiet without closing, as one
-   * does across a network change, would otherwise leave the call pending for good. Once the
-   * answer has begun it is not timed, so an event stream or a long download runs on. Defaults to
-   * 60 seconds; 0 waits as long as it takes.
-   */
-  timeoutMs?: number;
-  /** Used for every request. Defaults to the global fetch. */
-  fetch?: typeof fetch;
-  /**
-   * Used for every socket. Defaults to the global WebSocket. It is called the way a browser's is,
-   * with the URL and the subprotocols that carry the credential.
-   */
-  webSocket?: WebSocketConstructor;
-}
 
 /**
  * Where the router is and who is calling it.
@@ -1124,9 +813,6 @@ export class Backend {
   }
 }
 
-/** What a credential is shown as where it is held but must not be printed. */
-export const REDACTED = '[redacted]';
-
 const CATEGORIES_BESIDE_TOKEN =
   'a token handed in carries the team and usage categories it was signed with; ' +
   'mint it with createUserToken(userId, { team, usageCategories })';
@@ -1134,38 +820,6 @@ const CATEGORIES_BESIDE_TOKEN =
 const TOKEN_BESIDE_ACTING_FOR =
   'a token handed in is sent as it is, so it cannot act for another user; ' +
   'mint the token for that user with createUserToken, or hold the secret and leave the token off';
-
-/** How long before the expiry a token carries it is fetched again rather than sent. */
-const EXPIRY_MARGIN_MS = 60_000;
-
-/**
- * Whether a token says it expires within the margin.
- *
- * Read rather than trusted: nothing is verified here, the point is only to not open a
- * socket with a token the router is about to refuse, since a browser cannot read the
- * status a refused socket was answered with and so cannot retry it the way a request is.
- * A token that is not a JWT, or carries no expiry, never expires as far as this is concerned.
- */
-function expiresSoon(token: string, now = Date.now()): boolean {
-  const payload = token.split('.')[1];
-  if (!payload) {
-    return false;
-  }
-  try {
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const claims = JSON.parse(
-      atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')),
-    ) as {
-      exp?: unknown;
-    };
-    return (
-      typeof claims.exp === 'number' &&
-      claims.exp * 1000 - now < EXPIRY_MARGIN_MS
-    );
-  } catch {
-    return false;
-  }
-}
 
 /**
  * A copy of `backend` that sends `userId` beside its own credential, for the calls that take
@@ -1191,215 +845,4 @@ export function speakingFor(backend: Backend, userId: string): Backend {
   acting['fetching'] = undefined;
   acting['actingForValue'] = userId;
   return acting;
-}
-
-/**
- * Builds an unsigned noauth JWT with `alg` unset (`{"typ":"JWT"}`) and an empty signature.
- */
-export function unsignedToken(claims: Record<string, unknown>): string {
-  return `${base64url(JSON.stringify({ typ: 'JWT' }))}.${base64url(JSON.stringify(claims))}.`;
-}
-
-/**
- * Signs an HS256 JWT through Web Crypto.
- */
-export async function signToken(
-  claims: Record<string, unknown>,
-  secret: string,
-  validitySeconds = TOKEN_VALIDITY_SECONDS,
-): Promise<string> {
-  if (!secret) {
-    throw new ConfigurationError('a token cannot be signed without a secret');
-  }
-  // Infinity would be written as `"exp": null`, a token that never expires.
-  if (!(validitySeconds > 0) || !Number.isFinite(validitySeconds)) {
-    throw new ConfigurationError(
-      'a token has to be valid for some seconds, and not for ever',
-    );
-  }
-
-  const issued = Math.floor(Date.now() / 1000);
-  const payload = { iat: issued, exp: issued + validitySeconds, ...claims };
-
-  const signing = `${base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${base64url(
-    JSON.stringify(payload),
-  )}`;
-
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const mac = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(signing),
-  );
-  return `${signing}.${base64urlBytes(new Uint8Array(mac))}`;
-}
-
-/**
- * The claims of an HS256 token signed with `secret` whose `exp` has not passed, or undefined.
- * A token with no `exp` is refused: one that never expires is not one this package signs.
- */
-async function verifyToken(
-  token: string,
-  secret: string,
-): Promise<VerifiedToken | undefined> {
-  const [header, payload, mac, ...rest] = token.split('.');
-  if (!header || !payload || !mac || rest.length > 0) {
-    return undefined;
-  }
-  let claims: Record<string, unknown>;
-  try {
-    const algorithm = (JSON.parse(fromBase64url(header)) as { alg?: unknown })
-      .alg;
-    if (algorithm !== 'HS256') {
-      return undefined;
-    }
-    const parsed: unknown = JSON.parse(fromBase64url(payload));
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      Array.isArray(parsed)
-    ) {
-      return undefined;
-    }
-    claims = parsed as Record<string, unknown>;
-  } catch {
-    return undefined;
-  }
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['verify'],
-  );
-  let signature: Uint8Array<ArrayBuffer>;
-  try {
-    signature = Uint8Array.from(fromBase64url(mac), (char) =>
-      char.charCodeAt(0),
-    );
-  } catch {
-    return undefined;
-  }
-  const valid = await crypto.subtle.verify(
-    'HMAC',
-    key,
-    signature,
-    new TextEncoder().encode(`${header}.${payload}`),
-  );
-  const exp = claims['exp'];
-  if (!valid || typeof exp !== 'number' || exp <= Date.now() / 1000) {
-    return undefined;
-  }
-  if (typeof claims['user_id'] !== 'string' || !claims['user_id']) {
-    return undefined;
-  }
-  return claims as unknown as VerifiedToken;
-}
-
-/** The text a base64url part holds, as `atob` gives it: one character per byte. */
-function fromBase64url(part: string): string {
-  const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
-  return atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
-}
-
-function base64url(text: string): string {
-  return base64urlBytes(new TextEncoder().encode(text));
-}
-
-function base64urlBytes(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
-function runsOnNode(): boolean {
-  return Boolean(
-    (globalThis as { process?: { versions?: { node?: string } } }).process
-      ?.versions?.node,
-  );
-}
-
-/**
- * What every request says this SDK is: `X-Stream-Client` names the SDK, its release and where it
- * runs, in the shape stream-chat-js sends (`stream-chat-js-v<version>-<node|browser>`). The router
- * counts a client starting `stream-agents-` as the SDK's rather than the API's, and logs both
- * headers with the release that made the call.
- *
- * A browser sends `X-Stream-Client` alone. It names its own User-Agent, and both the router's
- * and the proxy's CORS lists allow `X-Stream-Client` and not `User-Agent`, so a page that set
- * one would have its requests refused at the preflight.
- */
-function clientHeaders(): Record<string, string> {
-  return runsOnNode()
-    ? {
-        'X-Stream-Client': clientName(),
-        'User-Agent': `stream-agents-js/${VERSION}`,
-      }
-    : { 'X-Stream-Client': clientName() };
-}
-
-/** The value of `X-Stream-Client`: see `clientHeaders`. */
-function clientName(): string {
-  return `stream-agents-js-v${VERSION}-${runsOnNode() ? 'node' : 'browser'}`;
-}
-
-/** Whether this runs where there are environment variables to read, which a page does not. */
-function hasEnvironment(): boolean {
-  return Boolean((globalThis as { process?: { env?: unknown } }).process?.env);
-}
-
-/**
- * Reads an environment variable where there is an environment to read.
- *
- * A browser has none, and reaching for `process` there would throw rather than fall back,
- * so the read goes through the global object.
- */
-export function env(name: string): string | undefined {
-  const values = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process?.env;
-  const value = values?.[name];
-  return value ? value : undefined;
-}
-
-/**
- * Where the options say the router is: a URL passed in, then a region passed in, then the
- * same two from the environment, then the hosted router.
- */
-function routerUrl(options: BackendOptions): string {
-  if (options.url && options.region) {
-    throw new ConfigurationError('pass a url or a region, not both');
-  }
-  if (options.url) {
-    return options.url;
-  }
-  if (options.region) {
-    return regionUrl(options.region);
-  }
-  const url = env(URL_ENV);
-  if (url) {
-    return url;
-  }
-  const region = env(REGION_ENV);
-  return region ? regionUrl(region) : DEFAULT_URL;
-}
-
-function globalWebSocket(): WebSocketConstructor | undefined {
-  return (globalThis as { WebSocket?: WebSocketConstructor }).WebSocket;
-}
-
-/** Reads a variable written as a flag, the way the Go client reads the same one. */
-function boolean(value: string | undefined): boolean {
-  return value === '1' || value?.toLowerCase() === 'true';
 }

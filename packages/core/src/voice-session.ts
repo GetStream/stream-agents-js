@@ -15,13 +15,13 @@ import {
   type CameraTrackSampler,
   cameraTrackSampler,
 } from './frames.js';
-import type { StreamAgents } from './client.js';
-import type { AgentHandle } from './handle.js';
+import type { StreamAgents } from './client/client.js';
+import type { AgentHandle } from './resources/handle.js';
 import { publishChanged } from './internal/state.js';
 import { Session } from './session.js';
 import { isLive } from './session-state.js';
 import type { SessionState } from './state-types.js';
-import type { CreateSessionOptions } from './sessions.js';
+import type { CreateSessionOptions } from './resources/sessions/types.js';
 
 /**
  * How long an utterance the session says has started may go unheard on the call before the
