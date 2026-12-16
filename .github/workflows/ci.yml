@@ -43,6 +43,10 @@ jobs:
         env:
           NODE_ENV: production
 
+      # The build regenerated each package's translation catalog from its `t()`
+      # calls: the committed one has to match.
+      - run: git diff --exit-code -- '*i18n/keys.ts' '*i18n/catalog.fixture.json'
+
       - run: yarn typecheck:all
       - run: yarn test:scripts
       - run: yarn test:ci:all

@@ -1,6 +1,7 @@
 import {
   type ChatOption,
   type ChatOptionsListProps,
+  chatOptionWords,
   thinkHarderChatOptionWith,
   toggledChatOption,
   useMessageComposerState,
@@ -14,7 +15,7 @@ import { Close } from '../internal/icons/Close';
 import { CameraIcon, ImageIcon } from '../internal/icons/ComposerIcons';
 import { POP_IN, POP_OUT } from '../internal/motion';
 import { primitives } from '../internal/tokens';
-import { type AgentStrings, useAgentStrings } from '../strings';
+import { type StreamTFunction, useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 import type { MessageComposerState } from './MessageComposerState';
 
@@ -30,9 +31,12 @@ const ThinkHarderIcon = () => {
   );
 };
 
-/** "Think harder": a way to ask with a higher `reasoningEffort`, `high` unless told otherwise. */
+/**
+ * "Think harder": a way to ask with a higher `reasoningEffort`, `high` unless told otherwise. Its
+ * title and description are translated with `t`, the one `useAgentTranslation()` gives.
+ */
 export const thinkHarderChatOption: (
-  strings: AgentStrings,
+  t: StreamTFunction,
   reasoningEffort?: string,
 ) => ChatOption = thinkHarderChatOptionWith(<ThinkHarderIcon />);
 
@@ -46,6 +50,7 @@ export const ChatOptionsList = ({
   options,
   selectedId,
 }: ChatOptionsListProps) => {
+  const { t } = useAgentTranslation();
   const { chatOptions: theme } = useAgentTheme();
 
   return (
@@ -75,9 +80,9 @@ export const ChatOptionsList = ({
                 theme?.itemTitle,
               ]}
             >
-              {option.title}
+              {chatOptionWords(option, t).title}
             </Text>
-            {option.description ? (
+            {chatOptionWords(option, t).description ? (
               <Text
                 style={[
                   styles.itemDescription,
@@ -85,7 +90,7 @@ export const ChatOptionsList = ({
                   theme?.itemDescription,
                 ]}
               >
-                {option.description}
+                {chatOptionWords(option, t).description}
               </Text>
             ) : null}
           </View>
@@ -152,7 +157,7 @@ export const MessageComposerPickerView = ({
   onPickPhotos,
   onTakePhoto,
 }: ComposerPickerParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
     composer: { background, border, icon, menu, menuDivider },
     shapes,
@@ -192,12 +197,12 @@ export const MessageComposerPickerView = ({
           <MenuItem
             icon={<CameraIcon color={iconColor} />}
             onPress={opening(onTakePhoto)}
-            title={strings.camera}
+            title={t('composer.camera.label', 'Camera')}
           />
           <MenuItem
             icon={<ImageIcon color={iconColor} />}
             onPress={opening(onPickPhotos)}
-            title={strings.photos}
+            title={t('composer.photos.label', 'Photos')}
           />
         </>
       ) : null}
@@ -224,7 +229,7 @@ export const MessageComposerPickerView = ({
             );
             close();
           }}
-          title={option.title}
+          title={chatOptionWords(option, t).title}
         />
       ))}
     </Animated.View>
@@ -243,9 +248,10 @@ export const SelectedChatOptionChip = ({
   onRemove,
   option,
 }: SelectedChatOptionChipProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { chatOptions: theme } = useAgentTheme();
-  const title = option.shortTitle ?? option.title;
+  const shown = chatOptionWords(option, t);
+  const title = shown.shortTitle ?? shown.title;
 
   return (
     <View
@@ -265,7 +271,11 @@ export const SelectedChatOptionChip = ({
         {title}
       </Text>
       <Pressable
-        accessibilityLabel={strings.removeChatOption(title)}
+        accessibilityLabel={t(
+          'composer.chatOptions.remove.accessibilityLabel',
+          'Remove {{ title }}',
+          { title },
+        )}
         accessibilityRole="button"
         accessibilityState={{ disabled: !!disabled }}
         disabled={disabled}

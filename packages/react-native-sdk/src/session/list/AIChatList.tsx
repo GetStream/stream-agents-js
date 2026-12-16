@@ -19,7 +19,7 @@ import { useAIIcons } from '../../icons';
 import { useBottomSafeArea } from '../../internal/hooks/useBottomSafeArea';
 import { POP_IN, POP_OUT } from '../../internal/motion';
 import { primitives } from '../../internal/tokens';
-import { useAgentStrings } from '../../strings';
+import { useAgentTranslation } from '../../i18n';
 import { useAgentTheme } from '../../theme';
 
 export type AIChatListProps<T> = {
@@ -47,11 +47,14 @@ export type AIChatListProps<T> = {
 };
 
 const LoadingOlder = () => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, conversation } = useAgentTheme();
   return (
     <View
-      accessibilityLabel={strings.loadingOlderMessages}
+      accessibilityLabel={t(
+        'session.messageList.loadingOlder.accessibilityLabel',
+        'Loading older messages',
+      )}
       accessibilityRole="progressbar"
       accessible
       style={[styles.loadingOlder, conversation?.loadingOlder]}
@@ -70,12 +73,15 @@ const LoadingOlder = () => {
 const DRAW_DISTANCE = 1000;
 
 const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, conversation } = useAgentTheme();
   const { ArrowDown } = useAIIcons();
   return (
     <Pressable
-      accessibilityLabel={strings.scrollToLatest}
+      accessibilityLabel={t(
+        'session.messageList.scrollToLatest.accessibilityLabel',
+        'Scroll to latest',
+      )}
       accessibilityRole="button"
       hitSlop={4}
       onPress={onPress}

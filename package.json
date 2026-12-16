@@ -15,6 +15,7 @@
     "test:scripts": "node --test 'scripts/**/*.test.mts'",
     "api:snapshot": "node scripts/api-snapshot.mjs",
     "api:check": "node scripts/api-snapshot.mjs --check",
+    "validate-translations:all": "yarn workspaces foreach --all -v run validate-translations",
     "clean:all": "yarn workspaces foreach --all -vt run clean",
     "lint:all": "eslint --cache --fix . && prettier --write .",
     "lint:ci:all": "eslint --max-warnings=0 --cache . && prettier --check .",

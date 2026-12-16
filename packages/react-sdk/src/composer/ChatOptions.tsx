@@ -1,6 +1,7 @@
 import {
   type ChatOption,
   type ChatOptionsListProps,
+  chatOptionWords,
   thinkHarderChatOptionWith,
   toggledChatOption,
   useIsomorphicLayoutEffect,
@@ -21,12 +22,20 @@ import {
   IconXmarkSmall,
 } from '../icons.js';
 import { cx, useReducedMotion } from '../internal/utils.js';
-import { type AgentStrings, useAgentStrings } from '../strings.js';
+import { type StreamTFunction, useAgentTranslation } from '../i18n/index.js';
 import type { MessageComposerState } from './MessageComposerState.js';
 
-/** "Think harder": a way to ask with a higher `reasoningEffort`, `high` unless told otherwise. */
+/**
+ * "Think harder": a way to ask with a higher `reasoningEffort`, `high` unless told otherwise. Its
+ * words come from `t`, the one `useAgentTranslation()` gives:
+ *
+ * ```tsx
+ * const { t } = useAgentTranslation();
+ * const chatOptions = useMemo(() => [thinkHarderChatOption(t)], [t]);
+ * ```
+ */
 export const thinkHarderChatOption: (
-  strings: AgentStrings,
+  t: StreamTFunction,
   reasoningEffort?: string,
 ) => ChatOption = thinkHarderChatOptionWith(<IconAIReasoning />);
 
@@ -35,36 +44,42 @@ export const ChatOptionsList = ({
   onSelect,
   options,
   selectedId,
-}: ChatOptionsListProps) => (
-  <>
-    {options.map((option) => (
-      <button
-        aria-checked={option.id === selectedId}
-        className="str-agents__chat-options__item"
-        key={option.id}
-        onClick={() => onSelect(option)}
-        role="menuitemradio"
-        type="button"
-      >
-        {option.icon && (
-          <span className="str-agents__chat-options__item-icon">
-            {option.icon}
-          </span>
-        )}
-        <span className="str-agents__chat-options__item-text">
-          <span className="str-agents__chat-options__item-title">
-            {option.title}
-          </span>
-          {option.description && (
-            <span className="str-agents__chat-options__item-description">
-              {option.description}
+}: ChatOptionsListProps) => {
+  const { t } = useAgentTranslation();
+  return (
+    <>
+      {options.map((option) => {
+        const { description, title } = chatOptionWords(option, t);
+        return (
+          <button
+            aria-checked={option.id === selectedId}
+            className="str-agents__chat-options__item"
+            key={option.id}
+            onClick={() => onSelect(option)}
+            role="menuitemradio"
+            type="button"
+          >
+            {option.icon && (
+              <span className="str-agents__chat-options__item-icon">
+                {option.icon}
+              </span>
+            )}
+            <span className="str-agents__chat-options__item-text">
+              <span className="str-agents__chat-options__item-title">
+                {title}
+              </span>
+              {description && (
+                <span className="str-agents__chat-options__item-description">
+                  {description}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-      </button>
-    ))}
-  </>
-);
+          </button>
+        );
+      })}
+    </>
+  );
+};
 
 /** What the `ComposerPickerView` slot renders: the menu the leading button opens. */
 export type ComposerPickerParams = {
@@ -112,7 +127,7 @@ export const MessageComposerPickerView = ({
   onPickPhotos,
   onTakePhoto,
 }: ComposerPickerParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { chatOptions, pickerShown, selectedChatOption } =
     useMessageComposerState(composer);
   const menu = useRef<HTMLDivElement>(null);
@@ -203,7 +218,11 @@ export const MessageComposerPickerView = ({
   return (
     <div
       aria-hidden={pickerShown ? undefined : true}
-      aria-label={pickerShown ? strings.chatOptions : undefined}
+      aria-label={
+        pickerShown
+          ? t('composer.chatOptions.accessibilityLabel', 'Chat options')
+          : undefined
+      }
       className="str-agents__chat-options__list"
       data-closing={pickerShown ? undefined : ''}
       onKeyDown={onKeyDown}
@@ -217,7 +236,7 @@ export const MessageComposerPickerView = ({
             composer.setPickerShown(false);
             onTakePhoto();
           }}
-          title={strings.camera}
+          title={t('composer.camera.label', 'Camera')}
         />
       )}
       {enableAttachments && (
@@ -227,7 +246,7 @@ export const MessageComposerPickerView = ({
             composer.setPickerShown(false);
             onPickPhotos();
           }}
-          title={strings.photos}
+          title={t('composer.photos.label', 'Photos')}
         />
       )}
       {chatOptions.length > 0 && (
@@ -239,7 +258,10 @@ export const MessageComposerPickerView = ({
             />
           )}
           <div
-            aria-label={strings.agentActions}
+            aria-label={t(
+              'composer.agentActions.accessibilityLabel',
+              'Agent actions',
+            )}
             className="str-agents__chat-options__group"
             role="group"
           >
@@ -274,8 +296,9 @@ export const SelectedChatOptionChip = ({
   onRemove,
   option,
 }: SelectedChatOptionChipProps) => {
-  const strings = useAgentStrings();
-  const title = option.shortTitle ?? option.title;
+  const { t } = useAgentTranslation();
+  const shown = chatOptionWords(option, t);
+  const title = shown.shortTitle ?? shown.title;
   return (
     <span className={cx('str-agents__chat-options__chip', className)}>
       {option.icon && (
@@ -285,7 +308,11 @@ export const SelectedChatOptionChip = ({
       )}
       <span className="str-agents__chat-options__chip-title">{title}</span>
       <button
-        aria-label={strings.removeChatOption(title)}
+        aria-label={t(
+          'composer.chatOptions.remove.accessibilityLabel',
+          'Remove {{ title }}',
+          { title },
+        )}
         className="str-agents__chat-options__chip-remove"
         disabled={disabled}
         onClick={onRemove}

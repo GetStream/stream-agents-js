@@ -6,7 +6,6 @@ import type { ReasoningPart } from '../src/agent-session-state.js';
 import {
   AIThinkingClock,
   AIThinkingTurnContext,
-  coreAgentStrings,
   headingsAsBold,
   type ReasoningState,
   type ReasoningStateProps,
@@ -20,6 +19,7 @@ import {
 } from '../src/react/reasoning/reasoning.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
+import { english } from './translate.js';
 
 /** Runs `change` and what React does for it, at once. */
 const acting = (change: () => void): void => {
@@ -77,7 +77,7 @@ describe('reasoning text', () => {
 
   it('titles the header by how long the model has thought or thought, in short', () => {
     const title = (isThinking: boolean, elapsed: number, thought?: number) =>
-      reasoningTitle(coreAgentStrings, { elapsed, isThinking, thought });
+      reasoningTitle(english, { elapsed, isThinking, thought });
     assert.deepEqual(
       [
         title(true, 0.4),
@@ -101,19 +101,19 @@ describe('reasoning text', () => {
   it("writes the header's seconds in the locale it is given, and in English without one", () => {
     assert.deepEqual(
       [
-        reasoningTitle(coreAgentStrings, {
+        reasoningTitle(english, {
           elapsed: 65,
           isThinking: true,
           locale: 'de-DE',
           thought: undefined,
         }),
-        reasoningTitle(coreAgentStrings, {
+        reasoningTitle(english, {
           elapsed: 0,
           isThinking: false,
           locale: 'de-DE',
           thought: 12,
         }),
-        reasoningTitle(coreAgentStrings, {
+        reasoningTitle(english, {
           elapsed: 0,
           isThinking: false,
           locale: undefined,
@@ -175,8 +175,7 @@ describe('useReasoningState', () => {
 
   const reasoning = (props: ReasoningStateProps) =>
     hooked(
-      (given: ReasoningStateProps) =>
-        useReasoningState(given, coreAgentStrings),
+      (given: ReasoningStateProps) => useReasoningState(given, english),
       props,
     );
   const toggle = (view: { current: ReasoningState }) =>
@@ -330,7 +329,7 @@ describe('useReasoningState', () => {
     clock.update('q1', true, false, false, Date.now() - 9_000);
     const states: ReasoningState[] = [];
     function Round({ part }: { part: ReasoningPart }) {
-      states.push(useReasoningState({ part }, coreAgentStrings));
+      states.push(useReasoningState({ part }, english));
       return null;
     }
     const view = mounted(

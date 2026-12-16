@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type ComposerInputParams,
-  defaultAgentStrings,
   DictationView,
   MessageComposer,
   MessageComposerInputView,
@@ -28,6 +27,7 @@ import {
   typeInto,
   waitFor,
 } from './render.js';
+import { english } from './translate.js';
 
 const asked = (state: AgentSessionState) =>
   state.state
@@ -107,7 +107,7 @@ describe('MessageComposer', () => {
 
   it('keeps the way to ask picked across questions, closes its menu on picking, and its chip takes it back', () => {
     const composer = new MessageComposerState({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(english)],
     });
     const { container, input, state } = setUp(undefined, composer);
 
@@ -174,7 +174,7 @@ describe('MessageComposer', () => {
 
   it("can't take the picked way to ask back while the composer is disabled", () => {
     const composer = new MessageComposerState({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(english)],
     });
     composer.selectChatOption(composer.getSnapshot().chatOptions[0]);
     const { container } = render(
@@ -216,7 +216,7 @@ describe('MessageComposer', () => {
         <>
           <output>{text.length}</output>
           <MessageComposer
-            chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+            chatOptions={[thinkHarderChatOption(english)]}
             composerState={composer}
             state={AgentSessionState.preview({ messages: [], reply: null })}
           />
@@ -341,7 +341,7 @@ describe('MessageComposer', () => {
   it('closes its menu on Escape, on a press outside, and on its button, which a press there does not count as outside', () => {
     const { container } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
@@ -374,7 +374,7 @@ describe('MessageComposer', () => {
   it("opens the file picker from the menu's Photos, closing the menu, and offers no photos where attachments are off", () => {
     const { container } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
@@ -393,7 +393,7 @@ describe('MessageComposer', () => {
 
     const { container: noPhotos } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         enableAttachments={false}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
@@ -412,7 +412,7 @@ describe('MessageComposer', () => {
 
   it('takes a way to ask back when it is picked again', () => {
     const composer = new MessageComposerState({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(english)],
     });
     const { container } = setUp(undefined, composer);
     const pick = () => {
@@ -588,9 +588,9 @@ describe('MessageComposer files', () => {
     const notice = () =>
       container.querySelector('.str-agents__message-composer__notice');
     expect(notice()?.textContent).toBe(
-      defaultAgentStrings.attachmentsLeftOut(2),
+      'Only 2 photos can go with a message. The rest were left out.',
     );
-    click(byLabel(container, defaultAgentStrings.removeAttachment('b.png')));
+    click(byLabel(container, 'Remove b.png'));
     expect(notice()).toBeNull();
   });
 
@@ -598,7 +598,7 @@ describe('MessageComposer files', () => {
     const composer = new MessageComposerState();
     const { container } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         composerState={composer}
         maxAttachments={1}
         state={AgentSessionState.preview({ messages: [], reply: null })}
@@ -606,8 +606,7 @@ describe('MessageComposer files', () => {
     );
     const photos = () =>
       [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-        ({ textContent }) =>
-          textContent?.startsWith(defaultAgentStrings.photos),
+        ({ textContent }) => textContent?.startsWith('Photos'),
       )!;
     const notice = () =>
       container.querySelector('.str-agents__message-composer__notice');
@@ -618,9 +617,7 @@ describe('MessageComposer files', () => {
     // Full, it offers the ways to ask alone, and says how to add another.
     act(() => composer.addFiles([png('a.png')]));
     expect(photos()).toBeUndefined();
-    expect(notice()?.textContent).toBe(
-      defaultAgentStrings.attachmentLimitReached,
-    );
+    expect(notice()?.textContent).toBe('Remove an attachment to add another.');
   });
 
   it('turns off its plus once no more photos fit, when photos are all it offers', () => {
@@ -653,7 +650,7 @@ describe('MessageComposer files', () => {
     expect(
       container.querySelector('.str-agents__message-composer__notice')
         ?.textContent,
-    ).toBe(defaultAgentStrings.photosFailed(1));
+    ).toBe('One photo could not be added.');
 
     expect(byLabel(container, 'Send')).toHaveProperty('disabled', true);
     keyDown(input, { key: 'Enter' });
@@ -715,7 +712,7 @@ describe('MessageComposer files', () => {
   it('moves through its menu with the arrow keys, Home and End', () => {
     const { container } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
@@ -750,7 +747,7 @@ describe('MessageComposer files', () => {
     try {
       const { container } = render(
         <MessageComposer
-          chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+          chatOptions={[thinkHarderChatOption(english)]}
           state={AgentSessionState.preview({ messages: [], reply: null })}
         />,
       );
@@ -840,7 +837,7 @@ describe('MessageComposer main button and layout', () => {
 
   it('shows its plus as a close button while its menu is open', () => {
     const composer = new MessageComposerState({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(english)],
     });
     const { container } = setUp(undefined, composer);
     const plus = byLabel(container, 'Add attachments');
@@ -1013,7 +1010,7 @@ describe('MessageComposer dictation', () => {
     act(() => latestRecognition().fail('not-allowed'));
 
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-      defaultAgentStrings.speechRecognitionDenied,
+      "Speech recognition isn't allowed. Check the browser's permissions.",
     );
     expect(container.querySelector('textarea')).not.toBeNull();
 

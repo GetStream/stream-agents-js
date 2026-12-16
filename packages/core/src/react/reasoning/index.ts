@@ -3,7 +3,6 @@ export {
   headingsAsBold,
   type ReasoningState,
   type ReasoningStateProps,
-  type ReasoningTitleStrings,
   splitReasoningParagraphs,
   useReasoningState,
   useTextReveal,

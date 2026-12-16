@@ -10,6 +10,7 @@ export {
   useDictationFlow,
 } from './dictation.js';
 export {
+  chatOptionWords,
   type ChatOptionsListProps,
   thinkHarderChatOptionWith,
 } from './options.js';

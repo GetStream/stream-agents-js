@@ -2,7 +2,7 @@ import { useStableCallback } from '@stream-io/stream-agents/react';
 import { useEffect, useRef } from 'react';
 
 import { IconXmark } from '../icons.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type AttachmentLightboxProps = {
   /** The picture's address. */
@@ -22,7 +22,7 @@ export const AttachmentLightbox = ({
   onClose,
   url,
 }: AttachmentLightboxProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   // Read when it is called, so a new `onClose` on each render of the parent doesn't close and
   // open the dialog again.
@@ -80,10 +80,10 @@ export const AttachmentLightbox = ({
       ref={dialog}
     >
       <button
-        aria-label={strings.close}
+        aria-label={t('common.close.label', 'Close')}
         className="str-agents__lightbox__close"
         onClick={onClose}
-        title={strings.close}
+        title={t('common.close.label', 'Close')}
         type="button"
       >
         <IconXmark />
@@ -95,7 +95,7 @@ export const AttachmentLightbox = ({
         rel="noopener noreferrer"
         target="_blank"
       >
-        {strings.openOriginal}
+        {t('message.attachment.openOriginal.label', 'Open original')}
       </a>
     </dialog>
   );

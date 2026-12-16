@@ -63,7 +63,7 @@ import {
   SETTLE,
 } from '../internal/motion';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 import {
   type ComposerPickerParams,
@@ -187,7 +187,7 @@ export const AddAttachmentsButton = ({
   expanded,
   onTap,
 }: LeadingComposerParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const progress = useSharedValue(expanded ? 1 : 0);
   useEffect(() => {
     progress.value = withSpring(expanded ? 1 : 0, FOLD_SPRING);
@@ -201,7 +201,11 @@ export const AddAttachmentsButton = ({
   );
   return (
     <ComposerButton
-      accessibilityLabel={expanded ? strings.close : strings.addAttachments}
+      accessibilityLabel={
+        expanded
+          ? t('common.close.label', 'Close')
+          : t('composer.addAttachments.accessibilityLabel', 'Add attachments')
+      }
       accessibilityState={{ expanded }}
       disabled={disabled}
       Icon={Icon}
@@ -236,10 +240,10 @@ export const ComposerPrimaryButton = ({
   onStartVoice,
   onStop,
 }: ComposerPrimaryButtonProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const button = answering ? (
     <ComposerButton
-      accessibilityLabel={strings.stopGenerating}
+      accessibilityLabel={t('composer.stop.accessibilityLabel', 'Stop')}
       Icon={RecordingStopIcon}
       kind="primary"
       onPress={onStop}
@@ -247,7 +251,10 @@ export const ComposerPrimaryButton = ({
     />
   ) : !canSend && onStartVoice && !disabled ? (
     <ComposerButton
-      accessibilityLabel={strings.startVoice}
+      accessibilityLabel={t(
+        'composer.startVoice.accessibilityLabel',
+        'Start voice mode',
+      )}
       Icon={WaveformIcon}
       kind="primary"
       onPress={onStartVoice}
@@ -255,7 +262,7 @@ export const ComposerPrimaryButton = ({
     />
   ) : (
     <ComposerButton
-      accessibilityLabel={strings.send}
+      accessibilityLabel={t('composer.send.accessibilityLabel', 'Send')}
       disabled={!canSend}
       Icon={ArrowUpIcon}
       kind="primary"
@@ -293,7 +300,7 @@ export const MessageComposerInputView = ({
   placeholder,
   trailing,
 }: ComposerInputParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
     composer: {
       caret,
@@ -424,7 +431,10 @@ export const MessageComposerInputView = ({
           }
         >
           <TextInput
-            accessibilityLabel={strings.composerInput}
+            accessibilityLabel={t(
+              'composer.input.accessibilityLabel',
+              'Message',
+            )}
             editable={!disabled}
             multiline
             onBlur={() => setFocused(false)}
@@ -515,11 +525,14 @@ export const ComposerDictationButton = ({
   disabled,
   onStartDictation,
 }: ComposerInputTrailingParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return onStartDictation ? (
     <Animated.View entering={POP_IN} exiting={POP_OUT}>
       <ComposerButton
-        accessibilityLabel={strings.startDictation}
+        accessibilityLabel={t(
+          'composer.dictation.start.accessibilityLabel',
+          'Start dictation',
+        )}
         disabled={disabled}
         Icon={MicrophoneIcon}
         onPress={onStartDictation}
@@ -579,7 +592,7 @@ export type MessageComposerProps = {
   readonly composerState?: MessageComposerState | undefined;
   /** The composer's views to change. The rest are `DefaultMessageComposerFactory`'s. */
   readonly composerFactory?: Partial<MessageComposerFactory> | undefined;
-  /** The hint in the empty text. `strings.composerPlaceholder` by default. */
+  /** The hint in the empty text. `t('composer.input.placeholder', 'Ask anything')` by default. */
   readonly placeholder?: string | undefined;
   /**
    * Whether the person can add photos, with the camera or from the library, where the app has
@@ -599,7 +612,7 @@ export type MessageComposerProps = {
   readonly onStartVoice?: (() => void) | undefined;
   /**
    * The ways to ask the attach menu offers as agent actions, such as
-   * `thinkHarderChatOption(strings)`. Unless given, those of `composerState`, which has none of
+   * `thinkHarderChatOption(t)`. Unless given, those of `composerState`, which has none of
    * its own.
    */
   readonly chatOptions?: readonly ChatOption[] | undefined;
@@ -649,7 +662,7 @@ export const MessageComposer = ({
   placeholder,
   state,
 }: MessageComposerProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
     composer: {
       backdrop,
@@ -716,7 +729,11 @@ export const MessageComposer = ({
     const added = composer.addAttachments(picked.slice(0, Math.max(room, 0)));
     if (added.length) {
       AccessibilityInfo.announceForAccessibility(
-        strings.photosAttached(composer.getSnapshot().attachments.length),
+        t('composer.photos.attached.accessibilityLabel', {
+          count: composer.getSnapshot().attachments.length,
+          defaultValue_one: '{{ count }} photo attached',
+          defaultValue_other: '{{ count }} photos attached',
+        }),
       );
       loadPhotos(composer, added);
     }
@@ -773,33 +790,50 @@ export const MessageComposer = ({
             ) : null}
             {photosNotice === 'expired' ? (
               <ComposerNotice
-                action={{ label: strings.chooseAgain, onPress: chooseAgain }}
+                action={{
+                  label: t('composer.photos.chooseAgain.label', 'Choose again'),
+                  onPress: chooseAgain,
+                }}
                 kind="warning"
                 testID="ai-composer-photos-expired"
-                text={strings.photoAccessExpired}
+                text={t(
+                  'composer.photos.accessExpired.error',
+                  'Photo access expired.',
+                )}
               />
             ) : photosNotice === 'failed' ? (
               <ComposerNotice
-                action={{ label: strings.retry, onPress: retry }}
+                action={{
+                  label: t('common.retry.label', 'Retry'),
+                  onPress: retry,
+                }}
                 kind="error"
                 testID="ai-composer-photos-failed"
-                text={strings.photosFailed(
-                  attachments.filter(
+                text={t('composer.photos.failed.error', {
+                  count: attachments.filter(
                     (attachment) => attachment.status === 'failed',
                   ).length,
-                )}
+                  defaultValue_one: 'One photo could not be added.',
+                  defaultValue_other: '{{ count }} photos could not be added.',
+                })}
               />
             ) : photosNotice === 'loading' ? (
               <ComposerNotice
                 kind="info"
                 testID="ai-composer-photos-loading"
-                text={strings.photosLoading}
+                text={t(
+                  'composer.photos.loading.error',
+                  'Sending is paused until photos finish loading.',
+                )}
               />
             ) : photosNotice === 'full' ? (
               <ComposerNotice
                 kind="info"
                 testID="ai-composer-attachments-full"
-                text={strings.attachmentLimitReached}
+                text={t(
+                  'composer.attachments.limitReached.error',
+                  'Remove an attachment to add another.',
+                )}
               />
             ) : null}
             {denied ? (
@@ -817,10 +851,13 @@ export const MessageComposer = ({
                     noticeText,
                   ]}
                 >
-                  {strings.speechRecognitionDenied}
+                  {t(
+                    'composer.dictation.deniedSettings.error',
+                    "Dictation isn't allowed. Allow the microphone and speech recognition in Settings.",
+                  )}
                 </Text>
                 <ComposerButton
-                  accessibilityLabel={strings.dismiss}
+                  accessibilityLabel={t('common.dismiss.label', 'Dismiss')}
                   Icon={XmarkIcon}
                   onPress={() => flow.dismissError()}
                 />
@@ -908,7 +945,10 @@ export const MessageComposer = ({
                         onSend={send}
                         onStartVoice={onStartVoice}
                         onStop={() => state.interrupt()}
-                        placeholder={placeholder ?? strings.composerPlaceholder}
+                        placeholder={
+                          placeholder ??
+                          t('composer.input.placeholder', 'Ask anything')
+                        }
                         trailing={
                           enableVoiceDictation ? (
                             <ComposerInputTrailingView

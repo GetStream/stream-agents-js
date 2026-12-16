@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
 import type { BranchSwitch } from '../session/AgentSessionComponentFactory';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 
 export type AIBranchSwitcherProps = BranchSwitch;
@@ -18,7 +18,7 @@ export const AIBranchSwitcher = ({
   onNext,
   onPrevious,
 }: AIBranchSwitcherProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, message } = useAgentTheme();
   const { Chevron } = useAIIcons();
   if (!(count > 1)) return null;
@@ -28,12 +28,19 @@ export const AIBranchSwitcher = ({
   const hasNext = !!onNext && index < count;
   return (
     <View
-      accessibilityLabel={strings.versionOf(index, count)}
+      accessibilityLabel={t(
+        'message.branchSwitcher.versionOf.accessibilityLabel',
+        'Version {{ index }} of {{ total }}',
+        { index, total: count },
+      )}
       style={[defaultStyles.container, styles?.container]}
       testID="ai-branch-switcher"
     >
       <Pressable
-        accessibilityLabel={strings.previousVersion}
+        accessibilityLabel={t(
+          'message.branchSwitcher.previous.accessibilityLabel',
+          'Previous version',
+        )}
         accessibilityRole="button"
         accessibilityState={{ disabled: !hasPrevious }}
         disabled={!hasPrevious}
@@ -58,7 +65,10 @@ export const AIBranchSwitcher = ({
         {index}/{count}
       </Text>
       <Pressable
-        accessibilityLabel={strings.nextVersion}
+        accessibilityLabel={t(
+          'message.branchSwitcher.next.accessibilityLabel',
+          'Next version',
+        )}
         accessibilityRole="button"
         accessibilityState={{ disabled: !hasNext }}
         disabled={!hasNext}

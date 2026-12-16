@@ -50,7 +50,7 @@ import {
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { AIMarkdown } from '../markdown/AIMarkdown.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import type { WebA2UIEngine } from './A2UIRenderer.js';
 import { UIButton, UICheckbox, UIFieldError, UITextInput } from './controls.js';
 
@@ -379,7 +379,7 @@ export const A2UIChoicePicker = ({
   accessibilityRef,
   props,
 }: ReactA2uiComponentProps<ChoicePickerProps>) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { part } = usePart(props, accessibilityRef);
   const id = useId();
   const [filter, setFilter] = useState('');
@@ -424,10 +424,10 @@ export const A2UIChoicePicker = ({
       )}
       {props.filterable === true && (
         <UITextInput
-          aria-label={strings.search}
+          aria-label={t('common.search.label', 'Search')}
           className="str-agents__a2ui-choice-picker__filter"
           onChange={(event) => setFilter(event.target.value)}
-          placeholder={strings.search}
+          placeholder={t('common.search.label', 'Search')}
           type="search"
           value={filter}
         />
@@ -620,7 +620,7 @@ export const A2UIModal = ({
   context,
   props,
 }: ReactA2uiComponentProps<ModalProps>) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setOpen] = useState(false);
   useEffect(() => {
@@ -675,7 +675,7 @@ export const A2UIModal = ({
       >
         <div className="str-agents__a2ui-modal__content">
           <button
-            aria-label={strings.close}
+            aria-label={t('common.close.label', 'Close')}
             className="str-agents__a2ui-modal__close"
             onClick={() => setOpen(false)}
             type="button"

@@ -36,7 +36,7 @@ import { FOLD_SPRING } from '../internal/motion';
 import { primitives } from '../internal/tokens';
 import { useComponentFactory } from '../session/AgentSessionComponentFactory';
 import { useEmptyLift } from '../session/list/emptyLift';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 import {
   cardLabel,
@@ -289,7 +289,7 @@ export const SuggestionCardDeck = ({
   onSuggestionTap,
   suggestions,
 }: SuggestionCardDeckProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { SuggestionContent } = useComponentFactory();
   const {
     composer: { backdrop },
@@ -509,7 +509,14 @@ export const SuggestionCardDeck = ({
         testID={resting ? 'ai-suggestions' : undefined}
       >
         <Pressable
-          accessibilityHint={several ? strings.showAllSuggestions : undefined}
+          accessibilityHint={
+            several
+              ? t(
+                  'composer.suggestions.showAll.description',
+                  'Shows all the suggestions',
+                )
+              : undefined
+          }
           accessibilityLabel={cardLabel(front)}
           accessibilityRole="button"
           onPress={onStackPress}
@@ -534,7 +541,7 @@ export const SuggestionCardDeck = ({
           style={[StyleSheet.absoluteFill, backdropColor, backdropStyle]}
         />
         <Animated.ScrollView
-          accessibilityLabel={strings.suggestions}
+          accessibilityLabel={t('composer.suggestions.label', 'Suggestions')}
           keyboardShouldPersistTaps="handled"
           onScroll={onScroll}
           ref={scrollRef}

@@ -8,7 +8,7 @@ import {
   useComponentFactory,
 } from '../session/AgentSessionComponentFactory';
 import { EditingComposerContext } from '../session/editing';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
 
@@ -25,7 +25,7 @@ export const UserMessageItem = ({
   onEdit,
   text,
 }: UserMessageItemProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, message, shapes } = useAgentTheme();
   const { Attachment } = useComponentFactory();
   const { Edit } = useAIIcons();
@@ -54,7 +54,7 @@ export const UserMessageItem = ({
         <View style={defaultStyles.row}>
           {edit ? (
             <Pressable
-              accessibilityLabel={strings.edit}
+              accessibilityLabel={t('common.edit.label', 'Edit')}
               accessibilityRole="button"
               hitSlop={8}
               onPress={edit}

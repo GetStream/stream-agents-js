@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 
 export type SourcesRowProps = {
@@ -19,13 +19,13 @@ export type SourcesRowProps = {
 
 /** The pages a reply cites, each a chip with its title and site, in a row that scrolls. Only web pages open. */
 export const SourcesRow = ({ sources }: SourcesRowProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, message } = useAgentTheme();
   const styles = message?.sources;
   if (!sources.length) return null;
   return (
     <ScrollView
-      accessibilityLabel={strings.sources}
+      accessibilityLabel={t('message.sources.label', 'Sources')}
       contentContainerStyle={[defaultStyles.container, styles?.container]}
       horizontal
       showsHorizontalScrollIndicator={false}

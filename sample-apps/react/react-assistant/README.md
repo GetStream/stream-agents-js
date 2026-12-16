@@ -66,7 +66,9 @@ The views it uses (`MessageList`, the reply's steps, the approval and sign-in ca
 generated UI it shows from its `/a2ui` and `/openui` entries. Its stylesheet is imported once,
 in `main.tsx`; the brand and the dark theme are its CSS variables and its
 `str-agents__theme-dark` class, set on the page's root element (`brandTheme.ts`, `layout.ts`).
-Juno's name in its words, such as "Ask Juno", is `AgentStringsProvider` (`strings.ts`).
+Juno's name in its words, such as "Ask Juno", is `AgentTranslationProvider`'s English
+dictionary (`strings.ts`). Beside it is an Italian one with every word of the views, as an example
+of a whole translation: `?lang=it` in the address, or a browser that prefers Italian, shows it.
 
 The chat runs on the agent's own model, as a call does: which model a session runs on is the
 backend's to choose, and the router refuses a device that names one. The router needs

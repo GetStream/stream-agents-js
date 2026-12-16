@@ -12,7 +12,7 @@ import { type ComponentType, type FormEvent, useId, useState } from 'react';
 import { IconAIHandRaised } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import type { ToolViewParams } from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { AIToolCallView } from './AIToolCallView.js';
 import { memoToolView } from './toolViews.js';
 
@@ -43,7 +43,7 @@ export const NeedsInputCard = ({
   onAnswer,
   question,
 }: NeedsInputCardProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const titleId = useId();
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [text, setText] = useState('');
@@ -78,7 +78,7 @@ export const NeedsInputCard = ({
           <IconAIHandRaised />
         </span>
         <span className="str-agents__needs-input__label">
-          {strings.needsInput}
+          {t('question.needsInput.label', 'Needs your input')}
         </span>
       </div>
       <p className="str-agents__needs-input__question" id={titleId}>
@@ -87,12 +87,14 @@ export const NeedsInputCard = ({
       {answer ? (
         <p className="str-agents__needs-input__receipt">
           {answer.skipped
-            ? strings.questionSkipped
-            : strings.youAnswered(answerText(answer) ?? '')}
+            ? t('question.skipped.text', 'You skipped this question.')
+            : t('question.answered.text', 'You answered: {{ answer }}', {
+                answer: answerText(answer) ?? '',
+              })}
         </p>
       ) : expired ? (
         <p className="str-agents__needs-input__receipt">
-          {strings.questionExpired}
+          {t('question.expired.text', 'No longer waiting for an answer.')}
         </p>
       ) : (
         <form className="str-agents__needs-input__form" onSubmit={submit}>
@@ -140,10 +142,10 @@ export const NeedsInputCard = ({
           )}
           {!choices && (
             <textarea
-              aria-label={strings.yourAnswer}
+              aria-label={t('question.answer.label', 'Your answer')}
               className="str-agents__needs-input__text"
               onChange={(event) => setText(event.target.value)}
-              placeholder={strings.yourAnswer}
+              placeholder={t('question.answer.label', 'Your answer')}
               rows={2}
               value={text}
             />
@@ -155,7 +157,7 @@ export const NeedsInputCard = ({
                 onClick={() => onAnswer({ skipped: true })}
                 type="button"
               >
-                {strings.skip}
+                {t('question.skip.label', 'Skip')}
               </button>
             )}
             {(multiple || !choices) && (
@@ -164,7 +166,7 @@ export const NeedsInputCard = ({
                 disabled={multiple ? picked.length === 0 : text.trim() === ''}
                 type="submit"
               >
-                {strings.send}
+                {t('question.submit.label', 'Send')}
               </button>
             )}
           </div>

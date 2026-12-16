@@ -19,7 +19,7 @@ import {
 
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 
 const open = (url: string) => {
@@ -41,12 +41,12 @@ export const AIMessageAttachmentView = ({
   attachment,
   role = 'assistant',
 }: AIMessageAttachmentViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, message } = useAgentTheme();
   const styles = message?.attachment;
   const icons = useAIIcons();
   const { url } = attachment;
-  const name = attachmentDisplayName(attachment, strings, url);
+  const name = attachmentDisplayName(attachment, t, url);
   // Only a web URL opens; anything else, such as a local file, a data URL or `javascript:`, doesn't.
   const webUrl = safeAttachmentUrl(url);
 

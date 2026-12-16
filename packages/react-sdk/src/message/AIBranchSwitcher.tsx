@@ -1,7 +1,7 @@
 import { IconChevronLeft, IconChevronRight } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import type { BranchSwitch } from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type AIBranchSwitcherProps = BranchSwitch & {
   readonly className?: string | undefined;
@@ -18,22 +18,32 @@ export const AIBranchSwitcher = ({
   onNext,
   onPrevious,
 }: AIBranchSwitcherProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   if (!(count > 1)) {
     return null;
   }
   return (
     <div
-      aria-label={strings.versionOf(index, count)}
+      aria-label={t(
+        'message.branchSwitcher.versionOf.accessibilityLabel',
+        'Version {{ index }} of {{ total }}',
+        { index, total: count },
+      )}
       className={cx('str-agents__branch-switcher', className)}
       role="group"
     >
       <button
-        aria-label={strings.previousVersion}
+        aria-label={t(
+          'message.branchSwitcher.previous.accessibilityLabel',
+          'Previous version',
+        )}
         className="str-agents__branch-switcher__button"
         disabled={!onPrevious || index <= 1}
         onClick={onPrevious}
-        title={strings.previousVersion}
+        title={t(
+          'message.branchSwitcher.previous.accessibilityLabel',
+          'Previous version',
+        )}
         type="button"
       >
         <IconChevronLeft />
@@ -42,11 +52,17 @@ export const AIBranchSwitcher = ({
         {index}/{count}
       </span>
       <button
-        aria-label={strings.nextVersion}
+        aria-label={t(
+          'message.branchSwitcher.next.accessibilityLabel',
+          'Next version',
+        )}
         className="str-agents__branch-switcher__button"
         disabled={!onNext || index >= count}
         onClick={onNext}
-        title={strings.nextVersion}
+        title={t(
+          'message.branchSwitcher.next.accessibilityLabel',
+          'Next version',
+        )}
         type="button"
       >
         <IconChevronRight />

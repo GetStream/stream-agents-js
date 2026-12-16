@@ -13,7 +13,7 @@ import { Marked, type MarkedToken, type Token, type Tokens } from 'marked';
 
 import type { AIUIMediaURL } from '../generative-ui/AIUIMedia.js';
 import { safeLinkOrMailUrl, safeLinkUrl } from '../internal/urls.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import {
   type AIMarkdownCodeBlocks,
   AIMarkdownLazyView,
@@ -170,7 +170,7 @@ const Image = ({
   src: string | undefined;
   title: string | undefined;
 }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const imageUrl = useContext(ImageUrlContext);
   const inLink = useContext(InLinkContext);
   const loaded = imageSourceOf(src, imageUrl);
@@ -186,7 +186,15 @@ const Image = ({
     );
   }
   const description = alt || hostOf(src) || '';
-  const label = description ? strings.imageLink(description) : strings.image;
+  const label = description
+    ? t(
+        'message.markdown.imageLink.accessibilityLabel',
+        'Image: {{ description }}',
+        {
+          description,
+        },
+      )
+    : t('message.attachment.image.label', 'Image');
   const href = safeLinkUrl(src);
   if (!href || inLink) {
     return <span>{label}</span>;
@@ -670,17 +678,24 @@ const renderToken = (token: MarkedToken, key: number): ReactNode => {
 
 // The notes a reply refers to, under it, each with links back to where it is referred to.
 const Footnotes = ({ footnotes }: { footnotes: readonly Footnote[] }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
-    <section aria-label={strings.footnotes} className="str-agents__footnotes">
+    <section
+      aria-label={t('message.markdown.footnotes.label', 'Footnotes')}
+      className="str-agents__footnotes"
+    >
       <ol>
         {footnotes.map(({ id, note, number, refIds }) => {
           const back = refIds.map((refId, index) => (
             <Fragment key={refId}>
               {' '}
               <a
-                aria-label={strings.footnoteBack(
-                  index === 0 ? `${number}` : `${number}-${index + 1}`,
+                aria-label={t(
+                  'message.markdown.footnoteBack.accessibilityLabel',
+                  'Back to reference {{ label }}',
+                  {
+                    label: index === 0 ? `${number}` : `${number}-${index + 1}`,
+                  },
                 )}
                 className="str-agents__footnote-back"
                 href={`#${refId}`}

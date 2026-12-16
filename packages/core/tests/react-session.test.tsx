@@ -34,11 +34,11 @@ import {
   useSessionFooter,
 } from '../src/react.js';
 import { RouterError } from '../src/errors/router-error.js';
-import { coreAgentStrings } from '../src/react/strings.js';
 import { AIPendingMessageTracker } from '../src/react/session/entries.js';
 import { unrenderedActiveToolCalls } from '../src/react/session/footer.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
+import { english } from './translate.js';
 
 /** The person's message. */
 const user = (id: string, text: string, fields: Partial<AIMessage> = {}) =>
@@ -969,15 +969,15 @@ describe("the session's footer", () => {
       message: 'Unauthorized',
       isOffline: false,
     } as const;
-    assert.deepEqual(sessionFailureText(failed, coreAgentStrings), {
+    assert.deepEqual(sessionFailureText(failed, english), {
       message: 'Unauthorized',
-      title: coreAgentStrings.connectionFailedTitle,
+      title: "Couldn't connect",
     });
     assert.deepEqual(
-      sessionFailureText({ ...failed, isOffline: true }, coreAgentStrings),
+      sessionFailureText({ ...failed, isOffline: true }, english),
       {
-        message: coreAgentStrings.offlineMessage,
-        title: coreAgentStrings.offlineTitle,
+        message: 'Check your connection and try again.',
+        title: "You're offline",
       },
     );
   });
@@ -992,27 +992,22 @@ describe("the session's footer", () => {
       isOffline: false,
     });
     const outOfCredit = {
-      message: coreAgentStrings.outOfCreditMessage,
-      title: coreAgentStrings.outOfCreditTitle,
+      message:
+        "This app has used all the agent time it's allowed for now. Try again later.",
+      title: 'Usage limit reached',
     };
     assert.deepEqual(
-      sessionFailureText(refused(402, 'spend_limit_reached'), coreAgentStrings),
+      sessionFailureText(refused(402, 'spend_limit_reached'), english),
       outOfCredit,
     );
     assert.deepEqual(
-      sessionFailureText(
-        refused(402, 'system_limit_reached'),
-        coreAgentStrings,
-      ),
+      sessionFailureText(refused(402, 'system_limit_reached'), english),
       outOfCredit,
     );
-    assert.deepEqual(
-      sessionFailureText(refused(403, 'forbidden'), coreAgentStrings),
-      {
-        message: 'Payment required',
-        title: coreAgentStrings.connectionFailedTitle,
-      },
-    );
+    assert.deepEqual(sessionFailureText(refused(403, 'forbidden'), english), {
+      message: 'Payment required',
+      title: "Couldn't connect",
+    });
   });
 });
 

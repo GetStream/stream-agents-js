@@ -2,7 +2,7 @@
 // neither platform's markup owns.
 export { randomUUID } from '../../responses.js';
 export { createMergedContext, type MergedContext } from './context.js';
-export { formatCallDuration } from './format.js';
+export { formatCallDuration, formatList } from './format.js';
 export { useIsomorphicLayoutEffect, useStableCallback } from './hooks.js';
 export {
   isAnswering,

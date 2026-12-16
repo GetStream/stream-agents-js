@@ -173,13 +173,7 @@ export * from './dictation';
 
 export * from './generative-ui/index';
 
-export {
-  type AgentStrings,
-  AgentStringsProvider,
-  type AgentStringsProviderProps,
-  defaultAgentStrings,
-  useAgentStrings,
-} from './strings';
+export * from './i18n';
 export {
   type AgentColors,
   type AgentShapes,

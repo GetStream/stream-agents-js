@@ -1,5 +1,5 @@
 import type { MessageAttachment } from '../../agent-session-state.js';
-import type { CoreAgentStrings } from '../strings.js';
+import type { CoreTFunction } from '../i18n/types.js';
 
 /** The last segment of a URL's path, without its query or fragment. */
 function fileOf(url: string): string {
@@ -37,13 +37,15 @@ export function extensionOf(attachment: MessageAttachment): string | undefined {
  */
 export function attachmentDisplayName(
   attachment: MessageAttachment,
-  strings: Pick<CoreAgentStrings, 'image' | 'file'>,
+  t: CoreTFunction,
   url: string | undefined,
 ): string {
   return (
     attachment.name ||
     (url && !url.startsWith('data:') ? fileOf(url) : undefined) ||
-    (attachment.kind === 'image' ? strings.image : strings.file)
+    (attachment.kind === 'image'
+      ? t('message.attachment.image.label', 'Image')
+      : t('message.attachment.file.label', 'File'))
   );
 }
 

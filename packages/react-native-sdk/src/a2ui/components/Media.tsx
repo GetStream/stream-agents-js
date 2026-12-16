@@ -28,7 +28,7 @@ import {
 import { A2UI_ICON_PATHS } from './iconPaths';
 
 import { primitives } from '../../internal/tokens';
-import { useAgentStrings } from '../../strings';
+import { useAgentTranslation } from '../../i18n';
 
 type ExpoVideoPlayer = {
   addListener: (
@@ -228,7 +228,7 @@ export const VideoView = ({
   url: string;
   posterUrl?: string | undefined;
 }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const messageId = useContext(A2UIReplyContext)?.messageId;
   const [paused, setPaused] = useReplyState(true);
   const [started, setStarted] = useReplyState(false);
@@ -251,7 +251,11 @@ export const VideoView = ({
         />
       ) : null}
       <Pressable
-        accessibilityLabel={paused ? strings.play : strings.pause}
+        accessibilityLabel={
+          paused
+            ? t('common.play.label', 'Play')
+            : t('common.pause.label', 'Pause')
+        }
         accessibilityRole="button"
         onPress={() => {
           setStarted(true);
@@ -284,11 +288,15 @@ const AudioRow = ({
   playing,
   progress,
 }: AudioRowProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
     <View style={[styles.audio, { backgroundColor: palette.subtleSurface }]}>
       <Pressable
-        accessibilityLabel={playing ? strings.pause : strings.play}
+        accessibilityLabel={
+          playing
+            ? t('common.pause.label', 'Pause')
+            : t('common.play.label', 'Play')
+        }
         accessibilityRole="button"
         hitSlop={8}
         onPress={onToggle}

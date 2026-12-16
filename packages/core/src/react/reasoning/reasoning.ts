@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReasoningPart } from '../../agent-session-state.js';
 import { formatMinutesAndSeconds } from '../internal/format.js';
 import { useNow } from '../internal/hooks.js';
-import type { CoreAgentStrings } from '../strings.js';
+import type { CoreTFunction } from '../i18n/types.js';
 import {
   FINISHED_REASONING_SHOWN_MS,
   useAIThinkingTurn,
@@ -42,12 +42,6 @@ export function opensByDefault(
   return isThinking ? showsLiveReasoning : initiallyExpanded;
 }
 
-/** The words a reasoning header reads in. */
-export type ReasoningTitleStrings = Pick<
-  CoreAgentStrings,
-  'thinking' | 'thinkingFor' | 'thoughtFor' | 'thoughtProcess'
->;
-
 /**
  * A reasoning header: "Thinking…" for its first second, then the seconds it has thought
  * ("Thinking… 7s"); once done, how long it thought ("Thought for 12s", never under a second), or
@@ -58,7 +52,7 @@ export type ReasoningTitleStrings = Pick<
  * @param locale The language the seconds' units are written in: English by default.
  */
 export function reasoningTitle(
-  strings: ReasoningTitleStrings,
+  t: CoreTFunction,
   {
     elapsed,
     isThinking,
@@ -73,12 +67,16 @@ export function reasoningTitle(
 ): string {
   if (isThinking) {
     return elapsed >= 1
-      ? strings.thinkingFor(formatMinutesAndSeconds(elapsed, locale))
-      : strings.thinking;
+      ? t('reasoning.thinkingFor.label', 'Thinking… {{ duration }}', {
+          duration: formatMinutesAndSeconds(elapsed, locale),
+        })
+      : t('reasoning.thinking.label', 'Thinking…');
   }
   return thought === undefined
-    ? strings.thoughtProcess
-    : strings.thoughtFor(formatMinutesAndSeconds(Math.max(1, thought), locale));
+    ? t('reasoning.thoughtProcess.label', 'Thought process')
+    : t('reasoning.thoughtFor.label', 'Thought for {{ duration }}', {
+        duration: formatMinutesAndSeconds(Math.max(1, thought), locale),
+      });
 }
 
 /**
@@ -190,7 +188,7 @@ export type ReasoningState = {
  */
 export function useReasoningState(
   props: ReasoningStateProps,
-  strings: ReasoningTitleStrings,
+  t: CoreTFunction,
   locale?: string,
 ): ReasoningState {
   const {
@@ -314,7 +312,7 @@ export function useReasoningState(
     text,
     isThinking,
     summary,
-    title: reasoningTitle(strings, {
+    title: reasoningTitle(t, {
       elapsed,
       isThinking,
       locale,
