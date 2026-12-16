@@ -262,12 +262,15 @@ export const MessageComposerPickerView = ({
 export type SelectedChatOptionChipProps = {
   readonly option: ChatOption;
   readonly onRemove: () => void;
+  /** Whether its remove button can't be pressed, such as while the composer is disabled. */
+  readonly disabled?: boolean | undefined;
   readonly className?: string | undefined;
 };
 
 /** The way to ask the person picked, with a button that takes it back. */
 export const SelectedChatOptionChip = ({
   className,
+  disabled = false,
   onRemove,
   option,
 }: SelectedChatOptionChipProps) => {
@@ -284,6 +287,7 @@ export const SelectedChatOptionChip = ({
       <button
         aria-label={strings.removeChatOption(title)}
         className="str-agents__chat-options__chip-remove"
+        disabled={disabled}
         onClick={onRemove}
         type="button"
       >

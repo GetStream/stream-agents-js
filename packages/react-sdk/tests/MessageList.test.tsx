@@ -24,6 +24,27 @@ afterEach(() => {
 });
 
 describe('MessageList', () => {
+  it('shows the suggestions view under the empty view while the conversation is empty', () => {
+    const empty = AgentSessionState.preview({ messages: [], reply: null });
+    const { container, rerender } = render(
+      <MessageList state={empty} suggestionsView={<p>Starters</p>} />,
+    );
+    expect(
+      container.querySelector(
+        '.str-agents__message-list__empty .str-agents__message-list__suggestions',
+      )?.textContent,
+    ).toBe('Starters');
+
+    const talking = AgentSessionState.preview({
+      messages: [question('q1', 'Hi'), reply('a1', 'Hello.')],
+      reply: null,
+    });
+    rerender(<MessageList state={talking} suggestionsView={<p>Starters</p>} />);
+    expect(
+      container.querySelector('.str-agents__message-list__suggestions'),
+    ).toBeNull();
+  });
+
   it('fades the edge above the composer while turns go on under it', async () => {
     // The turns' content ends 1000px down; the list shows 400px of it, 80 of them under the composer.
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(

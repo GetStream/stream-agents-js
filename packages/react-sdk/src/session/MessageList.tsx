@@ -25,6 +25,7 @@ import {
 import {
   type ComponentType,
   memo,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -63,6 +64,11 @@ export type MessageListProps = {
    * list. A new question pins to the top of what is visible above it.
    */
   readonly bottomInset?: number | undefined;
+  /**
+   * Shown under `EmptyView` while the conversation is empty, such as the starters, as a
+   * `SuggestionCardDeck`. `AgentSessionView` puts its starters above the composer instead.
+   */
+  readonly suggestionsView?: ReactNode | undefined;
   readonly className?: string | undefined;
 };
 
@@ -311,6 +317,7 @@ const MessageListContent = ({
   className,
   showToolCalls = true,
   state,
+  suggestionsView,
   ui,
 }: MessageListProps) => {
   const strings = useAgentStrings();
@@ -596,6 +603,11 @@ const MessageListContent = ({
             style={{ paddingBottom: bottomInset }}
           >
             <EmptyView />
+            {suggestionsView !== undefined && suggestionsView !== null && (
+              <div className="str-agents__message-list__suggestions">
+                {suggestionsView}
+              </div>
+            )}
             <Footer showToolCalls={showToolCalls} state={state} />
           </div>
         ) : (

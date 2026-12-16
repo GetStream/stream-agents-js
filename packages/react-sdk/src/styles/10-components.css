@@ -1374,10 +1374,21 @@
 .str-agents__message-list__empty {
   box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 100%;
   padding-inline: 1rem;
+}
+/* Starters given to the list: at the bottom, the empty view centred in the room above them. */
+.str-agents__message-list__empty:has(> .str-agents__message-list__suggestions)
+  > :first-child {
+  margin-block-start: auto;
+}
+.str-agents__message-list__suggestions {
+  align-self: stretch;
+  margin-block-start: auto;
+  padding-block: 1rem;
 }
 .str-agents__message-list__turns {
   box-sizing: border-box;

@@ -20,6 +20,7 @@ import {
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -47,6 +48,7 @@ import {
   MessageComposerState,
 } from './MessageComposerState.js';
 import { photoSources } from './photos.js';
+import { useMicrophoneLevel } from '../internal/useMicrophoneLevel.js';
 import { DictationView } from './DictationView.js';
 import { SelectedAttachmentsRow } from './SelectedAttachmentsRow.js';
 import { useSpeechToText } from './useSpeechToText.js';
@@ -92,6 +94,11 @@ const ComposerNotice = ({
 /** What the `ComposerInputView` slot renders: the text, with what goes in and beside it. */
 export type ComposerInputParams =
   CoreComposerInputParams<MessageComposerState> & {
+    /**
+     * What `LeadingComposerView` renders, with the picker it opens: the plus. Render it first, as
+     * the default view does, or the composer has no plus.
+     */
+    readonly leading: ReactNode;
     /**
      * Starts voice mode, offered on the main button while there is nothing to send. Without it,
      * that button is a send button, which can't be pressed until there is something to send.
@@ -282,6 +289,7 @@ export const MessageComposerInputView = ({
   composer,
   disabled,
   isAnswering: answering,
+  leading,
   onSend,
   onStartVoice,
   onStop,
@@ -360,43 +368,47 @@ export const MessageComposerInputView = ({
   };
 
   return (
-    <div className="str-agents__message-composer__input">
-      <SelectedAttachmentsRow
-        attachments={attachments}
-        onRemove={(id) => composer.removeAttachment(id)}
-      />
-      {selectedChatOption && (
-        <div className="str-agents__message-composer__chips">
-          <SelectedChatOptionChip
-            onRemove={() => composer.selectChatOption(undefined)}
-            option={selectedChatOption}
+    <>
+      {leading}
+      <div className="str-agents__message-composer__input">
+        <SelectedAttachmentsRow
+          attachments={attachments}
+          onRemove={(id) => composer.removeAttachment(id)}
+        />
+        {selectedChatOption && (
+          <div className="str-agents__message-composer__chips">
+            <SelectedChatOptionChip
+              disabled={disabled}
+              onRemove={() => composer.selectChatOption(undefined)}
+              option={selectedChatOption}
+            />
+          </div>
+        )}
+        <textarea
+          aria-label={strings.composerInput}
+          autoComplete="off"
+          className="str-agents__message-composer__text-input"
+          disabled={disabled}
+          name="message"
+          onChange={(event) => composer.setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          ref={input}
+          rows={1}
+          value={text}
+        />
+        <div className="str-agents__message-composer__actions">
+          {trailing}
+          <ComposerPrimaryButton
+            canSend={canSend}
+            disabled={disabled}
+            isAnswering={answering}
+            onStartVoice={onStartVoice}
+            onStop={onStop}
           />
         </div>
-      )}
-      <textarea
-        aria-label={strings.composerInput}
-        autoComplete="off"
-        className="str-agents__message-composer__text-input"
-        disabled={disabled}
-        name="message"
-        onChange={(event) => composer.setText(event.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        ref={input}
-        rows={1}
-        value={text}
-      />
-      <div className="str-agents__message-composer__actions">
-        {trailing}
-        <ComposerPrimaryButton
-          canSend={canSend}
-          disabled={disabled}
-          isAnswering={answering}
-          onStartVoice={onStartVoice}
-          onStop={onStop}
-        />
       </div>
-    </div>
+    </>
   );
 };
 
@@ -618,6 +630,7 @@ export const MessageComposer = ({
   // The button pressed goes away as dictation starts, stops or ends: focus moves on to what
   // replaced it (stop while dictating, cancel while transcribing, the text after), unless the
   // person has moved it out of the composer meanwhile.
+  const microphoneLevel = useMicrophoneLevel(dictation.phase === 'dictating');
   const shownPhase = useRef(dictation.phase);
   useIsomorphicLayoutEffect(() => {
     if (shownPhase.current === dictation.phase) {
@@ -862,52 +875,51 @@ export const MessageComposer = ({
             flow.stop();
             speech.stop();
           }}
+          level={microphoneLevel}
           phase={dictation.phase}
         />
       ) : (
-        <>
-          {hasPicker && (
-            <div className="str-agents__chat-options">
-              <LeadingComposerView
-                // With photos all it offers, there is nothing to pick once no more fit.
-                disabled={disabled || (full && offered.length === 0)}
-                expanded={pickerShown}
-                onTap={() =>
-                  opensMenu
-                    ? composer.setPickerShown(!pickerShown)
-                    : pickPhotos()
-                }
-                opensMenu={opensMenu}
-              />
-              <ComposerPickerView
-                composer={composer}
-                enableAttachments={enableAttachments && !full}
-                onPickPhotos={pickPhotos}
-                onTakePhoto={camera && !full ? takePhoto : undefined}
-              />
-            </div>
-          )}
-          <ComposerInputView
-            composer={composer}
-            disabled={disabled}
-            isAnswering={answering}
-            onSend={send}
-            onStartVoice={onStartVoice}
-            onStop={() => state.interrupt()}
-            placeholder={placeholder ?? strings.composerPlaceholder}
-            trailing={
-              enableVoiceDictation ? (
-                <ComposerInputTrailingView
-                  composer={composer}
-                  disabled={disabled}
-                  onStartDictation={
-                    canDictate ? () => speech.start() : undefined
+        <ComposerInputView
+          composer={composer}
+          disabled={disabled}
+          isAnswering={answering}
+          leading={
+            hasPicker ? (
+              <div className="str-agents__chat-options">
+                <LeadingComposerView
+                  // With photos all it offers, there is nothing to pick once no more fit.
+                  disabled={disabled || (full && offered.length === 0)}
+                  expanded={pickerShown}
+                  onTap={() =>
+                    opensMenu
+                      ? composer.setPickerShown(!pickerShown)
+                      : pickPhotos()
                   }
+                  opensMenu={opensMenu}
                 />
-              ) : null
-            }
-          />
-        </>
+                <ComposerPickerView
+                  composer={composer}
+                  enableAttachments={enableAttachments && !full}
+                  onPickPhotos={pickPhotos}
+                  onTakePhoto={camera && !full ? takePhoto : undefined}
+                />
+              </div>
+            ) : null
+          }
+          onSend={send}
+          onStartVoice={onStartVoice}
+          onStop={() => state.interrupt()}
+          placeholder={placeholder ?? strings.composerPlaceholder}
+          trailing={
+            enableVoiceDictation ? (
+              <ComposerInputTrailingView
+                composer={composer}
+                disabled={disabled}
+                onStartDictation={canDictate ? () => speech.start() : undefined}
+              />
+            ) : null
+          }
+        />
       )}
       <div className="str-agents__message-composer__trailing">
         <TrailingComposerView composer={composer} />

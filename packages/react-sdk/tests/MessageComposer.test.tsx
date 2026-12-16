@@ -3,8 +3,11 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type ComposerInputParams,
   defaultAgentStrings,
+  DictationView,
   MessageComposer,
+  MessageComposerInputView,
   MessageComposerState,
   thinkHarderChatOption,
   useMessageComposerState,
@@ -138,6 +141,69 @@ describe('MessageComposer', () => {
     expect(
       container.querySelector('.str-agents__chat-options__chip'),
     ).toBeNull();
+  });
+
+  it('gives the input slot the plus as leading, as React Native does', () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const seen: ComposerInputParams[] = [];
+    const Wrapped = (props: ComposerInputParams) => {
+      seen.push(props);
+      return <MessageComposerInputView {...props} />;
+    };
+    const { container, rerender } = render(
+      <MessageComposer
+        composerFactory={{ ComposerInputView: Wrapped }}
+        state={state}
+      />,
+    );
+    expect(seen.at(-1)?.leading).toBeTruthy();
+    expect(queryByLabel(container, 'Add attachments')).toBeDefined();
+
+    // An input view that leaves `leading` out has no plus.
+    const Bare = ({ leading: _leading, ...props }: ComposerInputParams) => (
+      <MessageComposerInputView {...props} leading={null} />
+    );
+    rerender(
+      <MessageComposer
+        composerFactory={{ ComposerInputView: Bare }}
+        state={state}
+      />,
+    );
+    expect(queryByLabel(container, 'Add attachments')).toBeUndefined();
+  });
+
+  it("can't take the picked way to ask back while the composer is disabled", () => {
+    const composer = new MessageComposerState({
+      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+    });
+    composer.selectChatOption(composer.getSnapshot().chatOptions[0]);
+    const { container } = render(
+      <MessageComposer
+        composerState={composer}
+        disabled
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    expect(byLabel(container, 'Remove Think harder')).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it("draws the microphone's level it is given while dictating", async () => {
+    const level = vi.fn(() => 0.5);
+    render(
+      <DictationView
+        level={level}
+        onCancel={() => undefined}
+        onSend={() => undefined}
+        onStop={() => undefined}
+        phase="dictating"
+      />,
+    );
+    await act(() => new Promise((done) => requestAnimationFrame(done)));
+    await act(() => new Promise((done) => requestAnimationFrame(done)));
+    expect(level).toHaveBeenCalled();
   });
 
   it('settles when an app writes its chat options anew on each render of a parent that follows the composer', () => {
