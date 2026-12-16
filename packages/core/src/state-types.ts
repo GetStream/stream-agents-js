@@ -4,7 +4,7 @@ import type { Schemas } from './client/client.js';
 import type { Turn } from './conversation.js';
 import type { ConnectionState } from './reconnect.js';
 import type { Session, ToolApprovalRequest } from './session.js';
-import type { SpeechSnapshot } from './speech.js';
+import type { SpeechSnapshot } from './voice/speech/types.js';
 
 /*
  * The state every public object of this package holds, each in one `StateStore` as `state`. A

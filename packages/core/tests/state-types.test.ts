@@ -11,7 +11,7 @@ import type {
   DispatchState,
   SessionState,
 } from '../src/state-types.js';
-import type { VoiceSessionState } from '../src/voice-session.js';
+import type { VoiceSessionState } from '../src/voice/session.js';
 
 describe('the state each object is to hold', () => {
   it('is what a StateStore takes', () => {

@@ -1,4 +1,4 @@
-import { NoFrames } from './errors/index.js';
+import { NoFrames } from '../errors/index.js';
 /**
  * What this device's camera showed lately, kept so the agent can look when it asks.
  *

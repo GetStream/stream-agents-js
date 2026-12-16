@@ -34,7 +34,7 @@ import {
   useSessionFooter,
 } from '../src/react.js';
 import { RouterError } from '../src/errors/router-error.js';
-import { AIPendingMessageTracker } from '../src/react/session/entries.js';
+import { AIPendingMessageTracker } from '../src/react/session/pending-message-tracker.js';
 import { unrenderedActiveToolCalls } from '../src/react/session/footer.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';

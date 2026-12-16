@@ -13,10 +13,7 @@ import {
   useReasoningState,
   useTextReveal,
 } from '../src/react.js';
-import {
-  opensByDefault,
-  reasoningTitle,
-} from '../src/react/reasoning/reasoning.js';
+import { opensByDefault, reasoningTitle } from '../src/react/reasoning/text.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 import { english } from './translate.js';

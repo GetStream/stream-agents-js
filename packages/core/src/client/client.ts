@@ -33,7 +33,7 @@ import { SpendLimits } from '../resources/spend-limits/spend-limits.js';
 import type { ClientState } from '../state-types.js';
 import { StreamPeers, type StreamClients } from '../stream.js';
 import { Teams } from '../resources/teams.js';
-import { Tools } from '../tools.js';
+import { Tools } from '../tools/tools.js';
 import {
   agentsLoggerSystem,
   type AgentsLoggerScope,

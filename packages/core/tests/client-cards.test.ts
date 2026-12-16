@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { TaskPlans, Tools, UserQuestions } from '../src/index.js';
-import { ToolCallContext } from '../src/tools.js';
+import { ToolCallContext } from '../src/tools/context.js';
 
 const call = (id: string, turnId = 't1') => new ToolCallContext({ id, turnId });
 const live = () => new AbortController().signal;

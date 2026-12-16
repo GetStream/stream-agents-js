@@ -150,11 +150,10 @@ export {
 
 export { Socket, flag, text, type Frame, type Message } from './socket.js';
 
+export { ToolCallContext } from './tools/context.js';
+export { ToolOutput, type ToolOutputPart } from './tools/output.js';
+export { Tools } from './tools/tools.js';
 export {
-  ToolCallContext,
-  ToolOutput,
-  type ToolOutputPart,
-  Tools,
   type ParameterSchema,
   type StandardIssue,
   type StandardToolSchema,
@@ -166,21 +165,23 @@ export {
   type ToolLine,
   type ToolUser,
   type ToolsOptions,
-} from './tools.js';
+} from './tools/types.js';
 export {
   type AskedQuestion,
   openQuestion,
-  type PlanItem,
-  type PlanItemStatus,
-  type TaskPlan,
-  TaskPlans,
-  type TaskPlansValue,
   type UserAnswer,
   type UserQuestion,
   type UserQuestionKind,
   UserQuestions,
   type UserQuestionsValue,
-} from './client-cards.js';
+} from './tools/cards/user-questions.js';
+export {
+  type PlanItem,
+  type PlanItemStatus,
+  type TaskPlan,
+  TaskPlans,
+  type TaskPlansValue,
+} from './tools/cards/task-plans.js';
 
 export { LiveReasoning } from './reasoning.js';
 export { compileUIPrompt, uiPascalName } from './ui/prompt.js';
@@ -230,7 +231,7 @@ export {
   type CameraFrame,
   type CameraTrackSampler,
   registerCameraTrackSampler,
-} from './frames.js';
+} from './voice/camera-frames.js';
 
 export type {
   ChatChannel,
@@ -256,12 +257,12 @@ export {
   type ToolDecision,
 } from './session.js';
 
+export { Speech } from './voice/speech/speech.js';
 export {
-  Speech,
   type HeardSpeech,
   type SpeechOptions,
   type SpeechSnapshot,
-} from './speech.js';
+} from './voice/speech/types.js';
 
 export { Agent } from './agent/agent.js';
 export { daytona, type Sandbox } from './agent/sandbox.js';

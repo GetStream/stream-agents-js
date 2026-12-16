@@ -18,7 +18,7 @@ import type { ConnectionState } from './reconnect.js';
 import { randomUUID } from './internal/ids.js';
 import type { Participant, ToolApprovalRequest } from './session.js';
 import { flag, number, text, type Frame } from './socket.js';
-import type { SpeechSnapshot } from './speech.js';
+import type { SpeechSnapshot } from './voice/speech/types.js';
 import type {
   AgentFailure,
   SessionActivity,

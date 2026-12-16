@@ -22,9 +22,9 @@ import type { Session } from '../../session.js';
 import { isLive } from '../../session-state.js';
 import { Socket, number as numberOf, text, type Frame } from '../../socket.js';
 import type { DispatchState } from '../../state-types.js';
-import { Holds, socketLine, toolCallContextOf } from '../../tool_line.js';
+import { Holds, socketLine, toolCallContextOf } from '../../tools/tool-line.js';
 import { anySignal } from '../../internal/abort.js';
-import { type Tools } from '../../tools.js';
+import { type Tools } from '../../tools/tools.js';
 import { ToolCallStats } from './stats.js';
 import type {
   CallHandler,

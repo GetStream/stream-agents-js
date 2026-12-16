@@ -6,7 +6,7 @@ import type { AgentHandle } from './resources/handle.js';
 import type { AudioSource, ImageSource, UIAction } from './responses.js';
 import type { AttachOptions, Session } from './session.js';
 import type { CreateSessionOptions } from './resources/sessions/types.js';
-import type { Tools } from './tools.js';
+import type { Tools } from './tools/tools.js';
 import { wait } from './internal/abort.js';
 
 /**

@@ -1,6 +1,7 @@
-import { type Frame, nested, text } from './socket.js';
-import { ToolCallContext, type ToolLine } from './tools.js';
-import { objectOf } from './internal/guards.js';
+import { type Frame, nested, text } from '../socket.js';
+import { ToolCallContext } from './context.js';
+import { type ToolLine } from './types.js';
+import { objectOf } from '../internal/guards.js';
 
 /** The calls that asked to be held, waiting on the router's `tool_held` or `tool_cancel`. */
 export class Holds {

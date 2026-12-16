@@ -10,7 +10,7 @@ import {
 } from '../errors/index.js';
 import { Session, type AttachOptions } from '../session.js';
 import { isLive } from '../session-state.js';
-import { Tools } from '../tools.js';
+import { Tools } from '../tools/tools.js';
 import type { InboundCall, InboundMessage } from './inbound.js';
 import {
   declaredRequest,
