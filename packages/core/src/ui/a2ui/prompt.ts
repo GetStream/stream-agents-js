@@ -20,7 +20,7 @@ import {
 } from '../prompt-parts.js';
 import { checkA2UIProgram } from './check.js';
 import { A2UI_CATALOG_ID, A2UI_FENCE } from './constants.js';
-import { isObject, type JSONObject } from './json.js';
+import { isRecord } from '../../internal/guards.js';
 
 /**
  * What the model is told to write UI in A2UI with: the renderer's protocol and guidelines, then the
@@ -131,11 +131,11 @@ function a2uiSubsection(text: string): string {
  * component reports them itself.
  */
 function a2uiComponentSchema(comp: UIPortableComponent): A2UISchema {
-  const properties: JSONObject = {
+  const properties: Record<string, unknown> = {
     component: { const: uiPascalName(comp.name) },
   };
   for (const [key, prop] of Object.entries(comp.parameters?.properties ?? {})) {
-    const schema: JSONObject = {};
+    const schema: Record<string, unknown> = {};
     if (prop.type) {
       schema.type = prop.type;
     }
@@ -179,7 +179,7 @@ function a2uiCatalogDocument(
   components: ReadonlyMap<string, A2UISchema>,
   functions: ReadonlyMap<string, A2UISchema>,
 ): string {
-  const document: JSONObject = {
+  const document: Record<string, unknown> = {
     $defs: {
       anyComponent: {
         discriminator: { propertyName: 'component' },
@@ -218,7 +218,7 @@ function stringifySorted(value: unknown): string {
     if (typeof item === 'string') {
       return wellFormed(item);
     }
-    if (isObject(item)) {
+    if (isRecord(item)) {
       const entries = Object.keys(item).map((key): [string, unknown] => [
         wellFormed(key),
         item[key],

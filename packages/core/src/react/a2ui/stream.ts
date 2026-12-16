@@ -1,5 +1,5 @@
 // Reading the A2UI messages of a reply as the agent writes them.
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 
 /** The version of A2UI this renderer reads. */
 export const A2UI_VERSION = '1.0';

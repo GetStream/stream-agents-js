@@ -8,7 +8,7 @@ import {
 } from '@a2ui/web_core';
 
 import { aiUIWords, withoutSecretValues } from '../generative-ui/helpers.js';
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 import type { A2UIEngine } from './engine.js';
 import { type A2UIError, errorOf, type RendererError } from './errors.js';
 import {

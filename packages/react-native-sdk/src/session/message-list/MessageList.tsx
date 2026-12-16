@@ -27,7 +27,7 @@ import {
   DefaultSessionFooter,
 } from '../SessionStates';
 import { EditingComposerContext } from '../editing';
-import { AIChatList } from '../list/AIChatList';
+import { AIChatList } from '../chat-list/AIChatList';
 import { ListContext, type ListContextValue, type TurnFloor } from './context';
 import { renderRow } from './Row';
 import { keyOf, typeOf } from './rows';

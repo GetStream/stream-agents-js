@@ -133,4 +133,19 @@ export const sharedStyles = StyleSheet.create({
   markDot: { borderRadius: 4, height: 8, width: 8 },
   markRound: { borderRadius: 10 },
   problems: { fontSize: primitives.typographyFontSizeXs },
+  choice: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: primitives.spacingXs,
+    paddingVertical: 6,
+  },
+  choiceText: { flexShrink: 1, fontSize: primitives.typographyFontSizeMd },
+  field: { gap: primitives.spacingXxs },
+  input: {
+    borderRadius: primitives.radiusMd,
+    borderWidth: 1,
+    fontSize: primitives.typographyFontSizeMd,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
 });

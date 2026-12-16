@@ -9,4 +9,4 @@ export {
   isToolCallFinished,
   isToolCallWaiting,
 } from './status.js';
-export { isRecord } from './values.js';
+export { isRecord } from '../../internal/guards.js';

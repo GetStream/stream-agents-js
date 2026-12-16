@@ -13,6 +13,7 @@ import type { SessionEvent } from './types.js';
  */
 export const BUFFERED_EVENTS = 256;
 
+/** One caller's `events()`: what arrived for it, and how to tell it more has. */
 interface Reader {
   queue: SessionEvent[];
   wake: (() => void) | undefined;

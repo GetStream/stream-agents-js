@@ -8,12 +8,7 @@ import {
 
 import { primitives } from '../../../internal/tokens';
 import { useAgentTranslation } from '../../../i18n/index';
-import {
-  linkStyles,
-  MediaLink,
-  type MediaPalette,
-  PlayIcon,
-} from './MediaLink';
+import { MediaLink, type MediaPalette, PlayIcon } from './MediaLink';
 import {
   expoAudio,
   playInSilentMode,
@@ -56,7 +51,7 @@ const AudioRow = ({
         {description ? (
           <Text
             numberOfLines={2}
-            style={[linkStyles.label, { color: palette.text }]}
+            style={[styles.label, { color: palette.text }]}
           >
             {description}
           </Text>
@@ -209,6 +204,11 @@ const styles = StyleSheet.create({
     width: 40,
   },
   hidden: { height: 0, width: 0 },
+  label: {
+    flexShrink: 1,
+    fontSize: primitives.typographyFontSizeMd,
+    fontWeight: '600',
+  },
   track: { borderRadius: 2, height: 4, overflow: 'hidden' },
   trackFill: { height: 4 },
 });

@@ -101,8 +101,6 @@ interface Replay {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
-/** One caller's `events()`: what arrived for it, and how to tell it more has. */
-
 const sessionLogger = agentsLoggerSystem.getLogger('agents:session');
 
 /**

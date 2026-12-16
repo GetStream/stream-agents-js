@@ -1,6 +1,6 @@
 import type { A2UISchema } from '../../generated/a2ui.js';
 import { A2UI_CATALOG_ID, A2UI_IDENTIFIER } from './constants.js';
-import { isObject, type JSONObject } from './json.js';
+import { isRecord } from '../../internal/guards.js';
 
 /** How deep a renderer draws components (A2UIProtocol.maxNestingDepth). */
 const A2UI_MAX_NESTING = 50;
@@ -14,7 +14,7 @@ const A2UI_MESSAGE_KINDS = [
   'agentFunctionResponse',
 ];
 
-type Components = Map<string, JSONObject>;
+type Components = Map<string, Record<string, unknown>>;
 
 /**
  * What is wrong with the A2UI messages of an example for a renderer with catalog, as
@@ -36,7 +36,7 @@ export function checkA2UIProgram(
       problems.push(`this isn't JSON: ${truncate(raw, 80)}`);
       continue;
     }
-    const read = a2uiMessageOf(message as JSONObject);
+    const read = a2uiMessageOf(message as Record<string, unknown>);
     if (typeof read === 'string') {
       problems.push(read);
       continue;
@@ -137,8 +137,8 @@ function a2uiMessages(text: string): string[] {
 }
 
 function a2uiMessageOf(
-  message: JSONObject,
-): { kind: string; body: JSONObject } | string {
+  message: Record<string, unknown>,
+): { kind: string; body: Record<string, unknown> } | string {
   const exactlyOne = `a message has exactly one of ${A2UI_MESSAGE_KINDS.join(', ')}`;
   if (message.version !== '1.0') {
     return 'a message needs "version": "1.0"';
@@ -157,7 +157,7 @@ function a2uiMessageOf(
     return exactlyOne;
   }
   const body = message[kind];
-  if (!isObject(body)) {
+  if (!isRecord(body)) {
     return `${kind} is an object`;
   }
   const surfaceId = typeof body.surfaceId === 'string' ? body.surfaceId : '';
@@ -173,7 +173,7 @@ function a2uiMessageOf(
 
 /** A message's components by id, and the problems with them. */
 function a2uiComponentsOf(
-  body: JSONObject,
+  body: Record<string, unknown>,
   surfaceId: string,
 ): { components: Components; problems: string[] } {
   const listed = Array.isArray(body.components) ? body.components : [];
@@ -181,7 +181,7 @@ function a2uiComponentsOf(
   const problems: string[] = [];
   const repeated: string[] = [];
   for (const item of listed) {
-    const component = isObject(item) ? item : {};
+    const component = isRecord(item) ? item : {};
     const id = typeof component.id === 'string' ? component.id : '';
     if (id === '' || typeof component.component !== 'string') {
       problems.push(
@@ -223,8 +223,8 @@ function a2uiSurfaceProblems(
       continue;
     }
     const properties = (
-      isObject(schema.properties) ? schema.properties : {}
-    ) as Record<string, JSONObject>;
+      isRecord(schema.properties) ? schema.properties : {}
+    ) as Record<string, Record<string, unknown>>;
     const required = Array.isArray(schema.required)
       ? (schema.required as string[])
       : [];
@@ -281,7 +281,10 @@ function a2uiSurfaceProblems(
  * The ids of the components value holds, by what schema says it is: a ComponentId, a ChildList of
  * ids or a template, or an array or object of them.
  */
-function a2uiReferences(value: unknown, schema: JSONObject): string[] {
+function a2uiReferences(
+  value: unknown,
+  schema: Record<string, unknown>,
+): string[] {
   if (typeof schema.$ref === 'string') {
     if (schema.$ref.endsWith('/ComponentId')) {
       return typeof value === 'string' ? [value] : [];
@@ -292,23 +295,23 @@ function a2uiReferences(value: unknown, schema: JSONObject): string[] {
           ? (value as string[])
           : [];
       }
-      if (isObject(value) && typeof value.componentId === 'string') {
+      if (isRecord(value) && typeof value.componentId === 'string') {
         return [value.componentId];
       }
       return [];
     }
   }
-  if (isObject(schema.items) && Array.isArray(value)) {
+  if (isRecord(schema.items) && Array.isArray(value)) {
     const items = schema.items;
     return value.flatMap((item) => a2uiReferences(item, items));
   }
-  if (isObject(schema.properties) && isObject(value)) {
+  if (isRecord(schema.properties) && isRecord(value)) {
     const properties = schema.properties;
     return Object.keys(properties)
       .sort()
       .flatMap((key) => {
         const property = properties[key];
-        return isObject(property) ? a2uiReferences(value[key], property) : [];
+        return isRecord(property) ? a2uiReferences(value[key], property) : [];
       });
   }
   return [];

@@ -54,22 +54,19 @@ export const MediaLink = ({
       accessibilityRole="link"
       onPress={() => engine?.host.open(url)}
       style={({ pressed }) => [
-        linkStyles.link,
+        styles.link,
         { backgroundColor: palette.subtleSurface, opacity: pressed ? 0.7 : 1 },
       ]}
     >
       <PlayIcon color={palette.accent} playing={false} />
-      <Text
-        numberOfLines={2}
-        style={[linkStyles.label, { color: palette.accent }]}
-      >
+      <Text numberOfLines={2} style={[styles.label, { color: palette.accent }]}>
         {label}
       </Text>
     </Pressable>
   );
 };
 
-export const linkStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   label: {
     flexShrink: 1,
     fontSize: primitives.typographyFontSizeMd,

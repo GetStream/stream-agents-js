@@ -11,7 +11,7 @@ import { A2UI_WRITING } from '../../generated/a2ui.js';
 import type { AIUIComponent } from '../generative-ui/component.js';
 import type { AIUIComponentDefinition } from '../generative-ui/component-definition.js';
 import type { AIUIClientToolDefinition } from '../generative-ui/tools.js';
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 import { basicCatalogDefinitions } from './basic-catalog.js';
 import {
   A2UI_DEFAULT_CATALOG_ID,

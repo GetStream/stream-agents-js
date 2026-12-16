@@ -19,7 +19,7 @@ import Animated, {
 
 import { FOLD_SPRING } from '../../internal/motion';
 import { useComponentOverrides } from '../../session/component-factory/context';
-import { useEmptyLift } from '../../session/list/emptyLift';
+import { useEmptyLift } from '../../session/chat-list/emptyLift';
 import { useAgentTranslation } from '../../i18n/index';
 import { useAgentTheme } from '../../theme/context';
 import { cardLabel, SuggestionCardContent } from './SuggestionCardContent';
