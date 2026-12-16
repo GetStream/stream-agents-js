@@ -1,7 +1,7 @@
-// The public API of the React and React Native views, as their built declarations resolve it:
-// every export of every entry, with its kind and its type spelled out. Moving code into the
-// core's `./react` entry re-exports it from there, which changes the declaration files but not
-// what an app sees, so this is what tells a move from a change of API.
+// The public API of the core and of the React and React Native views, as their built
+// declarations resolve it: every export of every entry, with its kind and its type spelled out.
+// Moving code between files, or into the core's `./react` entry, changes the declaration files
+// but not what an app sees, so this is what tells a move from a change of API.
 //
 //   yarn api:snapshot   writes packages/<package>/api.snapshot.txt
 //   yarn api:check      fails, showing the difference, if one is out of date
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const sdks = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages');
-const packages = ['react-sdk', 'react-native-sdk'];
+const packages = ['core', 'react-sdk', 'react-native-sdk'];
 const check = process.argv.includes('--check');
 
 const FORMAT =

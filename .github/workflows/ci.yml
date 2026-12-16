@@ -58,8 +58,8 @@ jobs:
         env:
           STREAM_CHAT_MAJOR: '9'
 
-      # The views' public API, as their built declarations resolve it, against
-      # the recorded api.snapshot.txt (`yarn api:snapshot` updates it).
+      # Each package's public API, as its built declarations resolve it, against
+      # its recorded api.snapshot.txt (`yarn api:snapshot` updates it).
       - run: yarn api:check
 
       # Bundles a React Native sample with Metro and Hermes, which catches what
