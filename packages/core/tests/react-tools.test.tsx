@@ -5,7 +5,7 @@ import type {
   AIToolApproval,
   AIToolAuthorization,
   AIToolCall,
-} from '../src/agent-session-state.js';
+} from '../src/agent-session/types.js';
 import {
   approvalLines,
   isLongToolArguments,

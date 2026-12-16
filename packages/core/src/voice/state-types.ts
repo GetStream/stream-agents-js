@@ -1,8 +1,8 @@
 import type { Call } from '@stream-io/video-client';
-import type { AIToolCall } from '../agent-session-state.js';
+import type { AIToolCall } from '../agent-session/types.js';
 import type { StreamAgentsError } from '../errors/index.js';
-import type { ToolApprovalRequest } from '../session.js';
-import type { AgentFailure } from '../state-types.js';
+import type { ToolApprovalRequest } from '../session/types.js';
+import type { AgentFailure } from '../session/state-types.js';
 import type { VoiceCaption } from './captions.js';
 import type { VoicePhase } from './presence.js';
 

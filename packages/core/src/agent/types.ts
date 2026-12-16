@@ -2,7 +2,7 @@ import type { BackendOptions } from '../backend/options.js';
 import type { StreamAgents } from '../client/client.js';
 import type { Schemas } from '../client/client.js';
 import type { Edge } from './edge.js';
-import type { SessionOptions } from '../session.js';
+import type { SessionOptions } from '../session/types.js';
 import type { Tools } from '../tools/tools.js';
 import type { UIDeclaration } from '../ui/types.js';
 import type { Sandbox } from './sandbox.js';

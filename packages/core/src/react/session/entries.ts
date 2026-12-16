@@ -3,7 +3,7 @@ import type {
   MessageAttachment,
   MessagePart,
   UIPart,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 import { isToolCallFinished } from '../internal/status.js';
 
 /** The person's question on its way, shown until the conversation has its copy. */

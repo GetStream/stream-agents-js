@@ -14,9 +14,9 @@ import { CameraFrames } from './camera-frames.js';
 import type { StreamAgents } from '../client/client.js';
 import type { AgentHandle } from '../resources/handle.js';
 import { publishChanged } from '../internal/state.js';
-import { Session } from '../session.js';
-import { isLive } from '../session-state.js';
-import type { SessionState } from '../state-types.js';
+import { Session } from '../session/session.js';
+import { isLive } from '../session/fold/is-live.js';
+import type { SessionState } from '../session/state-types.js';
 import type { CreateSessionOptions } from '../resources/sessions/types.js';
 import { startSampling } from './camera-sampling.js';
 

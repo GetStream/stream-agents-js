@@ -1,13 +1,14 @@
 import type {
   AgentActivity,
   AgentChatMessage,
-} from './chat/agent-chat/types.js';
-import type { StreamUser } from './backend/options.js';
-import type { Schemas } from './client/client.js';
+} from '../chat/agent-chat/types.js';
+import type { StreamUser } from '../backend/options.js';
+import type { Schemas } from '../client/client.js';
 import type { Turn } from './conversation.js';
-import type { ConnectionState } from './socket/reconnect.js';
-import type { Session, ToolApprovalRequest } from './session.js';
-import type { SpeechSnapshot } from './voice/speech/types.js';
+import type { ConnectionState } from '../socket/reconnect.js';
+import type { Session } from './session.js';
+import type { ToolApprovalRequest } from './types.js';
+import type { SpeechSnapshot } from '../voice/speech/types.js';
 
 /*
  * The state every public object of this package holds, each in one `StateStore` as `state`. A

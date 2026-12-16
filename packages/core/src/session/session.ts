@@ -1,65 +1,65 @@
 import { StateStore } from '@stream-io/state-store';
 
-import {
-  followRewinds,
-  heldIds,
-  pruneRewound,
-} from './chat/branches/rewinds.js';
-import type { StreamAgents } from './client/client.js';
-import type { Schemas } from './client/client.js';
+import type { StreamAgents } from '../client/client.js';
+import type { Schemas } from '../client/client.js';
 import {
   ConfigurationError,
-  EventsOverrunError,
   RouterError,
   SocketClosedError,
   SocketSilentError,
   ToolCallNotYoursError,
-  reportListenerError,
-} from './errors/index.js';
-import { CameraFrames } from './voice/camera-frames.js';
+} from '../errors/index.js';
+import { CameraFrames } from '../voice/camera-frames.js';
 import { LiveResponse } from './live-response.js';
-import { agentsLoggerSystem, described, type ScopedLogger } from './logger.js';
+import { agentsLoggerSystem, described, type ScopedLogger } from '../logger.js';
 import {
-  type ConnectionState,
   RECONNECT_DEFAULTS,
   type ReconnectOptions,
   type Resumption,
   reconnectDelay,
-  reconnectOptionsOf,
-} from './socket/reconnect.js';
-import { deviceNetwork, type Network } from './socket/network.js';
-import { HEALTHCHECK_INTERVAL_MS, Watchdog } from './socket/watchdog.js';
-import { timeoutSignal, wait } from './internal/abort.js';
-import {
-  Responses,
-  createResponse,
-  type CreateResponseOptions,
-} from './responses.js';
-import { randomUUID } from './internal/ids.js';
-import { Socket, type Frame } from './socket/socket.js';
-import { flag, nested, number, text } from './socket/fields.js';
-import { SessionFold, isLive, type SessionInput } from './session-state.js';
-import { Speech } from './voice/speech/speech.js';
+} from '../socket/reconnect.js';
+import { deviceNetwork, type Network } from '../socket/network.js';
+import { HEALTHCHECK_INTERVAL_MS, Watchdog } from '../socket/watchdog.js';
+import { timeoutSignal, wait } from '../internal/abort.js';
+import { Responses } from './responses/responses.js';
+import { createResponse } from './responses/create.js';
+import { type CreateResponseOptions } from './responses/types.js';
+import { randomUUID } from '../internal/ids.js';
+import { Socket, type Frame } from '../socket/socket.js';
+import { nested, number, text } from '../socket/fields.js';
+import { SessionFold } from './fold/fold.js';
+import { isLive } from './fold/is-live.js';
+import { type SessionInput } from './fold/inputs.js';
+import { Speech } from '../voice/speech/speech.js';
 import type { SessionState } from './state-types.js';
-import type { ChatClient, VideoClient } from './stream/types.js';
-import { Holds, socketLine, toolCallContextOf } from './tools/tool-line.js';
-import { anySignal } from './internal/abort.js';
-import { type ToolApproval } from './tools/types.js';
-import { Tools } from './tools/tools.js';
+import { Holds, socketLine, toolCallContextOf } from '../tools/tool-line.js';
+import { anySignal } from '../internal/abort.js';
+import { type ToolApproval } from '../tools/types.js';
+import { Tools } from '../tools/tools.js';
+import {
+  confirmedGone,
+  dial,
+  dialling,
+  type Dialling,
+  type Disconnected,
+  reached,
+} from './dialling.js';
+import { argumentsOf, eventOf, refusal } from './frames.js';
+import type {
+  ForkOptions,
+  SessionChat,
+  SessionEvent,
+  SessionOptions,
+  SessionVideo,
+  ToolApprovalRequest,
+  ToolDecision,
+} from './types.js';
+import { Voice } from './voice.js';
+import { SessionPeers } from './peers.js';
+import { BUFFERED_EVENTS, SessionEvents } from './events.js';
 
 /** The router's healthcheck interval when a healthcheck names none. */
 const DEFAULT_HEALTHCHECK_MS = 10_000;
-
-/**
- * How many events are held for one reader of `events()` that has not taken them yet, and for
- * the first reader while there is none.
- *
- * Past this a reader is ended rather than the socket stalled or a hole left in what it reads,
- * as Swift's are; while nobody reads, the oldest is dropped, since a conversation nobody is
- * watching should still be held. A tool call is answered by the session's own loop rather than
- * by whoever is iterating, so neither ever drops a turn.
- */
-const BUFFERED_EVENTS = 256;
 
 /**
  * How recent a question a socket that came back says was interrupted is asked once more: one
@@ -92,9 +92,6 @@ const REPLAY_SETTLE_MS = 300;
  */
 const ON_CALL_SETTLE_MS = 3_000;
 
-/** A socket that will not come back by itself, and why. */
-type Disconnected = Extract<ConnectionState, { kind: 'disconnected' }>;
-
 /** What a socket that came back missed, while it is still arriving. */
 interface Replay {
   /** The cursor of the last frame missed. */
@@ -105,177 +102,6 @@ interface Replay {
 }
 
 /** One caller's `events()`: what arrived for it, and how to tell it more has. */
-interface Reader {
-  queue: SessionEvent[];
-  wake: (() => void) | undefined;
-  /** Fallen too far behind: it throws once it has read what it holds. */
-  behind: boolean;
-  /**
-   * How many more than the bound it may hold: what a replay told it at once, given back as it
-   * reads. A reader that reads along is not behind for a replay, nor for what follows it before
-   * it has had the chance to read the replay.
-   */
-  room: number;
-}
-
-/** A call of one of the caller's functions, waiting for the person to allow it. */
-export interface ToolApprovalRequest {
-  /** The call's id, which `decide` answers it by. */
-  readonly id: string;
-  /** The function the model wants run. */
-  readonly name: string;
-  /** The arguments as the model wrote them, a JSON object encoded as a string. */
-  readonly arguments: string;
-  /** The question the function asks. */
-  readonly approval: ToolApproval;
-  /**
-   * The model's own words for why it wants the call, from the argument the approval names,
-   * or the empty string.
-   */
-  readonly reason: string;
-}
-
-/** A person's answer to a call that asks first, for `Session.decide`. */
-export interface ToolDecision {
-  readonly allowed: boolean;
-  /** What a declined call's step shows. */
-  readonly summary?: string;
-  /**
-   * The call as the conversation shows it, for one this session was not asked on its own
-   * socket: its function, its arguments as JSON, and the request and turn it is part of.
-   */
-  readonly call?: {
-    readonly name: string;
-    readonly arguments?: string;
-    readonly requestId?: string;
-    readonly turnId?: string;
-    /** The person the step waits for, when it names one. Another person's call is left alone. */
-    readonly targetUserId?: string;
-  };
-}
-
-/** Somebody on the call, as the backend reports them. */
-export interface Participant {
-  readonly id: string;
-  readonly userId: string;
-  readonly name: string;
-}
-
-/**
- * One thing the conversation did.
- *
- * `kind` is the backend's own name for it: joined, hearing, heard, decision, responding,
- * response_delta, reasoning_delta, responded, said, blocked, speaking, spoke, turn, delegated,
- * task_settled, task_cancelled, tool_started, tool_updated, tool_ran, tool_held,
- * tool_call.started, tool_call.progress and tool_call.finished (each call's state, also kept in
- * `session.state`), tool_result_ignored, tool_approval_ignored, transferred, pressed,
- * looked_up, backchannel, interrupted, overlap_decided, conversation_compacted,
- * conversation_updated, models_changed, connector_unavailable, connector_scope_required,
- * command_stopped, error and left, and tool_call for a call waiting in the state's `approvals`. An event is told after `session.state` holds what its frame changed. The fields
- * below are filled from whichever of those carry them, and `frame` is the whole thing for
- * anything they do not cover.
- *
- * `speaking` is an utterance starting to be heard, and `text` is what the voice had been sent
- * for it by then; its `frame` has `turn_id`, `synthesis_id` and `at`. The utterance's `spoke`
- * follows with the same `synthesis_id`, its `characters` and `audio_duration_ms`, which is
- * how a page reveals a reply as it is said rather than as it is written. `session.speech`
- * does that sum, by turn, without a loop of its own.
- */
-export interface SessionEvent {
-  readonly kind: string;
-  readonly text: string;
-  readonly participant?: Participant;
-  readonly interrupted: boolean;
-  readonly pendingWork: boolean;
-  readonly error: string;
-  readonly frame: Frame;
-}
-
-export interface SessionOptions {
-  /** The caller's own functions, which the model is offered and this process runs. */
-  tools?: Tools;
-  /** Also report what the caller is part way through saying, as `hearing` events. */
-  interim?: boolean;
-  /** Report the router's own routing decisions. On by default at the backend. */
-  decisions?: boolean;
-  /**
-   * Whether to watch the conversation. On by default.
-   *
-   * A watched conversation is the lower-latency arrangement and the only one that reports
-   * what the agent is doing word by word. A page on a hosted deployment can watch one too:
-   * the socket carries the credential in its query, where the proxy reads it. Off, the
-   * conversation is opened and read over HTTP instead — `responses.create()` asks,
-   * `responses.items` reads the turn back — and `say`, `interrupt` and `events` have
-   * nothing to send to.
-   */
-  watch?: boolean;
-  /**
-   * How the socket is dialled again when it drops, as it does when the network blinks or the
-   * router is redeployed, or `false` to end the session with it. On by default.
-   *
-   * While it is away, the `connection` of `session.state` says so, and `events()`, the state and
-   * the calls waiting for approval carry on. Once it is back the router sends what was missed. A
-   * session whose socket could not come back within `windowMs` ends, and is carried on with
-   * `sessions.attach(id)`, which `AgentChat` does by itself.
-   */
-  reconnect?: false | ReconnectOptions;
-}
-
-/**
- * How to carry a conversation on. The tools given are declared to the router in place of the
- * ones it was opened with, as on a fork.
- */
-export interface AttachOptions extends SessionOptions {
-  /**
-   * How long the model waits for one of your tools, in milliseconds, in place of what the
-   * conversation ran with. Left out, it keeps that, also after it ended. Zero is 30 seconds.
-   */
-  tool_timeout_ms?: number;
-  /**
-   * Whether to open the session's socket before returning it. True by default. False returns it
-   * as soon as the router has read it, and `session.start()` opens the socket: a page can read
-   * the conversation's channel meanwhile, rather than wait the few seconds the router takes to
-   * carry on one that ended. Ignored with `watch: false`.
-   */
-  start?: boolean;
-}
-
-/** @deprecated `AttachOptions`, which both `sessions.attach` and `sessions.resume` take. */
-export type ResumeOptions = AttachOptions;
-
-/** What to change about a conversation while continuing it. */
-export interface ForkOptions
-  extends
-    Omit<Schemas['ForkSessionRequest'], 'model_overwrites'>,
-    SessionOptions {
-  /**
-   * What to change about the models, over whatever the parent was running. Server side only: a
-   * device sending it is refused with a 403.
-   */
-  modelOverwrites?: Schemas['ModelOverwrites'];
-}
-
-/**
- * Stream Chat, as this session's transcript.
- *
- * The channel is this package's own `ChatChannel`, or a stream-chat 9 or 10 `Channel` when the app
- * handed its `StreamChat` over with `client.use({ chat })`. Typed loosely for that reason: a
- * caller names the one it has, `(await session.chat()).channel as ChatChannel`.
- */
-export interface SessionChat {
-  /** The connected chat client: this package's own, or the app's `StreamChat`. */
-  client: ChatClient;
-  /** The channel replies are written into. */
-  channel: unknown;
-}
-
-/** Stream video, as the call this session is on. */
-export interface SessionVideo {
-  /** The connected `StreamVideoClient`. */
-  client: VideoClient;
-  /** The call the agent is in, ready to be joined. */
-  call: unknown;
-}
 
 const sessionLogger = agentsLoggerSystem.getLogger('agents:session');
 
@@ -391,13 +217,6 @@ export class Session {
     { frames: Frame[]; sentOn: Socket | undefined }
   >();
   /**
-   * The Stream Chat channel and the video call, each opened on first use, and the peers'
-   * generation each was opened in: once the client lets its Stream clients go, they open again.
-   */
-  private chatPeer: Promise<SessionChat> | undefined;
-  private chatPeerAt = 0;
-  private videoPeerAt = 0;
-  /**
    * @internal Who was signed in on the client when the session opened, or the empty string for
    * a client that named nobody, such as a backend's. Their signing out lets go of the session,
    * and a call waiting for the person is shown to them.
@@ -429,16 +248,9 @@ export class Session {
       }
     },
   };
-  /** The channel once it has opened, which a regenerate, an edit or an activation prunes. */
-  private chatOpened: SessionChat | undefined;
-  /** Channels shown from elsewhere, such as one an `AgentChat` was handed, pruned as the session's own is. */
-  private readonly alsoPruned = new Set<unknown>();
-  /** Stops following the channel's rewinds. */
-  private unfollowRewinds: (() => void) | undefined;
-  /** Gives the channel back the `stopAIResponse` Stream Chat gave it. */
-  private detachStop: (() => void) | undefined;
-  private videoPeer: Promise<SessionVideo> | undefined;
   private readonly client: StreamAgents;
+  /** The session's channel and call, each opened on first use. */
+  private readonly peers: SessionPeers;
   private readonly tools: Tools | undefined;
   /**
    * The functions `addTools` gave this session after it opened, by name, each in the `Tools` it
@@ -452,15 +264,12 @@ export class Session {
   private readonly unsettled = new Set<string>();
   /** The change of the session's tools under way, which the next one waits for. */
   private changing: Promise<void> = Promise.resolve();
-  /** What arrived while nobody was reading, for the first reader to start with. */
-  private readonly backlog: SessionEvent[] = [];
-  private readonly readers = new Set<Reader>();
+  /** Who is told each event: the loops over `events()` and what `on` registered. */
+  private readonly told = new SessionEvents(
+    () => this.ended,
+    () => this.log,
+  );
   private readonly liveResponses = new Set<LiveResponse>();
-  /** What `on` registered, by the kind of event each wants. */
-  private readonly handlers = new Map<
-    string,
-    Set<(event: SessionEvent) => void>
-  >();
   private readonly running = new Map<string, AbortController>();
   private readonly holds = new Holds();
   /** Aborts when the socket ends, which stops even a call that asked to be held. */
@@ -512,6 +321,15 @@ export class Session {
   ) {
     const socket = watched?.socket;
     this.client = client;
+    this.peers = new SessionPeers({
+      client,
+      id: () => this.id,
+      conversationId: () => this.conversationId,
+      closed: () => this.letGo === 'closed',
+      ended: () => this.ended,
+      onCall: () => this.fold.state.isOnCall,
+      interrupt: () => this.interrupt(),
+    });
     this.socket = socket;
     this.socketPath = watched?.path ?? '';
     this.socketQuery = watched?.query ?? {};
@@ -544,7 +362,7 @@ export class Session {
         this.apply({ type: 'said', id, text: asked });
         return () => this.apply({ type: 'unsaid', id });
       },
-      () => this.branching(),
+      () => this.peers.branching(),
       (requestId) => {
         if (!this.socket || this.ended) return;
         const live = new LiveResponse(requestId, BUFFERED_EVENTS, () =>
@@ -922,38 +740,8 @@ export class Session {
    * read what it holds, rather than going on with a hole or ending as though the conversation
    * had: the session still answers its tool calls, and its stores still hold what was said.
    */
-  async *events(): AsyncGenerator<SessionEvent> {
-    const reader: Reader = {
-      queue: this.readers.size === 0 ? this.backlog.splice(0) : [],
-      wake: undefined,
-      behind: false,
-      room: 0,
-    };
-    this.readers.add(reader);
-    try {
-      while (true) {
-        const next = reader.queue.shift();
-        if (next !== undefined && reader.room > 0) {
-          reader.room -= 1;
-        }
-        if (next !== undefined) {
-          yield next;
-          continue;
-        }
-        if (reader.behind) {
-          throw new EventsOverrunError(BUFFERED_EVENTS);
-        }
-        if (this.ended) {
-          return;
-        }
-        await new Promise<void>((resolve) => {
-          reader.wake = resolve;
-        });
-        reader.wake = undefined;
-      }
-    } finally {
-      this.readers.delete(reader);
-    }
+  events(): AsyncGenerator<SessionEvent> {
+    return this.told.read();
   }
 
   /**
@@ -963,17 +751,7 @@ export class Session {
    * what the event's frame changed when `handler` is called.
    */
   on(kind: string, handler: (event: SessionEvent) => void): () => void {
-    let handlers = this.handlers.get(kind);
-    if (handlers === undefined) {
-      handlers = new Set();
-      this.handlers.set(kind, handlers);
-    }
-    const added = handlers;
-    const handle = (event: SessionEvent): void => handler(event);
-    added.add(handle);
-    return () => {
-      added.delete(handle);
-    };
+    return this.told.on(kind, handler);
   }
 
   /**
@@ -1335,20 +1113,7 @@ export class Session {
     if (this.notTheirs()) {
       return Promise.reject(this.noLongerTheirs());
     }
-    const { generation } = this.client.peers;
-    if (!this.chatPeer || this.chatPeerAt !== generation) {
-      const opening = this.openChat();
-      this.chatPeer = opening;
-      this.chatPeerAt = generation;
-      // A failure is not kept: the next call tries again, since what failed may have been the
-      // network, or a `setUser` that had not happened yet.
-      opening.catch(() => {
-        if (this.chatPeer === opening) {
-          this.chatPeer = undefined;
-        }
-      });
-    }
-    return this.chatPeer;
+    return this.peers.chat();
   }
 
   /**
@@ -1363,19 +1128,7 @@ export class Session {
     if (this.notTheirs()) {
       return Promise.reject(this.noLongerTheirs());
     }
-    const { generation } = this.client.peers;
-    if (!this.videoPeer || this.videoPeerAt !== generation) {
-      const opening = this.openVideo();
-      this.videoPeer = opening;
-      this.videoPeerAt = generation;
-      // Not kept when it fails, for the same reason as chat's, and so a failed join can be tried again.
-      opening.catch(() => {
-        if (this.videoPeer === opening) {
-          this.videoPeer = undefined;
-        }
-      });
-    }
-    return this.videoPeer;
+    return this.peers.video();
   }
 
   /** Resolves when the conversation ends. */
@@ -1419,10 +1172,7 @@ export class Session {
     this.letGo ??= 'detached';
     // Stops the dialling too: a socket that is away must not come back after the page let go.
     this.unwatching.abort();
-    this.unfollowRewinds?.();
-    this.unfollowRewinds = undefined;
-    this.detachStop?.();
-    this.detachStop = undefined;
+    this.peers.letGo();
     if (this.socket && !this.ended) {
       this.log.info(`letting the socket go, as ${this.letGo}`);
     }
@@ -1444,10 +1194,7 @@ export class Session {
     }
     this.letGo = 'signed_out';
     this.unwatching.abort();
-    this.unfollowRewinds?.();
-    this.unfollowRewinds = undefined;
-    this.detachStop?.();
-    this.detachStop = undefined;
+    this.peers.letGo();
     if (this.socket) {
       this.log.info('letting the socket go, as signed_out');
       // The read loop ends with the socket, and says why.
@@ -1556,10 +1303,7 @@ export class Session {
     }
     this.letGo = 'closed';
     this.unwatching.abort();
-    this.unfollowRewinds?.();
-    this.unfollowRewinds = undefined;
-    this.detachStop?.();
-    this.detachStop = undefined;
+    this.peers.letGo();
     this.socket?.close();
     await this.finished;
     // One nothing watched, or that this client had let go of, has no socket left to say so.
@@ -2194,12 +1938,7 @@ export class Session {
     // reading along must not be taken to have fallen behind for it.
     // Bounded: room for one replay over the usual bound, so a reader that reads nothing through
     // several reconnects is still found behind rather than held without limit.
-    for (const reader of this.readers) {
-      reader.room = Math.min(
-        reader.room + replay.events.length,
-        BUFFERED_EVENTS,
-      );
-    }
+    this.told.makeRoom(replay.events.length);
     for (const event of replay.events) {
       this.deliver(event);
     }
@@ -2399,8 +2138,7 @@ export class Session {
     clearTimeout(this.steady);
     this.answers.clear();
     // The button goes back to whatever it did before, rather than trying a socket that is gone.
-    this.detachStop?.();
-    this.detachStop = undefined;
+    this.peers.releaseStop();
     this.asking.clear();
     this.unfollowUser();
     // A socket this side closed says how it let go: of its own socket only, or for everyone.
@@ -2423,9 +2161,7 @@ export class Session {
     for (const cancel of this.running.values()) {
       cancel.abort();
     }
-    for (const reader of this.readers) {
-      reader.wake?.();
-    }
+    this.told.wake();
   }
 
   private hold(frame: Frame, approval: ToolApproval): void {
@@ -2665,492 +2401,19 @@ export class Session {
     }
   }
 
-  private async openChat(): Promise<SessionChat> {
-    const channel = this.conversationId;
-    if (!channel) {
-      throw new ConfigurationError(
-        'this session keeps no transcript, so there is no channel to read: an incognito ' +
-          'session never has one',
-      );
-    }
-    // The wire writes the channel as type:id, which is what the backend calls a
-    // conversation. Splitting it here keeps that spelling out of the caller's way.
-    const [type, ...rest] = channel.split(':');
-
-    const connected = await this.client.peers.chat();
-    const opened: SessionChat = {
-      client: connected,
-      channel: connected.channel(type ?? 'agent', rest.join(':')),
-    };
-    // A rewind another device made, or this one, hides messages this client already holds.
-    // Not followed for a session closed while the channel opened: nothing would stop it.
-    // Nor is its stop button attached, which would interrupt a session that has ended.
-    if (this.letGo !== 'closed') {
-      this.unfollowRewinds?.();
-      this.unfollowRewinds = followRewinds(connected, opened.channel, channel);
-      this.detachStop?.();
-      // Nor for a session whose socket has already ended, which has nothing left to interrupt.
-      this.detachStop = this.ended
-        ? undefined
-        : interruptsOnStop(opened.channel, () => this.interrupt());
-    }
-    this.chatOpened = opened;
-    return opened;
-  }
-
-  /**
-   * What a regenerate, an edit or an activation does to the open channel: notes what it holds
-   * before the request goes, and drops what the answer's `rewound_to` hid of that once it
-   * comes back. A channel not opened yet holds nothing, and is not opened for this.
-   */
-  private branching(): (rewoundTo: Schemas['RewoundTo'] | undefined) => void {
-    const channels = new Set(this.alsoPruned);
-    if (this.chatOpened) {
-      channels.add(this.chatOpened.channel);
-    }
-    const held = [...channels].map(
-      (channel) => [channel, heldIds(channel)] as const,
-    );
-    return (rewoundTo) => {
-      if (rewoundTo) {
-        for (const [channel, before] of held) {
-          pruneRewound(channel, rewoundTo, before);
-        }
-      }
-    };
-  }
-
   /**
    * @internal Has a regenerate, an edit or an activation of this session drop what it hid from
    * `channel` too, until the returned function is called: a channel the conversation is shown
    * from that this session did not open, which the same object as its own costs nothing.
    */
   prunes(channel: unknown): () => void {
-    this.alsoPruned.add(channel);
-    return () => {
-      this.alsoPruned.delete(channel);
-    };
-  }
-
-  private async openVideo(): Promise<SessionVideo> {
-    if (!this.fold.state.isOnCall) {
-      throw new ConfigurationError(
-        'this conversation is held in writing, so there is no call to join',
-      );
-    }
-
-    const connected = await this.client.peers.video();
-    return { client: connected, call: connected.call('agent', this.id) };
+    return this.peers.prunes(channel);
   }
 
   private deliver(event: SessionEvent): void {
     for (const live of this.liveResponses) {
       live.push(event);
     }
-    for (const handler of [...(this.handlers.get(event.kind) ?? [])]) {
-      try {
-        handler(event);
-      } catch (cause) {
-        // A handler runs on the socket's read, which one mistake must not stop.
-        reportListenerError(cause, this.log, `${event.kind} events`);
-      }
-    }
-    if (this.readers.size === 0) {
-      this.backlog.push(event);
-      if (this.backlog.length > BUFFERED_EVENTS) {
-        this.backlog.shift();
-      }
-      return;
-    }
-    for (const reader of this.readers) {
-      if (reader.queue.length >= BUFFERED_EVENTS + reader.room) {
-        reader.behind = true;
-      } else if (!reader.behind) {
-        reader.queue.push(event);
-      }
-      reader.wake?.();
-    }
+    this.told.deliver(event);
   }
-}
-
-/**
- * The agent talking on a session's call, `agent:<session id>`.
- *
- * Typed and spoken turns are one conversation, with one history and one channel, whether
- * voice is on or not.
- */
-export class Voice {
-  private readonly client: StreamAgents;
-  private readonly sessionId: string;
-  private readonly describing: () => (session: Schemas['Session']) => void;
-  private readonly settled: (on: boolean) => Promise<void>;
-  private readonly onCall: () => boolean;
-  private putOn: boolean;
-  /**
-   * `start()` was asked and its own `joined` with `on_call` has not been read yet: a `joined`
-   * saying the agent left, read meanwhile, was sent before the router put it on, and is no news.
-   */
-  private joining = false;
-
-  /**
-   * `describing`, asked as each change goes, takes the session as the router answered it, and
-   * `settled` waits for the state to say what the answer did.
-   */
-  constructor(
-    client: StreamAgents,
-    sessionId: string,
-    describing: () => (session: Schemas['Session']) => void,
-    settled: (on: boolean) => Promise<void> = async () => undefined,
-    openedOnCall = false,
-    onCall: () => boolean = () => false,
-  ) {
-    this.putOn = openedOnCall;
-    this.onCall = onCall;
-    this.client = client;
-    this.sessionId = sessionId;
-    this.describing = describing;
-    this.settled = settled;
-  }
-
-  /**
-   * @internal Whether the agent is on the call by this client's doing: the session was on it
-   * when this client opened it, or `start()` put it there, and `stop()` has not taken it off
-   * since. Unlike the state's `isOnCall`, a call another device started after that does not
-   * count.
-   */
-  get startedHere(): boolean {
-    return this.putOn;
-  }
-
-  /**
-   * @internal A `joined` said whether the agent is on the call. Taken off it, here or elsewhere,
-   * this client no longer put it there: a call started again is the starter's to end.
-   */
-  heard(onCall: boolean): void {
-    if (onCall) {
-      this.joining = false;
-    } else if (!this.joining) {
-      this.putOn = false;
-    }
-  }
-
-  /**
-   * Has the agent join the call and carry the conversation on there. Already on does nothing.
-   * The state's `isOnCall` says it is there once this resolves.
-   */
-  async start(): Promise<Schemas['Session']> {
-    const answered = this.describing();
-    // Already on, the router sends no `joined` for this.
-    this.joining = !this.onCall();
-    let started: Schemas['Session'];
-    try {
-      started = await this.client.post('/v1/agents/sessions/{id}/voice', {
-        path: { id: this.sessionId },
-      });
-    } catch (cause) {
-      this.joining = false;
-      throw cause;
-    }
-    answered(started);
-    this.putOn = true;
-    await this.settled(Boolean(started.call_id));
-    return started;
-  }
-
-  /** Takes the agent off the call and carries the conversation on in writing. Already off does nothing. */
-  async stop(): Promise<Schemas['Session']> {
-    const answered = this.describing();
-    const stopped = await this.client.delete('/v1/agents/sessions/{id}/voice', {
-      path: { id: this.sessionId },
-    });
-    answered(stopped);
-    this.putOn = false;
-    this.joining = false;
-    await this.settled(Boolean(stopped.call_id));
-    return stopped;
-  }
-}
-
-/**
- * Whether a change of the session's tools failed with the router refusing it, which changed
- * nothing. Only a 4xx says so: a 5xx can come from a gateway in front of a router that made the
- * change, and an answer that was lost or could not be read says nothing.
- */
-function refusal(cause: unknown): boolean {
-  return (
-    cause instanceof RouterError && cause.status >= 400 && cause.status < 500
-  );
-}
-
-/** As much of a stream-chat `Channel` as the stop button of Stream Chat's composers calls. */
-interface StopsAIResponse {
-  stopAIResponse(): Promise<void>;
-}
-
-/**
- * Makes the channel's `stopAIResponse`, which the default stop button of Stream Chat's composers
- * calls, stop the reply through `interrupt`. What the button did before still runs after: Stream
- * Chat's own only sends `ai_indicator.stop`, which the agent does not act on, but the views that
- * follow it need it, such as a reply that stops typing itself out. Returns what gives the channel
- * back what it had, undefined for a channel that has no `stopAIResponse`.
- */
-/**
- * The stop hooks sessions have put on channels, and what each found there: a hook let go of
- * while another session's was on top of it stays in that one's chain until the top one goes,
- * which then puts back what the dead one found rather than the dead one.
- */
-const stopHooks = new WeakMap<
-  object,
-  {
-    readonly before: () => Promise<void>;
-    readonly setOnChannel: boolean;
-    released: boolean;
-  }
->();
-
-function interruptsOnStop(
-  channel: unknown,
-  interrupt: () => Promise<void>,
-): (() => void) | undefined {
-  if (typeof channel !== 'object' || channel === null) {
-    return undefined;
-  }
-  // Whatever the button calls now, not only Stream Chat's own from the class: the client hands
-  // every caller the same channel object, so an app may have set its own on it, or another
-  // session still holding the channel its hook. Replacing either would lose it for good.
-  const stoppable = channel as Partial<StopsAIResponse>;
-  const before = stoppable.stopAIResponse;
-  if (typeof before !== 'function') {
-    return undefined;
-  }
-  const setOnChannel = Object.prototype.hasOwnProperty.call(
-    channel,
-    'stopAIResponse',
-  );
-  // Dropped once let go of, so a hook left in another's chain holds no session.
-  let interrupting: (() => Promise<void>) | undefined = interrupt;
-  const stop = async (): Promise<void> => {
-    if (interrupting) {
-      try {
-        // Over HTTP while the socket is away, so a blip does not leave the reply running.
-        await interrupting();
-      } catch {
-        // The router could not be told, and the button must still do what it did before
-        // rather than reject.
-      }
-    }
-    await before.call(channel);
-  };
-  const hook = { before, setOnChannel, released: false };
-  stopHooks.set(stop, hook);
-  stoppable.stopAIResponse = stop;
-  return () => {
-    interrupting = undefined;
-    hook.released = true;
-    // Let go of out of order, under another session's hook, this one only passes through.
-    if (stoppable.stopAIResponse !== stop) {
-      return;
-    }
-    // What this one found, past any hooks under it that were let go of already.
-    let restored = { before, setOnChannel };
-    for (
-      let under = stopHooks.get(before);
-      under?.released;
-      under = stopHooks.get(restored.before)
-    ) {
-      restored = { before: under.before, setOnChannel: under.setOnChannel };
-    }
-    if (restored.setOnChannel) {
-      stoppable.stopAIResponse = restored.before;
-    } else {
-      delete stoppable.stopAIResponse;
-    }
-  };
-}
-
-/** A tool call's arguments, which arrive as a JSON object encoded as a string. Garbled ones are none. */
-function argumentsOf(frame: Frame): Frame {
-  const given = frame['arguments'];
-  if (typeof given === 'object' && given !== null && !Array.isArray(given)) {
-    return given as Frame;
-  }
-  try {
-    const parsed: unknown = JSON.parse(
-      typeof given === 'string' ? given : '{}',
-    );
-    return typeof parsed === 'object' &&
-      parsed !== null &&
-      !Array.isArray(parsed)
-      ? (parsed as Frame)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-/**
- * A connector tool call the provider refused because the person's own connection lacks access
- * it asked for, and the step-up consent the router began for it. The old grant keeps working
- * until the step-up succeeds, and the same call works afterwards in the same session.
- *
- * A page finishes it as it does any consent: it opens `launchUrl` in a popup from a page of the
- * session's `return_url` origin and posts it `handoffToken`. A native app, such as one in React
- * Native, whose session was opened with a `return_url` in its own scheme opens `authorizationUrl`
- * in its web authentication session with that scheme as the callback instead, and the router
- * carries the consent back to the app. In a session opened with no `return_url`, the launch page
- * waits for a page of the dashboard to hand it the token, so neither can finish it.
- */
-export interface ConnectorScopeRequired {
-  /** The binding's alias. */
-  readonly name: string;
-  readonly connectorId: string;
-  readonly connectionId: string;
-  /** What the provider asked for, empty for a claims challenge. */
-  readonly scopes: readonly string[];
-  readonly authorizationId: string;
-  readonly launchUrl: string;
-  readonly handoffToken: string;
-  /**
-   * What a native app opens to grant it: `launchUrl` with `handoffToken` in its fragment, which no
-   * server and no Referer sees. Empty when the event named no launch page.
-   */
-  readonly authorizationUrl: string;
-  /** When the consent stops being offered, if the router said. */
-  readonly expiresAt?: Date;
-}
-
-/** The step-up a `connector_scope_required` event asks for, or undefined for any other event. */
-export function connectorScopeRequiredOf(
-  event: SessionEvent,
-): ConnectorScopeRequired | undefined {
-  if (event.kind !== 'connector_scope_required') {
-    return undefined;
-  }
-  const { frame } = event;
-  const scopes = Array.isArray(frame['scopes'])
-    ? frame['scopes'].filter(
-        (scope): scope is string => typeof scope === 'string',
-      )
-    : [];
-  const expires = Date.parse(text(frame, 'expires_at'));
-  const launchUrl = text(frame, 'launch_url');
-  const handoffToken = text(frame, 'handoff_token');
-  return {
-    name: text(frame, 'name'),
-    connectorId: text(frame, 'connector_id'),
-    connectionId: text(frame, 'connection_id'),
-    scopes,
-    authorizationId: text(frame, 'authorization_id'),
-    launchUrl,
-    handoffToken,
-    authorizationUrl:
-      launchUrl && handoffToken
-        ? `${launchUrl}#handoff_token=${handoffToken}`
-        : '',
-    ...(Number.isFinite(expires) ? { expiresAt: new Date(expires) } : {}),
-  };
-}
-
-/**
- * Whether the frame at `cursor` is the one at `until`, or one after it. A cursor names a stream
- * and a place in it, `<stream>.<number>`; any other is only ever the one it equals.
- */
-function reached(cursor: string, until: string): boolean {
-  if (cursor === until) {
-    return true;
-  }
-  const [stream, place] = placeOf(cursor);
-  const [untilStream, untilPlace] = placeOf(until);
-  return stream !== '' && stream === untilStream && place >= untilPlace;
-}
-
-function placeOf(cursor: string): [stream: string, place: number] {
-  const dot = cursor.lastIndexOf('.');
-  const place = dot === -1 ? Number.NaN : Number(cursor.slice(dot + 1));
-  return Number.isInteger(place) ? [cursor.slice(0, dot), place] : ['', 0];
-}
-
-/** Fills in the fields the frames that carry them have in common. */
-export function eventOf(frame: Frame): SessionEvent {
-  const who = nested(frame, 'participant');
-  return {
-    kind: frame.type ?? '',
-    text: text(frame, 'text'),
-    interrupted: flag(frame, 'interrupted'),
-    pendingWork: flag(frame, 'pending_work'),
-    error: text(frame, 'error'),
-    frame,
-    ...(who
-      ? {
-          participant: {
-            id: text(who, 'id'),
-            userId: text(who, 'user_id'),
-            name: text(who, 'name'),
-          },
-        }
-      : {}),
-  };
-}
-
-/**
- * Where a call looked up after a drop ended up. One the router says has ended is over, not
- * lost: the drop that came before is no failure, and a device on its call leaves it. One it
- * refused keeps the drop, since the conversation may well go on for somebody allowed to watch.
- */
-function confirmedGone(gone: 'ended' | 'refused', cause: Error): Disconnected {
-  return gone === 'ended'
-    ? { kind: 'disconnected', reason: 'ended' }
-    : { kind: 'disconnected', reason: gone, cause };
-}
-
-/** Where a session's socket is dialled, with what, and how it is dialled again once it drops. */
-interface Dialling {
-  path: string;
-  query: Record<string, string>;
-  redialing: Required<ReconnectOptions> | undefined;
-}
-
-/** How session `id`'s socket is dialled. Throws for reconnect options that make no sense. */
-function dialling(id: string, options: SessionOptions): Dialling {
-  const redialing = reconnectOptionsOf(options.reconnect);
-  // A frame on a schedule, so a socket whose network went away without a close is noticed:
-  // a browser is never shown the WebSocket pings that would say so. A router older than
-  // healthchecks ignores it.
-  const query: Record<string, string> = { healthcheck: 'true' };
-  if (redialing) {
-    // So a socket that drops can be dialled again and be sent what it missed.
-    query['resumable'] = 'true';
-  }
-  if (options.interim) {
-    query['interim'] = 'true';
-  }
-  if (options.decisions === false) {
-    query['decisions'] = 'false';
-  }
-  return {
-    path: `/v1/agents/sessions/${encodeURIComponent(id)}/events`,
-    query,
-    redialing,
-  };
-}
-
-/** Opens the socket, giving up after the dial timeout, or when `stopping` aborts. */
-async function dial(
-  client: StreamAgents,
-  how: Dialling,
-  stopping?: AbortSignal,
-): Promise<Socket> {
-  // A network that answers nothing would otherwise hold the open for minutes.
-  const { dialTimeoutMs } = how.redialing ?? RECONNECT_DEFAULTS;
-  const late = timeoutSignal(dialTimeoutMs);
-  const signal = stopping ? anySignal([late.signal, stopping]) : late.signal;
-  return Socket.dial(client.backend, how.path, how.query, signal)
-    .catch((cause: unknown) => {
-      throw late.signal.aborted
-        ? new SocketClosedError(
-            `the router did not open the socket within ${dialTimeoutMs} ms`,
-          )
-        : cause;
-    })
-    .finally(late.clear);
 }

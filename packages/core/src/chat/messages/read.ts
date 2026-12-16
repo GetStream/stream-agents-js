@@ -9,7 +9,7 @@ import type {
   MessagePart,
   SourcePart,
   UIPart,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 import { millisecondsOf } from '../../internal/time.js';
 import { supportBranchOf } from '../branches/marks.js';
 import { messageField } from '../message-field.js';

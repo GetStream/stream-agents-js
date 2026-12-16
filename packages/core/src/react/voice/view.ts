@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import type { AIToolApproval, AIToolCall } from '../../agent-session-state.js';
+import type { AIToolApproval, AIToolCall } from '../../agent-session/types.js';
 import type { VoicePhase } from '../../voice/presence.js';
 
 /**

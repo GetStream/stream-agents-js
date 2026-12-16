@@ -1,5 +1,5 @@
-import type { Turn } from '../conversation.js';
-import type { SessionActivity } from '../state-types.js';
+import type { Turn } from '../session/conversation.js';
+import type { SessionActivity } from '../session/state-types.js';
 
 /**
  * Where a call with an agent is, as a screen shows it: the counterpart of the Swift and Kotlin

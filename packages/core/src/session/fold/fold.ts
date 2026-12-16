@@ -1,80 +1,32 @@
-import type { Schemas } from './client/client.js';
 import {
   mergeOpenUIStatements,
   type OpenUIKeep,
   splitOpenUIStatements,
-} from './ui/openui-program.js';
-import {
-  participantOf,
-  type ReasoningStep,
-  type ToolCallStep,
-  type TranscriptCaptureStatus,
-  type TranscriptFinality,
-  type Turn,
-  type TurnStep,
-  type TurnUI,
-} from './conversation.js';
-import type { ConnectionState } from './socket/reconnect.js';
-import { randomUUID } from './internal/ids.js';
-import type { Participant, ToolApprovalRequest } from './session.js';
-import { flag, number, text } from './socket/fields.js';
-import { type Frame } from './socket/socket.js';
-import type { SpeechSnapshot } from './voice/speech/types.js';
+} from '../../ui/openui-program.js';
+import { participantOf, type Turn, type TurnUI } from '../conversation.js';
+import { randomUUID } from '../../internal/ids.js';
+import type { Participant } from '../types.js';
+import { flag, text } from '../../socket/fields.js';
+import { type Frame } from '../../socket/socket.js';
 import type {
   AgentFailure,
   SessionActivity,
   SessionState,
   ToolCall,
-} from './state-types.js';
-import { toolCallStateOf } from './tool-calls.js';
-import { sameItems } from './internal/state.js';
-
-/**
- * Something that moves a session's state: a frame off its socket, or one of the few things that
- * happen on this side of it.
- *
- * - `frame`: one frame, as the socket read it.
- * - `said`: what the caller typed, shown before the router has confirmed hearing it, under an
- *   id of the caller's choosing; `unsaid` takes it back out, for a question that could not be asked.
- * - `connection`: where the socket is now. `disconnected` is the end: nothing is in flight after it.
- * - `resumed`: the socket came back. Not `complete`, some of what happened while it was away
- *   is gone, so what was in flight is no longer waited for.
- * - `session`: the session as the router last described it, which also says whether the agent
- *   is on its call.
- * - `approvals`: the calls waiting for the person, as the session now holds them.
- * - `speech`: where the agent's voice is, as the speech clock has it.
- */
-export type SessionInput =
-  | { readonly type: 'frame'; readonly frame: Frame }
-  | { readonly type: 'said'; readonly id: string; readonly text: string }
-  | { readonly type: 'unsaid'; readonly id: string }
-  | { readonly type: 'connection'; readonly connection: ConnectionState }
-  | { readonly type: 'resumed'; readonly complete: boolean }
-  | {
-      readonly type: 'session';
-      readonly session: Schemas['Session'];
-      /** Asked before the socket last said whether the agent is on the call, which then stands. */
-      readonly keepOnCall?: boolean;
-    }
-  | {
-      readonly type: 'approvals';
-      readonly approvals: readonly ToolApprovalRequest[];
-    }
-  | {
-      readonly type: 'speech';
-      readonly speech: SpeechSnapshot | undefined;
-      readonly awaiting: boolean;
-    };
-
-/** How a fold starts, and where it gets what a frame does not carry. */
-export interface SessionFoldOptions {
-  /** The session as it was opened. */
-  session: Schemas['Session'];
-  /** Where its socket is to begin with. */
-  connection: ConnectionState;
-  /** Names a participant's turn the router gave no id. Random by default. */
-  newId?: () => string;
-}
+} from '../state-types.js';
+import { toolCallStateOf } from '../tool-calls.js';
+import { sameItems } from '../../internal/state.js';
+import type { SessionFoldOptions, SessionInput } from './inputs.js';
+import {
+  agentTurn,
+  called,
+  ended,
+  type ParticipantMeta,
+  participantTurn,
+  settled,
+  thought,
+  transcriptMetaOf,
+} from './turns.js';
 
 /** A background task a skill is thinking on. */
 interface Task {
@@ -103,6 +55,7 @@ const WITHHELD: ReadonlySet<string> = new Set([
 ]);
 
 const NO_SKILLS: readonly string[] = Object.freeze([]);
+
 const ACTIVITIES = {
   idle: Object.freeze({ kind: 'idle', skills: NO_SKILLS }),
   listening: Object.freeze({ kind: 'listening', skills: NO_SKILLS }),
@@ -1139,144 +1092,4 @@ export class SessionFold {
   private change(patch: Partial<SessionState>): void {
     this.current = Object.freeze({ ...this.current, ...patch });
   }
-}
-
-/**
- * Whether the conversation a session holds still goes on, as far as its state says: its socket
- * is there or coming back, or it was opened with `watch: false` and has not been closed.
- */
-export function isLive({
-  connection,
-}: Pick<SessionState, 'connection'>): boolean {
-  return (
-    connection.kind !== 'disconnected' || connection.reason === 'unwatched'
-  );
-}
-
-interface ParticipantMeta {
-  readonly interim?: boolean;
-  readonly lineId?: string;
-  readonly revision?: number;
-  readonly providerFinality?: TranscriptFinality;
-  readonly captureStatus?: TranscriptCaptureStatus;
-}
-
-function transcriptMetaOf(
-  frame: Frame,
-  lineId: string,
-  interim: boolean,
-): ParticipantMeta {
-  const rev = number(frame, 'revision');
-  const finality = finalityOf(text(frame, 'provider_finality'));
-  const status = captureStatusOf(text(frame, 'capture_status'));
-  return {
-    ...(interim ? { interim: true } : {}),
-    ...(lineId ? { lineId } : {}),
-    ...(rev > 0 ? { revision: rev } : {}),
-    ...(finality ? { providerFinality: finality } : {}),
-    ...(status ? { captureStatus: status } : {}),
-  };
-}
-
-function finalityOf(raw: string): TranscriptFinality | undefined {
-  return raw === 'provisional' || raw === 'final' || raw === 'unspecified'
-    ? raw
-    : undefined;
-}
-
-function captureStatusOf(raw: string): TranscriptCaptureStatus | undefined {
-  return raw === 'complete_so_far' ||
-    raw === 'gap_detected' ||
-    raw === 'incomplete'
-    ? raw
-    : undefined;
-}
-
-function agentTurn(
-  id: string,
-  said: string,
-  now: number,
-  inReplyTo?: string,
-): Turn {
-  return Object.freeze({
-    id,
-    speaker: 'agent',
-    text: said,
-    ...(inReplyTo ? { inReplyTo } : {}),
-    at: now,
-  });
-}
-
-function participantTurn(
-  id: string,
-  said: string,
-  participant: Participant | undefined,
-  now: number,
-  meta?: ParticipantMeta,
-): Turn {
-  return Object.freeze({
-    id,
-    speaker: 'participant',
-    ...(participant ? { participant } : {}),
-    text: said,
-    ...meta,
-    at: now,
-  });
-}
-
-/**
- * `turn` with `delta` added to the round of thinking under way, or to a new one when the model
- * did something else since: every round is numbered from `r1`, as a kept reply's steps are.
- */
-function thought(turn: Turn, delta: string, began: number): Turn {
-  const steps = turn.steps ?? [];
-  const last = steps[steps.length - 1];
-  if (last?.kind === 'reasoning' && last.status === 'streaming') {
-    return withSteps(turn, [
-      ...steps.slice(0, -1),
-      Object.freeze({ ...last, text: last.text + delta }),
-    ]);
-  }
-  const round: ReasoningStep = {
-    kind: 'reasoning',
-    id: `r${steps.filter((step) => step.kind === 'reasoning').length + 1}`,
-    status: 'streaming',
-    text: delta,
-    at: began,
-  };
-  return withSteps(turn, [...steps, Object.freeze(round)]);
-}
-
-/** `turn` with its round of thinking under way completed, or `turn` itself when none is. */
-function settled(turn: Turn, now: number): Turn {
-  const steps = turn.steps ?? [];
-  const last = steps[steps.length - 1];
-  if (last?.kind !== 'reasoning' || last.status !== 'streaming') {
-    return turn;
-  }
-  const done: ReasoningStep = {
-    ...last,
-    status: 'completed',
-    durationMs: now - last.at,
-  };
-  return withSteps(turn, [...steps.slice(0, -1), Object.freeze(done)]);
-}
-
-/** `turn` with the call `id` among what it did, or `turn` itself for a call it already shows. */
-function called(turn: Turn, id: string): Turn {
-  const steps = turn.steps ?? [];
-  // A round of thinking's id is ours, so a call may share it.
-  if (steps.some((step) => step.kind === 'tool_call' && step.id === id)) {
-    return turn;
-  }
-  const step: ToolCallStep = Object.freeze({ kind: 'tool_call', id });
-  return withSteps(turn, [...steps, step]);
-}
-
-function ended(turn: Turn): Turn {
-  return turn.done ? turn : Object.freeze({ ...turn, done: true });
-}
-
-function withSteps(turn: Turn, steps: TurnStep[]): Turn {
-  return Object.freeze({ ...turn, steps: Object.freeze(steps) });
 }

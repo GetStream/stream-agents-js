@@ -2,12 +2,17 @@ import { StateStore } from '@stream-io/state-store';
 import type { Call, StreamVideoParticipant } from '@stream-io/video-client';
 
 import { activeToolCalls } from '../chat/messages/active-calls.js';
-import type { AgentSessionState, AIToolCall } from '../agent-session-state.js';
+import type { AgentSessionState } from '../agent-session/state.js';
+import type { AIToolCall } from '../agent-session/types.js';
 import { callFailure, type StreamAgentsError } from '../errors/index.js';
 import { publishChanged, sameItems } from '../internal/state.js';
-import type { ToolApprovalRequest } from '../session.js';
-import { isLive } from '../session-state.js';
-import type { AgentFailure, SessionState, ToolCall } from '../state-types.js';
+import type { ToolApprovalRequest } from '../session/types.js';
+import { isLive } from '../session/fold/is-live.js';
+import type {
+  AgentFailure,
+  SessionState,
+  ToolCall,
+} from '../session/state-types.js';
 import { AudioLevel } from './audio-level.js';
 import {
   type OnCallPhase,

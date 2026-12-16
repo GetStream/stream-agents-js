@@ -1,22 +1,20 @@
 import type { StateStore } from '@stream-io/state-store';
 
-import { AgentChat } from './chat/agent-chat/agent-chat.js';
-import { type OpenAgentSession } from './chat/agent-chat/types.js';
-import { AGENT_ACTIVITY_STATES } from './chat/transport/activity.js';
-import { agentChatTransport } from './chat/transport/transport.js';
-import {
-  type AgentTransport,
-  type AgentTransportActivity,
-  type AgentTransportRequest,
-} from './chat/transport/types.js';
-import { PENDING_MESSAGE_ID, aiMessageOf } from './chat/messages/read.js';
-import { activeToolCalls } from './chat/messages/active-calls.js';
+import { AgentChat } from '../../chat/agent-chat/agent-chat.js';
+import { AGENT_ACTIVITY_STATES } from '../../chat/transport/activity.js';
+import { agentChatTransport } from '../../chat/transport/transport.js';
+import type {
+  AgentTransport,
+  AgentTransportActivity,
+} from '../../chat/transport/types.js';
+import { PENDING_MESSAGE_ID, aiMessageOf } from '../../chat/messages/read.js';
+import { activeToolCalls } from '../../chat/messages/active-calls.js';
 import {
   isAnswering,
   isFinished,
   waitsForPerson,
-} from './chat/messages/status.js';
-import { signInPageOf } from './chat/messages/sign-in.js';
+} from '../../chat/messages/status.js';
+import { signInPageOf } from '../../chat/messages/sign-in.js';
 import type {
   AIMessage,
   AIToolCall,
@@ -25,93 +23,52 @@ import type {
   AgentSessionStateValue,
   AgentSessionResponseOptions,
   Driver,
-  MessageAttachment,
   MessagePart,
   SessionConnectionState,
   ThinkingStatus,
-} from './agent-session-state.js';
-import { ConfigurationError, RouterError } from './errors/index.js';
-import { publishChanged, sameItems } from './internal/state.js';
-import { followNetwork } from './socket/network.js';
-import { type AudioSource, type ImageSource } from './responses.js';
-import { randomUUID } from './internal/ids.js';
-import type { Session } from './session.js';
-import { isLive } from './session-state.js';
-import { text } from './socket/fields.js';
-import type { SessionState, ToolCall } from './state-types.js';
-import { isAbortError } from './internal/abort.js';
-import { MAX_TIMER_MS } from './internal/time.js';
-
-/** @internal Where a live `AgentSessionState` gets its session from, and how it lets go of it. */
-export interface LiveSource {
-  /** Opens the session: carries `sessionId` on, or opens a new one without. */
-  readonly open: OpenAgentSession;
-  /** The conversation carried on, or undefined for a new one. */
-  readonly sessionId: string | undefined;
-  /** Whether `close()` ends the session, rather than detaching it. */
-  readonly closeOnDispose: boolean;
-  /**
-   * Whether a session `open` makes without an id is one it created here, a new conversation that
-   * may be deleted when it can't be used, rather than one the app's function attached to.
-   */
-  readonly createsSession?: boolean;
-  /**
-   * Whether `open` hands back the same session each time, as `fromSession`'s does: it is let go
-   * of only on `close()`, never because its channel could not be read, which opening it again
-   * would then hand back detached.
-   */
-  readonly keepsSession?: boolean;
-}
-
-/** A question as the transport takes it: its photos as attachments, the effort as the composer's option. */
-type Request = AgentTransportRequest<AIMessage>;
-
-/** What the person reads while the device has no network. */
-const OFFLINE_MESSAGE =
-  "You're offline. Check your internet connection and try again.";
-
-/** What the person reads when the agent could not write its reply, or did not start it in time. */
-const COULD_NOT_ANSWER = "The agent couldn't answer.";
-
-/** What a skill working on the answer says when the router names none. */
-const CHECKING_SOURCES = 'Checking sources…';
-
-/** How long a switch to another version may take before it shows as failed: the kit's own. */
-const SWITCH_TIMEOUT_MS = 30_000;
-
-/** How long the agent may take to start its reply unless `replyTimeoutMs` says otherwise. */
-const REPLY_TIMEOUT_MS = 5 * 60_000;
-
-const IDLE: ThinkingStatus = Object.freeze({ kind: 'idle' });
-
-const STREAMING: ThinkingStatus = Object.freeze({ kind: 'streaming' });
-
-const CONNECTING: SessionConnectionState = Object.freeze({
-  kind: 'connecting',
-});
-
-const READY: SessionConnectionState = Object.freeze({ kind: 'ready' });
-
-const NO_CALLS: readonly AIToolCall[] = Object.freeze([]);
-
-/** How an answer to a tool call is going: on its way, or failed so the person can answer again. */
-interface Decision {
-  readonly isSending: boolean;
-  readonly failed: boolean;
-}
-
-const SENDING: Decision = Object.freeze({ isSending: true, failed: false });
-
-const DECISION_FAILED: Decision = Object.freeze({
-  isSending: false,
-  failed: true,
-});
-
-/** What a failure shows as, for a person, and what caused it. */
-interface Failure {
-  readonly message: string;
-  readonly cause: Error | undefined;
-}
+} from '../types.js';
+import { ConfigurationError } from '../../errors/index.js';
+import { publishChanged, sameItems } from '../../internal/state.js';
+import { followNetwork } from '../../socket/network.js';
+import type { ImageSource } from '../../session/responses/types.js';
+import { randomUUID } from '../../internal/ids.js';
+import type { Session } from '../../session/session.js';
+import { isLive } from '../../session/fold/is-live.js';
+import { text } from '../../socket/fields.js';
+import type { ToolCall } from '../../session/state-types.js';
+import { isAbortError } from '../../internal/abort.js';
+import { MAX_TIMER_MS } from '../../internal/time.js';
+import {
+  CHECKING_SOURCES,
+  CONNECTING,
+  COULD_NOT_ANSWER,
+  IDLE,
+  NO_CALLS,
+  OFFLINE_MESSAGE,
+  READY,
+  REPLY_TIMEOUT_MS,
+  STREAMING,
+  SWITCH_TIMEOUT_MS,
+} from './constants.js';
+import {
+  type Decision,
+  DECISION_FAILED,
+  failed,
+  type Failure,
+  failureOf,
+  SENDING,
+} from './decisions.js';
+import { Exchange } from './exchange.js';
+import {
+  effortOf,
+  followed,
+  hasEmptyContent,
+  reachedNothing,
+  sameStatus,
+  started,
+  thinking,
+} from './helpers.js';
+import type { LiveSource, Request } from './types.js';
 
 /**
  * @internal An `AgentSessionState` following a session: its conversation through a private
@@ -1248,300 +1205,4 @@ export class LiveDriver implements Driver {
     this.overlaid.set(message, { key, message: made });
     return made;
   }
-}
-
-/**
- * One question to the agent and its answer, as the kit's `AIConversationExchange` keeps it: the
- * messages it replaces while it is answered again, the question shown until the conversation
- * shows it, and how asking again goes after it failed.
- */
-class Exchange {
-  state: 'waiting' | 'stopped' | 'failed' | 'unanswered' = 'waiting';
-  /** The messages there were when it was asked: a newer one is its question, or its reply. */
-  readonly known: Set<string>;
-  /** When it was asked, on this device's clock. */
-  readonly at = Date.now();
-  /** Whether it is on its way to the router, or went: a reply can only follow that. */
-  isOut = false;
-  readonly pending:
-    | {
-        readonly text: string;
-        readonly attachments: readonly MessageAttachment[];
-      }
-    | undefined;
-  /** The messages a regenerate or an edit answers again, from its message to the end, as they were. */
-  private readonly replaced: Map<string, AIMessage>;
-  /** Of those, the ones up to the next question, which its new reply can be written over. */
-  private readonly rewritable: Set<string> | undefined;
-  /** Where its message stood, by the one before it, so its replies are known by where they show. */
-  private readonly target:
-    { readonly before: string | undefined; readonly index: number } | undefined;
-
-  constructor(
-    readonly id: number,
-    readonly request: Request,
-    conversation: readonly AIMessage[],
-  ) {
-    this.known = new Set(conversation.map((message) => message.id));
-    const target = request.message
-      ? conversation.findIndex((message) => message.id === request.message?.id)
-      : -1;
-    this.replaced = new Map(
-      target >= 0 && (request.kind === 'regenerate' || request.kind === 'edit')
-        ? conversation.slice(target).map((message) => [message.id, message])
-        : [],
-    );
-    const nextQuestion = conversation.findIndex(
-      (message, index) =>
-        target >= 0 && index > target && message.role === 'user',
-    );
-    this.target =
-      this.replaced.size > 0
-        ? { before: conversation[target - 1]?.id, index: target }
-        : undefined;
-    this.rewritable = new Set(
-      [...this.replaced.keys()].slice(
-        0,
-        nextQuestion >= 0 ? nextQuestion - target : undefined,
-      ),
-    );
-    if (request.kind === 'regenerate') {
-      this.pending = undefined;
-    } else {
-      const edited =
-        request.kind === 'edit' ? (request.message?.attachments ?? []) : [];
-      this.pending = Object.freeze({
-        text: request.text,
-        attachments: Object.freeze([...edited, ...attachmentsOf(request)]),
-      });
-    }
-  }
-
-  get hasFailed(): boolean {
-    return this.state === 'failed' || this.state === 'unanswered';
-  }
-
-  /** The question to show while it is on its way, or kept when it could not be sent. */
-  get shownPending(): Exchange['pending'] {
-    return this.state === 'waiting' || this.request.kind === 'message'
-      ? this.pending
-      : undefined;
-  }
-
-  /** The messages hidden while it is answered: what it replaces, and anything shown after where its message was. */
-  hiddenIn(conversation: readonly AIMessage[]): ReadonlySet<string> {
-    if (!this.target) {
-      return new Set(this.replaced.keys());
-    }
-    const from = this.targetIndexIn(conversation);
-    return new Set([
-      ...this.replaced.keys(),
-      ...conversation.slice(from).map(({ id }) => id),
-    ]);
-  }
-
-  /** Its reply, once the conversation shows it: a new message of the agent's, or one it replaces written anew. */
-  reply(conversation: readonly AIMessage[]): AIMessage | undefined {
-    const index = conversation.length - 1;
-    const last = conversation[index];
-    if (!last || last.role === 'user' || last.resentFrom !== undefined) {
-      return undefined;
-    }
-    const original =
-      (this.rewritable?.has(last.id) ?? true)
-        ? this.replaced.get(last.id)
-        : undefined;
-    if (original) {
-      return isRewritten(last, original) ? last : undefined;
-    }
-    if (this.known.has(last.id)) {
-      return undefined;
-    }
-    if (!this.target) {
-      return last;
-    }
-    const target = this.targetIndexIn(conversation);
-    return (this.request.kind === 'edit' ? index > target : index >= target)
-      ? last
-      : undefined;
-  }
-
-  /**
-   * Whether the conversation shows its question: under its request id, which the router stores
-   * the person's message under, or as a new message of the person's after the known ones.
-   */
-  hasMessageArrived(conversation: readonly AIMessage[]): boolean {
-    if (conversation.some((message) => message.id === this.request.messageId)) {
-      return true;
-    }
-    let lastKnown = -1;
-    conversation.forEach((message, index) => {
-      if (this.known.has(message.id)) {
-        lastKnown = index;
-      }
-    });
-    return conversation
-      .slice(lastKnown + 1)
-      .some(
-        (message) =>
-          message.role === 'user' && message.resentFrom === undefined,
-      );
-  }
-
-  /**
-   * What asking again sends: the same request, under the same id, after it could not be sent;
-   * once the agent had it and could not answer, a new question under a new id, or, once its
-   * question shows, a regenerate without a message, which the transport asks as a new question.
-   */
-  retryRequest(conversation: readonly AIMessage[]): Request {
-    if (this.state !== 'unanswered') {
-      return this.request;
-    }
-    if (
-      this.request.kind === 'message' &&
-      this.hasMessageArrived(conversation)
-    ) {
-      // The transport asks it with what the question went out with: its photos, its voice note,
-      // what the person did in a reply's UI and the effort.
-      return {
-        kind: 'regenerate',
-        messageId: randomUUID(),
-        text: this.request.text,
-        attachments: [],
-      };
-    }
-    return { ...this.request, messageId: randomUUID() };
-  }
-
-  private targetIndexIn(conversation: readonly AIMessage[]): number {
-    if (!this.target) {
-      return -1;
-    }
-    const { before, index } = this.target;
-    if (before === undefined) {
-      return 0;
-    }
-    const at = conversation.findIndex((message) => message.id === before);
-    return at >= 0 ? at + 1 : index;
-  }
-}
-
-/**
- * `session`, with its socket started when it was handed over unstarted (`attach` with
- * `start: false`). One opened with `watch: false` has no socket to start and is as it is.
- */
-async function started(session: Session): Promise<Session> {
-  const { connection } = session.state.getLatestValue();
-  if (connection.kind === 'disconnected' && connection.reason === 'unwatched') {
-    try {
-      await session.start();
-    } catch (error) {
-      if (!(error instanceof ConfigurationError)) {
-        throw error;
-      }
-    }
-  }
-  return session;
-}
-
-/** What a conversation reads of its session's state for the calls of the answer under way. */
-const followed = ({
-  turns,
-  toolCalls,
-  activity,
-  connection,
-}: SessionState) => ({ turns, toolCalls, activity, connection });
-
-/** A reply with nothing in it yet. */
-function hasEmptyContent(message: AIMessage): boolean {
-  return (
-    message.role !== 'user' &&
-    message.text === '' &&
-    message.parts.length === 0 &&
-    message.attachments.length === 0
-  );
-}
-
-/** Whether a reply that was there is written anew: generating again, or changed. */
-function isRewritten(message: AIMessage, original: AIMessage): boolean {
-  if (message === original) {
-    return false;
-  }
-  return (
-    (message.isGenerating && !original.isGenerating) ||
-    message.text !== original.text ||
-    JSON.stringify(message.parts) !== JSON.stringify(original.parts) ||
-    JSON.stringify(message.attachments) !== JSON.stringify(original.attachments)
-  );
-}
-
-/** The photos and voice note a question goes out with, as its message shows them. */
-function attachmentsOf(request: Request): MessageAttachment[] {
-  const images = (request.attachments as readonly ImageSource[]).map((image) =>
-    Object.freeze({
-      kind: 'image' as const,
-      url: image.url,
-      name: undefined,
-      size: undefined,
-      mimeType: undefined,
-      extraData: {},
-    }),
-  );
-  const audio = request.custom?.['audio'] as AudioSource | undefined;
-  return audio
-    ? [
-        ...images,
-        Object.freeze({
-          kind: 'audio' as const,
-          url: audio.url,
-          name: undefined,
-          size: undefined,
-          mimeType: undefined,
-          extraData: {},
-        }),
-      ]
-    : images;
-}
-
-/** The composer option a reasoning effort travels as. */
-function effortOf(effort: string | undefined): Pick<Request, 'chatOption'> {
-  return effort ? { chatOption: { id: effort } } : {};
-}
-
-function thinking(label: string | undefined): ThinkingStatus {
-  return Object.freeze({ kind: 'thinking', label });
-}
-
-function failed(
-  { message, cause }: Failure,
-  canRetry: boolean,
-): ThinkingStatus {
-  return Object.freeze({ kind: 'error', message, cause, canRetry });
-}
-
-function sameStatus(a: ThinkingStatus, b: ThinkingStatus): boolean {
-  if (a.kind !== b.kind) {
-    return false;
-  }
-  if (a.kind === 'thinking' && b.kind === 'thinking') {
-    return a.label === b.label;
-  }
-  if (a.kind === 'error' && b.kind === 'error') {
-    return (
-      a.message === b.message &&
-      a.cause === b.cause &&
-      a.canRetry === b.canRetry
-    );
-  }
-  return true;
-}
-
-function failureOf(error: unknown): Failure {
-  const cause = error instanceof Error ? error : new Error(String(error));
-  return { message: cause.message, cause };
-}
-
-/** Whether a request never reached the router: the device's network, or the router, could not be reached. */
-function reachedNothing(error: unknown): boolean {
-  return error instanceof RouterError && error.status === 0;
 }

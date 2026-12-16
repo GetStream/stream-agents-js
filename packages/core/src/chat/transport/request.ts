@@ -1,5 +1,9 @@
 import { messageField } from '../message-field.js';
-import type { AudioSource, ImageSource, UIAction } from '../../responses.js';
+import type {
+  AudioSource,
+  ImageSource,
+  UIAction,
+} from '../../session/responses/types.js';
 
 /** The id of a message the controller holds, or undefined for one without. */
 export function idOf(message: unknown): string | undefined {

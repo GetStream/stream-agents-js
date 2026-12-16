@@ -1,7 +1,7 @@
 import { writtenByAgent } from '../messages/status.js';
 import { messageField } from '../message-field.js';
-import type { ToolDecision } from '../../session.js';
-import type { SessionState } from '../../state-types.js';
+import type { ToolDecision } from '../../session/types.js';
+import type { SessionState } from '../../session/state-types.js';
 import type { AgentActivity, AgentChatMessage } from './types.js';
 
 /** The failures of a written conversation's reply. A call's speech failures are not these. */

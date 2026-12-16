@@ -1,4 +1,4 @@
-import type { MessageAttachment } from '../../agent-session-state.js';
+import type { MessageAttachment } from '../../agent-session/types.js';
 import type { CoreTFunction } from '../i18n/types.js';
 
 /** The last segment of a URL's path, without its query or fragment. */

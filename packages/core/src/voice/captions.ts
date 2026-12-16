@@ -1,4 +1,4 @@
-import type { Turn } from '../conversation.js';
+import type { Turn } from '../session/conversation.js';
 
 /**
  * What is being said on a call, as a caption: `text` a sentence at a time, `isPerson` for the

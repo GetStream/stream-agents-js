@@ -1,5 +1,9 @@
-import type { AudioSource, ImageSource, UIAction } from '../../responses.js';
-import type { Session } from '../../session.js';
+import type {
+  AudioSource,
+  ImageSource,
+  UIAction,
+} from '../../session/responses/types.js';
+import type { Session } from '../../session/session.js';
 
 /**
  * Opens a conversation's session: carries on `sessionId`, or starts a new conversation without

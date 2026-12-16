@@ -1,5 +1,5 @@
 import type { Schemas } from '../../client/client.js';
-import type { SessionOptions } from '../../session.js';
+import type { SessionOptions } from '../../session/types.js';
 
 /**
  * What a session can be opened with, beyond which agent is holding it.

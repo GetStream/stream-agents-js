@@ -1,7 +1,7 @@
 import type { Backend } from '../backend/backend.js';
 import type { StreamUser } from '../backend/options.js';
 import type { Guest } from '../resources/guests/types.js';
-import type { ClientState } from '../state-types.js';
+import type { ClientState } from '../session/state-types.js';
 
 /** @internal What a client tells whose client it is now: `followUser` with their id, or the empty string. */
 export interface UserFollower {

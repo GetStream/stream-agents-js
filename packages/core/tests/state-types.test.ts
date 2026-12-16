@@ -4,13 +4,13 @@ import { describe, it } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 
 import type { Schemas } from '../src/client/client.js';
-import { SessionFold } from '../src/session-state.js';
+import { SessionFold } from '../src/session/fold/fold.js';
 import type {
   AgentChatState,
   ClientState,
   DispatchState,
   SessionState,
-} from '../src/state-types.js';
+} from '../src/session/state-types.js';
 import type { VoiceSessionState } from '../src/voice/session.js';
 
 describe('the state each object is to hold', () => {

@@ -7,15 +7,15 @@ import {
 import { LiveUI } from '../live-ui.js';
 import { agentsLoggerSystem, described } from '../../logger.js';
 import { publishChanged, sameItems } from '../../internal/state.js';
-import { mergeReasoning, reasoningWindowOf } from '../../reasoning.js';
-import type { CreateResponseOptions } from '../../responses.js';
-import type { Session } from '../../session.js';
-import { isLive } from '../../session-state.js';
+import { mergeReasoning, reasoningWindowOf } from '../../session/reasoning.js';
+import type { CreateResponseOptions } from '../../session/responses/types.js';
+import type { Session } from '../../session/session.js';
+import { isLive } from '../../session/fold/is-live.js';
 import type {
   AgentChatFailure,
   AgentChatState,
   SessionState,
-} from '../../state-types.js';
+} from '../../session/state-types.js';
 import { TurnMessages } from '../turn-messages.js';
 import { activityOf, callShown, sameActivity } from './activity.js';
 import { type ChannelReader, readerFor } from './channel-readers.js';
@@ -33,7 +33,7 @@ export type {
   AgentChatFailure,
   AgentChatState,
   ReasoningText,
-} from '../../state-types.js';
+} from '../../session/state-types.js';
 
 /**
  * A conversation with an agent held in writing: the messages of the channel the router keeps it

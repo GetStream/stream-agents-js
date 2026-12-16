@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useStateStore } from '@stream-io/state-store/react-bindings';
-import type { Session } from '../../session.js';
-import type { SessionState, ToolCall } from '../../state-types.js';
+import type { Session } from '../../session/session.js';
+import type { SessionState, ToolCall } from '../../session/state-types.js';
 
 /** One tool call as it was last reported, or undefined before the session said anything of it. */
 export function useToolCall(

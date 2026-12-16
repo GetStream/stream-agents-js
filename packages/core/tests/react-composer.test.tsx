@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { AgentSessionState } from '../src/agent-session-state.js';
+import { AgentSessionState } from '../src/agent-session/state.js';
 import {
   type ChatOption,
   chatOptionWords,
@@ -17,7 +17,7 @@ import {
   useDictationFlow,
   useMessageComposerState,
 } from '../src/react.js';
-import type { ImageSource } from '../src/responses.js';
+import type { ImageSource } from '../src/session/responses/types.js';
 import { afterDraft } from '../src/react/composer/dictation.js';
 import { sameChatOptions } from '../src/react/composer/state.js';
 import { hooked } from './hooked.js';

@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import {
-  AgentSessionState,
-  type AgentSessionStateOptions,
-} from '../../agent-session-state.js';
+import { AgentSessionState } from '../../agent-session/state.js';
+import { type AgentSessionStateOptions } from '../../agent-session/types.js';
 import type { AgentHandle } from '../../resources/handle.js';
 
 /**

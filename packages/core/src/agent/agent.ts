@@ -8,8 +8,9 @@ import {
   RouterError,
   SocketClosedError,
 } from '../errors/index.js';
-import { Session, type AttachOptions } from '../session.js';
-import { isLive } from '../session-state.js';
+import { Session } from '../session/session.js';
+import { type AttachOptions } from '../session/types.js';
+import { isLive } from '../session/fold/is-live.js';
 import { Tools } from '../tools/tools.js';
 import type { InboundCall, InboundMessage } from './inbound.js';
 import {

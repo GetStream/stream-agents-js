@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { Session, SessionEvent } from '../../session.js';
+import type { Session } from '../../session/session.js';
+import type { SessionEvent } from '../../session/types.js';
 
 /**
  * Calls `handler` with every event of `kind` while the component is mounted. The latest

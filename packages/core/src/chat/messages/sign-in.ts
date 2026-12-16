@@ -1,4 +1,4 @@
-import type { AIMessage } from '../../agent-session-state.js';
+import type { AIMessage } from '../../agent-session/types.js';
 
 /**
  * The page to sign in at for call `id`, with its handoff token in its fragment, as the newest of

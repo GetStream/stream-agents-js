@@ -1,8 +1,8 @@
 import type { AgentChat } from '../../chat/agent-chat/agent-chat.js';
 import type { AgentChatMessage } from '../../chat/agent-chat/types.js';
 import { useStateStore } from '@stream-io/state-store/react-bindings';
-import type { Session } from '../../session.js';
-import type { SessionState } from '../../state-types.js';
+import type { Session } from '../../session/session.js';
+import type { SessionState } from '../../session/state-types.js';
 
 /** What a selector picks: an object or an array of values, each compared by identity. */
 type Selection = Readonly<Record<string, unknown>> | readonly unknown[];

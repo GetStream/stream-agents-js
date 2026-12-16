@@ -752,7 +752,7 @@ function registerCameraTrackSampler: (sampler: CameraTrackSampler | undefined) =
 type RequestOptions<Op> = { [K in keyof Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>]: K extends 'query' ? { [Q in keyof NonNullable<Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]>]: NonNullable<Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]>[Q] | undefined; } : Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]; } & (Op extends { readonly requestBody: { readonly content: { readonly 'application/json': infer B; }; }; } ? { readonly body: B; } : Op extends { readonly requestBody?: { readonly content: { readonly 'application/json': infer B; }; }; } ? { readonly body?: B; } : { readonly body?: never; }) & { readonly signal?: AbortSignal; readonly headers?: Readonly<Record<string, string>>; readonly idempotent?: boolean; }
 type ResponseRef = string | AgentResponse | { readonly branch?: components['schemas']['ResponseBranch']; readonly created_at: string; readonly error?: string; readonly error_code?: string; readonly finished_at?: string; readonly id: string; readonly parent_response_id?: string; readonly rewound_to?: components['schemas']['RewoundTo']; readonly said?: string; readonly session_id: string; readonly status: 'running' | 'completed' | 'failed' | 'cancelled' | 'refused'; } | { readonly at: string; readonly kind: 'said' | 'thought' | 'tool_call' | 'tool_result' | 'answer' | 'blocked' | 'error'; readonly ordinal: number; readonly payload?: { readonly [key: string]: unknown; }; readonly response_id: string; readonly session_id?: string; readonly text?: string; readonly tool_name?: string; }
 class Responses: typeof Responses
-    new(client: StreamAgents, sessionId: string, asked?: (text: string, options: CreateResponseOptions & { requestId: string; }) => () => void, branching?: Branching, watch?: (requestId: string) => LiveResponse | undefined): Responses
+    new(client: StreamAgents, sessionId: string, asked?: (text: string, options: CreateResponseOptions & { requestId: string; }) => () => void, branching?: Branching, watch?: WatchResponse): Responses
     activate: (response: ResponseRef) => Promise<Schemas['ActivatedBranch']>
     asked: any
     branch: (response: ResponseRef, options?: { limit?: number; cursor?: string; signal?: AbortSignal; }) => Promise<Schemas['BranchMessagePage']>
@@ -1707,7 +1707,6 @@ class Session: typeof Session
     addTools: (more: Tools) => Promise<void>
     added: any
     allowedShown: any
-    alsoPruned: any
     answer: any
     answered: any
     answers: any
@@ -1719,14 +1718,9 @@ class Session: typeof Session
     askingAgain: any
     attempts: any
     awaiting: any
-    backlog: any
-    branching: any
     cameraFrames: any
     changing: any
     chat: () => Promise<SessionChat>
-    chatOpened: any
-    chatPeer: any
-    chatPeerAt: any
     client: any
     close: () => Promise<void>
     closing: any
@@ -1746,7 +1740,6 @@ class Session: typeof Session
     describedFrom: any
     describing: any
     detach: () => Promise<void>
-    detachStop: any
     dialFirst: any
     end: any
     ended: any
@@ -1757,7 +1750,6 @@ class Session: typeof Session
     fork: (options?: ForkOptions) => Promise<Session>
     functionsFor: any
     gone: any
-    handlers: any
     held: any
     hold: any
     holding: any
@@ -1776,16 +1768,14 @@ class Session: typeof Session
     onCallFrames: any
     onCallSettled: any
     oneAtATime: any
-    openChat: any
-    openVideo: any
     openedOnCall: any
     outage: any
+    peers: any
     pin: () => Promise<Schemas['Session']>
     provideCameraFrames: (frames: CameraFrames) => () => void
     publish: any
     question: any
     read: any
-    readers: any
     reconnect: () => void
     redial: any
     redialing: any
@@ -1817,8 +1807,8 @@ class Session: typeof Session
     state: StateStore<SessionState>
     steady: any
     take: any
+    told: any
     tools: any
-    unfollowRewinds: any
     unfollowUser: any
     unpin: () => Promise<Schemas['Session']>
     unsettled: any
@@ -1827,8 +1817,6 @@ class Session: typeof Session
     update: (changes: Schemas['UpdateSessionRequest']) => Promise<Schemas['Session']>
     userFollower: any
     video: () => Promise<SessionVideo>
-    videoPeer: any
-    videoPeerAt: any
     voice: Voice
     wait: () => Promise<void>
     watch: any

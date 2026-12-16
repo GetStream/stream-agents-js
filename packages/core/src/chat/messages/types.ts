@@ -1,4 +1,4 @@
-import type { AIToolCallStatus } from '../../agent-session-state.js';
+import type { AIToolCallStatus } from '../../agent-session/types.js';
 
 /** What reading a message needs besides the message: who is in the conversation, and its thinking. */
 export interface MessageReading {

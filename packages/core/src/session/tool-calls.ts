@@ -1,7 +1,7 @@
-import type { Schemas } from './client/client.js';
+import type { Schemas } from '../client/client.js';
 import type { Turn } from './conversation.js';
-import { nested, number, text } from './socket/fields.js';
-import { type Frame } from './socket/socket.js';
+import { nested, number, text } from '../socket/fields.js';
+import { type Frame } from '../socket/socket.js';
 import type { SessionState, ToolCall } from './state-types.js';
 
 /** A tool call as the router describes it in a `tool_call.*` frame. */

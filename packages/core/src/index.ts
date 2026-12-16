@@ -97,10 +97,10 @@ export {
   type SessionSpec,
 } from './resources/sessions/types.js';
 
+export { AgentResponse } from './session/responses/agent-response.js';
+export { Items } from './session/responses/items.js';
+export { Responses } from './session/responses/responses.js';
 export {
-  AgentResponse,
-  Items,
-  Responses,
   type AudioSource,
   type BranchResponseOptions,
   type Branching,
@@ -108,8 +108,8 @@ export {
   type ImageSource,
   type ResponseRef,
   type UIAction,
-} from './responses.js';
-export type { FinalResponse, WaitOptions } from './live-response.js';
+} from './session/responses/types.js';
+export type { FinalResponse, WaitOptions } from './session/live-response.js';
 
 export {
   branchErrorOf,
@@ -184,7 +184,7 @@ export {
   type TaskPlansValue,
 } from './tools/cards/task-plans.js';
 
-export { LiveReasoning } from './reasoning.js';
+export { LiveReasoning } from './session/reasoning.js';
 export { compileUIPrompt, uiPascalName } from './ui/prompt.js';
 export { validateOpenUIProgram } from './ui/openui-validate.js';
 export {
@@ -208,7 +208,7 @@ export {
   toolCallTitle,
   turnToolCalls,
   type ToolCallStatus,
-} from './tool-calls.js';
+} from './session/tool-calls.js';
 export { mergeOpenUIStatements } from './ui/openui-program.js';
 export {
   type ReasoningStep,
@@ -218,8 +218,8 @@ export {
   type Turn,
   type TurnStep,
   type TurnUI,
-} from './conversation.js';
-export { isLive } from './session-state.js';
+} from './session/conversation.js';
+export { isLive } from './session/fold/is-live.js';
 export type {
   AgentFailure,
   ClientState,
@@ -227,7 +227,7 @@ export type {
   SessionActivity,
   SessionState,
   ToolCall,
-} from './state-types.js';
+} from './session/state-types.js';
 
 export {
   CameraFrames,
@@ -240,11 +240,13 @@ export type { ChatChannel } from './chat/connection/channel.js';
 export type { ChatChannelState, ChatMessage } from './chat/connection/types.js';
 export type { ChatClient, StreamClients, VideoClient } from './stream/types.js';
 
+export { Session } from './session/session.js';
+export { Voice } from './session/voice.js';
 export {
-  Session,
-  Voice,
   connectorScopeRequiredOf,
   type ConnectorScopeRequired,
+} from './session/connector-scope.js';
+export {
   type ForkOptions,
   type Participant,
   type AttachOptions,
@@ -255,7 +257,7 @@ export {
   type SessionVideo,
   type ToolApprovalRequest,
   type ToolDecision,
-} from './session.js';
+} from './session/types.js';
 
 export { Speech } from './voice/speech/speech.js';
 export {

@@ -20,7 +20,7 @@ import {
   type ToolCallContext,
   isLive,
 } from '../src/index.js';
-import { Responses } from '../src/responses.js';
+import { Responses } from '../src/session/responses/responses.js';
 import { Folded } from './folded.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { TestRouter, claimsOf, wsTokenOf, type Connection } from './router.js';

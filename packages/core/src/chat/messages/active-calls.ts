@@ -1,8 +1,8 @@
 import type {
   AIToolCall,
   AIToolCallStatus,
-} from '../../agent-session-state.js';
-import type { SessionState, ToolCall } from '../../state-types.js';
+} from '../../agent-session/types.js';
+import type { SessionState, ToolCall } from '../../session/state-types.js';
 import { nonBlank } from '../../internal/guards.js';
 import { humanized } from './labels.js';
 import { isFinished } from './status.js';

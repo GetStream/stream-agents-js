@@ -1,9 +1,7 @@
 import { useStateStore } from '@stream-io/state-store/react-bindings';
 
-import type {
-  AgentSessionState,
-  AgentSessionStateValue,
-} from '../../agent-session-state.js';
+import type { AgentSessionState } from '../../agent-session/state.js';
+import type { AgentSessionStateValue } from '../../agent-session/types.js';
 import type { MessageComposerState } from '../composer/state.js';
 
 const sessionShown = ({

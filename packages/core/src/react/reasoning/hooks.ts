@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import type { ReasoningPart } from '../../agent-session-state.js';
+import type { ReasoningPart } from '../../agent-session/types.js';
 import { useNow } from '../internal/hooks.js';
 import type { CoreTFunction } from '../i18n/types.js';
 import {

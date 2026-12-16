@@ -10,8 +10,8 @@
  */
 
 export { LiveUI } from './chat/live-ui.js';
+export { AgentSessionState } from './agent-session/state.js';
 export {
-  AgentSessionState,
   type AIMessage,
   type AIToolApproval,
   type AIToolAuthorization,
@@ -20,7 +20,6 @@ export {
   type AgentSessionPreviewOptions,
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
-  previewMessage,
   type CreateAgentSession,
   type AgentSessionResponseOptions,
   type MessageAttachment,
@@ -36,7 +35,8 @@ export {
   type ThinkingStatus,
   type ToolPart,
   type UIPart,
-} from './agent-session-state.js';
+} from './agent-session/types.js';
+export { previewMessage } from './agent-session/preview.js';
 export {
   AgentChat,
   type AgentChatFailure,

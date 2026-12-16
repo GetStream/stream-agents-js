@@ -1,4 +1,4 @@
-import { messageField } from './chat/message-field.js';
+import { messageField } from '../chat/message-field.js';
 
 /**
  * A reply's thinking, put back together from its live updates.

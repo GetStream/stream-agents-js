@@ -3,16 +3,16 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 import { StrictMode } from 'react';
 
+import { AgentSessionState } from '../src/agent-session/state.js';
 import {
-  AgentSessionState,
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
   type AIMessage,
   type AIToolCall,
   type MessagePart,
-  previewMessage,
   type ThinkingStatus,
-} from '../src/agent-session-state.js';
+} from '../src/agent-session/types.js';
+import { previewMessage } from '../src/agent-session/preview.js';
 import type { AgentHandle } from '../src/resources/handle.js';
 import {
   branchSwitchOf,

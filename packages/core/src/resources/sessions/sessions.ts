@@ -2,13 +2,13 @@ import type { StreamAgents } from '../../client/client.js';
 import type { Schemas } from '../../client/client.js';
 import { checkTeam } from '../../backend/categories.js';
 import { ConfigurationError, NoCallError } from '../../errors/index.js';
-import { Responses } from '../../responses.js';
+import { Responses } from '../../session/responses/responses.js';
+import { Session } from '../../session/session.js';
 import {
-  Session,
   type ForkOptions,
   type AttachOptions,
   type SessionOptions,
-} from '../../session.js';
+} from '../../session/types.js';
 import type {
   CreateSessionOptions,
   SessionQuery,

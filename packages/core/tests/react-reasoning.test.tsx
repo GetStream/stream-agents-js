@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { act } from 'react';
 
-import type { ReasoningPart } from '../src/agent-session-state.js';
+import type { ReasoningPart } from '../src/agent-session/types.js';
 import {
   AIThinkingClock,
   AIThinkingTurnContext,

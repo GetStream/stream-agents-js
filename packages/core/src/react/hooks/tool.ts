@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Session } from '../../session.js';
+import type { Session } from '../../session/session.js';
 import { Tools } from '../../tools/tools.js';
 import type { Tool } from '../../tools/types.js';
 

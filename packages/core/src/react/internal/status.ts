@@ -3,7 +3,7 @@ import {
   isFinished,
   waitsForPerson,
 } from '../../chat/messages/status.js';
-import type { AIToolCall } from '../../agent-session-state.js';
+import type { AIToolCall } from '../../agent-session/types.js';
 
 export { isAnswering };
 

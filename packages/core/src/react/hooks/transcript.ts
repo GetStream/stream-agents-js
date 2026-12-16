@@ -1,7 +1,7 @@
-import type { Turn } from '../../conversation.js';
+import type { Turn } from '../../session/conversation.js';
 import { useStateStore } from '@stream-io/state-store/react-bindings';
-import type { Session } from '../../session.js';
-import type { SessionState } from '../../state-types.js';
+import type { Session } from '../../session/session.js';
+import type { SessionState } from '../../session/state-types.js';
 
 const EMPTY_TURNS: readonly Turn[] = Object.freeze([]);
 

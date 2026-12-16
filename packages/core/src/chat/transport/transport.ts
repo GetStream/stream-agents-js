@@ -6,8 +6,12 @@ import { onRewound, type RewoundTo } from '../branches/rewinds.js';
 import type { Schemas } from '../../client/client.js';
 import { AgentBranchError } from '../../errors/index.js';
 import { messageField } from '../message-field.js';
-import type { AudioSource, ImageSource, UIAction } from '../../responses.js';
-import type { Session } from '../../session.js';
+import type {
+  AudioSource,
+  ImageSource,
+  UIAction,
+} from '../../session/responses/types.js';
+import type { Session } from '../../session/session.js';
 import { transportActivity } from './activity.js';
 import {
   answeringOf,

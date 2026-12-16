@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { StrictMode } from 'react';
 
-import type { AIToolCall } from '../src/agent-session-state.js';
+import type { AIToolCall } from '../src/agent-session/types.js';
 import {
   DEFAULT_LISTENING_COLORS,
   FALLBACK_COLOR,

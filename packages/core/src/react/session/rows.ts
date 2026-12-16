@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 
-import type { AIMessage, ThinkingStatus } from '../../agent-session-state.js';
+import type { AIMessage, ThinkingStatus } from '../../agent-session/types.js';
 import { useIsomorphicLayoutEffect } from '../internal/hooks.js';
 import { isAnswering } from '../internal/status.js';
 import { AIPendingMessageTracker } from './pending-message-tracker.js';

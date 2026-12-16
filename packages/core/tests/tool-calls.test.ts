@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 
 import { activeToolCalls } from '../src/chat/messages/active-calls.js';
-import type { AIToolCall } from '../src/agent-session-state.js';
-import type { Turn } from '../src/conversation.js';
+import type { AIToolCall } from '../src/agent-session/types.js';
+import type { Turn } from '../src/session/conversation.js';
 import {
   StreamAgents,
   Session,
@@ -16,8 +16,8 @@ import {
   type SessionState,
 } from '../src/index.js';
 import { useStateStore, useToolCall, useTurnToolCalls } from '../src/react.js';
-import { SessionFold } from '../src/session-state.js';
-import type { ToolCall } from '../src/state-types.js';
+import { SessionFold } from '../src/session/fold/fold.js';
+import type { ToolCall } from '../src/session/state-types.js';
 import { mounted } from './mounted.js';
 import { TestRouter, type Connection } from './router.js';
 

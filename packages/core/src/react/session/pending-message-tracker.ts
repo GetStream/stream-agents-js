@@ -1,4 +1,4 @@
-import type { AIMessage } from '../../agent-session-state.js';
+import type { AIMessage } from '../../agent-session/types.js';
 import { randomUUID } from '../../internal/ids.js';
 import {
   type AIPendingMessage,

@@ -1,5 +1,5 @@
 import type { AgentChatMessage } from '../agent-chat/types.js';
-import type { ImageSource } from '../../responses.js';
+import type { ImageSource } from '../../session/responses/types.js';
 
 /**
  * The shapes Stream's AI components take for a conversation's transport: `AIConversationController`

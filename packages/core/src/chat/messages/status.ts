@@ -1,7 +1,7 @@
 import type {
   AIToolCallStatus,
   ThinkingStatus,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 import { messageField } from '../message-field.js';
 import { stringOf } from '../../internal/guards.js';
 import type { MessageReading } from './types.js';
