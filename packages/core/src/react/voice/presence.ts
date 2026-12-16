@@ -1,6 +1,7 @@
 import { skillWords } from '../../agent-messages.js';
 import type { VoicePhase } from '../../voice-presence.js';
-import type { CoreAgentStrings } from '../strings.js';
+import type { CoreTFunction } from '../i18n/types.js';
+import { formatList } from '../internal/format.js';
 
 /**
  * What a voice agent is doing, which a voice visualization shows as motion.
@@ -17,51 +18,34 @@ import type { CoreAgentStrings } from '../strings.js';
 export type VoiceAgentState =
   'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking';
 
-/** The words a voice view says what the agent is doing in. */
-type VoiceStateStrings = Pick<
-  CoreAgentStrings,
-  | 'voiceConnecting'
-  | 'voiceReady'
-  | 'voiceListening'
-  | 'voiceThinking'
-  | 'voiceSpeaking'
->;
-
-/** The words a voice view says where the call is in: what the agent is doing, or working on. */
-type PhaseStrings = Pick<
-  CoreAgentStrings,
-  | 'voiceConnecting'
-  | 'voiceReady'
-  | 'voiceListening'
-  | 'voiceThinking'
-  | 'voiceSpeaking'
-  | 'voiceWorkingOn'
->;
-
-/** The words a voice view says a failure of the agent's in. */
-type TroubleStrings = Pick<
-  CoreAgentStrings,
-  'agentCantHear' | 'agentCantAnswer' | 'agentCantSpeak' | 'agentFailed'
->;
-
-/** What the glow is showing, in words. Nothing while there is no call, or it failed. */
-export function phaseLabel(phase: VoicePhase, strings: PhaseStrings): string {
+/**
+ * What the glow is showing, in words. Nothing while there is no call, or it failed.
+ *
+ * @param language The language the skills are listed in.
+ */
+export function phaseLabel(
+  phase: VoicePhase,
+  t: CoreTFunction,
+  language?: string,
+): string {
   switch (phase.kind) {
     case 'idle':
     case 'failed':
       return '';
     case 'connecting':
-      return strings.voiceConnecting;
+      return t('voice.state.connecting.label', 'Connecting');
     case 'ready':
-      return strings.voiceReady;
+      return t('voice.state.ready.label', 'Ready');
     case 'listening':
-      return strings.voiceListening;
+      return t('voice.state.listening.label', 'Listening');
     case 'thinking':
-      return strings.voiceThinking;
+      return t('voice.state.thinking.label', 'Thinking');
     case 'working':
-      return strings.voiceWorkingOn(phase.skills.map(skillWords));
+      return t('voice.state.workingOn.label', 'Working on {{ skills }}', {
+        skills: formatList(phase.skills.map(skillWords), language),
+      });
     case 'speaking':
-      return strings.voiceSpeaking;
+      return t('voice.state.speaking.label', 'Speaking');
   }
 }
 
@@ -87,34 +71,46 @@ export function visualizationState(phase: VoicePhase): VoiceAgentState {
 /** A visualization's state in words, for a screen reader: "Ready" while it is idle. */
 export function voiceStateLabel(
   state: VoiceAgentState,
-  strings: VoiceStateStrings,
+  t: CoreTFunction,
 ): string {
   switch (state) {
     case 'idle':
-      return strings.voiceReady;
+      return t('voice.state.ready.label', 'Ready');
     case 'connecting':
-      return strings.voiceConnecting;
+      return t('voice.state.connecting.label', 'Connecting');
     case 'listening':
-      return strings.voiceListening;
+      return t('voice.state.listening.label', 'Listening');
     case 'thinking':
-      return strings.voiceThinking;
+      return t('voice.state.thinking.label', 'Thinking');
     case 'speaking':
-      return strings.voiceSpeaking;
+      return t('voice.state.speaking.label', 'Speaking');
   }
 }
 
 /** A failure of the agent's as the person needs to hear it, by the part of the agent that failed. */
-export function troubleText(context: string, strings: TroubleStrings): string {
+export function troubleText(context: string, t: CoreTFunction): string {
   switch (context) {
     case 'stt':
-      return strings.agentCantHear;
+      return t(
+        'voice.trouble.cantHear.text',
+        "The agent can't hear you right now: speech recognition isn't working.",
+      );
     case 'llm':
     case 'sts':
-      return strings.agentCantAnswer;
+      return t(
+        'voice.trouble.cantAnswer.text',
+        "The agent can't answer right now: its model isn't working.",
+      );
     case 'tts':
-      return strings.agentCantSpeak;
+      return t(
+        'voice.trouble.cantSpeak.text',
+        "The agent can't speak right now: its voice isn't working.",
+      );
     default:
-      return strings.agentFailed;
+      return t(
+        'voice.trouble.failed.text',
+        "Something went wrong on the agent's side.",
+      );
   }
 }
 
@@ -127,9 +123,9 @@ export function troubleOf(
     | { readonly kind: 'call'; readonly failure: { readonly message: string } }
     | { readonly kind: 'agent'; readonly failure: { readonly context: string } }
     | undefined,
-  strings: TroubleStrings,
+  t: CoreTFunction,
 ): string | undefined {
   return error?.kind === 'agent'
-    ? troubleText(error.failure.context, strings)
+    ? troubleText(error.failure.context, t)
     : error?.failure.message;
 }

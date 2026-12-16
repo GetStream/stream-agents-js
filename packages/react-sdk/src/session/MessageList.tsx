@@ -38,7 +38,7 @@ import { AIUIGenerated } from '../generative-ui/AIUIView.js';
 import { IconArrowDown, IconLoading } from '../icons.js';
 import { cx, prefersReducedMotion } from '../internal/utils.js';
 import { AIThinkingView } from '../reasoning/StreamingReasoningView.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import {
   type AgentSessionComponentFactory,
   type AssistantMessageParams,
@@ -320,7 +320,7 @@ const MessageListContent = ({
   suggestionsView,
   ui,
 }: MessageListProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { EmptyView, Footer } = useComponentFactory();
   const {
     hasOlderMessages,
@@ -618,7 +618,10 @@ const MessageListContent = ({
           >
             {loadsOlder && (
               <div
-                aria-label={strings.loadingOlderMessages}
+                aria-label={t(
+                  'session.messageList.loadingOlder.accessibilityLabel',
+                  'Loading older messages',
+                )}
                 className="str-agents__message-list__loading-older"
                 ref={spinnerRef}
                 role="progressbar"
@@ -639,11 +642,17 @@ const MessageListContent = ({
       />
       {!isEndInView && turns.length > 0 && (
         <button
-          aria-label={strings.scrollToLatest}
+          aria-label={t(
+            'session.messageList.scrollToLatest.accessibilityLabel',
+            'Scroll to latest',
+          )}
           className="str-agents__message-list__scroll-to-latest"
           onClick={() => scrollToEnd(true)}
           style={{ bottom: bottomInset }}
-          title={strings.scrollToLatest}
+          title={t(
+            'session.messageList.scrollToLatest.accessibilityLabel',
+            'Scroll to latest',
+          )}
           type="button"
         >
           <IconArrowDown />

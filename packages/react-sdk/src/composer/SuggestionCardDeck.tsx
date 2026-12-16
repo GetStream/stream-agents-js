@@ -16,7 +16,7 @@ import {
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { cx, useReducedMotion } from '../internal/utils.js';
 import { useComponentFactory } from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type SuggestionCardDeckProps = CoreSuggestionsViewProps & {
   /**
@@ -117,7 +117,7 @@ export const SuggestionCardDeck = ({
   onSuggestionTap,
   suggestions,
 }: SuggestionCardDeckProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { SuggestionContent } = useComponentFactory();
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -330,7 +330,7 @@ export const SuggestionCardDeck = ({
 
   return (
     <div
-      aria-label={strings.suggestions}
+      aria-label={t('composer.suggestions.label', 'Suggestions')}
       className={cx('str-agents__suggestions', className)}
       data-count={Math.min(count, 3)}
       data-open={open ? '' : undefined}
@@ -376,7 +376,10 @@ export const SuggestionCardDeck = ({
               <button
                 aria-description={
                   stacked && depth === 0
-                    ? strings.showAllSuggestions
+                    ? t(
+                        'composer.suggestions.showAll.description',
+                        'Shows all the suggestions',
+                      )
                     : undefined
                 }
                 aria-label={cardLabel(card)}

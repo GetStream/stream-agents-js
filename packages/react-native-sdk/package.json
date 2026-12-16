@@ -58,7 +58,10 @@
     "!src/**/__tests__"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "yarn build-translations && tsc -p tsconfig.build.json",
+    "build-translations": "node scripts/generate-i18n-keys.mts && yarn run -T prettier --write --log-level warn src/i18n/keys.ts",
+    "validate-translations": "yarn build-translations && git diff --exit-code -- src/i18n/keys.ts tests/i18n/catalog.fixture.json",
+    "i18n:export": "node scripts/generate-i18n-keys.mts --json en.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "sync-tokens": "node scripts/sync-tokens.mjs",
     "test": "jest",
@@ -68,6 +71,7 @@
   },
   "dependencies": {
     "@legendapp/list": "^3.9.2",
+    "@stream-io/i18n": "^1.1.0",
     "@stream-io/state-store": "^1.4.1",
     "linkifyjs": "^4.4.0",
     "simple-markdown": "^0.7.3"

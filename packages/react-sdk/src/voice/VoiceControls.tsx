@@ -1,5 +1,5 @@
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { IconHangUp, IconMicrophone, IconMicrophoneOff } from './icons.js';
 
 export type VoiceControlsProps = {
@@ -35,24 +35,32 @@ export const VoiceControls = ({
   onStart,
   onToggleMute,
 }: VoiceControlsProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   if (!isActive) {
     return (
       <div className={cx('str-agents__voice-controls', className)}>
         <button
-          aria-label={failed ? strings.retryVoiceCall : strings.startVoiceCall}
+          aria-label={
+            failed
+              ? t('voice.retryCall.accessibilityLabel', 'Retry voice call')
+              : t('voice.startCall.accessibilityLabel', 'Start voice call')
+          }
           className="str-agents__button str-agents__button--primary str-agents__voice-controls__start"
           disabled={!canStart}
           onClick={onStart}
           type="button"
         >
           <IconMicrophone />
-          {failed ? strings.retry : strings.talk}
+          {failed
+            ? t('common.retry.label', 'Retry')
+            : t('voice.talk.label', 'Talk')}
         </button>
       </div>
     );
   }
-  const muteLabel = isMuted ? strings.unmuteMicrophone : strings.muteMicrophone;
+  const muteLabel = isMuted
+    ? t('voice.unmute.accessibilityLabel', 'Unmute microphone')
+    : t('voice.mute.accessibilityLabel', 'Mute microphone');
   return (
     <div className={cx('str-agents__voice-controls', className)}>
       <button
@@ -67,10 +75,10 @@ export const VoiceControls = ({
         {isMuted ? <IconMicrophoneOff /> : <IconMicrophone />}
       </button>
       <button
-        aria-label={strings.hangUp}
+        aria-label={t('voice.hangUp.accessibilityLabel', 'Hang up')}
         className="str-agents__voice-controls__button str-agents__voice-controls__button--hang-up"
         onClick={onHangUp}
-        title={strings.hangUp}
+        title={t('voice.hangUp.accessibilityLabel', 'Hang up')}
         type="button"
       >
         <IconHangUp />

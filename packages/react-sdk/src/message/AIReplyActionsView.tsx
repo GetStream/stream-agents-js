@@ -12,7 +12,7 @@ import {
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import type { ReplyActionsParams } from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { AIBranchSwitcher } from './AIBranchSwitcher.js';
 
 const copyText = async (text: string) => {
@@ -47,7 +47,7 @@ export const AIReplyActionsView = ({
   className,
   text,
 }: AIReplyActionsViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { isCopied, markCopied } = useCopiedFlag(text);
 
   const copy = () => {
@@ -67,7 +67,9 @@ export const AIReplyActionsView = ({
   };
   const rating = actions?.rating;
   const onRate = actions?.onRate;
-  const copyLabel = isCopied ? strings.copied : strings.copy;
+  const copyLabel = isCopied
+    ? t('common.copied.label', 'Copied')
+    : t('common.copy.label', 'Copy');
   // A reply that answers only in UI or attachments has no text to copy or share.
   const hasText = text.trim() !== '';
   if (
@@ -80,7 +82,7 @@ export const AIReplyActionsView = ({
   }
   return (
     <div
-      aria-label={strings.replyActions}
+      aria-label={t('message.actions.accessibilityLabel', 'Reply actions')}
       className={cx('str-agents__reply-actions', className)}
       role="toolbar"
     >
@@ -97,10 +99,10 @@ export const AIReplyActionsView = ({
             {isCopied ? <IconCheckmark /> : <IconCopy />}
           </button>
           <button
-            aria-label={strings.share}
+            aria-label={t('common.share.label', 'Share')}
             className="str-agents__reply-actions__button"
             onClick={share}
-            title={strings.share}
+            title={t('common.share.label', 'Share')}
             type="button"
           >
             <IconAIShare />
@@ -109,10 +111,10 @@ export const AIReplyActionsView = ({
       )}
       {actions?.onRegenerate && (
         <button
-          aria-label={strings.regenerate}
+          aria-label={t('message.actions.regenerate.label', 'Regenerate')}
           className="str-agents__reply-actions__button"
           onClick={actions.onRegenerate}
-          title={strings.regenerate}
+          title={t('message.actions.regenerate.label', 'Regenerate')}
           type="button"
         >
           <IconRefresh />
@@ -121,11 +123,14 @@ export const AIReplyActionsView = ({
       {onRate && (
         <>
           <button
-            aria-label={strings.ratePositive}
+            aria-label={t(
+              'message.actions.ratePositive.label',
+              'Good response',
+            )}
             aria-pressed={rating === 'positive'}
             className="str-agents__reply-actions__button"
             onClick={() => onRate(rating === 'positive' ? null : 'positive')}
-            title={strings.ratePositive}
+            title={t('message.actions.ratePositive.label', 'Good response')}
             type="button"
           >
             {rating === 'positive' ? (
@@ -135,11 +140,11 @@ export const AIReplyActionsView = ({
             )}
           </button>
           <button
-            aria-label={strings.rateNegative}
+            aria-label={t('message.actions.rateNegative.label', 'Bad response')}
             aria-pressed={rating === 'negative'}
             className="str-agents__reply-actions__button"
             onClick={() => onRate(rating === 'negative' ? null : 'negative')}
-            title={strings.rateNegative}
+            title={t('message.actions.rateNegative.label', 'Bad response')}
             type="button"
           >
             {rating === 'negative' ? (

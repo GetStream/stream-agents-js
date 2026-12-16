@@ -6,7 +6,7 @@ import {
   type UserMessageParams,
   useComponentFactory,
 } from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { AIBranchSwitcher } from './AIBranchSwitcher.js';
 
 const Editor = ({
@@ -18,7 +18,7 @@ const Editor = ({
   onSave: (text: string) => void;
   text: string;
 }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [draft, setDraft] = useState(text);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -51,7 +51,7 @@ const Editor = ({
   return (
     <div className="str-agents__user-message__editor">
       <textarea
-        aria-label={strings.editMessage}
+        aria-label={t('message.edit.accessibilityLabel', 'Edit message')}
         className="str-agents__user-message__editor-input"
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={onKeyDown}
@@ -65,7 +65,7 @@ const Editor = ({
           onClick={onCancel}
           type="button"
         >
-          {strings.cancel}
+          {t('common.cancel.label', 'Cancel')}
         </button>
         <button
           className="str-agents__button str-agents__button--primary"
@@ -73,7 +73,7 @@ const Editor = ({
           onClick={save}
           type="button"
         >
-          {strings.save}
+          {t('common.save.label', 'Save')}
         </button>
       </div>
     </div>
@@ -97,7 +97,7 @@ export const UserMessageItem = ({
   onEdit,
   text,
 }: UserMessageItemProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { Attachment } = useComponentFactory();
   const [isEditing, setIsEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -159,11 +159,11 @@ export const UserMessageItem = ({
           <div className="str-agents__user-message__row">
             {onEdit && (
               <button
-                aria-label={strings.edit}
+                aria-label={t('common.edit.label', 'Edit')}
                 className="str-agents__reply-actions__button str-agents__user-message__edit"
                 onClick={() => setIsEditing(true)}
                 ref={editButton}
-                title={strings.edit}
+                title={t('common.edit.label', 'Edit')}
                 type="button"
               >
                 <IconEdit />

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AgentSessionView,
   AIReplyActionsView,
-  defaultAgentStrings,
   MessageComposer,
   type MessageComposerProps,
   thinkHarderChatOption,
@@ -21,6 +20,7 @@ import {
   typeInto,
   waitFor,
 } from './render.js';
+import { english } from './translate.js';
 
 describe('AgentSessionView', () => {
   it("shows the preview's conversation: the question, and the reply's markdown with its code", async () => {
@@ -127,9 +127,7 @@ describe('AgentSessionView', () => {
       expect(container.querySelector('.str-agents__suggestions')).toBeNull(),
     );
 
-    click(
-      byLabel(container, defaultAgentStrings.removeAttachment('receipt.png')),
-    );
+    click(byLabel(container, 'Remove receipt.png'));
     expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
   });
 
@@ -212,7 +210,7 @@ describe('AgentSessionView', () => {
   it('asks a suggestion with the reasoning effort of the way to ask picked in the composer', () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const createResponse = vi.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(defaultAgentStrings);
+    const option = thinkHarderChatOption(english);
     const WithOptions = (props: MessageComposerProps) => (
       <MessageComposer {...props} chatOptions={[option]} />
     );

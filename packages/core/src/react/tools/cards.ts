@@ -2,7 +2,7 @@ import type {
   AIToolApproval,
   AIToolAuthorization,
 } from '../../agent-session-state.js';
-import type { CoreAgentStrings } from '../strings.js';
+import type { CoreTFunction } from '../i18n/types.js';
 
 /**
  * A call's arguments as a person reads them (`AIToolApproval.arguments`): JSON, indented two
@@ -60,23 +60,30 @@ export function approvalLines(approval: AIToolApproval): string[] {
  */
 export function toolAuthorizationOutcome(
   authorization: AIToolAuthorization,
-  strings: Pick<
-    CoreAgentStrings,
-    'connectedTo' | 'notConnected' | 'signInDidntComplete' | 'signInExpired'
-  >,
+  t: CoreTFunction,
 ): string | undefined {
   switch (authorization.status) {
     case undefined:
       return undefined;
     case 'connected':
-      return strings.connectedTo(
-        authorization.providerName ?? authorization.title,
+      return t(
+        'toolCall.authorization.connectedTo.label',
+        'Connected to {{ provider }}',
+        {
+          provider: authorization.providerName ?? authorization.title,
+        },
       );
     case 'declined':
-      return strings.notConnected;
+      return t('toolCall.authorization.notConnected.label', 'Not connected');
     case 'expired':
-      return strings.signInExpired;
+      return t(
+        'toolCall.authorization.expired.text',
+        'This sign-in has expired.',
+      );
     default:
-      return strings.signInDidntComplete;
+      return t(
+        'toolCall.authorization.didntComplete.text',
+        "The sign-in didn't complete.",
+      );
   }
 }

@@ -3,7 +3,7 @@ import { lazy, useMemo } from 'react';
 import {
   type AIMarkdownCodeBlockProps,
   AIMarkdownLazyView,
-  useAgentStrings,
+  useAgentTranslation,
 } from '../../index.js';
 import { parseChartConfig } from './chartConfig.js';
 
@@ -12,7 +12,7 @@ const ChartCanvas = lazy(() => import('./Chart.js'));
 
 /** A Chart.js config drawn as a chart, else the block as code. */
 export const AIChart = ({ data, fallback }: AIMarkdownCodeBlockProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const config = useMemo(() => parseChartConfig(data), [data]);
   if (!config) {
     return <>{fallback}</>;
@@ -21,7 +21,9 @@ export const AIChart = ({ data, fallback }: AIMarkdownCodeBlockProps) => {
     <AIMarkdownLazyView
       fallback={fallback}
       loading={
-        <div className="str-agents__chart--loading">{strings.chartLoading}</div>
+        <div className="str-agents__chart--loading">
+          {t('chart.loading.label', 'Loading chart…')}
+        </div>
       }
       resetKey={data}
     >

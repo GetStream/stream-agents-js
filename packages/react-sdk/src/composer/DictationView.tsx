@@ -1,7 +1,7 @@
 import type { DictationPhase } from '@stream-io/stream-agents/react';
 
 import { IconLoading, IconSend, IconStopFill, IconXmark } from '../icons.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { VoiceWaveform } from './VoiceWaveform.js';
 
 export type DictationViewProps = {
@@ -32,7 +32,7 @@ export const DictationView = ({
   onStop,
   phase,
 }: DictationViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const dictating = phase === 'dictating';
   return (
     <div
@@ -47,10 +47,16 @@ export const DictationView = ({
       }}
     >
       <button
-        aria-label={strings.cancelDictation}
+        aria-label={t(
+          'composer.dictation.cancel.accessibilityLabel',
+          'Cancel dictation',
+        )}
         className="str-agents__message-composer__round-button str-agents__dictation__cancel"
         onClick={onCancel}
-        title={strings.cancelDictation}
+        title={t(
+          'composer.dictation.cancel.accessibilityLabel',
+          'Cancel dictation',
+        )}
         type="button"
       >
         <IconXmark />
@@ -62,10 +68,16 @@ export const DictationView = ({
             level={level}
           />
           <button
-            aria-label={strings.stopDictation}
+            aria-label={t(
+              'composer.dictation.stop.accessibilityLabel',
+              'Stop dictation',
+            )}
             className="str-agents__message-composer__round-button str-agents__dictation__stop"
             onClick={onStop}
-            title={strings.stopDictation}
+            title={t(
+              'composer.dictation.stop.accessibilityLabel',
+              'Stop dictation',
+            )}
             type="button"
           >
             <IconStopFill />
@@ -74,15 +86,15 @@ export const DictationView = ({
       ) : (
         <span className="str-agents__dictation__status" role="status">
           <IconLoading className="str-agents__dictation__spinner" />
-          {strings.transcribing}
+          {t('composer.dictation.transcribing.label', 'Transcribing…')}
         </span>
       )}
       <button
-        aria-label={strings.send}
+        aria-label={t('composer.send.accessibilityLabel', 'Send')}
         className="str-agents__message-composer__round-button str-agents__message-composer__primary"
         disabled={!dictating}
         onClick={onSend}
-        title={strings.send}
+        title={t('composer.send.accessibilityLabel', 'Send')}
         type="button"
       >
         <IconSend />

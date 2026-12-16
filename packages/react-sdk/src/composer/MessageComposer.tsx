@@ -37,7 +37,7 @@ import {
   IconXmark,
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import {
   type ComposerPickerParams,
   MessageComposerPickerView,
@@ -72,16 +72,16 @@ const ComposerNotice = ({
   readonly onDismiss?: (() => void) | undefined;
   readonly text: string;
 }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
     <div className="str-agents__message-composer__notice" role="alert">
       <span>{text}</span>
       {onDismiss && (
         <button
-          aria-label={strings.dismiss}
+          aria-label={t('common.dismiss.label', 'Dismiss')}
           className="str-agents__message-composer__notice-dismiss"
           onClick={onDismiss}
-          title={strings.dismiss}
+          title={t('common.dismiss.label', 'Dismiss')}
           type="button"
         >
           <IconXmark />
@@ -137,13 +137,17 @@ export const AddAttachmentsButton = ({
   onTap,
   opensMenu,
 }: LeadingComposerParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const closes = opensMenu && expanded;
   return (
     <button
       aria-expanded={opensMenu ? expanded : undefined}
       aria-haspopup={opensMenu ? 'menu' : undefined}
-      aria-label={closes ? strings.close : strings.addAttachments}
+      aria-label={
+        closes
+          ? t('common.close.label', 'Close')
+          : t('composer.addAttachments.accessibilityLabel', 'Add attachments')
+      }
       className={cx(
         'str-agents__message-composer__round-button',
         'str-agents__message-composer__add',
@@ -151,7 +155,11 @@ export const AddAttachmentsButton = ({
       )}
       disabled={disabled}
       onClick={onTap}
-      title={closes ? strings.close : strings.addAttachments}
+      title={
+        closes
+          ? t('common.close.label', 'Close')
+          : t('composer.addAttachments.accessibilityLabel', 'Add attachments')
+      }
       type="button"
     >
       {closes ? <IconXmark /> : <IconPlus />}
@@ -182,7 +190,7 @@ export const ComposerPrimaryButton = ({
   onStartVoice,
   onStop,
 }: ComposerPrimaryButtonProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const className = cx(
     'str-agents__message-composer__round-button',
     'str-agents__message-composer__primary',
@@ -190,10 +198,10 @@ export const ComposerPrimaryButton = ({
   if (answering) {
     return (
       <button
-        aria-label={strings.stopGenerating}
+        aria-label={t('composer.stop.accessibilityLabel', 'Stop')}
         className={cx(className, 'str-agents__message-composer__primary--stop')}
         onClick={onStop}
-        title={strings.stopGenerating}
+        title={t('composer.stop.accessibilityLabel', 'Stop')}
         type="button"
       >
         <IconStopFill />
@@ -203,13 +211,16 @@ export const ComposerPrimaryButton = ({
   if (!canSend && onStartVoice && !disabled) {
     return (
       <button
-        aria-label={strings.startVoice}
+        aria-label={t(
+          'composer.startVoice.accessibilityLabel',
+          'Start voice mode',
+        )}
         className={cx(
           className,
           'str-agents__message-composer__primary--voice',
         )}
         onClick={onStartVoice}
-        title={strings.startVoice}
+        title={t('composer.startVoice.accessibilityLabel', 'Start voice mode')}
         type="button"
       >
         <IconWaveform />
@@ -218,14 +229,14 @@ export const ComposerPrimaryButton = ({
   }
   return (
     <button
-      aria-label={strings.send}
+      aria-label={t('composer.send.accessibilityLabel', 'Send')}
       className={cx(
         className,
         'str-agents__message-composer__send',
         canSend && 'str-agents__message-composer__round-button--active',
       )}
       disabled={!canSend}
-      title={strings.send}
+      title={t('composer.send.accessibilityLabel', 'Send')}
       type="submit"
     >
       <IconSend />
@@ -296,7 +307,7 @@ export const MessageComposerInputView = ({
   placeholder,
   trailing,
 }: ComposerInputParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { attachments, selectedChatOption, text } =
     useMessageComposerState(composer);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -385,7 +396,7 @@ export const MessageComposerInputView = ({
           </div>
         )}
         <textarea
-          aria-label={strings.composerInput}
+          aria-label={t('composer.input.accessibilityLabel', 'Message')}
           autoComplete="off"
           className="str-agents__message-composer__text-input"
           disabled={disabled}
@@ -417,17 +428,23 @@ export const ComposerDictationButton = ({
   disabled,
   onStartDictation,
 }: ComposerInputTrailingParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   if (!onStartDictation) {
     return null;
   }
   return (
     <button
-      aria-label={strings.startDictation}
+      aria-label={t(
+        'composer.dictation.start.accessibilityLabel',
+        'Start dictation',
+      )}
       className="str-agents__message-composer__round-button"
       disabled={disabled}
       onClick={onStartDictation}
-      title={strings.startDictation}
+      title={t(
+        'composer.dictation.start.accessibilityLabel',
+        'Start dictation',
+      )}
       type="button"
     >
       <IconMicrophoneSolid />
@@ -466,7 +483,7 @@ export type MessageComposerProps = {
   readonly composerState?: MessageComposerState | undefined;
   /** The composer's views to change. The rest are `DefaultMessageComposerFactory`'s. */
   readonly composerFactory?: Partial<MessageComposerFactory> | undefined;
-  /** The hint in the empty text. `strings.composerPlaceholder` by default. */
+  /** The hint in the empty text. "Ask anything", in the language shown, by default. */
   readonly placeholder?: string | undefined;
   /**
    * Whether the person can add photos: from the picker, by pasting them, or by dropping them on
@@ -485,7 +502,7 @@ export type MessageComposerProps = {
    */
   readonly onStartVoice?: (() => void) | undefined;
   /**
-   * The ways to ask the picker offers, such as `thinkHarderChatOption(strings)`. Unless given,
+   * The ways to ask the picker offers, such as `thinkHarderChatOption(t)`. Unless given,
    * those of `composerState`, which has none of its own.
    */
   readonly chatOptions?: readonly ChatOption[] | undefined;
@@ -570,7 +587,7 @@ export const MessageComposer = ({
   placeholder,
   state,
 }: MessageComposerProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [own] = useState(() => new MessageComposerState());
   const composer = composerState ?? own;
   const factory = useMemo(
@@ -820,18 +837,37 @@ export const MessageComposer = ({
       {denied && (
         <ComposerNotice
           onDismiss={() => flow.dismissError()}
-          text={strings.speechRecognitionDenied}
+          text={t(
+            'composer.dictation.deniedBrowser.error',
+            "Speech recognition isn't allowed. Check the browser's permissions.",
+          )}
         />
       )}
       {failedCount > 0 ? (
-        <ComposerNotice text={strings.photosFailed(failedCount)} />
+        <ComposerNotice
+          text={t('composer.photos.failed.error', {
+            count: failedCount,
+            defaultValue_one: 'One photo could not be added.',
+            defaultValue_other: '{{ count }} photos could not be added.',
+          })}
+        />
       ) : leftOut && maxAttachments !== undefined ? (
         <ComposerNotice
           onDismiss={() => setLeftOut(false)}
-          text={strings.attachmentsLeftOut(maxAttachments)}
+          text={t('composer.attachments.leftOut.error', {
+            count: maxAttachments,
+            defaultValue_one: 'Only one photo can go with a message.',
+            defaultValue_other:
+              'Only {{ count }} photos can go with a message. The rest were left out.',
+          })}
         />
       ) : full ? (
-        <ComposerNotice text={strings.attachmentLimitReached} />
+        <ComposerNotice
+          text={t(
+            'composer.attachments.limitReached.error',
+            'Remove an attachment to add another.',
+          )}
+        />
       ) : null}
       {enableAttachments && (
         <input
@@ -909,7 +945,9 @@ export const MessageComposer = ({
           onSend={send}
           onStartVoice={onStartVoice}
           onStop={() => state.interrupt()}
-          placeholder={placeholder ?? strings.composerPlaceholder}
+          placeholder={
+            placeholder ?? t('composer.input.placeholder', 'Ask anything')
+          }
           trailing={
             enableVoiceDictation ? (
               <ComposerInputTrailingView

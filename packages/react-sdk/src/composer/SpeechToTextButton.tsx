@@ -6,7 +6,7 @@ import {
 
 import { IconMicrophoneSolid } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { useDictation } from './useDictation.js';
 
 export type SpeechToTextButtonProps = {
@@ -34,7 +34,7 @@ export const SpeechToTextButton = ({
   onStart,
   onTranscript,
 }: SpeechToTextButtonProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   // Support is known only in the browser: wait for mount so server and hydration markup match.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -53,7 +53,9 @@ export const SpeechToTextButton = ({
   if (!mounted || !isSupported) {
     return null;
   }
-  const label = isRecording ? strings.stopDictation : strings.startDictation;
+  const label = isRecording
+    ? t('composer.dictation.stop.accessibilityLabel', 'Stop dictation')
+    : t('composer.dictation.start.accessibilityLabel', 'Start dictation');
   return (
     <button
       aria-label={label}

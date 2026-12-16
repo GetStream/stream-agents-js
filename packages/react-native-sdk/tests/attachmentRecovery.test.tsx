@@ -14,7 +14,7 @@ import {
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
 import { photoReadFailure } from '../src/composer/photoLoading';
-import { defaultAgentStrings } from '../src/strings';
+import { englishT } from './fixtures';
 import { givePhotoFiles, type PhotoFile, pendingPhotoFile } from './photoFiles';
 
 type FakeAsset = { fileName: string; mimeType: string; uri: string };
@@ -101,7 +101,9 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     );
 
     expect(statuses(composer)).toEqual(['loading']);
-    expect(screen.getByText(defaultAgentStrings.photosLoading)).toBeTruthy();
+    expect(
+      screen.getByText('Sending is paused until photos finish loading.'),
+    ).toBeTruthy();
     expect(screen.getByLabelText('Loading photo 1 of 1')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(lastAsked(state)).toBeUndefined();
@@ -109,7 +111,9 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     await act(async () => read.resolve('AAAA'));
 
     expect(statuses(composer)).toEqual(['ready']);
-    expect(screen.queryByText(defaultAgentStrings.photosLoading)).toBeNull();
+    expect(
+      screen.queryByText('Sending is paused until photos finish loading.'),
+    ).toBeNull();
     expect(screen.getByLabelText('Photo 1 of 1')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
@@ -186,9 +190,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     await waitFor(() =>
       expect(statuses(composer)).toEqual(['ready', 'expired']),
     );
-    expect(
-      screen.getByText(defaultAgentStrings.photoAccessExpired),
-    ).toBeTruthy();
+    expect(screen.getByText('Photo access expired.')).toBeTruthy();
 
     fakePicker().library = [photo('new.jpg')];
     await act(async () => {
@@ -219,7 +221,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     });
     fakePicker().library = [photo('a.jpg')];
     const { composer } = setUp({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(englishT)],
       maxAttachments: 2,
     });
 
@@ -228,7 +230,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
       expect.objectContaining({ selectionLimit: 2 }),
     );
     expect(
-      screen.queryByText(defaultAgentStrings.attachmentLimitReached),
+      screen.queryByText('Remove an attachment to add another.'),
     ).toBeNull();
 
     fakePicker().library = [photo('b.jpg'), photo('c.jpg')];
@@ -238,7 +240,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     );
     await waitFor(() => expect(statuses(composer)).toEqual(['ready', 'ready']));
     expect(
-      screen.getByText(defaultAgentStrings.attachmentLimitReached),
+      screen.getByText('Remove an attachment to add another.'),
     ).toBeTruthy();
 
     fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));

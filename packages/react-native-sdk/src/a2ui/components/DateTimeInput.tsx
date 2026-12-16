@@ -17,7 +17,7 @@ import {
 import { useReplyState } from '@stream-io/stream-agents/react/a2ui';
 
 import { primitives } from '../../internal/tokens';
-import { useAgentStrings } from '../../strings';
+import { useAgentTranslation } from '../../i18n';
 
 /** A moment as the field reads and writes it: its day, and its time when it has one. */
 type Moment = {
@@ -195,7 +195,7 @@ export const DateTimeInputView = ({
   palette,
   value,
 }: DateTimeInputViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [open, setOpen] = useReplyState(false);
   const moment = useMemo(() => parseMoment(value), [value]);
   const today = new Date();
@@ -291,7 +291,7 @@ export const DateTimeInputView = ({
         visible={open}
       >
         <Pressable
-          accessibilityLabel={strings.close}
+          accessibilityLabel={t('common.close.label', 'Close')}
           onPress={() => setOpen(false)}
           style={styles.backdrop}
         />
@@ -306,7 +306,7 @@ export const DateTimeInputView = ({
               onPress={() => setOpen(false)}
             >
               <Text style={[styles.close, { color: palette.accent }]}>
-                {strings.close}
+                {t('common.close.label', 'Close')}
               </Text>
             </Pressable>
           </View>

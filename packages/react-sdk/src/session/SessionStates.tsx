@@ -7,19 +7,22 @@ import {
 
 import { IconExclamationCircleFill, IconLoading } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { ToolCallsPanel } from '../tools/ToolCallsPanel.js';
 
 /** What `AgentSessionView` shows before any message is sent. */
 export const DefaultSessionEmptyState = () => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
     <div className="str-agents__empty-state">
       <div className="str-agents__empty-state__title">
-        {strings.emptyStateTitle}
+        {t('session.emptyState.title', 'How can I help?')}
       </div>
       <div className="str-agents__empty-state__message">
-        {strings.emptyStateMessage}
+        {t(
+          'session.emptyState.description',
+          'Ask anything to start the conversation.',
+        )}
       </div>
     </div>
   );
@@ -27,7 +30,7 @@ export const DefaultSessionEmptyState = () => {
 
 /** What `AgentSessionView` shows while the session opens. */
 export const DefaultSessionConnectingState = () => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
     <div
       aria-live="polite"
@@ -38,7 +41,7 @@ export const DefaultSessionConnectingState = () => {
         <IconLoading />
       </span>
       <span className="str-agents__connecting-state__text">
-        {strings.connecting}
+        {t('session.connecting.label', 'Connecting…')}
       </span>
     </div>
   );
@@ -54,8 +57,8 @@ export const SessionErrorState = ({
   failed,
   onRetry,
 }: SessionErrorStateProps) => {
-  const strings = useAgentStrings();
-  const { message, title } = sessionFailureText(failed, strings);
+  const { t } = useAgentTranslation();
+  const { message, title } = sessionFailureText(failed, t);
   return (
     <div className="str-agents__session-error" role="alert">
       <span className="str-agents__session-error__icon">
@@ -68,7 +71,7 @@ export const SessionErrorState = ({
         onClick={onRetry}
         type="button"
       >
-        {strings.retry}
+        {t('common.retry.label', 'Retry')}
       </button>
     </div>
   );
@@ -80,18 +83,21 @@ export type OfflineBannerProps = {
 
 /** A line over the conversation while the device is offline, with a button that tries again. */
 export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
     <div className="str-agents__offline-banner" role="status">
       <span className="str-agents__offline-banner__text">
-        {strings.offlineBanner}
+        {t(
+          'session.offlineBanner.text',
+          "You're offline. Messages will send when you're back.",
+        )}
       </span>
       <button
         className="str-agents__offline-banner__retry"
         onClick={onRetry}
         type="button"
       >
-        {strings.retry}
+        {t('common.retry.label', 'Retry')}
       </button>
     </div>
   );
@@ -111,7 +117,7 @@ export const DefaultSessionFooter = ({
   showToolCalls = true,
   state,
 }: DefaultSessionFooterProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const footer = useSessionFooter(state, showToolCalls);
   if (!footer) {
     return null;
@@ -146,7 +152,7 @@ export const DefaultSessionFooter = ({
               onClick={() => state.retry()}
               type="button"
             >
-              {strings.retry}
+              {t('common.retry.label', 'Retry')}
             </button>
           )}
           <button
@@ -154,7 +160,7 @@ export const DefaultSessionFooter = ({
             onClick={() => state.clearError()}
             type="button"
           >
-            {strings.dismiss}
+            {t('common.dismiss.label', 'Dismiss')}
           </button>
         </div>
       )}

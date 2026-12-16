@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Tools } from '@stream-io/stream-agents';
 import {
-  AgentStringsProvider,
+  AgentTranslationProvider,
   AIMarkdownPluginsProvider,
   isAnswering,
   popupSignIn,
@@ -26,7 +26,7 @@ import { CloseIcon, IncognitoIcon, MenuIcon, NewChatIcon } from './icons';
 import { useMediaQuery, useStoredFlag, useTheme, WIDE } from './layout';
 import { scheduleReminders } from './reminders';
 import { useStore } from './store';
-import { JUNO_STRINGS } from './strings';
+import { JUNO_TRANSLATIONS, pageLanguage } from './strings';
 import { ChatScreenContext } from './tripComponents';
 import { VoiceMode } from './VoiceMode';
 
@@ -71,11 +71,14 @@ export function App() {
     return <Notice title="Juno could not sign in">{ready}</Notice>;
   }
   return (
-    <AgentStringsProvider strings={JUNO_STRINGS}>
+    <AgentTranslationProvider
+      language={pageLanguage()}
+      translations={JUNO_TRANSLATIONS}
+    >
       <AIMarkdownPluginsProvider plugins={MARKDOWN_PLUGINS}>
         <Assistant_ />
       </AIMarkdownPluginsProvider>
-    </AgentStringsProvider>
+    </AgentTranslationProvider>
   );
 }
 

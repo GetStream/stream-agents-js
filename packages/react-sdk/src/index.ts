@@ -184,13 +184,7 @@ export { type Starters, useStarters } from './composer/useStarters.js';
 
 export * from './generative-ui/index.js';
 
-export {
-  type AgentStrings,
-  AgentStringsProvider,
-  type AgentStringsProviderProps,
-  defaultAgentStrings,
-  useAgentStrings,
-} from './strings.js';
+export * from './i18n/index.js';
 export * from './icons.js';
 
 // What this package hands on from the views' shared core, one file per area.

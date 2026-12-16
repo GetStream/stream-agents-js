@@ -19,7 +19,6 @@ import {
   AgentSessionView,
   AIReplyActionsView,
   AITypingIndicatorView,
-  defaultAgentStrings,
   MessageComposer,
   MessageComposerState,
   SuggestionCardDeck,
@@ -31,6 +30,7 @@ import {
 } from './fakeSpeechRecognition.js';
 import { approval, toolCall } from './fixtures.js';
 import { byLabel, click, keyDown, render } from './render.js';
+import { english } from './translate.js';
 
 // No axe in this package: these check what its rules would on what the views render, styled by
 // the package's stylesheet, which hides what is folded away.
@@ -281,7 +281,7 @@ describe('accessibility', () => {
 
   it("keeps naming everything once the reasoning is opened and the composer's menu is open", () => {
     const composer = new MessageComposerState({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(english)],
     });
     const { container } = render(
       <>
@@ -340,7 +340,7 @@ describe('accessibility', () => {
     const { container: plain } = render(<MessageComposer state={state} />);
     const { container: withOptions } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         state={state}
       />,
     );
@@ -356,7 +356,7 @@ describe('accessibility', () => {
   it('returns focus to the add attachments button when the menu closes with Escape', () => {
     const { container } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
@@ -378,7 +378,7 @@ describe('accessibility', () => {
   it('returns focus to the add attachments button once a way to ask is picked from the menu', () => {
     const { container } = render(
       <MessageComposer
-        chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+        chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );

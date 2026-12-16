@@ -13,7 +13,7 @@ import {
 import { IconFile, IconXmark } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import type { ComposerAttachment } from './MessageComposerState.js';
 
 // An object URL per picked picture, made once and revoked once it is removed or the row goes.
@@ -60,7 +60,7 @@ const useArrivals = (
   attachments: readonly ComposerAttachment[],
   unknownName: string,
 ) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const known = useRef<Map<string, string> | undefined>(undefined);
   // Counted, so the same words said again are a new line the screen reader reads.
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
@@ -83,9 +83,23 @@ const useArrivals = (
     const removed = [...before].filter(([id]) => !now.has(id));
     if (added.length) {
       setArrivals(new Map(added.map(({ id }, index) => [id, index])));
-      announce(strings.photosAttached(attachments.length));
+      announce(
+        t('composer.photos.attached.accessibilityLabel', {
+          count: attachments.length,
+          defaultValue_one: '{{ count }} photo attached',
+          defaultValue_other: '{{ count }} photos attached',
+        }),
+      );
     } else if (removed.length === 1) {
-      announce(strings.attachmentRemoved(removed[0]![1]));
+      announce(
+        t(
+          'composer.attachment.removed.accessibilityLabel',
+          '{{ name }} removed',
+          {
+            name: removed[0]![1],
+          },
+        ),
+      );
     }
   }, [attachments]);
   return { announcement, arrivals };
@@ -109,11 +123,11 @@ export const SelectedAttachmentsRow = ({
   className,
   onRemove,
 }: SelectedAttachmentsRowProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const sources = usePreviewUrls(attachments);
   const { announcement, arrivals } = useArrivals(
     attachments,
-    strings.unknownFileName,
+    t('composer.attachment.unknownFileName.label', 'Unknown file name'),
   );
   const row = useRef<HTMLDivElement>(null);
   // More than fit scroll sideways: the edges with more beyond them fade, so the next file peeks.
@@ -156,13 +170,19 @@ export const SelectedAttachmentsRow = ({
           ref={row}
         >
           {attachments.map(({ file, id, status }, index) => {
-            const name = file.name || strings.unknownFileName;
+            const name =
+              file.name ||
+              t(
+                'composer.attachment.unknownFileName.label',
+                'Unknown file name',
+              );
             const source = sources[id];
             const arrival = arrivals.get(id);
             const unreadable = status === 'failed';
-            const failedLabel = strings.photoFailedLabel(
-              index + 1,
-              attachments.length,
+            const failedLabel = t(
+              'composer.photo.failed.accessibilityLabel',
+              'Photo {{ position }} of {{ total }} failed to load',
+              { position: index + 1, total: attachments.length },
             );
             return (
               <div
@@ -178,7 +198,11 @@ export const SelectedAttachmentsRow = ({
                 title={unreadable ? failedLabel : undefined}
               >
                 <button
-                  aria-label={strings.removeAttachment(name)}
+                  aria-label={t(
+                    'composer.attachment.remove.accessibilityLabel',
+                    'Remove {{ name }}',
+                    { name },
+                  )}
                   className="str-agents__attachment-preview__delete-button"
                   onClick={() => onRemove(id)}
                   type="button"

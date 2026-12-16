@@ -41,7 +41,7 @@ export { useStateStore };
 
 // What the React and React Native views share, one barrel per area of them.
 export * from './react/internal/index.js';
-export * from './react/strings.js';
+export * from './react/i18n/index.js';
 export * from './react/session/index.js';
 export * from './react/reasoning/index.js';
 export * from './react/message/index.js';

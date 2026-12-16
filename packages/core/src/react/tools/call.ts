@@ -1,32 +1,36 @@
 import type { AIToolCall } from '../../agent-session-state.js';
 import { useNow } from '../internal/hooks.js';
 import { isToolCallFinished, isToolCallWaiting } from '../internal/status.js';
-import type { CoreAgentStrings } from '../strings.js';
+import type { CoreTFunction } from '../i18n/types.js';
 
 /** What a tool call's row says under its title: its own detail, else its status in words. */
 export function toolCallDetail(
   call: AIToolCall,
-  strings: Pick<
-    CoreAgentStrings,
-    | 'toolCallAwaitingApproval'
-    | 'toolCallAwaitingAuthorization'
-    | 'toolCallCancelled'
-    | 'toolCallDeclined'
-    | 'toolCallFailed'
-  >,
+  t: CoreTFunction,
 ): string | undefined {
   if (call.approval?.decision === 'declined') {
-    return call.detail ?? strings.toolCallDeclined;
+    return call.detail ?? t('toolCall.status.declined.label', 'Declined');
   }
   switch (call.status) {
     case 'awaiting_approval':
-      return call.detail ?? strings.toolCallAwaitingApproval;
+      return (
+        call.detail ??
+        t('toolCall.status.awaitingApproval.label', 'Waiting for approval')
+      );
     case 'awaiting_authorization':
-      return call.detail ?? strings.toolCallAwaitingAuthorization;
+      return (
+        call.detail ??
+        t(
+          'toolCall.status.awaitingAuthorization.label',
+          'Waiting for you to sign in',
+        )
+      );
     case 'failed':
-      return call.detail ?? strings.toolCallFailed;
+      return (
+        call.detail ?? t('toolCall.status.failed.label', "Didn't complete")
+      );
     case 'cancelled':
-      return call.detail ?? strings.toolCallCancelled;
+      return call.detail ?? t('toolCall.status.cancelled.label', 'Cancelled');
     default:
       return call.detail;
   }

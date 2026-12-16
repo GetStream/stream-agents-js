@@ -82,3 +82,29 @@ export function formatCallDuration(
     ? unit(locale, Math.round(durationSeconds * 10) / 10, 'second')
     : formatMinutesAndSeconds(Math.round(durationSeconds), locale);
 }
+
+// One list formatter per locale, as with the units.
+const listFormatters = new Map<string, Intl.ListFormat | null>();
+
+/**
+ * Items as a list in `locale`'s language: "search and maps", "a, b, and c". Where `Intl.ListFormat`
+ * is missing (older Hermes), they are joined with commas.
+ */
+export function formatList(
+  items: readonly string[],
+  locale: string | undefined = 'en',
+): string {
+  let formatter = listFormatters.get(locale);
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.ListFormat(locale, {
+        style: 'long',
+        type: 'conjunction',
+      });
+    } catch {
+      formatter = null;
+    }
+    listFormatters.set(locale, formatter);
+  }
+  return formatter ? formatter.format(items) : items.join(', ');
+}

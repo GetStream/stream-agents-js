@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { AgentSessionState } from '../src/agent-session-state.js';
 import {
   type ChatOption,
+  chatOptionWords,
   fitWithin,
   LONGEST_PHOTO_SIDE,
   MessageComposerState,
@@ -20,6 +21,7 @@ import type { ImageSource } from '../src/responses.js';
 import { afterDraft } from '../src/react/composer/dictation.js';
 import { sameChatOptions } from '../src/react/composer/state.js';
 import { hooked } from './hooked.js';
+import { english, translator } from './translate.js';
 
 /** A photo as a view holds it: a name in place of the platform's file. */
 type Photo = { readonly id: string; readonly name: string };
@@ -218,18 +220,35 @@ describe('MessageComposerState', () => {
 describe('thinkHarderChatOptionWith', () => {
   it("makes a view's Think harder, with its icon, high unless told otherwise", () => {
     const thinkHarder = thinkHarderChatOptionWith('bulb');
-    const strings = {
-      thinkHarder: 'Think harder',
-      thinkHarderDescription: 'Takes longer.',
-    };
-    assert.deepEqual(thinkHarder(strings), {
+    // Its own fields: the symbol it words itself again with is left out.
+    assert.deepEqual(Object.fromEntries(Object.entries(thinkHarder(english))), {
       id: 'think-harder',
       title: 'Think harder',
-      description: 'Takes longer.',
+      description: 'Takes longer, for a more thorough answer.',
       icon: 'bulb',
       reasoningEffort: 'high',
     });
-    assert.equal(thinkHarder(strings, 'medium').reasoningEffort, 'medium');
+    assert.equal(thinkHarder(english, 'medium').reasoningEffort, 'medium');
+  });
+
+  it('is worded again in the language shown, keeping what the app changed', async () => {
+    const german = await translator('de', {
+      'composer.chatOptions.thinkHarder.title': 'Gründlicher nachdenken',
+      'composer.chatOptions.thinkHarder.description': 'Dauert länger.',
+    });
+    const option = thinkHarderChatOptionWith('bulb')(english);
+
+    const shown = chatOptionWords(option, german);
+    assert.equal(shown.title, 'Gründlicher nachdenken');
+    assert.equal(shown.description, 'Dauert länger.');
+    assert.equal(shown.id, 'think-harder');
+
+    const renamed = chatOptionWords({ ...option, title: 'Ponder' }, german);
+    assert.equal(renamed.title, 'Ponder');
+    assert.equal(renamed.description, 'Dauert länger.');
+
+    const own: ChatOption = { id: 'web', title: 'Search the web' };
+    assert.equal(chatOptionWords(own, german), own);
   });
 });
 

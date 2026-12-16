@@ -7,7 +7,7 @@ import {
 
 import { IconLoading } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type ToolApprovalCardProps = {
   readonly approval: AIToolApproval;
@@ -21,18 +21,18 @@ export type ToolApprovalCardProps = {
  * person opens to read it.
  */
 const ToolArguments = ({ text }: { readonly text: string }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const code = <pre className="str-agents__tool-arguments__code">{text}</pre>;
   return isLongToolArguments(text) ? (
     <details className="str-agents__tool-arguments">
       <summary className="str-agents__tool-arguments__label">
-        {strings.whatItSends}
+        {t('toolCall.approval.whatItSends.label', 'What it sends')}
       </summary>
       {code}
     </details>
   ) : (
     <div
-      aria-label={strings.whatItSends}
+      aria-label={t('toolCall.approval.whatItSends.label', 'What it sends')}
       className="str-agents__tool-arguments"
       role="group"
     >
@@ -52,7 +52,7 @@ export const ToolApprovalCard = ({
   className,
   onDecide,
 }: ToolApprovalCardProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const args = toolArgumentsText(approval.arguments);
   return (
     <div
@@ -78,7 +78,7 @@ export const ToolApprovalCard = ({
           onClick={() => onDecide(true)}
           type="button"
         >
-          {approval.allowTitle ?? strings.allow}
+          {approval.allowTitle ?? t('toolCall.approval.allow.label', 'Allow')}
         </button>
         <button
           className="str-agents__button str-agents__button--secondary"
@@ -86,7 +86,8 @@ export const ToolApprovalCard = ({
           onClick={() => onDecide(false)}
           type="button"
         >
-          {approval.declineTitle ?? strings.dontAllow}
+          {approval.declineTitle ??
+            t('toolCall.approval.dontAllow.label', "Don't Allow")}
         </button>
         {approval.isSending && (
           <span className="str-agents__spinner">
@@ -96,7 +97,10 @@ export const ToolApprovalCard = ({
       </div>
       {approval.failed && (
         <div className="str-agents__tool-approval-card__failure" role="alert">
-          {strings.answerNotSent}
+          {t(
+            'toolCall.approval.answerNotSent.error',
+            "Your answer couldn't be sent. Try again.",
+          )}
         </div>
       )}
     </div>

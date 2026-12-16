@@ -18,7 +18,7 @@ import {
 import { IconAIReasoning, IconChevronRight } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { AIMarkdown } from '../markdown/AIMarkdown.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 const ReasoningParagraph = memo(({ text }: { text: string }) => (
   <div className="str-agents__reasoning__paragraph">
@@ -102,10 +102,10 @@ export const StreamingReasoningView = ({
   maxExpandedHeight = 260,
   ...props
 }: StreamingReasoningViewProps) => {
-  const strings = useAgentStrings();
+  const { t, language } = useAgentTranslation();
   const panelId = `str-agents__reasoning-${useId()}`;
   const { expanded, isThinking, showsFootnote, summary, text, title, toggle } =
-    useReasoningState(props, strings);
+    useReasoningState(props, t, language);
 
   return (
     <div

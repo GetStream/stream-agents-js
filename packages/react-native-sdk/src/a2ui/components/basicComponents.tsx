@@ -38,7 +38,7 @@ import type { A2UIComponentProps, A2UIComponents } from './types';
 
 import { primitives } from '../../internal/tokens';
 import { AIMarkdown } from '../../markdown/AIMarkdown';
-import { useAgentStrings } from '../../strings';
+import { useAgentTranslation } from '../../i18n';
 import { useAgentTheme } from '../../theme';
 import {
   A2UIAxisContext,
@@ -413,7 +413,7 @@ const Tabs = ({ props }: A2UIComponentProps) => {
 };
 
 const Modal = ({ props }: A2UIComponentProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const palette = usePalette();
   const [open, setOpen] = useReplyState(false);
   return (
@@ -437,7 +437,7 @@ const Modal = ({ props }: A2UIComponentProps) => {
             style={styles.sheetClose}
           >
             <NativeText style={[styles.buttonText, { color: palette.accent }]}>
-              {strings.close}
+              {t('common.close.label', 'Close')}
             </NativeText>
           </Pressable>
           <ScrollView contentContainerStyle={styles.flex}>
@@ -620,7 +620,7 @@ const CheckBox = ({ props }: A2UIComponentProps) => {
 
 const ChoicePicker = ({ props }: A2UIComponentProps) => {
   const theme = useA2UITheme();
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const palette = usePalette();
   const [filter, setFilter] = useReplyState('');
   const single = textOf(props.variant) !== 'multipleSelection';
@@ -647,7 +647,7 @@ const ChoicePicker = ({ props }: A2UIComponentProps) => {
       {props.filterable === true ? (
         <TextInput
           onChangeText={setFilter}
-          placeholder={strings.search}
+          placeholder={t('common.search.label', 'Search')}
           placeholderTextColor={palette.secondaryText}
           style={[
             styles.input,

@@ -16,7 +16,7 @@ import {
   type OtherPartParams,
   useComponentFactory,
 } from '../session/AgentSessionComponentFactory';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme';
 import { AIToolCallView } from '../tools/AIToolCallView';
 import { ToolApprovalCard } from '../tools/ToolApprovalCard';
@@ -76,7 +76,7 @@ export const AIToolCallPartView = ({
  * as iOS's `UnsupportedPartView`.
  */
 export const UnsupportedPartView = (_: OtherPartParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, messageParts } = useAgentTheme();
   const { Info } = useAIIcons();
   return (
@@ -89,7 +89,10 @@ export const UnsupportedPartView = (_: OtherPartParams) => {
           messageParts?.unsupported?.text,
         ]}
       >
-        {strings.unsupportedStep}
+        {t(
+          'message.unsupportedStep.text',
+          "A step this app version can't show",
+        )}
       </Text>
     </View>
   );
