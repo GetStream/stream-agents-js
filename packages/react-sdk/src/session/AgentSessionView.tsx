@@ -1,10 +1,11 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
+  sendSuggestion,
   type SuggestionItem,
   useAgentSessionView,
 } from '@stream-io/stream-agents/react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { MessageComposerState } from '../composer/MessageComposerState.js';
 import { useStarters } from '../composer/useStarters.js';
@@ -59,17 +60,19 @@ const SessionBody = ({
     hasMessages,
     isOffline,
     retry,
-  } = useAgentSessionView(state, composerState);
+  } = useAgentSessionView(state);
   // Starters, while the conversation is empty: a pick goes into the composer. (Dictation puts
   // them away too, in the stylesheet: it is the composer's own.)
-  const root = useRef<HTMLDivElement>(null);
   const starters = useStarters(
     composerState,
     hasMessages ? NO_STARTERS : suggestions,
-    root,
   );
-  // While the starters are open as a list, the top bar can close them.
-  const [closeSuggestions, setCloseSuggestions] = useState<() => void>();
+  // Whether the starters are open as a list, which the top bar can close. Starters that step aside
+  // go back on their stack.
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  if (suggestionsOpen && starters.suggestions.length === 0) {
+    setSuggestionsOpen(false);
+  }
   const body = (() => {
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
@@ -98,7 +101,12 @@ const SessionBody = ({
         {starters.suggestions.length > 0 && (
           <factory.SuggestionsView
             {...starters}
-            onListOpenChange={(close) => setCloseSuggestions(() => close)}
+            isExpanded={suggestionsOpen}
+            onExpandedChange={setSuggestionsOpen}
+            onSuggestionSend={(prompt) => {
+              setSuggestionsOpen(false);
+              sendSuggestion(state, composerState, prompt);
+            }}
           />
         )}
         <factory.MessageComposer composerState={composerState} state={state} />
@@ -106,13 +114,11 @@ const SessionBody = ({
     );
   })();
   return (
-    <div
-      className={cx('str-agents', 'str-agents__session', className)}
-      ref={root}
-    >
+    <div className={cx('str-agents', 'str-agents__session', className)}>
       <factory.TopBar
+        closeSuggestions={() => setSuggestionsOpen(false)}
         hasMessages={hasMessages}
-        onCloseSuggestions={closeSuggestions}
+        suggestionsOpen={suggestionsOpen}
       />
       {body}
     </div>

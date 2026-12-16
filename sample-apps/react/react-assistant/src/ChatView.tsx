@@ -2,7 +2,7 @@ import type {
   AgentSessionStateValue,
   ToolPart,
 } from '@stream-io/stream-agents/chat';
-import { useStateStore } from '@stream-io/stream-agents/react';
+import { sendSuggestion, useStateStore } from '@stream-io/stream-agents/react';
 import {
   AIReplyActionsView,
   AIUIHost,
@@ -13,7 +13,7 @@ import {
   MessageComposer,
   MessageComposerState,
   MessageList,
-  SuggestionsView,
+  SuggestionCardDeck,
   taskPlanViews,
   userQuestionViews,
   useStarters,
@@ -116,11 +116,14 @@ const shown = ({
  */
 export function ChatView({
   screen,
-  onStartersOpen,
+  onStartersOpenChange,
+  startersOpen,
 }: {
   screen: ChatScreen;
-  /** Hears the starters open into their list, with a way to close it, and close, with undefined. */
-  onStartersOpen?: (close: (() => void) | undefined) => void;
+  /** Whether the starters are open as a list, such as to close them from the top bar. */
+  startersOpen?: boolean;
+  /** Hears the starters open into their list and close. */
+  onStartersOpenChange?: (open: boolean) => void;
 }) {
   const { state } = screen;
   const { failure: screenFailure } = useStore(screen);
@@ -131,7 +134,7 @@ export function ChatView({
   const [composer] = useState(() => new MessageComposerState());
   // A starter picked goes into the composer, to send as it is or change first; the starters
   // step aside for a question of the person's own.
-  const starters = useStarters(composer, STARTERS, bar);
+  const starters = useStarters(composer, STARTERS);
 
   useEffect(() => {
     const element = bar.current;
@@ -154,6 +157,12 @@ export function ChatView({
 
   const isWelcoming =
     !hasMessages && (!screen.carriesOn || connection.kind === 'ready');
+  const hasStarters = isWelcoming && starters.suggestions.length > 0;
+  // Starters that go, with the conversation or as they step aside, are no longer open.
+  useEffect(() => {
+    if (!hasStarters) return undefined;
+    return () => onStartersOpenChange?.(false);
+  }, [hasStarters, onStartersOpenChange]);
   // A question that failed says why itself, with Try again, under the conversation.
   const openFailure =
     connection.kind === 'failed' && status.kind !== 'error'
@@ -171,8 +180,15 @@ export function ChatView({
       />
       {/* The conversation fades away under the composer, rather than stopping at a hairline. */}
       <div className="composer-bar" ref={bar}>
-        {isWelcoming && starters.suggestions.length > 0 && (
-          <SuggestionsView {...starters} onListOpenChange={onStartersOpen} />
+        {hasStarters && (
+          <SuggestionCardDeck
+            {...starters}
+            isExpanded={startersOpen}
+            onExpandedChange={onStartersOpenChange}
+            onSuggestionSend={(prompt) =>
+              sendSuggestion(state, composer, prompt)
+            }
+          />
         )}
         {(screenFailure ?? unsent) && (
           <p className="failure-pill">{screenFailure ?? unsent}</p>

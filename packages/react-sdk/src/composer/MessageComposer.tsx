@@ -67,22 +67,24 @@ const ComposerNotice = ({
   onDismiss,
   text,
 }: {
-  readonly onDismiss: () => void;
+  readonly onDismiss?: (() => void) | undefined;
   readonly text: string;
 }) => {
   const strings = useAgentStrings();
   return (
     <div className="str-agents__message-composer__notice" role="alert">
       <span>{text}</span>
-      <button
-        aria-label={strings.dismiss}
-        className="str-agents__message-composer__notice-dismiss"
-        onClick={onDismiss}
-        title={strings.dismiss}
-        type="button"
-      >
-        <IconXmark />
-      </button>
+      {onDismiss && (
+        <button
+          aria-label={strings.dismiss}
+          className="str-agents__message-composer__notice-dismiss"
+          onClick={onDismiss}
+          title={strings.dismiss}
+          type="button"
+        >
+          <IconXmark />
+        </button>
+      )}
     </div>
   );
 };
@@ -234,6 +236,40 @@ const fitToLines = (element: HTMLTextAreaElement) => {
 };
 
 /**
+ * Marks each picture picked that can't be read as `failed`, once: it can't be sent, and holds the
+ * question until it is removed.
+ */
+const useUnreadablePictures = (
+  composer: MessageComposerState,
+  attachments: readonly ComposerAttachment[],
+) => {
+  const checked = useRef(new Set<string>());
+  useEffect(() => {
+    if (typeof Image === 'undefined') {
+      return;
+    }
+    for (const { file, id, status } of attachments) {
+      if (
+        status ||
+        checked.current.has(id) ||
+        !file.type.startsWith('image/')
+      ) {
+        continue;
+      }
+      checked.current.add(id);
+      const url = URL.createObjectURL(file);
+      const picture = new Image();
+      picture.onload = () => URL.revokeObjectURL(url);
+      picture.onerror = () => {
+        URL.revokeObjectURL(url);
+        composer.updateAttachment(id, { status: 'failed' });
+      };
+      picture.src = url;
+    }
+  }, [attachments, composer]);
+};
+
+/**
  * Where the person writes, as tall as its lines up to a limit, with the files they picked, the way
  * to ask they chose, and the main button: send, stop while the agent answers, or voice mode while
  * there is nothing to send. Enter sends, Shift+Enter starts a new line, and Enter while an input
@@ -257,11 +293,25 @@ export const MessageComposerInputView = ({
     useMessageComposerState(composer);
   const input = useRef<HTMLTextAreaElement>(null);
   // Pictures that couldn't be read hold the question until they are removed.
-  const [failed, setFailed] = useState<readonly string[]>([]);
+  useUnreadablePictures(composer, attachments);
   const canSend =
     !disabled &&
     (text.trim() !== '' || attachments.length > 0) &&
-    !attachments.some(({ id }) => failed.includes(id));
+    !attachments.some(({ status }) => status === 'failed');
+  // `composer.focus()`, such as once a starter fills it: once the text shows, the caret goes after it.
+  const [focusRequest, setFocusRequest] = useState(0);
+  useEffect(
+    () => composer.onFocus(() => setFocusRequest((n) => n + 1)),
+    [composer],
+  );
+  useIsomorphicLayoutEffect(() => {
+    const element = input.current;
+    if (!focusRequest || !element) {
+      return;
+    }
+    element.focus();
+    element.setSelectionRange(element.value.length, element.value.length);
+  }, [focusRequest]);
 
   // Sized to its lines each time the text changes, and each time its width does, which wraps
   // them differently.
@@ -313,7 +363,6 @@ export const MessageComposerInputView = ({
     <div className="str-agents__message-composer__input">
       <SelectedAttachmentsRow
         attachments={attachments}
-        onFailedChange={setFailed}
         onRemove={(id) => composer.removeAttachment(id)}
       />
       {selectedChatOption && (
@@ -417,7 +466,7 @@ export type MessageComposerProps = {
   /** Whether the person can dictate, where the browser can listen. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
   /** The language dictation listens for, such as `es-ES`. The page's, else `en-US`, by default. */
-  readonly dictationLang?: string | undefined;
+  readonly dictationLanguage?: string | undefined;
   /**
    * Starts voice mode: given, the main button offers it while there is nothing to send, as a
    * waveform. Voice and text share the conversation, so what is said there shows here.
@@ -500,7 +549,7 @@ export const MessageComposer = ({
   className,
   composerFactory,
   composerState,
-  dictationLang,
+  dictationLanguage,
   disabled = false,
   enableAttachments = true,
   enableVoiceDictation = true,
@@ -547,7 +596,7 @@ export const MessageComposer = ({
   const { flow, value: dictation } = useDictationFlow(composer, send);
   const speech = useSpeechToText({
     continuous: true,
-    lang: dictationLang,
+    lang: dictationLanguage,
     onEnd: () => flow.ended(),
     onError: (error) => {
       flow.failed(error);
@@ -658,6 +707,9 @@ export const MessageComposer = ({
   if (leftOut && !full) {
     setLeftOut(false);
   }
+  const failedCount = attachments.filter(
+    (attachment) => attachment.status === 'failed',
+  ).length;
   const addPhotos = (files: Iterable<File>) => {
     const room =
       maxAttachments === undefined
@@ -758,12 +810,16 @@ export const MessageComposer = ({
           text={strings.speechRecognitionDenied}
         />
       )}
-      {leftOut && maxAttachments !== undefined && (
+      {failedCount > 0 ? (
+        <ComposerNotice text={strings.photosFailed(failedCount)} />
+      ) : leftOut && maxAttachments !== undefined ? (
         <ComposerNotice
           onDismiss={() => setLeftOut(false)}
           text={strings.attachmentsLeftOut(maxAttachments)}
         />
-      )}
+      ) : full ? (
+        <ComposerNotice text={strings.attachmentLimitReached} />
+      ) : null}
       {enableAttachments && (
         <input
           accept="image/*"
@@ -814,7 +870,7 @@ export const MessageComposer = ({
             <div className="str-agents__chat-options">
               <LeadingComposerView
                 // With photos all it offers, there is nothing to pick once no more fit.
-                disabled={disabled || (!opensMenu && full)}
+                disabled={disabled || (full && offered.length === 0)}
                 expanded={pickerShown}
                 onTap={() =>
                   opensMenu
@@ -824,11 +880,10 @@ export const MessageComposer = ({
                 opensMenu={opensMenu}
               />
               <ComposerPickerView
-                attachmentLimit={full ? maxAttachments : undefined}
                 composer={composer}
-                enableAttachments={enableAttachments}
+                enableAttachments={enableAttachments && !full}
                 onPickPhotos={pickPhotos}
-                onTakePhoto={camera ? takePhoto : undefined}
+                onTakePhoto={camera && !full ? takePhoto : undefined}
               />
             </div>
           )}

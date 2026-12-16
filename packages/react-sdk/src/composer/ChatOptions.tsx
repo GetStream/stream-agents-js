@@ -75,11 +75,6 @@ export type ComposerPickerParams = {
   readonly onPickPhotos: () => void;
   /** Opens the camera to take a photo, where the browser can: undefined where it can't. */
   readonly onTakePhoto?: (() => void) | undefined;
-  /**
-   * The most photos a message takes, once that many are attached: the camera and photos then show
-   * they can't add more. Undefined while more fit.
-   */
-  readonly attachmentLimit?: number | undefined;
 };
 
 /** How long the menu takes to shrink away as it closes. */
@@ -89,31 +84,18 @@ type AttachItemProps = {
   readonly icon: ReactNode;
   readonly title: string;
   readonly onSelect: () => void;
-  /** Why the item can't be picked now, under its title: it stays in reach, to be read. */
-  readonly unavailable?: string | undefined;
 };
 
-const AttachItem = ({
-  icon,
-  onSelect,
-  title,
-  unavailable,
-}: AttachItemProps) => (
+const AttachItem = ({ icon, onSelect, title }: AttachItemProps) => (
   <button
-    aria-disabled={unavailable ? true : undefined}
     className="str-agents__chat-options__item"
-    onClick={unavailable ? undefined : onSelect}
+    onClick={onSelect}
     role="menuitem"
     type="button"
   >
     <span className="str-agents__chat-options__item-icon">{icon}</span>
     <span className="str-agents__chat-options__item-text">
       <span className="str-agents__chat-options__item-title">{title}</span>
-      {unavailable && (
-        <span className="str-agents__chat-options__item-description">
-          {unavailable}
-        </span>
-      )}
     </span>
   </button>
 );
@@ -126,16 +108,11 @@ const AttachItem = ({
  */
 export const MessageComposerPickerView = ({
   composer,
-  attachmentLimit,
   enableAttachments,
   onPickPhotos,
   onTakePhoto,
 }: ComposerPickerParams) => {
   const strings = useAgentStrings();
-  const full =
-    attachmentLimit === undefined
-      ? undefined
-      : strings.attachmentLimit(attachmentLimit);
   const { chatOptions, pickerShown, selectedChatOption } =
     useMessageComposerState(composer);
   const menu = useRef<HTMLDivElement>(null);
@@ -241,7 +218,6 @@ export const MessageComposerPickerView = ({
             onTakePhoto();
           }}
           title={strings.camera}
-          unavailable={full}
         />
       )}
       {enableAttachments && (
@@ -252,7 +228,6 @@ export const MessageComposerPickerView = ({
             onPickPhotos();
           }}
           title={strings.photos}
-          unavailable={full}
         />
       )}
       {chatOptions.length > 0 && (

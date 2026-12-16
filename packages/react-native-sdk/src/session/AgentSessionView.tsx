@@ -1,6 +1,7 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
+  sendSuggestion,
   type SuggestionItem,
   useAgentSessionView,
 } from '@stream-io/stream-agents/react';
@@ -27,7 +28,8 @@ export type AgentSessionViewProps = {
   /**
    * Starters offered under the greeting while the conversation is empty, as a stack of cards that
    * opens into a list of them all. Picking one puts what it asks in the composer, to send or change,
-   * and raises the keyboard. The `TopBar` closes the list.
+   * and raises the keyboard. A card's button, for its `actionTitle`, asks it at once instead, with
+   * the way to ask chosen in the composer. The `TopBar` closes the list.
    */
   readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
@@ -62,11 +64,16 @@ const SessionBody = ({
     hasMessages,
     isOffline,
     retry,
-  } = useAgentSessionView(state, composerState);
+  } = useAgentSessionView(state);
   const pickSuggestion = (prompt: string) => {
     pickedPrompt.current = prompt;
     composerState.setText(prompt);
     composerState.focus();
+  };
+  const sendPicked = (prompt: string) => {
+    setSuggestionsOpen(false);
+    pickedPrompt.current = undefined;
+    sendSuggestion(state, composerState, prompt);
   };
   const closeSuggestions = () => {
     setSuggestionsOpen(false);
@@ -97,9 +104,10 @@ const SessionBody = ({
             suggestionsView={
               suggestions.length > 0 ? (
                 <factory.SuggestionsView
-                  onOpenChange={setSuggestionsOpen}
+                  isExpanded={suggestionsOpen}
+                  onExpandedChange={setSuggestionsOpen}
+                  onSuggestionSend={sendPicked}
                   onSuggestionTap={pickSuggestion}
-                  open={suggestionsOpen}
                   suggestions={suggestions}
                 />
               ) : undefined

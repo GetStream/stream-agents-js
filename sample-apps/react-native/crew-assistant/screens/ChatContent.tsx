@@ -59,7 +59,6 @@ import { VoiceMemoBar, VoiceMemoButton } from './VoiceMemo';
 
 import { crewBackend } from '../agent/agents';
 import { type Conversation, withTitles } from '../agent/conversation';
-import { imagesOf } from '../agent/photos';
 import { VoiceMode } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
 import { type Flow, FLOWS } from '../flows';
@@ -117,7 +116,6 @@ const ComposerArea = ({
           ) : null}
         </>
       }
-      images={imagesOf}
       state={state}
     />
   );

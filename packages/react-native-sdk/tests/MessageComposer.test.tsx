@@ -21,7 +21,7 @@ import {
   type SuggestionContentProps,
   useSuggestionCard,
 } from '../src/composer/SuggestionCard';
-import { SuggestionsView } from '../src/composer/SuggestionsView';
+import { SuggestionCardDeck } from '../src/composer/SuggestionCardDeck';
 import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
 import { defaultAgentStrings } from '../src/strings';
 import { question, reply } from './fixtures';
@@ -190,7 +190,9 @@ describe('MessageComposer', () => {
     );
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(2);
 
-    fireEvent.press(screen.getByRole('button', { name: 'Remove pass.jpg' }));
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Remove photo 2 of 2' }),
+    );
     expect(composer.getSnapshot().attachments.map(({ name }) => name)).toEqual([
       'boarding.png',
     ]);
@@ -512,7 +514,7 @@ describe('the attach menu and the main button', () => {
   });
 });
 
-describe('SuggestionsView', () => {
+describe('SuggestionCardDeck', () => {
   const starters = [
     {
       description: 'Two days of things to see',
@@ -529,11 +531,11 @@ describe('SuggestionsView', () => {
     const tapped: string[] = [];
     const opened: boolean[] = [];
     const props = {
-      onOpenChange: (open: boolean) => opened.push(open),
+      onExpandedChange: (open: boolean) => opened.push(open),
       onSuggestionTap: (prompt: string) => tapped.push(prompt),
       suggestions: starters,
     };
-    const { rerender } = render(<SuggestionsView {...props} />);
+    const { rerender } = render(<SuggestionCardDeck {...props} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: /^Plan a weekend in Lisbon/ }),
@@ -543,7 +545,7 @@ describe('SuggestionsView', () => {
     fireEvent.press(screen.getByRole('button'));
     expect(tapped).toEqual([]);
     expect(opened).toEqual([true]);
-    rerender(<SuggestionsView {...props} open />);
+    rerender(<SuggestionCardDeck {...props} isExpanded />);
     layOutSuggestions();
     expect(screen.getAllByRole('button')).toHaveLength(3);
 
@@ -559,15 +561,69 @@ describe('SuggestionsView', () => {
       }),
     ).toBeNull();
 
-    rerender(<SuggestionsView {...props} open={false} />);
+    rerender(<SuggestionCardDeck {...props} isExpanded={false} />);
     await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
+  });
+
+  // Defect: a card's button filling the composer rather than asking, asking another card's prompt,
+  // or a button shown with nothing to send it.
+  it("asks a card's prompt at once from its button, and still hands it over from the card", async () => {
+    const tapped: string[] = [];
+    const sent: string[] = [];
+    const cards = [
+      {
+        actionTitle: 'Check my calendar',
+        description: "List today's meetings",
+        prompt: "What's on my calendar today?",
+        title: 'My calendar',
+      },
+      { actionTitle: 'Summarize inbox', title: 'Catch me up on my inbox' },
+      'Cook',
+    ];
+    const props = {
+      onSuggestionSend: (prompt: string) => sent.push(prompt),
+      onSuggestionTap: (prompt: string) => tapped.push(prompt),
+      isExpanded: true,
+      suggestions: cards,
+    };
+    const { rerender } = render(<SuggestionCardDeck {...props} />);
+    layOutSuggestions();
+
+    expect(
+      screen.getByRole('button', {
+        name: "My calendar, List today's meetings",
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cook' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Summarize inbox' }));
+    expect(sent).toEqual(['Catch me up on my inbox']);
+    expect(tapped).toEqual([]);
+
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: "My calendar, List today's meetings",
+      }),
+    );
+    await waitFor(() =>
+      expect(tapped).toEqual(["What's on my calendar today?"]),
+    );
+    expect(sent).toEqual(['Catch me up on my inbox']);
+    expect(
+      screen.queryByText('Check my calendar', { includeHiddenElements: false }),
+    ).toBeNull();
+    expect(
+      screen.getByText('Summarize inbox', { includeHiddenElements: true }),
+    ).toBeTruthy();
+
+    rerender(<SuggestionCardDeck {...props} onSuggestionSend={undefined} />);
+    expect(screen.queryByText('Check my calendar')).toBeNull();
   });
 
   // Defect: a lone starter opening a list of one, or the prompt lost for the title.
   it('picks a lone starter from the stack, and shows nothing without any', async () => {
     const tapped: string[] = [];
     const { rerender } = render(
-      <SuggestionsView
+      <SuggestionCardDeck
         onSuggestionTap={(prompt) => tapped.push(prompt)}
         suggestions={[starters[0]!]}
       />,
@@ -578,7 +634,7 @@ describe('SuggestionsView', () => {
     );
 
     rerender(
-      <SuggestionsView
+      <SuggestionCardDeck
         onSuggestionTap={(prompt) => tapped.push(prompt)}
         suggestions={[]}
       />,
@@ -602,9 +658,9 @@ describe('SuggestionsView', () => {
     const factory = { SuggestionContent: Inside };
     const view = (open: boolean) => (
       <ComponentFactoryProvider componentFactory={factory}>
-        <SuggestionsView
+        <SuggestionCardDeck
           onSuggestionTap={() => {}}
-          open={open}
+          isExpanded={open}
           suggestions={starters}
         />
       </ComponentFactoryProvider>

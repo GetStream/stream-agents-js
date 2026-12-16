@@ -10,7 +10,7 @@ export {
   ComponentFactoryProvider,
   type ConnectionFailedParams,
   type ToolViewParams,
-  type TopBarParams,
+  type TopBarProps,
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
 } from './session/AgentSessionComponentFactory.js';
@@ -141,6 +141,7 @@ export {
 } from './composer/MessageComposer.js';
 export {
   type ComposerAttachment,
+  type ComposerAttachmentStatus,
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState.js';
@@ -173,9 +174,11 @@ export {
   type UseSpeechToTextOptions,
 } from './composer/useSpeechToText.js';
 export {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from './composer/SuggestionsView.js';
+  SuggestionCardContent,
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+  type SuggestionContentProps,
+} from './composer/SuggestionCardDeck.js';
 export { type Starters, useStarters } from './composer/useStarters.js';
 
 export * from './generative-ui/index.js';

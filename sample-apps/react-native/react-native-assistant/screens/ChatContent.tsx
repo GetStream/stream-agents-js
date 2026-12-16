@@ -24,13 +24,12 @@ import {
   MessageList,
   type MessageListActions,
   OfflineBanner,
-  SuggestionsView,
+  SuggestionCardDeck,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
 import { useNavigation } from 'expo-router';
 
 import type { Conversation } from '../agent/conversation';
-import { imagesOf } from '../agent/photos';
 import { chatOptions } from '../chatOptions';
 import { CloseIcon, useStarters } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
@@ -84,7 +83,6 @@ const ComposerArea = ({
           ) : null}
         </>
       }
-      images={imagesOf}
       state={state}
     />
   );
@@ -123,7 +121,7 @@ const Empty = () => {
 
 /**
  * Starters, under the greeting, until the conversation has a first question. Picking one puts it in
- * the composer, to send as it is or change first. While their list is open, the header's menu
+ * the composer, to send as it is or change first, and a card's button asks it at once. While their list is open, the header's menu
  * button closes it.
  */
 const Starters = ({
@@ -173,11 +171,20 @@ const Starters = ({
     composer.setText(prompt);
     composer.focus();
   };
+  const onSuggestionSend = (prompt: string) => {
+    setOpen(false);
+    picked.current = undefined;
+    conversation.state.createResponse(prompt, {
+      reasoningEffort:
+        composer.getSnapshot().selectedChatOption?.reasoningEffort,
+    });
+  };
   return (
-    <SuggestionsView
-      onOpenChange={setOpen}
+    <SuggestionCardDeck
+      isExpanded={open}
+      onExpandedChange={setOpen}
+      onSuggestionSend={onSuggestionSend}
       onSuggestionTap={onSuggestionTap}
-      open={open}
       suggestions={starters}
     />
   );

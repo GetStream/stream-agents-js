@@ -2,17 +2,25 @@ import { RouterError } from '@stream-io/stream-agents';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SessionErrorState, SuggestionsView } from '../src/index.js';
+import {
+  ComponentFactoryProvider,
+  SessionErrorState,
+  SuggestionCardDeck,
+} from '../src/index.js';
 import { click, keyDown, queryByLabel, render } from './render.js';
 
+/** The front card's own button, which picks it or opens the stack. */
 const front = (container: HTMLElement) =>
   container.querySelector<HTMLButtonElement>('.str-agents__suggestions__item')!;
+/** The card around a card's button, which carries its place in the stack. */
+const cardOf = (button: HTMLElement) =>
+  button.closest<HTMLElement>('.str-agents__suggestions__card')!;
 
-describe('SuggestionsView', () => {
+describe('SuggestionCardDeck', () => {
   it('shows a card with its icon, title and line, and asks what it says to ask', () => {
     const asked: string[] = [];
     const { container } = render(
-      <SuggestionsView
+      <SuggestionCardDeck
         onSuggestionTap={(prompt) => asked.push(prompt)}
         suggestions={[
           {
@@ -45,7 +53,7 @@ describe('SuggestionsView', () => {
   const setUp = () => {
     const asked: string[] = [];
     const view = render(
-      <SuggestionsView
+      <SuggestionCardDeck
         onSuggestionTap={(prompt) => asked.push(prompt)}
         suggestions={starters}
       />,
@@ -71,12 +79,10 @@ describe('SuggestionsView', () => {
     const { asked, cards, group } = setUp();
     expect(group.getAttribute('data-count')).toBe('3');
     expect(group.hasAttribute('data-open')).toBe(false);
-    expect(cards().map((card) => card.getAttribute('data-depth'))).toEqual([
-      '0',
-      '1',
-      '2',
-    ]);
-    expect(cards()[1]!.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      cards().map((card) => cardOf(card).getAttribute('data-depth')),
+    ).toEqual(['0', '1', '2']);
+    expect(cardOf(cards()[1]!).getAttribute('aria-hidden')).toBe('true');
     expect(cards()[1]!.tabIndex).toBe(-1);
 
     // Neither the pointer passing over it nor the keyboard reaching it opens it.
@@ -89,9 +95,9 @@ describe('SuggestionsView', () => {
     expect(group.hasAttribute('data-open')).toBe(true);
     // It keeps the stack's height, so what is around it stays where it is.
     expect(group.style.height).not.toBe('');
-    expect(cards().every((card) => !card.hasAttribute('data-depth'))).toBe(
-      true,
-    );
+    expect(
+      cards().every((card) => !cardOf(card).hasAttribute('data-depth')),
+    ).toBe(true);
     // Focus goes to the list's first card, the one in reach of Tab.
     expect(document.activeElement).toBe(cards()[0]);
     expect(cards().map((card) => card.tabIndex)).toEqual([0, -1, -1]);
@@ -104,7 +110,7 @@ describe('SuggestionsView', () => {
       click(cards()[0]!);
       click(cards()[1]!);
       expect(group.querySelector('[data-chosen]')).not.toBeNull();
-      expect(cards()[1]!.hasAttribute('data-chosen')).toBe(true);
+      expect(cardOf(cards()[1]!).hasAttribute('data-chosen')).toBe(true);
       expect(asked).toEqual([]);
       // A second pick while the first is under way asks nothing more.
       click(cards()[2]!);
@@ -184,7 +190,7 @@ describe('SuggestionsView', () => {
 
   it('says the front card of a stack opens them all, and shows short titles in the list', () => {
     const { container } = render(
-      <SuggestionsView
+      <SuggestionCardDeck
         onSuggestionTap={() => undefined}
         suggestions={[
           { title: "What's on my calendar today?", shortTitle: 'Calendar' },
@@ -193,10 +199,13 @@ describe('SuggestionsView', () => {
       />,
     );
     expect(front(container).getAttribute('aria-label')).toBe(
-      "What's on my calendar today?, show all suggestions",
+      "What's on my calendar today?",
+    );
+    expect(front(container).getAttribute('aria-description')).toBe(
+      'Shows all the suggestions',
     );
     click(front(container));
-    expect(front(container).hasAttribute('aria-label')).toBe(false);
+    expect(front(container).hasAttribute('aria-description')).toBe(false);
     expect(
       [...container.querySelectorAll('.str-agents__suggestions__title')].map(
         (title) => title.textContent,
@@ -241,41 +250,93 @@ describe('SuggestionsView', () => {
     }
   });
 
-  it('gives a way to close the open list, and takes it back as the list closes', () => {
-    const closers: ((() => void) | undefined)[] = [];
-    const { container } = render(
-      <SuggestionsView
-        onListOpenChange={(close) => closers.push(close)}
+  it('says as the list opens and closes, and closes from outside', () => {
+    const changes: boolean[] = [];
+    const deckWith = (isExpanded: boolean) => (
+      <SuggestionCardDeck
+        isExpanded={isExpanded}
+        onExpandedChange={(expanded) => changes.push(expanded)}
         onSuggestionTap={() => {}}
         suggestions={starters}
-      />,
+      />
     );
+    const { container, rerender } = render(deckWith(false));
     const group = container.querySelector('.str-agents__suggestions')!;
+    // Told it is closed, a press asks to open it, and it opens once told to.
     click(front(container));
-    expect(group.hasAttribute('data-open')).toBe(true);
-    expect(closers).toHaveLength(1);
-    act(() => closers[0]!());
+    expect(changes).toEqual([true]);
     expect(group.hasAttribute('data-open')).toBe(false);
-    expect(closers).toEqual([closers[0], undefined]);
+    rerender(deckWith(true));
+    expect(group.hasAttribute('data-open')).toBe(true);
+    expect(changes).toEqual([true]);
+    rerender(deckWith(false));
+    expect(group.hasAttribute('data-open')).toBe(false);
     // Focus goes back to the stack.
     expect(document.activeElement).toBe(front(container));
+    rerender(deckWith(true));
+    expect(group.hasAttribute('data-open')).toBe(true);
   });
 
-  it('gives a lone card the front card of a stack, without saying it opens more', () => {
-    const { container } = render(
-      <SuggestionsView
+  it('says it is closed when told to open with a single card', () => {
+    const changes: boolean[] = [];
+    render(
+      <SuggestionCardDeck
+        isExpanded
+        onExpandedChange={(expanded) => changes.push(expanded)}
         onSuggestionTap={() => {}}
         suggestions={['Plan my day']}
       />,
     );
-    expect(front(container).getAttribute('data-depth')).toBe('0');
-    expect(front(container).getAttribute('aria-label')).toBeNull();
-    expect(front(container).hasAttribute('aria-hidden')).toBe(false);
+    expect(changes).toEqual([false]);
   });
 
-  it("shows a card's button only once the list is open", () => {
+  it('gives a lone card the front card of a stack, without saying it opens more', () => {
     const { container } = render(
-      <SuggestionsView
+      <SuggestionCardDeck
+        onSuggestionTap={() => {}}
+        suggestions={['Plan my day']}
+      />,
+    );
+    expect(cardOf(front(container)).getAttribute('data-depth')).toBe('0');
+    expect(front(container).getAttribute('aria-description')).toBeNull();
+    expect(cardOf(front(container)).hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it("shows a card's button once the list is open, which asks it at once", () => {
+    const sent: string[] = [];
+    const tapped: string[] = [];
+    const changes: boolean[] = [];
+    const { container } = render(
+      <SuggestionCardDeck
+        onExpandedChange={(expanded) => changes.push(expanded)}
+        onSuggestionSend={(prompt) => sent.push(prompt)}
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
+        suggestions={[
+          {
+            title: "What's on my calendar?",
+            actionTitle: 'Check my calendar',
+            prompt: 'List my meetings',
+          },
+          'Plan my day',
+        ]}
+      />,
+    );
+    const action = () =>
+      container.querySelector<HTMLButtonElement>(
+        '.str-agents__suggestions__action',
+      );
+    expect(action()).toBeNull();
+    click(front(container));
+    expect(action()?.textContent).toBe('Check my calendar');
+    click(action()!);
+    expect(sent).toEqual(['List my meetings']);
+    expect(tapped).toEqual([]);
+    expect(changes).toEqual([true, false]);
+  });
+
+  it('shows no button without a way to send', () => {
+    const { container } = render(
+      <SuggestionCardDeck
         onSuggestionTap={() => undefined}
         suggestions={[
           { title: "What's on my calendar?", actionTitle: 'Check my calendar' },
@@ -283,11 +344,30 @@ describe('SuggestionsView', () => {
         ]}
       />,
     );
-    const action = () =>
-      container.querySelector('.str-agents__suggestions__action');
-    expect(action()).toBeNull();
     click(front(container));
-    expect(action()?.textContent).toBe('Check my calendar');
+    expect(
+      container.querySelector('.str-agents__suggestions__action'),
+    ).toBeNull();
+  });
+
+  it('shows the inside of each card from the SuggestionContent slot', () => {
+    const { container } = render(
+      <ComponentFactoryProvider
+        componentFactory={{
+          SuggestionContent: ({ card, index }) => (
+            <span className="own">{`${index}: ${card.title}`}</span>
+          ),
+        }}
+      >
+        <SuggestionCardDeck
+          onSuggestionTap={() => undefined}
+          suggestions={['Plan my day', 'Draft a reply']}
+        />
+      </ComponentFactoryProvider>,
+    );
+    expect(
+      [...container.querySelectorAll('.own')].map((own) => own.textContent),
+    ).toEqual(['0: Plan my day', '1: Draft a reply']);
   });
 });
 

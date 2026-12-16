@@ -126,6 +126,7 @@ export {
 } from './composer/MessageComposer';
 export {
   type ComposerAttachment,
+  type ComposerAttachmentStatus,
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState';
@@ -158,9 +159,9 @@ export {
   useComposerDictation,
 } from './composer/useComposerDictation';
 export {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from './composer/SuggestionsView';
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from './composer/SuggestionCardDeck';
 export {
   SuggestionCardContent,
   type SuggestionCardState,

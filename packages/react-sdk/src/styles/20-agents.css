@@ -674,20 +674,6 @@
 .str-agents__chat-options__item[aria-checked='true'] {
   background-color: var(--str-agents__background-utility-selected);
 }
-/* No more photos fit: the item stays in reach, to say so, but adds nothing. */
-.str-agents__chat-options__item[aria-disabled='true'] {
-  cursor: default;
-}
-.str-agents__chat-options__item[aria-disabled='true']:hover {
-  background-color: transparent;
-}
-.str-agents__chat-options__item[aria-disabled='true']
-  :is(
-    .str-agents__chat-options__item-icon,
-    .str-agents__chat-options__item-title
-  ) {
-  opacity: 0.4;
-}
 .str-agents__chat-options__item-icon {
   display: inline-flex;
 }

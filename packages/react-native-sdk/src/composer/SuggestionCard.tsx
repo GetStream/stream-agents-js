@@ -10,6 +10,7 @@ import {
 import {
   I18nManager,
   type LayoutChangeEvent,
+  Pressable,
   StyleSheet,
   Text,
   type TextLayoutEvent,
@@ -32,6 +33,10 @@ export type SuggestionContentProps = {
   readonly card: Suggestion;
   /** Its place among the starters, from the front of the stack. */
   readonly index: number;
+  /** Asks the card's prompt at once, for its `actionTitle` button. */
+  readonly onSend?: (() => void) | undefined;
+  /** Picks the card from the part around its button. Not given once a card is picked. */
+  readonly onPick?: (() => void) | undefined;
 };
 
 /**
@@ -91,6 +96,7 @@ type Places = {
   readonly titleStack: Spot;
 };
 type Part =
+  | 'listAbout'
   | 'stackColumn'
   | 'stackIcon'
   | 'stackTitle'
@@ -116,6 +122,9 @@ const mix = (t: number, from: number, to: number) => {
   return from + (to - from) * t;
 };
 
+export const cardLabel = (card: Suggestion) =>
+  card.description ? `${card.title}, ${card.description}` : card.title;
+
 const fromStart = (box: Box, within: number) =>
   I18nManager.isRTL ? within - box.x - box.width : box.x;
 
@@ -139,7 +148,12 @@ const IconTile = ({ icon }: { readonly icon: Suggestion['icon'] }) => {
  * stack it is one row, cut short; in the list the title heads the card and the line runs under it.
  * The icon and title move from one place to the other, and the line fades from one to the other.
  */
-export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
+export const SuggestionCardContent = ({
+  card,
+  index,
+  onPick,
+  onSend,
+}: SuggestionContentProps) => {
   const { suggestions: theme } = useAgentTheme();
   const { listWidth, progress, stackHeight, stackWidth } = useSuggestionCard();
   const boxes = useRef<Partial<Record<Part, Box>>>({});
@@ -147,9 +161,11 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
   const places = useSharedValue<Places>(PLACES);
   const [title, setTitle] = useState<Title>();
   const hasIcon = card.icon !== undefined && card.icon !== null;
+  const hasAction = Boolean(card.actionTitle) && onSend !== undefined;
 
   const place = useCallback(() => {
     const {
+      listAbout,
       listHeader,
       listIcon,
       listTitle,
@@ -160,6 +176,7 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
     if (
       stackWidth === undefined ||
       lines.current === undefined ||
+      !listAbout ||
       !listHeader ||
       !listTitle ||
       !stackColumn ||
@@ -168,13 +185,15 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
     ) {
       return;
     }
-    const header = fromStart(listHeader, listWidth);
+    const header =
+      fromStart(listAbout, listWidth) + fromStart(listHeader, listAbout.width);
+    const headerY = listAbout.y + listHeader.y;
     const column = fromStart(stackColumn, stackWidth);
     places.value = {
       iconList: listIcon
         ? {
             x: header + fromStart(listIcon, listHeader.width),
-            y: listHeader.y + listIcon.y,
+            y: headerY + listIcon.y,
           }
         : NOWHERE,
       iconStack: stackIcon
@@ -182,7 +201,7 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
         : NOWHERE,
       titleList: {
         x: header + fromStart(listTitle, listHeader.width),
-        y: listHeader.y + listTitle.y,
+        y: headerY + listTitle.y,
       },
       titleStack: {
         x: column + fromStart(stackTitle, stackColumn.width),
@@ -219,6 +238,7 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
   );
   const handlers = useMemo(
     () => ({
+      listAbout: layOut('listAbout'),
       listHeader: layOut('listHeader'),
       listIcon: layOut('listIcon'),
       listTitle: layOut('listTitle'),
@@ -273,31 +293,71 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
   return (
     <View>
       <Animated.View style={[styles.list, listFade]}>
-        <View onLayout={handlers.listHeader} style={styles.header}>
-          {hasIcon ? (
-            <View onLayout={handlers.listIcon} style={hide}>
-              <IconTile icon={card.icon} />
-            </View>
+        <Pressable
+          accessibilityLabel={hasAction ? cardLabel(card) : undefined}
+          accessibilityRole={hasAction ? 'button' : undefined}
+          accessible={hasAction}
+          disabled={!hasAction || onPick === undefined}
+          onLayout={handlers.listAbout}
+          onPress={onPick}
+          style={styles.about}
+        >
+          <View onLayout={handlers.listHeader} style={styles.header}>
+            {hasIcon ? (
+              <View onLayout={handlers.listIcon} style={hide}>
+                <IconTile icon={card.icon} />
+              </View>
+            ) : null}
+            <Text
+              numberOfLines={2}
+              onLayout={handlers.listTitle}
+              onTextLayout={onLines}
+              style={[titleText, hide]}
+            >
+              {card.title}
+            </Text>
+          </View>
+          {card.description ? (
+            <Text
+              style={[
+                styles.descriptionList,
+                { color: theme?.description },
+                theme?.descriptionText,
+              ]}
+            >
+              {card.description}
+            </Text>
           ) : null}
-          <Text
-            numberOfLines={2}
-            onLayout={handlers.listTitle}
-            onTextLayout={onLines}
-            style={[titleText, hide]}
+        </Pressable>
+        {hasAction ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSend}
+            style={styles.actionArea}
+            testID={`ai-suggestion-action-${card.id ?? index}`}
           >
-            {card.title}
-          </Text>
-        </View>
-        {card.description ? (
-          <Text
-            style={[
-              styles.descriptionList,
-              { color: theme?.description },
-              theme?.descriptionText,
-            ]}
-          >
-            {card.description}
-          </Text>
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.action,
+                  { borderColor: theme?.actionBorder },
+                  pressed && styles.pressed,
+                  theme?.action,
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.actionTitle,
+                    { color: theme?.actionTitle },
+                    theme?.actionTitleText,
+                  ]}
+                >
+                  {card.actionTitle}
+                </Text>
+              </View>
+            )}
+          </Pressable>
         ) : null}
       </Animated.View>
       <Animated.View
@@ -379,6 +439,26 @@ export const SuggestionCardContent = ({ card }: SuggestionContentProps) => {
 };
 
 const styles = StyleSheet.create({
+  about: { gap: primitives.spacingMd },
+  action: {
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    borderRadius: 9999,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: 'center',
+    paddingHorizontal: primitives.spacingMd,
+  },
+  actionArea: {
+    justifyContent: 'center',
+    marginVertical: -4,
+    minHeight: 48,
+  },
+  actionTitle: {
+    fontSize: primitives.typographyFontSizeMd,
+    fontWeight: '600',
+    lineHeight: primitives.typographyLineHeightNormal,
+  },
   column: { flex: 1 },
   descriptionList: {
     fontSize: primitives.typographyFontSizeMd,
@@ -406,6 +486,7 @@ const styles = StyleSheet.create({
     padding: LIST_PADDING,
   },
   moving: { position: 'absolute', start: 0, top: 0 },
+  pressed: { opacity: 0.6 },
   stack: {
     alignItems: 'center',
     flexDirection: 'row',

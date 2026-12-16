@@ -42,6 +42,8 @@ export type TrailingComposerParams<
  * question it asks, its title unless given.
  */
 export type Suggestion = {
+  /** Keys the card when the starters change. Its position unless given. */
+  readonly id?: string | undefined;
   /** What the card says, such as "What's on my calendar today?". */
   readonly title: string;
   /** A line under the title, such as "List today's meetings with their times". */
@@ -54,7 +56,8 @@ export type Suggestion = {
   readonly prompt?: string | undefined;
   /**
    * The words on the card's button once the starters open into their list, such as "Check my
-   * calendar". Without it the card has no button: the card itself is what is picked.
+   * calendar": the button asks `prompt` at once, where the view is given a way to. No button
+   * unless given.
    */
   readonly actionTitle?: string | undefined;
 };

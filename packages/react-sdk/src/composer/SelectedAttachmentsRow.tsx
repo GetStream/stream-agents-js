@@ -83,7 +83,7 @@ const useArrivals = (
     const removed = [...before].filter(([id]) => !now.has(id));
     if (added.length) {
       setArrivals(new Map(added.map(({ id }, index) => [id, index])));
-      announce(strings.attachmentsAdded(added.length));
+      announce(strings.photosAttached(attachments.length));
     } else if (removed.length === 1) {
       announce(strings.attachmentRemoved(removed[0]![1]));
     }
@@ -94,11 +94,6 @@ const useArrivals = (
 export type SelectedAttachmentsRowProps = {
   readonly attachments: readonly ComposerAttachment[];
   readonly onRemove: (id: string) => void;
-  /**
-   * Called with the ids of the pictures that couldn't be read, each time they change, such as to
-   * hold the question until they are removed.
-   */
-  readonly onFailedChange?: ((ids: readonly string[]) => void) | undefined;
   readonly className?: string | undefined;
 };
 
@@ -106,13 +101,12 @@ export type SelectedAttachmentsRowProps = {
  * The files picked for the next question, in one row that scrolls sideways: pictures as square
  * thumbnails, others with their name and size, each with a remove button that shows on hover and
  * focus (always, on a touch screen). Left and Right move between the remove buttons. A file pops
- * in as it is added, and a screen reader hears of each one added or removed. A picture that
- * can't be read says so, as `onFailedChange` hears.
+ * in as it is added, and a screen reader hears of each one added or removed. A picture whose
+ * `status` is `failed`, as it couldn't be read, says so.
  */
 export const SelectedAttachmentsRow = ({
   attachments,
   className,
-  onFailedChange,
   onRemove,
 }: SelectedAttachmentsRowProps) => {
   const strings = useAgentStrings();
@@ -124,15 +118,6 @@ export const SelectedAttachmentsRow = ({
   const row = useRef<HTMLDivElement>(null);
   // More than fit scroll sideways: the edges with more beyond them fade, so the next file peeks.
   const edges = useOverflowEdges(row, 'x');
-  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
-  // Only the files still picked count as failed.
-  const failedIds = attachments
-    .filter(({ id }) => failed.has(id))
-    .map(({ id }) => id);
-  const failedKey = failedIds.join(' ');
-  useEffect(() => {
-    onFailedChange?.(failedKey ? failedKey.split(' ') : []);
-  }, [failedKey, onFailedChange]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step =
@@ -170,11 +155,15 @@ export const SelectedAttachmentsRow = ({
           onScroll={edges.onScroll}
           ref={row}
         >
-          {attachments.map(({ file, id }) => {
+          {attachments.map(({ file, id, status }, index) => {
             const name = file.name || strings.unknownFileName;
             const source = sources[id];
             const arrival = arrivals.get(id);
-            const unreadable = failed.has(id);
+            const unreadable = status === 'failed';
+            const failedLabel = strings.photoFailedLabel(
+              index + 1,
+              attachments.length,
+            );
             return (
               <div
                 className="str-agents__attachment-preview__item"
@@ -186,7 +175,7 @@ export const SelectedAttachmentsRow = ({
                     ? ({ '--str-agents__index': arrival } as CSSProperties)
                     : undefined
                 }
-                title={unreadable ? strings.attachmentFailed(name) : undefined}
+                title={unreadable ? failedLabel : undefined}
               >
                 <button
                   aria-label={strings.removeAttachment(name)}
@@ -200,7 +189,6 @@ export const SelectedAttachmentsRow = ({
                   <img
                     alt={name}
                     className="str-agents__attachment-preview__image"
-                    onError={() => setFailed((ids) => new Set(ids).add(id))}
                     src={source}
                   />
                 ) : (
@@ -214,9 +202,7 @@ export const SelectedAttachmentsRow = ({
                         {name}
                       </div>
                       <div className="str-agents__attachment-preview__file-size">
-                        {unreadable
-                          ? strings.attachmentFailed(name)
-                          : formatFileSize(file.size)}
+                        {unreadable ? failedLabel : formatFileSize(file.size)}
                       </div>
                     </div>
                   </div>

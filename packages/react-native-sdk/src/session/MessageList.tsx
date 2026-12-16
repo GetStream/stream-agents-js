@@ -87,7 +87,7 @@ export type MessageListProps = {
   readonly bottomInset?: number | undefined;
   /**
    * Shown under `EmptyView` while the conversation is empty, such as the starters, as a
-   * `SuggestionsView`.
+   * `SuggestionCardDeck`.
    */
   readonly suggestionsView?: ReactNode | undefined;
   /**

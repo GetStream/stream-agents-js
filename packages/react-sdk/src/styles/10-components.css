@@ -1817,14 +1817,14 @@
   padding-bottom: 12px;
 }
 /* Stacked: every card in one cell, the ones behind narrower and lower, only their edge showing. */
-.str-agents__suggestions__item[data-depth] {
+.str-agents__suggestions__card[data-depth] {
   position: relative;
   grid-area: 1 / 1;
 }
-.str-agents__suggestions__item[data-depth='0'] {
+.str-agents__suggestions__card[data-depth='0'] {
   z-index: 3;
 }
-.str-agents__suggestions__item[data-depth='1'] {
+.str-agents__suggestions__card[data-depth='1'] {
   z-index: 2;
   top: 6px;
   width: auto;
@@ -1832,7 +1832,7 @@
   opacity: 0.8;
   pointer-events: none;
 }
-.str-agents__suggestions__item[data-depth='2'] {
+.str-agents__suggestions__card[data-depth='2'] {
   z-index: 1;
   top: 12px;
   width: auto;
@@ -1840,23 +1840,23 @@
   opacity: 0.6;
   pointer-events: none;
 }
-.str-agents__suggestions__item[data-depth='3'] {
+.str-agents__suggestions__card[data-depth='3'] {
   opacity: 0;
   visibility: hidden;
 }
-.str-agents__suggestions__item[data-depth='1'] > *,
-.str-agents__suggestions__item[data-depth='2'] > * {
+.str-agents__suggestions__card[data-depth='1'] > *,
+.str-agents__suggestions__card[data-depth='2'] > * {
   opacity: 0;
 }
 /* The stack rises 24px into place and fades in, the back card first, 40ms apart. */
-.str-agents__suggestions__item[data-depth] {
+.str-agents__suggestions__card[data-depth] {
   animation: str-agents__suggestion-enter 360ms var(--str-agents__ease-spring)
     backwards;
 }
-.str-agents__suggestions__item[data-depth='0'] {
+.str-agents__suggestions__card[data-depth='0'] {
   animation-delay: 80ms;
 }
-.str-agents__suggestions__item[data-depth='1'] {
+.str-agents__suggestions__card[data-depth='1'] {
   animation-delay: 40ms;
 }
 @keyframes str-agents__suggestion-enter {
@@ -1866,14 +1866,16 @@
   }
 }
 /* A press on the front card sinks it a little; it springs back on release. */
-.str-agents__suggestions__item[data-depth='0'] {
+.str-agents__suggestions__card[data-depth='0'] {
   transition:
     background-color 0.1s ease-in-out,
     box-shadow 0.24s ease-out,
     scale 240ms var(--str-agents__ease-spring),
     translate 240ms var(--str-agents__ease-spring);
 }
-.str-agents__suggestions__item[data-depth='0']:active {
+.str-agents__suggestions__card[data-depth='0']:has(
+    > .str-agents__suggestions__item:active
+  ) {
   scale: 0.97;
   transition-duration: 0.1s, 0.24s, 120ms, 120ms;
   transition-timing-function:
@@ -1881,7 +1883,9 @@
     var(--str-agents__ease-out);
 }
 @media (hover: hover) {
-  .str-agents__suggestions__item[data-depth='0']:hover:not(:active) {
+  .str-agents__suggestions__card[data-depth='0']:hover:not(
+      :has(> .str-agents__suggestions__item:active)
+    ) {
     translate: 0 -2px;
     box-shadow: var(--str-agents__shadow-elevation-3);
   }
@@ -1922,7 +1926,7 @@
   overflow-y: hidden;
 }
 /* Each card rises 32px and fades in, the front card first, 40ms apart. */
-.str-agents__suggestions[data-open] .str-agents__suggestions__item {
+.str-agents__suggestions[data-open] .str-agents__suggestions__card {
   animation: str-agents__suggestion-fan 380ms var(--str-agents__ease-spring)
     backwards;
   animation-delay: calc(var(--str-agents__index, 0) * 40ms);
@@ -1939,22 +1943,24 @@
 }
 /* A card picked: the others fade away before it is asked. */
 .str-agents__suggestions__deck[data-chosen]
-  .str-agents__suggestions__item:not([data-chosen]) {
+  .str-agents__suggestions__card:not([data-chosen]) {
   opacity: 0;
   pointer-events: none;
   transition: opacity 200ms var(--str-agents__ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
-  .str-agents__suggestions__item[data-depth],
-  .str-agents__suggestions[data-open] .str-agents__suggestions__item {
+  .str-agents__suggestions__card[data-depth],
+  .str-agents__suggestions[data-open] .str-agents__suggestions__card {
     animation-name: str-agents__fade-in;
     animation-duration: 150ms;
     animation-timing-function: ease;
     animation-delay: 0ms;
   }
-  .str-agents__suggestions__item[data-depth='0'],
-  .str-agents__suggestions__item[data-depth='0']:active,
-  .str-agents__suggestions__item[data-depth='0']:hover {
+  .str-agents__suggestions__card[data-depth='0'],
+  .str-agents__suggestions__card[data-depth='0']:has(
+      > .str-agents__suggestions__item:active
+    ),
+  .str-agents__suggestions__card[data-depth='0']:hover {
     scale: none;
     translate: none;
     transition: background-color 0.1s ease-in-out;
@@ -1965,8 +1971,8 @@
     opacity: 0;
   }
 }
-.str-agents__suggestions__item {
-  all: unset;
+.str-agents__suggestions__card {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1977,20 +1983,29 @@
   background-color: var(--str-agents__composer-bg);
   box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
-  cursor: pointer;
   text-align: start;
   transition: background-color 0.1s ease-in-out;
 }
-.str-agents__suggestions__item:hover {
+.str-agents__suggestions__card:hover {
   background-color: color-mix(
     in srgb,
     var(--str-agents__composer-bg),
     var(--str-agents__text-primary) 4%
   );
 }
-.str-agents__suggestions__item:focus-visible {
+.str-agents__suggestions__card:has(
+  > .str-agents__suggestions__item:focus-visible
+) {
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
+}
+/* The card's own button lies across all of it, under its `actionTitle` button. */
+.str-agents__suggestions__item {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
 }
 .str-agents__suggestions__head {
   display: flex;
@@ -2035,8 +2050,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The card's button in the open list: outlined, across the card. */
+/* The card's button in the open list: outlined, across the card, over the card's own button. */
 .str-agents__suggestions__action {
+  all: unset;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2046,6 +2065,14 @@
   font-size: var(--str-agents__typography-font-size-sm);
   font-weight: 600;
   line-height: 20px;
+  cursor: pointer;
+}
+.str-agents__suggestions__action:hover {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__suggestions__action:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .str-agents__typing-indicator__dot {

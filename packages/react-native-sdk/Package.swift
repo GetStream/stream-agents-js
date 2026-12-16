@@ -118,6 +118,7 @@ let package = Package(
       linkerSettings: [
         .linkedFramework("UIKit"),
         .linkedFramework("Foundation"),
+        .linkedFramework("ImageIO"),
       ]
     ),
   ],

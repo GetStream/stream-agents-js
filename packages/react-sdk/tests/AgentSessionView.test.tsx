@@ -9,7 +9,7 @@ import {
   MessageComposer,
   type MessageComposerProps,
   thinkHarderChatOption,
-  type TopBarParams,
+  type TopBarProps,
 } from '../src/index.js';
 import { question, reply } from './fixtures.js';
 import {
@@ -84,7 +84,7 @@ describe('AgentSessionView', () => {
     const suggestion = container.querySelector<HTMLButtonElement>(
       '.str-agents__suggestions__item',
     );
-    expect(suggestion?.textContent).toBe('Where is my order?');
+    expect(suggestion?.getAttribute('aria-label')).toBe('Where is my order?');
     click(suggestion!);
 
     // Not asked yet: it waits in the composer, to send as it is or change first.
@@ -154,7 +154,7 @@ describe('AgentSessionView', () => {
 
       const input = container.querySelector('textarea')!;
       expect(input.value).toBe('Track a parcel');
-      expect(cards().map(({ textContent }) => textContent)).toEqual([
+      expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
         'Track a parcel',
       ]);
 
@@ -168,11 +168,11 @@ describe('AgentSessionView', () => {
   });
 
   it('lets its top bar close the starters while they are open as a list', () => {
-    const TopBar = ({ onCloseSuggestions }: TopBarParams) =>
-      onCloseSuggestions ? (
+    const TopBar = ({ closeSuggestions, suggestionsOpen }: TopBarProps) =>
+      suggestionsOpen ? (
         <button
           aria-label="Close suggestions"
-          onClick={onCloseSuggestions}
+          onClick={closeSuggestions}
           type="button"
         />
       ) : null;

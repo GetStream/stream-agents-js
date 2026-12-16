@@ -76,9 +76,9 @@ Pod::Spec.new do |s|
 
   excluded = []
   if dictation_enabled
-    s.frameworks = ["AuthenticationServices", "Speech"]
+    s.frameworks = ["AuthenticationServices", "ImageIO", "Speech"]
   else
-    s.frameworks = "AuthenticationServices"
+    s.frameworks = ["AuthenticationServices", "ImageIO"]
     excluded += ["ios/StreamAgentsDictation.h", "ios/StreamAgentsDictation.mm", "ios/StreamAgentsDictationModule.swift"]
   end
   if camera_frames_enabled

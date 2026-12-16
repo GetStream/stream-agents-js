@@ -270,7 +270,7 @@ export type AgentTheme = {
     chipRemoveButton?: ViewStyle;
   };
   /**
-   * `SuggestionsView`: the starters of an empty conversation, as cards. The colors are the
+   * `SuggestionCardDeck`: the starters of an empty conversation, as cards. The colors are the
    * design's; the styles go over the parts' own. Optional, as above.
    */
   suggestions?: {
@@ -279,12 +279,19 @@ export type AgentTheme = {
     title?: string;
     description?: string;
     iconBackground?: string;
+    /** The border of a card's button, for its `actionTitle`. */
+    actionBorder?: string;
+    /** The title of a card's button. */
+    actionTitle?: string;
     stack?: ViewStyle;
     list?: ViewStyle;
     card?: ViewStyle;
     iconTile?: ViewStyle;
     titleText?: TextStyle;
     descriptionText?: TextStyle;
+    /** A card's button. */
+    action?: ViewStyle;
+    actionTitleText?: TextStyle;
   };
   /** The UI the agent generates for a reply, in place of its text. Optional, as above. */
   generatedUI?: {
@@ -373,6 +380,8 @@ const PALETTE_COLORED_PARTS = [
   ['suggestions', 'title', 'textPrimary'],
   ['suggestions', 'description', 'textSecondary'],
   ['suggestions', 'iconBackground', 'accentPrimarySubtle'],
+  ['suggestions', 'actionBorder', 'buttonSecondaryBorder'],
+  ['suggestions', 'actionTitle', 'buttonSecondaryText'],
 ] as const satisfies readonly (readonly [
   keyof AgentTheme,
   string,
@@ -535,6 +544,8 @@ const createAgentTheme = (colors: AgentColors): AgentTheme => {
       iconTile: {},
       titleText: {},
       descriptionText: {},
+      action: {},
+      actionTitleText: {},
     },
     generatedUI: {
       container: {},

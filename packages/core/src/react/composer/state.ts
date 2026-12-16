@@ -109,8 +109,8 @@ export class MessageComposerState<A extends { id: string }> {
     this.update({ text });
   }
 
-  /** Adds the photos or files the person picked, each given an id of its own. */
-  addAttachments(attachments: Iterable<Omit<A, 'id'>>): void {
+  /** Adds the photos or files the person picked, each given an id of its own. Returns them. */
+  addAttachments(attachments: Iterable<Omit<A, 'id'>>): readonly A[] {
     const added = [...attachments].map(
       (attachment) =>
         Object.freeze({ ...attachment, id: randomUUID() }) as unknown as A,
@@ -118,6 +118,21 @@ export class MessageComposerState<A extends { id: string }> {
     if (added.length) {
       this.update({ attachments: [...this.value.attachments, ...added] });
     }
+    return added;
+  }
+
+  /** Changes a picked attachment in place, such as once its bytes are read. None once removed. */
+  updateAttachment(id: string, change: Partial<Omit<A, 'id'>>): void {
+    if (!this.value.attachments.some((attachment) => attachment.id === id)) {
+      return;
+    }
+    this.update({
+      attachments: this.value.attachments.map((attachment) =>
+        attachment.id === id
+          ? (Object.freeze({ ...attachment, ...change, id }) as A)
+          : attachment,
+      ),
+    });
   }
 
   removeAttachment(id: string): void {

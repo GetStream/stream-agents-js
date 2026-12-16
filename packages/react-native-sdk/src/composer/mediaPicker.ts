@@ -1,7 +1,3 @@
-import {
-  LONGEST_PHOTO_SIDE,
-  PHOTO_QUALITY,
-} from '@stream-io/stream-agents/react';
 import { PermissionsAndroid, Platform } from 'react-native';
 
 import type { ComposerAttachment } from './MessageComposerState';
@@ -11,9 +7,9 @@ export type PickedPhoto = Omit<ComposerAttachment, 'id'>;
 
 /**
  * The system's photo library and camera, through `react-native-image-picker` or
- * `expo-image-picker`, whichever the app has. Each reads the photo's bytes with it, so it can be
- * sent inline, at most 1280 points on its longer side where the picker can shrink it, at a JPEG
- * quality of 0.7.
+ * `expo-image-picker`, whichever the app has. Each photo comes back as it was picked, without its
+ * bytes, `loading`, so it shows at once: `readPhoto` shrinks and reads it after, the same way
+ * whichever picker it came from.
  */
 export type MediaPicker = {
   /** Photos from the library, up to `limit`. None when the person cancels or may not pick. */
@@ -24,7 +20,6 @@ export type MediaPicker = {
 
 // Only the parts of the optional pickers read here.
 type ExpoAsset = {
-  base64?: string | null;
   fileName?: string | null;
   fileSize?: number;
   height: number;
@@ -36,17 +31,14 @@ type ExpoResult = { assets: ExpoAsset[] | null; canceled: boolean };
 type ExpoPermission = { canAskAgain: boolean; granted: boolean };
 type ExpoImagePicker = {
   getCameraPermissionsAsync: () => Promise<ExpoPermission>;
-  getMediaLibraryPermissionsAsync: () => Promise<ExpoPermission>;
   launchCameraAsync: (options: Record<string, unknown>) => Promise<ExpoResult>;
   launchImageLibraryAsync: (
     options: Record<string, unknown>,
   ) => Promise<ExpoResult>;
   requestCameraPermissionsAsync: () => Promise<ExpoPermission>;
-  requestMediaLibraryPermissionsAsync: () => Promise<ExpoPermission>;
 };
 
 type RNAsset = {
-  base64?: string;
   fileName?: string;
   fileSize?: number;
   height?: number;
@@ -84,7 +76,6 @@ const cameraPhotoName = (uri: string) => {
 // What both pickers say of a photo, under the names Expo's has.
 type Asset = {
   uri: string;
-  base64?: string | null | undefined;
   fileName?: string | null | undefined;
   fileSize?: number | undefined;
   height?: number | undefined;
@@ -93,7 +84,7 @@ type Asset = {
 };
 
 const photoOf = (
-  { base64, fileName, fileSize, height, mimeType, uri, width }: Asset,
+  { fileName, fileSize, height, mimeType, uri, width }: Asset,
   fromCamera: boolean,
 ): PickedPhoto => ({
   uri,
@@ -102,7 +93,7 @@ const photoOf = (
   width,
   height,
   size: fileSize,
-  base64: base64 ?? undefined,
+  status: 'loading',
 });
 
 const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
@@ -122,21 +113,11 @@ const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
   return {
     pickPhotos: async (limit) => {
       try {
-        if (
-          Platform.OS === 'ios' &&
-          !(await allowed(
-            picker.getMediaLibraryPermissionsAsync,
-            picker.requestMediaLibraryPermissionsAsync,
-          ))
-        ) {
-          return [];
-        }
+        // The system picker needs no permission to the photo library.
         const result = await picker.launchImageLibraryAsync({
           allowsMultipleSelection: true,
-          base64: true,
           mediaTypes: 'images',
           preferredAssetRepresentationMode: 'current',
-          quality: PHOTO_QUALITY,
           selectionLimit: limit,
         });
         return photosOf(result, false);
@@ -155,11 +136,7 @@ const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
         ) {
           return [];
         }
-        const result = await picker.launchCameraAsync({
-          base64: true,
-          mediaTypes: 'images',
-          quality: PHOTO_QUALITY,
-        });
+        const result = await picker.launchCameraAsync({ mediaTypes: 'images' });
         // Only a single photo is supported, so only the first asset is read.
         return photosOf(result, true).slice(0, 1);
       } catch (error) {
@@ -171,13 +148,7 @@ const expoPicker = (picker: ExpoImagePicker): MediaPicker => {
 };
 
 const rnPicker = (picker: RNImagePicker): MediaPicker => {
-  const options = {
-    includeBase64: true,
-    maxHeight: LONGEST_PHOTO_SIDE,
-    maxWidth: LONGEST_PHOTO_SIDE,
-    mediaType: 'photo',
-    quality: PHOTO_QUALITY,
-  };
+  const options = { mediaType: 'photo' };
   const photosOf = (result: RNResult, fromCamera: boolean) =>
     result.didCancel || !result.assets
       ? []

@@ -20,6 +20,27 @@ export const defaultAgentStrings = {
   speechRecognitionDenied:
     "Dictation isn't allowed. Allow the microphone and speech recognition in Settings.",
 
+  // The photos picked, and why they can't be sent yet.
+  photosLoading: 'Sending is paused until photos finish loading.',
+  photosFailed: (count: number) =>
+    count === 1
+      ? 'One photo could not be added.'
+      : `${count} photos could not be added.`,
+  photoAccessExpired: 'Photo access expired.',
+  chooseAgain: 'Choose again',
+  attachmentLimitReached: 'Remove an attachment to add another.',
+  photosAttached: (count: number) =>
+    count === 1 ? '1 photo attached' : `${count} photos attached`,
+  // A picked photo's accessibility label, by its place among those picked.
+  photoLabel: (position: number, count: number) =>
+    `Photo ${position} of ${count}`,
+  photoLoadingLabel: (position: number, count: number) =>
+    `Loading photo ${position} of ${count}`,
+  photoFailedLabel: (position: number, count: number) =>
+    `Photo ${position} of ${count} failed to load`,
+  removePhoto: (position: number, count: number) =>
+    `Remove photo ${position} of ${count}`,
+
   // The starters of an empty conversation.
   showAllSuggestions: 'Shows all the suggestions',
 

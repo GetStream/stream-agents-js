@@ -21,17 +21,20 @@ export const defaultAgentStrings = {
   dictationLevel: 'Microphone level',
 
   // The starters: the front card of their stack, which opens them into a list.
-  showAllSuggestions: (title: string) => `${title}, show all suggestions`,
+  showAllSuggestions: 'Shows all the suggestions',
 
-  // The composer: the files picked, as a screen reader hears of them.
-  attachmentsAdded: (count: number) =>
-    count === 1 ? '1 file added' : `${count} files added`,
+  // The composer: the photos picked, and why they can't be sent yet.
+  photosFailed: (count: number) =>
+    count === 1
+      ? 'One photo could not be added.'
+      : `${count} photos could not be added.`,
+  attachmentLimitReached: 'Remove an attachment to add another.',
+  photosAttached: (count: number) =>
+    count === 1 ? '1 photo attached' : `${count} photos attached`,
+  photoFailedLabel: (position: number, count: number) =>
+    `Photo ${position} of ${count} failed to load`,
   attachmentRemoved: (name: string) => `${name} removed`,
-  attachmentFailed: (name: string) => `${name} couldn't be read`,
-  // The most photos a message takes: under the menu's photos while no more fit, and when pasted,
-  // dropped or picked photos were left out.
-  attachmentLimit: (max: number) =>
-    max === 1 ? 'One photo per message' : `Up to ${max} photos per message`,
+  // Photos pasted, dropped or picked past the most a message takes.
   attachmentsLeftOut: (max: number) =>
     max === 1
       ? 'Only one photo can go with a message.'

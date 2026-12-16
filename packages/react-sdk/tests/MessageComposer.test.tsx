@@ -543,19 +543,18 @@ describe('MessageComposer files', () => {
         ({ textContent }) =>
           textContent?.startsWith(defaultAgentStrings.photos),
       )!;
+    const notice = () =>
+      container.querySelector('.str-agents__message-composer__notice');
     click(byLabel(container, 'Add attachments'));
-    expect(photos().getAttribute('aria-disabled')).toBeNull();
+    expect(photos()).toBeDefined();
+    expect(notice()).toBeNull();
 
+    // Full, it offers the ways to ask alone, and says how to add another.
     act(() => composer.addFiles([png('a.png')]));
-    expect(photos().getAttribute('aria-disabled')).toBe('true');
-    expect(photos().textContent).toContain(
-      defaultAgentStrings.attachmentLimit(1),
+    expect(photos()).toBeUndefined();
+    expect(notice()?.textContent).toBe(
+      defaultAgentStrings.attachmentLimitReached,
     );
-    const picker =
-      container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const opened = vi.spyOn(picker, 'click');
-    click(photos());
-    expect(opened).not.toHaveBeenCalled();
   });
 
   it('turns off its plus once no more photos fit, when photos are all it offers', () => {
@@ -583,9 +582,12 @@ describe('MessageComposer files', () => {
     const { container, input, state } = setUp(undefined, composer);
     typeInto(input, 'What is this?');
     act(() => composer.addFiles([png('broken.png')]));
-    act(() => {
-      container.querySelector('img')!.dispatchEvent(new Event('error'));
-    });
+    const { id } = composer.getSnapshot().attachments[0]!;
+    act(() => composer.updateAttachment(id, { status: 'failed' }));
+    expect(
+      container.querySelector('.str-agents__message-composer__notice')
+        ?.textContent,
+    ).toBe(defaultAgentStrings.photosFailed(1));
 
     expect(byLabel(container, 'Send')).toHaveProperty('disabled', true);
     keyDown(input, { key: 'Enter' });
@@ -593,6 +595,43 @@ describe('MessageComposer files', () => {
 
     click(byLabel(container, 'Remove broken.png'));
     expect(byLabel(container, 'Send')).toHaveProperty('disabled', false);
+  });
+
+  it("marks a picture it can't read as failed", async () => {
+    const loads: { onerror: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        set src(_: string) {
+          loads.push(this);
+        }
+      },
+    );
+    try {
+      const composer = new MessageComposerState();
+      setUp(undefined, composer);
+      act(() => composer.addFiles([png('broken.png'), png('fine.png')]));
+      expect(loads).toHaveLength(2);
+      act(() => loads[0]!.onerror?.());
+      expect(
+        composer.getSnapshot().attachments.map(({ status }) => status),
+      ).toEqual(['failed', undefined]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('puts the caret after the text when the composer is focused from outside', () => {
+    const composer = new MessageComposerState();
+    const { input } = setUp(undefined, composer);
+    act(() => {
+      composer.setText('Plan my day');
+      composer.focus();
+    });
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe('Plan my day'.length);
   });
 
   it('lets go of focus on Escape while the text is empty, and keeps it while there is text', () => {

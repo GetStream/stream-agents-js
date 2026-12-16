@@ -155,7 +155,7 @@ describe('SelectedAttachmentsRow', () => {
     expect(container.querySelector('[role="status"]')?.textContent).toBe('');
   });
 
-  it('tells a screen reader of the files added and removed, and pops the new ones in', () => {
+  it('tells a screen reader how many photos are attached, and of one removed, and pops the new ones in', () => {
     const first = picture('p1', 'boarding.png');
     const second = picture('p2');
     const third = picture('p3');
@@ -176,7 +176,8 @@ describe('SelectedAttachmentsRow', () => {
         onRemove={() => undefined}
       />,
     );
-    expect(status()).toBe('2 files added');
+    // How many there are now, as the composer says on React Native too.
+    expect(status()).toBe('3 photos attached');
     const items = [
       ...container.querySelectorAll<HTMLElement>(
         '.str-agents__attachment-preview__item',
@@ -208,11 +209,11 @@ describe('SelectedAttachmentsRow', () => {
     const first4 = container.querySelector('[role="status"] > span');
     rerender(
       <SelectedAttachmentsRow
-        attachments={[second, third, picture('p4'), picture('p5')]}
+        attachments={[second, third, picture('p5')]}
         onRemove={() => undefined}
       />,
     );
-    expect(status()).toBe('1 file added');
+    expect(status()).toBe('3 photos attached');
     expect(container.querySelector('[role="status"] > span')).not.toBe(first4);
     expect(first4).not.toBe(line);
   });
@@ -239,27 +240,25 @@ describe('SelectedAttachmentsRow', () => {
     expect(document.activeElement).toBe(buttons[0]);
   });
 
-  it('says a picture that cannot be read, and tells which ones', () => {
-    const failed: (readonly string[])[] = [];
+  it('says a picture that could not be read, by its place among them', () => {
     const { container } = render(
       <SelectedAttachmentsRow
-        attachments={[picture('p1', 'broken.png'), picture('p2')]}
-        onFailedChange={(ids) => failed.push(ids)}
+        attachments={[
+          { ...picture('p1', 'broken.png'), status: 'failed' },
+          picture('p2'),
+        ]}
         onRemove={() => undefined}
       />,
     );
-    act(() => {
-      container.querySelector('img')!.dispatchEvent(new Event('error'));
-    });
-    const item = container.querySelector(
+    const [broken, fine] = container.querySelectorAll(
       '.str-agents__attachment-preview__item',
-    )!;
-    expect(item.hasAttribute('data-failed')).toBe(true);
+    );
+    expect(broken!.hasAttribute('data-failed')).toBe(true);
+    expect(fine!.hasAttribute('data-failed')).toBe(false);
     expect(
-      item.querySelector('.str-agents__attachment-preview__file-size')
+      broken!.querySelector('.str-agents__attachment-preview__file-size')
         ?.textContent,
-    ).toBe("broken.png couldn't be read");
-    expect(failed.at(-1)).toEqual(['p1']);
+    ).toBe('Photo 1 of 2 failed to load');
   });
 
   it("makes one object URL per picture, lets go of a removed one's, and of the rest when it leaves", () => {

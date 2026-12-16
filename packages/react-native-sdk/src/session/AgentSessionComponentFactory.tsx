@@ -25,9 +25,9 @@ import {
   type SuggestionContentProps,
 } from '../composer/SuggestionCard';
 import {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from '../composer/SuggestionsView';
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from '../composer/SuggestionCardDeck';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
 import { UnsupportedPartView } from '../message/AIMessagePartView';
 import { AssistantMessageItem } from '../message/AssistantMessageItem';
@@ -87,7 +87,7 @@ export type AgentSessionComponentFactory = {
   readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;
   readonly OfflineBanner: ComponentType<OfflineBannerProps>;
   readonly Footer: ComponentType<DefaultSessionFooterProps>;
-  readonly SuggestionsView: ComponentType<SuggestionsViewProps>;
+  readonly SuggestionsView: ComponentType<SuggestionCardDeckProps>;
   /**
    * The inside of each starter card in `SuggestionsView`, which moves it between the stack and the
    * list. It is mounted once per card and kept as the card moves: follow the card with
@@ -121,8 +121,8 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     Footer: (props: DefaultSessionFooterProps) => (
       <DefaultSessionFooter {...props} />
     ),
-    SuggestionsView: (props: SuggestionsViewProps) => (
-      <SuggestionsView {...props} />
+    SuggestionsView: (props: SuggestionCardDeckProps) => (
+      <SuggestionCardDeck {...props} />
     ),
     SuggestionContent: (props: SuggestionContentProps) => (
       <SuggestionCardContent {...props} />
