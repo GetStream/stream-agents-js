@@ -51,7 +51,7 @@ import { photoSources } from './photos.js';
 import { useMicrophoneLevel } from '../internal/useMicrophoneLevel.js';
 import { DictationView } from './DictationView.js';
 import { SelectedAttachmentsRow } from './SelectedAttachmentsRow.js';
-import { useSpeechToText } from './useSpeechToText.js';
+import { useDictation } from './useDictation.js';
 
 /** What the `LeadingComposerView` slot renders: the button before the text, which opens the picker. */
 export type LeadingComposerParams = {
@@ -606,9 +606,9 @@ export const MessageComposer = ({
 
   // Dictation: what is said goes into the text once it stops, or is asked at once on send.
   const { flow, value: dictation } = useDictationFlow(composer, send);
-  const speech = useSpeechToText({
+  const speech = useDictation({
     continuous: true,
-    lang: dictationLanguage,
+    language: dictationLanguage,
     onEnd: () => flow.ended(),
     onError: (error) => {
       flow.failed(error);
@@ -865,7 +865,7 @@ export const MessageComposer = ({
         <DictationView
           onCancel={() => {
             flow.cancel();
-            speech.abort();
+            speech.cancel();
           }}
           onSend={() => {
             flow.send();

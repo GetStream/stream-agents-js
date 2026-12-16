@@ -284,7 +284,7 @@ const AIUIEntranceStage: ({ children, className, isStreaming, }: { children: Rea
 type AIUIFormat = 'a2ui' | 'openui' | (string & {})
 const AIUIGenerated: ({ children, isStreaming, onError, }: { children: ReactNode; isStreaming: boolean; onError: (error: unknown) => void; }) => JSX.Element
 class AIUIHost: typeof AIUIHost
-    new({ open, ...options }: AIUIHostOptions): AIUIHost
+    new(options: AIUIHostOptions): AIUIHost
     canShow: (document: AIUIDocument) => boolean
     capabilities: () => Promise<{ v: number; tools?: { inputSchema: Record<string, unknown>; name: string; description?: string; annotations: { readOnlyHint: boolean; }; }[]; components: { description: string; events: { parameters?: AIUIJSONSchema; description: string; name: string; }[]; name: string; parameters: AIUIJSONSchema; }[]; renderers: { format: AIUIFormat; }[]; }>
     component: (name: string) => AIUIComponent | undefined
@@ -320,13 +320,13 @@ type AIUIHostOptions = {…}
     components?: Array<AIUIComponent>
     onError?: (error: unknown, action: AIUIAction) => void
     onRenderError?: (error: unknown, messageId: string) => void
-    open?: (url: URL) => void
+    open?: (url: string) => void
     renderers: Array<AIUIRenderer>
     send: (action: AIUIAction) => Promise<unknown> | unknown
     tools?: Array<AIUIClientTool>
 type AIUIJSONSchema = {…}
 const aiUIMediaSource: (value: unknown, mediaURL?: AIUIMediaURL) => string | undefined
-type AIUIMediaURL = (url: URL) => URL | string | null | undefined
+type AIUIMediaURL = (url: string) => string | null | undefined
 type AIUIParameter = {…}
     description?: string | undefined
     isRequired: boolean
@@ -1142,9 +1142,10 @@ const IconWaveform: ({ className, ...props }: IconProps) => JSX.Element
 const IconXmark: ({ className, ...props }: IconProps) => JSX.Element
 const IconXmarkSmall: ({ className, ...props }: IconProps) => JSX.Element
 function isAnswering: (status: ThinkingStatus) => boolean
+const isDictationAvailable: () => boolean
 const isPersonActing: () => boolean
-const isPublicWebURL: (url: URL) => boolean
-const isWebOrEmailLink: (url: URL) => boolean
+const isPublicWebURL: (url: string) => boolean
+const isWebOrEmailLink: (url: string) => boolean
 type LeadingComposerParams = {…}
     disabled: boolean
     expanded: boolean
@@ -1344,6 +1345,14 @@ const useAgentStrings: () => AgentStrings
 const useAIUIEntrance: () => { props: { className: string; 'data-entrance': string; style: { transitionDelay: string; } | undefined; }; scope: (children: ReactNode) => JSX.Element; }
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 const useComponentFactory: () => AgentSessionComponentFactory
+const useDictation: ({ continuous, language: languageOption, onEnd, onError, onStart, onTranscript, }?: UseDictationOptions) => { readonly cancel: () => void; readonly isRecording: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; readonly toggle: () => void; }
+type UseDictationOptions = {…}
+    continuous?: boolean | undefined
+    language?: string | undefined
+    onEnd?: (() => void) | undefined
+    onError?: ((error: SpeechToTextError) => void) | undefined
+    onStart?: (() => void) | undefined
+    onTranscript?: ((text: string) => void) | undefined
 const useMessageComposerState: <A extends { id: string; }>(composer: MessageComposerState<A>) => MessageComposerStateValue<A>
 const UserMessageItem: ({ attachments, branch, className, message, onEdit, text, }: UserMessageItemProps) => JSX.Element
 type UserMessageItemProps = UserMessageParams & { readonly className?: string | undefined; }
@@ -1354,14 +1363,6 @@ type UserMessageParams = {…}
     onEdit?: ((text: string) => void) | undefined
     text: string
 const userQuestionViews: (questions: UserQuestions, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
-const useSpeechToText: ({ continuous, lang, onEnd, onError, onStart, onTranscript, }?: UseSpeechToTextOptions) => { readonly abort: () => void; readonly isListening: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; }
-type UseSpeechToTextOptions = {…}
-    continuous?: boolean | undefined
-    lang?: string | undefined
-    onEnd?: (() => void) | undefined
-    onError?: ((error: SpeechToTextError) => void) | undefined
-    onStart?: (() => void) | undefined
-    onTranscript?: ((text: string) => void) | undefined
 const useStarters: (composer: MessageComposerState, suggestions: readonly SuggestionItem[]) => Starters
 const VoiceWaveform: ({ className, level: readLevel, }: VoiceWaveformProps) => JSX.Element
 type VoiceWaveformProps = {…}
@@ -1520,5 +1521,5 @@ const aiChartsPlugin: () => AIMarkdownPlugin
 ## @stream-io/stream-agents-react/plugins/code
 const AICodeHighlighter: { (props: AICodeHighlighterProps): JSX.Element; displayName: string; }
 type AICodeHighlighterOptions = {…}
-    prism?: typeof import("prismjs") | undefined
+    languages?: ReadonlyArray<unknown> | undefined
 const aiCodePlugin: (options?: AICodeHighlighterOptions) => AIMarkdownPlugin

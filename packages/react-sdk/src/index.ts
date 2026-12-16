@@ -170,9 +170,10 @@ export {
   type SpeechToTextButtonProps,
 } from './composer/SpeechToTextButton.js';
 export {
-  useSpeechToText,
-  type UseSpeechToTextOptions,
-} from './composer/useSpeechToText.js';
+  isDictationAvailable,
+  useDictation,
+  type UseDictationOptions,
+} from './composer/useDictation.js';
 export {
   SuggestionCardContent,
   SuggestionCardDeck,

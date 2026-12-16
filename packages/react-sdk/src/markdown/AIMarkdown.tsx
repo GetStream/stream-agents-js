@@ -142,7 +142,7 @@ const imageSourceOf = (
   if (url.protocol !== 'https:' || !url.host) {
     return undefined;
   }
-  const decided = imageUrl(url);
+  const decided = imageUrl(url.href);
   return safeLinkUrl(
     decided === null || decided === undefined ? undefined : String(decided),
   );
