@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { mergeOpenUIStatements, validateOpenUIProgram } from '../src/index.js';
-import { splitOpenUIStatements } from '../src/openui-program.js';
+import { splitOpenUIStatements } from '../src/ui/openui-program.js';
 
 describe('an OpenUI program as text', () => {
   it('splits statements a bracket or a string carries across lines, without comments', () => {

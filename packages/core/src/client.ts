@@ -449,7 +449,7 @@ export class StreamAgents {
   async runDispatch(signal?: AbortSignal): Promise<void> {
     // Loaded when run: the worker's code stays out of a page or an app, and `Dispatch`, which
     // makes clients of its own, is not imported back by the client it makes.
-    const { Dispatch } = await import('./dispatch.js');
+    const { Dispatch } = await import('./agent/dispatch/dispatch.js');
     return new Dispatch({ client: this }).host(this).run(signal);
   }
 

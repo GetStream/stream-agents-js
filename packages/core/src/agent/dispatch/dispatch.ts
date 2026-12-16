@@ -1,30 +1,37 @@
 import { StateStore } from '@stream-io/state-store';
 
-import type { Agent } from './agent.js';
-import { StreamAgents, type StreamAgentsOptions } from './client.js';
+import type { Agent } from '../agent.js';
+import { StreamAgents } from '../../client.js';
 import {
   ConfigurationError,
   HostingRefusedError,
   SocketClosedError,
-} from './errors/index.js';
+} from '../../errors/index.js';
 import {
   callOf,
   messageOf,
   type InboundCall,
   type InboundMessage,
-} from './inbound.js';
-import { agentsLoggerSystem } from './logger.js';
-import { type ConnectionState, reconnectDelay } from './reconnect.js';
-import { wait } from './internal/abort.js';
-import { publishChanged } from './internal/state.js';
-import { createResponse, type AgentResponse } from './responses.js';
-import type { Session } from './session.js';
-import { isLive } from './session-state.js';
-import { Socket, number as numberOf, text, type Frame } from './socket.js';
-import type { DispatchState } from './state-types.js';
-import { Holds, socketLine, toolCallContextOf } from './tool_line.js';
-import { anySignal } from './internal/abort.js';
-import { type Tools } from './tools.js';
+} from '../inbound.js';
+import { agentsLoggerSystem } from '../../logger.js';
+import { type ConnectionState, reconnectDelay } from '../../reconnect.js';
+import { wait } from '../../internal/abort.js';
+import { publishChanged } from '../../internal/state.js';
+import { createResponse, type AgentResponse } from '../../responses.js';
+import type { Session } from '../../session.js';
+import { isLive } from '../../session-state.js';
+import { Socket, number as numberOf, text, type Frame } from '../../socket.js';
+import type { DispatchState } from '../../state-types.js';
+import { Holds, socketLine, toolCallContextOf } from '../../tool_line.js';
+import { anySignal } from '../../internal/abort.js';
+import { type Tools } from '../../tools.js';
+import { ToolCallStats } from './stats.js';
+import type {
+  CallHandler,
+  DispatchOptions,
+  HostOptions,
+  MessageHandler,
+} from './types.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:dispatch');
 
@@ -39,6 +46,7 @@ const PING_TIMEOUT_MS = 5_000;
 
 /** How many times in a row a dropped connection is dialled again when the worker does not say. */
 const DEFAULT_MAX_RECONNECTS = 10;
+
 /**
  * How long `stop` keeps the connection open for hosted calls still running, so their results
  * reach the model: the router fails every call still waiting the moment the worker goes.
@@ -47,52 +55,6 @@ const DEFAULT_STOP_GRACE_MS = 10_000;
 
 /** How often the log sums up the hosted calls, when any arrived since it last did. */
 const DEFAULT_LOG_EVERY_MS = 60_000;
-
-/** How many of the latest hosted calls the p99 is read from, so a worker up for weeks holds no more. */
-const TIMINGS_KEPT = 1_000;
-
-export interface DispatchOptions {
-  /** The router to wait on. */
-  client?: StreamAgents | StreamAgentsOptions;
-  /**
-   * How many calls and messages to hold at once.
-   *
-   * The router passes over a worker that is full rather than queueing behind it, so this is
-   * a promise about what this process can actually answer.
-   */
-  capacity?: number;
-  /** How often to report load. */
-  reportEveryMs?: number;
-  /**
-   * How many times in a row the router is dialled again after the connection dropped, waiting
-   * longer before each, before `run` gives up with the error that dropped it. A connection the
-   * router says it is ready on starts the count again. Defaults to 10; 0 ends `run` with the
-   * error the first time.
-   */
-  maxReconnects?: number;
-  /**
-   * How often the client's log sums up the hosted tool calls handled so far, when any arrived
-   * since it last did. Defaults to a minute.
-   */
-  logEveryMs?: number;
-}
-
-/** What to do with an arriving call. */
-export type CallHandler = (call: InboundCall) => void | Promise<void>;
-
-/**
- * What to do with a message written to an agent that is not running, or to a running session
- * whose agent leaves text to dispatch.
- */
-export type MessageHandler = (message: InboundMessage) => void | Promise<void>;
-
-export interface HostOptions {
-  /**
-   * How long the router waits for one tool call to be answered before telling the model it
-   * failed. Not how long the worker runs. Left out, the router's default of 30 seconds.
-   */
-  toolTimeoutMs?: number;
-}
 
 /** One set of functions this worker runs for every agent of the app. */
 interface Hosting {
@@ -873,61 +835,6 @@ export class Dispatch {
       logger.info(summary);
     }
   }
-}
-
-/** How the hosted calls answered so far went, for the log. */
-class ToolCallStats {
-  private handled = 0;
-  private errors = 0;
-  private totalMs = 0;
-  /** The latest `TIMINGS_KEPT` durations, oldest overwritten first. */
-  private readonly recentMs: number[] = [];
-  private oldest = 0;
-  /** `handled` when the last summary was written, so a quiet worker repeats nothing. */
-  private summarized = 0;
-
-  add(ms: number, failed: boolean): void {
-    this.handled += 1;
-    this.totalMs += ms;
-    if (failed) {
-      this.errors += 1;
-    }
-    if (this.recentMs.length < TIMINGS_KEPT) {
-      this.recentMs.push(ms);
-    } else {
-      this.recentMs[this.oldest] = ms;
-      this.oldest = (this.oldest + 1) % TIMINGS_KEPT;
-    }
-  }
-
-  /** One line on every call so far, or undefined when none arrived since the last one. */
-  summary(): string | undefined {
-    if (this.handled === this.summarized) {
-      return undefined;
-    }
-    this.summarized = this.handled;
-    const sorted = [...this.recentMs].sort((a, b) => a - b);
-    const p99 = sorted[Math.ceil(sorted.length * 0.99) - 1] ?? 0;
-    // Rounded down, so a worker with one failure in a thousand never reads 100%.
-    const success =
-      Math.floor(((this.handled - this.errors) / this.handled) * 1000) / 10;
-    return (
-      `so far handled ${counted(this.handled, 'tool call')}: ` +
-      `${duration(this.totalMs / this.handled)} average, ${duration(p99)} p99, ` +
-      `${success}% success rate, ${counted(this.errors, 'error')}`
-    );
-  }
-}
-
-function counted(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
-function duration(ms: number): string {
-  if (ms >= 1000) {
-    return `${(ms / 1000).toFixed(1)} s`;
-  }
-  return ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`;
 }
 
 /** A hosted call's id within its session: two sessions' models can pick the same one. */

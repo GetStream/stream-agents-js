@@ -176,14 +176,13 @@ export {
 } from './client-cards.js';
 
 export { LiveReasoning } from './reasoning.js';
+export { compileUIPrompt, uiPascalName } from './ui/prompt.js';
+export { validateOpenUIProgram } from './ui/openui-validate.js';
 export {
-  compileUIPrompt,
-  uiPascalName,
-  validateOpenUIProgram,
   type UIBlueprint,
   type UIDeclaration,
   type UIPortableComponent,
-} from './ui-catalog.js';
+} from './ui/types.js';
 
 export {
   RECONNECT_DEFAULTS,
@@ -199,7 +198,7 @@ export {
   turnToolCalls,
   type ToolCallStatus,
 } from './tool-calls.js';
-export { mergeOpenUIStatements } from './openui-program.js';
+export { mergeOpenUIStatements } from './ui/openui-program.js';
 export {
   type ReasoningStep,
   type ToolCallStep,
@@ -257,10 +256,10 @@ export {
   type SpeechSnapshot,
 } from './speech.js';
 
+export { Agent } from './agent/agent.js';
+export { daytona, type Sandbox } from './agent/sandbox.js';
+export { userIdOf } from './agent/user-id.js';
 export {
-  Agent,
-  daytona,
-  userIdOf,
   type AgentOptions,
   type CallOptions,
   type ChatOptions,
@@ -269,10 +268,9 @@ export {
   type Folder,
   type Harness,
   type Pipeline,
-  type Sandbox,
   type Skill,
   type SyncStamp,
-} from './agent.js';
+} from './agent/types.js';
 
 export {
   DEFAULT_CALL_TYPE,
@@ -281,14 +279,18 @@ export {
   type Call,
   type EdgeOptions,
   type User,
-} from './edge.js';
+} from './agent/edge.js';
 
-export type { InboundCall, InboundImage, InboundMessage } from './inbound.js';
+export type {
+  InboundCall,
+  InboundImage,
+  InboundMessage,
+} from './agent/inbound.js';
 
+export { Dispatch } from './agent/dispatch/dispatch.js';
 export {
-  Dispatch,
   type CallHandler,
   type DispatchOptions,
   type HostOptions,
   type MessageHandler,
-} from './dispatch.js';
+} from './agent/dispatch/types.js';

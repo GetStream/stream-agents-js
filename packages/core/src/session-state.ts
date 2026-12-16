@@ -3,7 +3,7 @@ import {
   mergeOpenUIStatements,
   type OpenUIKeep,
   splitOpenUIStatements,
-} from './openui-program.js';
+} from './ui/openui-program.js';
 import {
   participantOf,
   type ReasoningStep,

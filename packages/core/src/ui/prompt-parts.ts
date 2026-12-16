@@ -1,5 +1,5 @@
-import { ConfigurationError } from './errors/index.js';
-import type { UIBlueprint } from './ui-catalog.js';
+import { ConfigurationError } from '../errors/index.js';
+import type { UIBlueprint } from './types.js';
 
 // What the OpenUI and A2UI prompts share, apart from both so neither imports the other.
 
