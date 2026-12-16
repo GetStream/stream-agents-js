@@ -80,7 +80,7 @@ type AgentTheme = {…}
     shapes: { composer: number; userBubble: number; card: number; banner: number; captionBand: number; menu: number; }
     suggestions?: { background?: string; border?: string; title?: string; description?: string; iconBackground?: string; actionBorder?: string; actionTitle?: string; stack?: ViewStyle; list?: ViewStyle; card?: ViewStyle; iconTile?: ViewStyle; titleText?: TextStyle; descriptionText?: TextStyle; action?: ViewStyle; actionTitleText?: TextStyle; }
     voiceVisualization?: { colors: string[]; backdropColor?: string; }
-const AgentThemeProvider: ({ children, style, theme, }: AgentThemeProviderProps) => React.JSX.Element
+const AgentThemeProvider: ({ children, style, theme, }: AgentThemeProviderProps) => JSX.Element
 type AgentThemeProviderProps = {…}
     children?: ReactNode
     style?: DeepPartial<AgentTheme> (as declared)
@@ -1946,8 +1946,8 @@ const A2UI_LEGACY_CATALOG_ID: 'stream-app-catalog'
 const A2UI_PROTOCOL_OVERVIEW: string
 const A2UI_VERSION: '1.0'
 const A2UI_WEB_CATALOG_ID: 'stream-app-catalog'
-const A2UIChild: ({ node }: { node: unknown; }) => React.JSX.Element | null
-const A2UIChildren: ({ nodes }: { nodes: unknown; }) => React.JSX.Element
+const A2UIChild: ({ node }: { node: unknown; }) => JSX.Element | null
+const A2UIChildren: ({ nodes }: { nodes: unknown; }) => JSX.Element
 type A2UIComponentProps = {…}
     node: ComponentNode<ComponentApi<ZodTypeAny>, NodeProps>
     props: Record<string, unknown>

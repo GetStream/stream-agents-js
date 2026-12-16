@@ -1,12 +1,11 @@
 // A2UI's DateTimeInput: the date, the time or both, picked in a sheet of the app's own views, so
 // an app needs no native date picker. What the person picks is written at once; the sheet's Close
 // puts it away.
-import React, { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import {
   I18nManager,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   type TextStyle,
@@ -16,65 +15,17 @@ import {
 
 import { useReplyState } from '@stream-io/stream-agents/react/a2ui';
 
-import { primitives } from '../../internal/tokens';
-import { useAgentTranslation } from '../../i18n';
-
-/** A moment as the field reads and writes it: its day, and its time when it has one. */
-type Moment = {
-  day?: { date: number; month: number; year: number };
-  hours?: number;
-  minutes?: number;
-};
-
-const two = (number: number) => String(number).padStart(2, '0');
-
-// What the agent wrote, or the person picked: `yyyy-MM-dd`, `HH:mm`, or both with a `T` (or a
-// space) between, seconds and an offset left out.
-export const parseMoment = (text: string): Moment => {
-  const match = /^(?:(\d{4})-(\d{2})-(\d{2}))?(?:[T ]?(\d{2}):(\d{2}))?/.exec(
-    text.trim(),
-  );
-  if (!match) return {};
-  const [, year, month, date, hours, minutes] = match;
-  return {
-    ...(year
-      ? {
-          day: {
-            date: Number(date),
-            month: Number(month) - 1,
-            year: Number(year),
-          },
-        }
-      : {}),
-    ...(hours !== undefined
-      ? { hours: Number(hours), minutes: Number(minutes) }
-      : {}),
-  };
-};
-
-/** The moment as A2UI writes it: `yyyy-MM-dd`, `HH:mm`, or `yyyy-MM-ddTHH:mm`. */
-export const formatMoment = (
-  moment: Moment,
-  { enableDate, enableTime }: { enableDate: boolean; enableTime: boolean },
-) => {
-  const day =
-    moment.day &&
-    `${moment.day.year}-${two(moment.day.month + 1)}-${two(moment.day.date)}`;
-  const time =
-    moment.hours !== undefined
-      ? `${two(moment.hours)}:${two(moment.minutes ?? 0)}`
-      : undefined;
-  if (enableDate && enableTime)
-    return day && time ? `${day}T${time}` : (day ?? '');
-  if (enableTime) return time ?? '';
-  return day ?? '';
-};
-
-const sameDay = (a: Moment['day'], b: Moment['day']) =>
-  !!a && !!b && a.year === b.year && a.month === b.month && a.date === b.date;
-
-const dayNumber = ({ date, month, year }: NonNullable<Moment['day']>) =>
-  year * 10000 + month * 100 + date;
+import { primitives } from '../../../internal/tokens';
+import { useAgentTranslation } from '../../../i18n/index';
+import {
+  dayNumber,
+  formatMoment,
+  type Moment,
+  parseMoment,
+  sameDay,
+  weeksOf,
+} from './moment';
+import { TIME_HEIGHT, TimeColumn } from './TimeColumn';
 
 export type DateTimeInputViewProps = {
   enableDate: boolean;
@@ -99,88 +50,9 @@ export type DateTimeInputViewProps = {
   onChange?: ((value: string) => void) | undefined;
 };
 
-// The days of a month as the calendar lays them out, a week to a row, from the locale's Monday.
-const weeksOf = (year: number, month: number) => {
-  const first = new Date(year, month, 1);
-  const lead = (first.getDay() + 6) % 7;
-  const days = new Date(year, month + 1, 0).getDate();
-  const cells: (number | undefined)[] = [
-    ...Array.from({ length: lead }, () => undefined),
-    ...Array.from({ length: days }, (_, index) => index + 1),
-  ];
-  while (cells.length % 7) cells.push(undefined);
-  return Array.from({ length: cells.length / 7 }, (_, week) =>
-    cells.slice(week * 7, week * 7 + 7),
-  );
-};
-
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const MINUTES = Array.from({ length: 12 }, (_, step) => step * 5);
-const TIME_HEIGHT = 180;
 
-/** One of the time's lists, opening on the value it holds. */
-const TimeColumn = ({
-  chosen,
-  items,
-  onChoose,
-  palette,
-}: {
-  items: number[];
-  onChoose: (item: number) => void;
-  palette: DateTimeInputViewProps['palette'];
-  chosen?: number | undefined;
-}) => {
-  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const placed = useRef(false);
-  return (
-    <ScrollView
-      contentContainerStyle={styles.timeColumn}
-      ref={list}
-      style={styles.timeList}
-    >
-      {items.map((item) => {
-        const isChosen = chosen === item;
-        return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: isChosen }}
-            key={item}
-            // The sheet opens with the chosen value in the middle of its list, once.
-            onLayout={
-              isChosen
-                ? ({ nativeEvent: { layout } }) => {
-                    if (placed.current) return;
-                    placed.current = true;
-                    list.current?.scrollTo({
-                      animated: false,
-                      y: Math.max(
-                        0,
-                        layout.y - (TIME_HEIGHT - layout.height) / 2,
-                      ),
-                    });
-                  }
-                : undefined
-            }
-            onPress={() => onChoose(item)}
-            style={[
-              styles.timeItem,
-              isChosen && { backgroundColor: palette.accent },
-            ]}
-          >
-            <Text
-              style={[
-                styles.timeText,
-                { color: isChosen ? palette.onAccent : palette.text },
-              ]}
-            >
-              {two(item)}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-};
+const MINUTES = Array.from({ length: 12 }, (_, step) => step * 5);
 
 /** The field and the sheet it opens. */
 export const DateTimeInputView = ({
@@ -472,14 +344,6 @@ const styles = StyleSheet.create({
     gap: primitives.spacingSm,
     height: TIME_HEIGHT,
   },
-  timeColumn: { gap: 2 },
-  timeItem: {
-    alignItems: 'center',
-    borderRadius: primitives.radiusMd,
-    paddingVertical: 8,
-  },
-  timeList: { flex: 1 },
-  timeText: { fontSize: primitives.typographyFontSizeMd },
   value: { fontSize: primitives.typographyFontSizeMd },
   week: { flexDirection: 'row' },
   weekday: {

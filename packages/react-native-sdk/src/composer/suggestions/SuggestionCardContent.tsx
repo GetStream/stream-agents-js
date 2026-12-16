@@ -1,12 +1,5 @@
 import type { Suggestion } from '@stream-io/stream-agents/react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   I18nManager,
   type LayoutChangeEvent,
@@ -19,13 +12,13 @@ import {
 import Animated, {
   Extrapolation,
   interpolate,
-  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
 
-import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { primitives } from '../../internal/tokens';
+import { useAgentTheme } from '../../theme/context';
+import { useSuggestionCard } from './context';
 
 /** What the `SuggestionContent` slot renders: the inside of one starter card. */
 export type SuggestionContentProps = {
@@ -39,47 +32,12 @@ export type SuggestionContentProps = {
   readonly onPick?: (() => void) | undefined;
 };
 
-/**
- * Where a starter card is, for what it shows inside to follow it. The card mounts what's inside
- * once and keeps it as it moves between the stack and the list, so it changes its look itself, on
- * the UI thread, from `progress`.
- */
-export type SuggestionCardState = {
-  /**
-   * 0 as the card rests in the stack, 1 in the list, and between as it moves, through the open, a
-   * pick and the close. Read it in a worklet, such as in `useAnimatedStyle`.
-   */
-  readonly progress: SharedValue<number>;
-  /** How tall the inside of the card is in the stack. */
-  readonly stackHeight: number;
-  /** How wide the inside of the card is in the stack, once the stack has been laid out. */
-  readonly stackWidth: number | undefined;
-  /** How wide the inside of the card is in the list. */
-  readonly listWidth: number;
-};
-
-export const SuggestionCardContext = createContext<
-  SuggestionCardState | undefined
->(undefined);
-
-/**
- * Where the starter card around it is: for what the `SuggestionContent` slot renders. Lay it out at
- * its size in the list, which the card measures for its place there, and change its look from
- * `progress` with transforms and opacity; the card clips it to `stackHeight` in the stack.
- */
-export const useSuggestionCard = (): SuggestionCardState => {
-  const state = useContext(SuggestionCardContext);
-  if (!state) {
-    throw new Error(
-      'useSuggestionCard is for what the SuggestionContent slot renders, inside a starter card.',
-    );
-  }
-  return state;
-};
-
 const COMPACT_GAP = primitives.spacingMd;
+
 const COMPACT_PADDING = primitives.spacingMd - 1;
+
 const LIST_GAP = primitives.spacingSm;
+
 const LIST_PADDING = 20;
 
 type Box = {
@@ -88,13 +46,16 @@ type Box = {
   readonly x: number;
   readonly y: number;
 };
+
 type Spot = { readonly x: number; readonly y: number };
+
 type Places = {
   readonly iconList: Spot;
   readonly iconStack: Spot;
   readonly titleList: Spot;
   readonly titleStack: Spot;
 };
+
 type Part =
   | 'listAbout'
   | 'stackColumn'
@@ -103,6 +64,7 @@ type Part =
   | 'listHeader'
   | 'listIcon'
   | 'listTitle';
+
 type Title = {
   readonly lines: number;
   readonly listWidth: number;
@@ -110,6 +72,7 @@ type Title = {
 };
 
 const NOWHERE: Spot = { x: 0, y: 0 };
+
 const PLACES: Places = {
   iconList: NOWHERE,
   iconStack: NOWHERE,

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { AIToolCallView } from './AIToolCallView';
 
 export type ToolCallsPanelProps = {

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 type ToolCardStyles = {
   container?: ViewStyle;

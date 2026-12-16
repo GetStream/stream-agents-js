@@ -12,7 +12,7 @@ import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { Spinner } from './DictationView';
 import type { ComposerAttachment } from './MessageComposerState';
 

@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 
 import { MessageComposer } from '../../composer/MessageComposer';
-import { SuggestionCardContent } from '../../composer/SuggestionCard';
-import { SuggestionCardDeck } from '../../composer/SuggestionCardDeck';
+import { SuggestionCardContent } from '../../composer/suggestions/SuggestionCardContent';
+import { SuggestionCardDeck } from '../../composer/suggestions/SuggestionCardDeck';
 import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView';
 import { UnsupportedPartView } from '../../message/AIMessagePartView';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem';
 import { UserMessageItem } from '../../message/UserMessageItem';
 import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard';
-import { MessageList } from '../MessageList';
+import { MessageList } from '../message-list/MessageList';
 import {
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,

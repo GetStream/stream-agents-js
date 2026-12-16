@@ -29,7 +29,8 @@ import {
 } from '../src/session/component-factory/types';
 import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { EditingComposerContext } from '../src/session/editing';
-import { AgentThemeProvider, mergeAgentTheme } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
+import { mergeAgentTheme } from '../src/theme/merge';
 import { approval, reply, toolCall } from './fixtures';
 
 // The clipboard module an app installs, as a stand-in that keeps what was put on it.

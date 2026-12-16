@@ -16,7 +16,7 @@ import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
 import { AITypingIndicatorView } from '../message/AITypingIndicatorView';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { ToolCallsPanel } from '../tools/ToolCallsPanel';
 
 /** What `AgentSessionView` shows before any message is sent. */

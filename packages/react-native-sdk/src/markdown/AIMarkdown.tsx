@@ -12,7 +12,7 @@ import { getLocalRules } from './rules';
 import { getLocalStyles } from './styles';
 import type { MarkdownRules, MarkdownStyle } from './types';
 
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type AIMarkdownProps = {
   /** The Markdown. */

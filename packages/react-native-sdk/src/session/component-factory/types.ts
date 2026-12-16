@@ -11,9 +11,9 @@ import type {
 import type { ComponentType } from 'react';
 
 import type { MessageComposerProps } from '../../composer/MessageComposer';
-import type { SuggestionContentProps } from '../../composer/SuggestionCard';
-import type { SuggestionCardDeckProps } from '../../composer/SuggestionCardDeck';
-import type { MessageListProps } from '../MessageList';
+import type { SuggestionContentProps } from '../../composer/suggestions/SuggestionCardContent';
+import type { SuggestionCardDeckProps } from '../../composer/suggestions/SuggestionCardDeck';
+import type { MessageListProps } from '../message-list/MessageList';
 import type {
   DefaultSessionFooterProps,
   OfflineBannerProps,

@@ -16,7 +16,7 @@ import {
 } from '../internal/icons/ComposerIcons';
 import { FADE_IN, FADE_OUT, SETTLE } from '../internal/motion';
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type ComposerNoticeKind = 'info' | 'error' | 'warning';
 

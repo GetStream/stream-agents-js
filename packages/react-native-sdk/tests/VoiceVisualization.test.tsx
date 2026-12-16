@@ -19,11 +19,9 @@ import type {
 } from 'react-test-renderer';
 
 import { AgentTranslationProvider } from '../src/i18n';
-import {
-  type AgentTheme,
-  AgentThemeProvider,
-  type DeepPartial,
-} from '../src/theme';
+import { type AgentTheme } from '../src/theme/types';
+import { AgentThemeProvider } from '../src/theme/context';
+import { type DeepPartial } from '../src/internal/types';
 import {
   VoiceGlow,
   VoiceWave,

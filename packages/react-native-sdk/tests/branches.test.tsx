@@ -16,7 +16,10 @@ import type {
   BranchSwitch,
   UserMessageParams,
 } from '../src/session/component-factory/types';
-import { MessageList, type MessageListProps } from '../src/session/MessageList';
+import {
+  MessageList,
+  type MessageListProps,
+} from '../src/session/message-list/MessageList';
 import { renderList, reply, update, user } from './list';
 
 const THINKING: ThinkingStatus = { kind: 'thinking', label: undefined };

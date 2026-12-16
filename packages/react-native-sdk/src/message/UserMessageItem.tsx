@@ -8,7 +8,7 @@ import { useComponentOverrides } from '../session/component-factory/context';
 import { AIMessageAttachmentView } from './AIMessageAttachmentView';
 import { EditingComposerContext } from '../session/editing';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
 
 export type UserMessageItemProps = UserMessageParams;

@@ -45,12 +45,9 @@ import {
   useReplyMarkdown,
 } from '../message/ReplyMarkdown';
 import { useAgentTranslation } from '../i18n';
-import {
-  type AgentTheme,
-  AgentThemeProvider,
-  type DeepPartial,
-  useAgentTheme,
-} from '../theme';
+import { type AgentTheme } from '../theme/types';
+import { AgentThemeProvider, useAgentTheme } from '../theme/context';
+import { type DeepPartial } from '../internal/types';
 
 // Links open, and rules apply, as in the reply's text.
 const ReasoningParagraph = memo(({ text }: { text: string }) => {

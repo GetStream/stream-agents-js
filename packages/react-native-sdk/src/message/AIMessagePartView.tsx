@@ -16,7 +16,7 @@ import { type OtherPartParams } from '../session/component-factory/types';
 import { useComponentOverrides } from '../session/component-factory/context';
 import { ToolAuthorizationCard } from '../tools/ToolAuthorizationCard';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { AIToolCallView } from '../tools/AIToolCallView';
 import { ToolApprovalCard } from '../tools/ToolApprovalCard';
 import { ToolCallsPanel } from '../tools/ToolCallsPanel';

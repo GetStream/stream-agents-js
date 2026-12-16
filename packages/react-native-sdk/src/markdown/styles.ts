@@ -1,7 +1,7 @@
 import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { primitives } from '../internal/tokens';
-import type { AgentTheme } from '../theme';
+import type { AgentTheme } from '../theme/types';
 
 // The answer's text, from the design tokens: 17 on iOS and 16 on Android.
 const BODY_SIZE = primitives.typographyFontSizeMd;

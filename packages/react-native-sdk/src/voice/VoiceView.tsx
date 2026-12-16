@@ -22,7 +22,7 @@ import { type SharedValue, useSharedValue } from 'react-native-reanimated';
 
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import {
   ToolCallsPanel,
   type ToolCallsPanelProps,

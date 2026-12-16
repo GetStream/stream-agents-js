@@ -21,7 +21,7 @@ import {
 import { FADE_IN, FADE_OUT, POP_IN, POP_OUT } from '../internal/motion';
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { ComposerButton } from './ComposerButton';
 import { VoiceWaveform } from './VoiceWaveform';
 

@@ -20,7 +20,7 @@ import { useBottomSafeArea } from '../../internal/hooks/useBottomSafeArea';
 import { POP_IN, POP_OUT } from '../../internal/motion';
 import { primitives } from '../../internal/tokens';
 import { useAgentTranslation } from '../../i18n';
-import { useAgentTheme } from '../../theme';
+import { useAgentTheme } from '../../theme/context';
 
 export type AIChatListProps<T> = {
   /** The key of the row to pin to the top of what is visible, such as the latest question's. */

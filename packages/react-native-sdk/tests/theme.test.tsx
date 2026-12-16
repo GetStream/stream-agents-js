@@ -5,13 +5,9 @@ import { StyleSheet } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 
 import { UserMessageItem } from '../src/message/UserMessageItem';
-import {
-  AgentThemeProvider,
-  darkAgentTheme,
-  defaultAgentTheme,
-  mergeAgentTheme,
-  useAgentTheme,
-} from '../src/theme';
+import { AgentThemeProvider, useAgentTheme } from '../src/theme/context';
+import { darkAgentTheme, defaultAgentTheme } from '../src/theme/create';
+import { mergeAgentTheme } from '../src/theme/merge';
 
 // The colors an app changes for dark mode.
 const dark = {

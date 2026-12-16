@@ -1,5 +1,4 @@
-import React, {
-  createContext,
+import {
   memo,
   type ReactNode,
   useCallback,
@@ -16,28 +15,30 @@ import {
 import Animated from 'react-native-reanimated';
 
 import {
-  type ComponentApi,
   type ComponentNode,
   isComponentNode,
   isWritable,
-  NodeResolver,
   ResolvedBinding,
-  type SurfaceModel,
 } from '@a2ui/web_core';
 import { AIUIComponentView, isRecord } from '@stream-io/stream-agents/react';
 import {
   a2uiAccessibilityOf,
   a2uiEmit,
-  A2UIEngineContext,
   A2UIReplyContext,
   keepSecretPath,
   useSignalValue,
   withSecretsMasked,
 } from '@stream-io/stream-agents/react/a2ui';
 
-import type { NativeA2UIEngine } from './A2UIRenderer';
-
-import { useAIUIComesIn, useAIUIEntrance } from '../generative-ui/AIUIEntrance';
+import {
+  useAIUIComesIn,
+  useAIUIEntrance,
+} from '../../generative-ui/AIUIEntrance';
+import {
+  A2UIAxisContext,
+  A2UIPartShowsContext,
+  useNativeA2UIEngine,
+} from './context';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (!isRecord(value)) return false;
@@ -71,13 +72,6 @@ const viewPropsOf = (props: Record<string, unknown>) => {
   }
   return view;
 };
-
-/** The engine of the surfaces below, as React Native draws them. */
-export const useNativeA2UIEngine = () =>
-  useContext(A2UIEngineContext) as NativeA2UIEngine | undefined;
-
-/** The axis the parent of a part lays its children out on, which a part's weight grows along. */
-export const A2UIAxisContext = createContext<'column' | 'row'>('column');
 
 // What the agent tells assistive technology about a part, with its `accessibility`: what to call
 // it, what more to say about it, whether to announce its changes, and whether to leave it out.
@@ -161,9 +155,6 @@ const secretPathOf = (
     : undefined;
 };
 
-// Tells the part around a part that it shows.
-const A2UIPartShowsContext = createContext<(() => void) | undefined>(undefined);
-
 // Whether a part's props hold other parts, as a card's child or a column's children do.
 const holdsParts = (value: unknown): boolean =>
   isComponentNode(value) ||
@@ -173,7 +164,7 @@ const holdsParts = (value: unknown): boolean =>
 
 const hiddenStyle = { display: 'none' } as const;
 
-const A2UINode = memo(({ node }: { node: ComponentNode }) => {
+export const A2UINode = memo(({ node }: { node: ComponentNode }) => {
   const engine = useNativeA2UIEngine();
   const axis = useContext(A2UIAxisContext);
   const resolved = useSignalValue(node.props) as Record<string, unknown>;
@@ -271,27 +262,3 @@ export const A2UIChildren = ({ nodes }: { nodes: unknown }) => (
       : null}
   </>
 );
-
-const resolvers = new WeakMap<
-  SurfaceModel<ComponentApi>,
-  NodeResolver<ComponentApi>
->();
-
-const resolverOf = (surface: SurfaceModel<ComponentApi>) => {
-  let resolver = resolvers.get(surface);
-  if (!resolver) {
-    resolver = new NodeResolver<ComponentApi>(surface, surface.defaultCatalog);
-    resolvers.set(surface, resolver);
-  }
-  return resolver;
-};
-
-/** A surface of a reply: its tree of parts, from its root, as the agent writes them. */
-export const A2UISurfaceView = ({
-  surface,
-}: {
-  surface: SurfaceModel<ComponentApi>;
-}) => {
-  const root = useSignalValue(resolverOf(surface).rootNode);
-  return root ? <A2UINode node={root} /> : null;
-};

@@ -12,7 +12,7 @@ import Animated, { Easing, FadeIn } from 'react-native-reanimated';
 import { type AssistantMessageParams } from '../session/component-factory/types';
 import { useComponentOverrides } from '../session/component-factory/context';
 import { AIMessageAttachmentView } from './AIMessageAttachmentView';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { AIMessagePartView } from './AIMessagePartView';
 import { SourcesRow } from './SourcesRow';
 import { StreamingMessageView } from './StreamingMessageView';

@@ -11,7 +11,7 @@ import {
 
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type SourcesRowProps = {
   readonly sources: readonly SourcePart[];
