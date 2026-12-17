@@ -62,6 +62,7 @@ public class StreamAgentsDictationModule: NSObject {
             listeningLock.unlock()
         }
     }
+    private var attemptId = ""
     private var interimResultsEnabled: Bool = true
     private var currentLocale: Locale = .current
     private var silenceTimeoutMs: Double = 2500.0
@@ -147,6 +148,7 @@ public class StreamAgentsDictationModule: NSObject {
 
     private func begin(_ options: NSDictionary?) {
         guard !isListening, pendingPermission == nil else { return }
+        attemptId = options?["attemptId"] as? String ?? ""
         emitState(STATE_STARTING)
         if isAudioPermissionDenied() {
             emitError(
@@ -530,6 +532,7 @@ public class StreamAgentsDictationModule: NSObject {
      */
     private func emitResult(text: String, isFinal: Bool) {
         let payload: [String: Any] = [
+            "attemptId": attemptId,
             "text": text,
             "isFinal": isFinal
         ]
@@ -544,6 +547,7 @@ public class StreamAgentsDictationModule: NSObject {
      */
     private func emitState(_ state: String) {
         let payload: [String: Any] = [
+            "attemptId": attemptId,
             "state": state
         ]
         eventSink?.emitOnState(payload)
@@ -574,8 +578,8 @@ public class StreamAgentsDictationModule: NSObject {
         let decibels = 20 * log10(max(rms, 1e-7))
         let level = min(max((decibels - LEVEL_FLOOR_DB) / (LEVEL_CEILING_DB - LEVEL_FLOOR_DB), 0), 1)
         DispatchQueue.main.async { [weak self] in
-            guard self?.recognitionRequest === request else { return }
-            self?.eventSink?.emitOnLevel(["level": level])
+            guard let self = self, self.recognitionRequest === request else { return }
+            self.eventSink?.emitOnLevel(["attemptId": self.attemptId, "level": level])
         }
     }
 
@@ -588,6 +592,7 @@ public class StreamAgentsDictationModule: NSObject {
      */
     private func emitError(_ code: String, message: String) {
         let payload: [String: Any] = [
+            "attemptId": attemptId,
             "code": code,
             "message": message
         ]

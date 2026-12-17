@@ -71,6 +71,7 @@ class StreamAgentsDictationController(
     private var speechRecognizer: SpeechRecognizer? = null
 
     private val isListening = AtomicBoolean(false)
+    private var attemptId: String? = null
     private var interimResultsEnabled: Boolean = true
     private var currentLocale: Locale = Locale.getDefault()
     private var silenceTimeoutMs: Long = DEFAULT_SILENCE_TIMEOUT_MS
@@ -119,6 +120,7 @@ class StreamAgentsDictationController(
     private fun begin(options: ReadableMap?) {
         if (isListening.get()) return
 
+        attemptId = options?.getStringSafe("attemptId")
         emitState(STATE_STARTING)
 
         interimResultsEnabled = options?.getBooleanSafe("interimResults") ?: true
@@ -468,6 +470,7 @@ class StreamAgentsDictationController(
      */
     private fun emitResult(text: String, isFinal: Boolean) {
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putString("text", text)
             putBoolean("isFinal", isFinal)
         }
@@ -479,6 +482,7 @@ class StreamAgentsDictationController(
      */
     private fun emitState(state: String) {
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putString("state", state)
         }
         emitEvent(EVENT_ON_STATE, map)
@@ -494,6 +498,7 @@ class StreamAgentsDictationController(
         lastLevelAtMs = now
         val level = ((rmsdB - LEVEL_FLOOR_DB) / (LEVEL_CEILING_DB - LEVEL_FLOOR_DB)).coerceIn(0f, 1f)
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putDouble("level", level.toDouble())
         }
         emitEvent(EVENT_ON_LEVEL, map)
@@ -504,6 +509,7 @@ class StreamAgentsDictationController(
      */
     private fun emitError(code: String, message: String) {
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putString("code", code)
             putString("message", message)
         }
