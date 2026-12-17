@@ -5,6 +5,7 @@ import { AGENT_FILE } from '../constants.js';
 import { channels } from './channels.js';
 import { connectors } from './connectors.js';
 import { floorControl } from './floor-control.js';
+import { limits } from './limits.js';
 import { sandboxOptions } from './sandbox.js';
 import { scheduling } from './scheduling.js';
 import { toolGroups } from './tools.js';
@@ -68,6 +69,8 @@ const REPLACED = new Map([
  * floor_control:
  *   model: stream/chorus-asr
  *   max_wait_ms: 800
+ * limits:
+ *   max-duration: 30m
  * ```
  *
  * Parsed by hand for the same reason urls.yaml is: the declaration is flat but for one list
@@ -183,6 +186,11 @@ export function parseDeclaration(
         mapping(nested, inline, key, where),
         where,
       );
+    } else if (key === 'limits') {
+      const declaredLimits = limits(indented, inline, where);
+      if (declaredLimits) {
+        declared.limits = declaredLimits;
+      }
     } else if (key === 'sandbox_options') {
       declared.sandboxOptions = sandboxOptions(indented, inline, where);
     } else if (key === 'floor_control') {
