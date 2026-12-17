@@ -7,10 +7,8 @@
  * ```
  *
  * Web apps, and React Native apps that also use Stream Video, stay on
- * `@stream-io/stream-agents/video`.
- *
- * Wave 0 skeleton: the types the streams build against. `VoiceSession` and `VoiceState` land
- * with S6.
+ * `@stream-io/stream-agents/video`. `VoiceSession` and `VoiceState` here are that entry's,
+ * less the camera and the Stream Video client.
  */
 
 export type {
@@ -26,6 +24,9 @@ export type {
   VoiceCallingState,
   VoiceParticipant,
 } from './call/types.js';
+export { VoiceSession } from './voice-call/session.js';
+export { VoiceState } from './voice-call/state.js';
+export type { VoiceStatePreviewOptions } from './voice-call/preview.js';
 export type {
   VoiceSessionState,
   VoiceStateValue,
