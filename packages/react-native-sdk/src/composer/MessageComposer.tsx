@@ -30,7 +30,12 @@ import { useDictationAudioLevel } from '../dictation/useDictationAudioLevel';
 import { useBottomSafeArea } from '../internal/hooks/useBottomSafeArea';
 import { XmarkIcon } from '../internal/icons/ComposerIcons';
 import { KeyboardStickyView } from '../internal/keyboard';
-import { FADE_IN, FADE_OUT, SETTLE } from '../internal/motion';
+import {
+  FADE_IN,
+  FADE_OUT,
+  SETTLE,
+  SETTLE_FROM_BOTTOM,
+} from '../internal/motion';
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
@@ -291,7 +296,7 @@ export const MessageComposer = ({
       pointerEvents="box-none"
       testID="ai-composer-sticky"
     >
-      <Animated.View layout={SETTLE} pointerEvents="box-none">
+      <Animated.View layout={SETTLE_FROM_BOTTOM} pointerEvents="box-none">
         <LayoutAnimationConfig skipEntering>
           {/* Edge to edge, as the room around the composer is its own. */}
           {header ? (
