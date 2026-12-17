@@ -31,6 +31,9 @@ public class StreamAgentsDictationModule: NSObject {
     private let ERROR_NO_PERMISSION = "NO_PERMISSION"
     private let ERROR_NOT_AVAILABLE = "NOT_AVAILABLE"
     private let ERROR_INTERNAL      = "INTERNAL_ERROR"
+    // Refused because a voice call holds the audio session (D9). Lowercase, as the AgentsAudio spec
+    // (`NativeStreamAgentsAudio.ts`) names it.
+    private let ERROR_VOICE_ACTIVE  = "voice-active"
 
     /// Default maximum allowed silence (in milliseconds) before auto-stopping.
     private let DEFAULT_SILENCE_TIMEOUT_MS: Double = 2500.0
@@ -71,6 +74,81 @@ public class StreamAgentsDictationModule: NSObject {
     // Set while the permission prompts of the first `start()` are on screen. `stop()` and
     // `cancel()` clear it, which abandons that start.
     private var isAwaitingPermission: Bool = false
+
+    // Observes a voice call taking the audio session (see `cancelForVoiceCall()`).
+    private var voiceWillStartObserver: NSObjectProtocol?
+    // The request of a session cancelled for a voice call, whose recognizer then reports the
+    // cancellation as an error: that error is not passed on.
+    private weak var requestCancelledForVoice: SFSpeechAudioBufferRecognitionRequest?
+
+    // -------------------------------------------------------------------------
+    // Voice calls (D9)
+    // -------------------------------------------------------------------------
+
+    /**
+     * A live voice call holds the audio session alone: dictation's `.record` / `.measurement`
+     * session would cut off the call's microphone. Dictation is refused while one is live, and a
+     * running dictation is cancelled when one starts.
+     *
+     * The audio module (`StreamAgentsAudioModule.swift`) is compiled independently of dictation, so
+     * it is looked up by name: without it, no voice call can be live.
+     */
+    private static let voiceStartNotification = Notification.Name("StreamAgentsAudioWillStart")
+
+    private static func isVoiceCallActive() -> Bool {
+        guard let ownership = NSClassFromString("StreamAgentsAudioSessionOwnership") else {
+            return false
+        }
+        return ((ownership as AnyObject).value(forKey: "isVoiceActive") as? Bool) ?? false
+    }
+
+    public override init() {
+        super.init()
+        // Posted on the main queue by the audio module, which configures the session once `post`
+        // returns: the observer runs synchronously (`queue: nil`) and tears dictation down there.
+        voiceWillStartObserver = NotificationCenter.default.addObserver(
+            forName: Self.voiceStartNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.cancelForVoiceCall()
+        }
+    }
+
+    deinit {
+        if let voiceWillStartObserver {
+            NotificationCenter.default.removeObserver(voiceWillStartObserver)
+        }
+    }
+
+    /**
+     * Refuses a start while a voice call is live. Returns `true` if it did.
+     */
+    private func refuseIfVoiceCallActive() -> Bool {
+        guard Self.isVoiceCallActive() else { return false }
+        emitError(
+            ERROR_VOICE_ACTIVE,
+            message: "Dictation is not available while a voice call is live."
+        )
+        return true
+    }
+
+    /**
+     * Stops dictation at once, on the main queue, because a voice call is taking the audio session:
+     * the engine is stopped and the session handed back before this returns.
+     */
+    private func cancelForVoiceCall() {
+        _ = abandonPendingStart()
+        guard isListening || recognitionTask != nil || audioEngine.isRunning else { return }
+        stopSilenceMonitor()
+        stopAudioEngine()
+        requestCancelledForVoice = recognitionRequest
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        recognitionRequest = nil
+        isListening = false
+        emitState(STATE_IDLE)
+    }
 
     // -------------------------------------------------------------------------
     // Event emitter plumbing
@@ -126,6 +204,10 @@ public class StreamAgentsDictationModule: NSObject {
     @objc
     public func start(_ options: NSDictionary?) {
         if isListening || isAwaitingPermission {
+            return
+        }
+
+        if refuseIfVoiceCallActive() {
             return
         }
 
@@ -198,6 +280,12 @@ public class StreamAgentsDictationModule: NSObject {
 
         // Configure and start the audio engine + recognition task on the main thread.
         DispatchQueue.main.async {
+            // A voice call may have started since `start()`, while the permission prompts were up
+            // or this block waited for the main queue.
+            if self.refuseIfVoiceCallActive() {
+                self.emitState(self.STATE_IDLE)
+                return
+            }
             do {
                 try self.setupAudioSession()
                 try self.startRecognition()
@@ -383,6 +471,9 @@ public class StreamAgentsDictationModule: NSObject {
             }
 
             if let error = error {
+                if let cancelled = self.requestCancelledForVoice, cancelled === request {
+                    return
+                }
                 self.stopSilenceMonitor()
                 self.isListening = false
                 self.emitError(
