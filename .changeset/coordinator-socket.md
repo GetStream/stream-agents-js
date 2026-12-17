@@ -1,6 +1,6 @@
 ---
-'@stream-io/stream-agents': minor
-'@stream-io/stream-agents-react-native': minor
+'@stream-io/stream-agents': patch
+'@stream-io/stream-agents-react-native': patch
 ---
 
 The chat socket now runs on the coordinator socket of `@stream-io/ws`, the connection Stream's JS SDKs share. It goes quiet for 35 s before it is dialled again, where it took 62 s. It waits at most 5 s between dials, where it waited up to 15 s. It counts as connected only once Stream Chat says `connection.ok`. It stops dialling after a token was refused three times in a row.
