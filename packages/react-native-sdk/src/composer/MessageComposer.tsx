@@ -249,18 +249,23 @@ export const MessageComposer = ({
       attach((await mediaPicker?.pickPhotos(room)) ?? []);
     }
   };
-  const retryConversion = () => {
-    // A queued press can outlive the notice. Sending during an edit would save it.
+  // A photo added while an upload is in flight can fail to load before that upload fails.
+  // Read it first. A queued retry must never submit an edit.
+  const retry = () => {
     const draft = composer.getSnapshot();
-    if (!draft.editing && draft.conversionFailureCount) send();
-  };
-  const retry = () =>
-    loadPhotos(
-      composer,
-      composer
-        .getSnapshot()
-        .attachments.filter((attachment) => attachment.status === 'failed'),
+    const failed = draft.attachments.filter(
+      (photo) => photo.status === 'failed',
     );
+    if (failed.length) {
+      loadPhotos(composer, failed);
+    } else if (!draft.editing && draft.conversionFailureCount) {
+      send();
+    }
+  };
+  const retryUpload =
+    !editing &&
+    (photosNotice === undefined || photosNotice === 'full') &&
+    conversionFailureCount;
   const chooseAgain = () => {
     composer
       .getSnapshot()
@@ -313,18 +318,17 @@ export const MessageComposer = ({
                   'Photo access expired.',
                 )}
               />
-            ) : photosNotice === 'failed' ||
-              (!editing && conversionFailureCount) ? (
+            ) : photosNotice === 'failed' || retryUpload ? (
               <ComposerNotice
                 action={{
                   label: t('common.retry.label', 'Retry'),
-                  onPress: conversionFailureCount ? retryConversion : retry,
+                  onPress: retry,
                 }}
                 kind="error"
                 testID="ai-composer-photos-failed"
                 text={t('composer.photos.failed.error', {
                   count:
-                    conversionFailureCount ??
+                    retryUpload ||
                     attachments.filter(
                       (attachment) => attachment.status === 'failed',
                     ).length,

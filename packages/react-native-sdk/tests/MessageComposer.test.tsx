@@ -22,6 +22,7 @@ import { useSuggestionCard } from '../src/composer/suggestions/context';
 import { SuggestionCardDeck } from '../src/composer/suggestions/SuggestionCardDeck';
 import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { englishT, question, reply } from './fixtures';
+import { givePhotoFiles } from './photoFiles';
 
 const asked = (state: AgentSessionState) =>
   state.state
@@ -272,6 +273,43 @@ describe('MessageComposer', () => {
     await waitFor(() => expect(asked(state)).toEqual(['Where?']));
     expect(lastAttachmentUrls(state)).toEqual(['https://cdn.example/one']);
     expect(composer.getSnapshot()).toMatchObject({ attachments: [], text: '' });
+  });
+
+  it('retries failed local reads before an overlapping upload failure', async () => {
+    const restore = givePhotoFiles({ 'file:///two.jpg': 'TWO' });
+    try {
+      let failUpload!: () => void;
+      const upload = new Promise<never>((_, reject) => {
+        failUpload = () => reject(new Error('offline'));
+      });
+      const images = jest
+        .fn()
+        .mockReturnValueOnce(upload)
+        .mockResolvedValueOnce([
+          { url: 'https://cdn.example/one' },
+          { url: 'https://cdn.example/two' },
+        ]);
+      const { composer, state } = setUp({ images });
+      act(() => composer.addAttachments([{ uri: 'https://cdn.example/one' }]));
+      fireEvent.changeText(input(), 'Both');
+      fireEvent.press(sendButton());
+      act(() =>
+        composer.addAttachments([{ uri: 'file:///two.jpg', status: 'failed' }]),
+      );
+      await act(async () => failUpload());
+      expect(composer.getSnapshot().conversionFailureCount).toBe(1);
+      fireEvent.press(screen.getByTestId('ai-composer-photos-failed-action'));
+      await waitFor(() =>
+        expect(composer.getSnapshot().attachments[1]?.base64).toBe('TWO'),
+      );
+      expect(asked(state)).toEqual([]);
+      expect(images).toHaveBeenCalledTimes(1);
+      fireEvent.press(sendButton());
+      await waitFor(() => expect(asked(state)).toEqual(['Both']));
+      expect(lastAttachmentUrls(state)).toHaveLength(2);
+    } finally {
+      restore();
+    }
   });
 
   it('hides conversion retry during an edit and restores it after cancelling', async () => {
