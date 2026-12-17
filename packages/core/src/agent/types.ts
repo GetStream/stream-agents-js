@@ -161,6 +161,12 @@ export interface Declaration {
    * the flow controller whatever that default.
    */
   floorControl?: Schemas['FloorControl'];
+  /**
+   * How many sessions the agent may run at once, and how long a voice session may last and sit
+   * idle, in seconds. Undefined leaves the stored limits; an empty object sets every one back to
+   * the router's default.
+   */
+  limits?: Schemas['AgentLimits'];
   /** Declarative UI catalog, component allowlist, portable components, and layout blueprints. */
   ui?: UIDeclaration;
 }
