@@ -1,3 +1,4 @@
+import { notify } from '../../internal/notify.js';
 import { reportListenerError } from '../../errors/index.js';
 import { agentsLoggerSystem } from '../../logger.js';
 import { flag, number, text } from '../../socket/fields.js';
@@ -627,13 +628,9 @@ export class Speech {
 
   private notify(): void {
     for (const listener of [...this.listeners]) {
-      try {
-        listener();
-      } catch (cause) {
-        // The session's socket is read on this call, and one listener's mistake must not
-        // stop it. Reported the way a DOM event listener's is, without the others missing out.
-        reportListenerError(cause, logger, 'speech changes');
-      }
+      notify(listener, (cause) =>
+        reportListenerError(cause, logger, 'speech changes'),
+      );
     }
   }
 }

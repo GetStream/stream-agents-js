@@ -427,6 +427,34 @@ describe('AIUIHost', () => {
     assert.deepEqual(failed, ['second']);
   });
 
+  it('keeps sending after an error observer throws or rejects', async (t) => {
+    const log = t.mock.method(console, 'error', () => undefined);
+    const ui = hostOf([], {
+      send: ({ name }) => {
+        if (name === 'offline') throw new Error('offline');
+      },
+      onError: (_, failedAction) => {
+        if (failedAction.name === 'offline') throw new Error('observer threw');
+        return Promise.reject(new Error('observer rejected'));
+      },
+      onRenderError: () => {
+        throw new Error('render observer threw');
+      },
+    });
+
+    assert.deepEqual(
+      await Promise.all([
+        ui.send(action('offline')),
+        ui.send(action('invalid', '')),
+        ui.send(action('next')),
+      ]),
+      [false, false, true],
+    );
+    ui.fail('m', new Error('invalid document'));
+    assert.equal(ui.hasFailed('m'), true);
+    assert.equal(log.mock.callCount(), 3);
+  });
+
   it("does not send an action the agent's backend would refuse", async () => {
     const sent: string[] = [];
     const failed: string[] = [];

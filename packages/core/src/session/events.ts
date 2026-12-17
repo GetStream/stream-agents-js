@@ -1,3 +1,4 @@
+import { notify } from '../internal/notify.js';
 import { EventsOverrunError, reportListenerError } from '../errors/index.js';
 import type { ScopedLogger } from '../logger.js';
 import type { SessionEvent } from './types.js';
@@ -119,12 +120,11 @@ export class SessionEvents {
   /** Tells `event` to the handlers of its kind, then to every reader, or keeps it for the first. */
   deliver(event: SessionEvent): void {
     for (const handler of [...(this.handlers.get(event.kind) ?? [])]) {
-      try {
-        handler(event);
-      } catch (cause) {
-        // A handler runs on the socket's read, which one mistake must not stop.
-        reportListenerError(cause, this.log(), `${event.kind} events`);
-      }
+      notify(
+        () => handler(event),
+        (cause) =>
+          reportListenerError(cause, this.log(), `${event.kind} events`),
+      );
     }
     if (this.readers.size === 0) {
       this.backlog.push(event);
