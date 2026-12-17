@@ -160,6 +160,23 @@ describe('MessageComposerState', () => {
     assert.equal(composer.getSnapshot().text, 'Unrelated');
   });
 
+  it('restores the original draft even when switching edits and forgets it on reset', () => {
+    const composer = new MessageComposerState<Photo>({
+      text: '  Unsent caption  ',
+    });
+    composer.startEditing('First', () => {});
+    composer.setText('Changed');
+    composer.startEditing('Second', () => {});
+    composer.cancelEditing();
+    assert.equal(composer.getSnapshot().text, '  Unsent caption  ');
+
+    composer.startEditing('Third', () => {});
+    composer.clearAfterSending();
+    composer.startEditing('Fourth', () => {});
+    composer.cancelEditing();
+    assert.equal(composer.getSnapshot().text, '');
+  });
+
   it('empties itself once a question is sent, keeping the way to ask picked', () => {
     const composer = new MessageComposerState<Photo>({
       selectedChatOption: think,

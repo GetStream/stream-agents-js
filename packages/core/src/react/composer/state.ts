@@ -75,6 +75,7 @@ export const toggledChatOption = (
  * attachment, `A`, and extends this class with it.
  */
 export class MessageComposerState<A extends { id: string }> {
+  private draftBeforeEditing = '';
   private value: MessageComposerStateValue<A>;
   private readonly listeners = new Set<() => void>();
 
@@ -169,18 +170,22 @@ export class MessageComposerState<A extends { id: string }> {
    * `onSave` with the new text rather than asking anew.
    */
   startEditing(text: string, onSave: (text: string) => void): void {
+    if (!this.value.editing) this.draftBeforeEditing = this.value.text;
     this.update({ text, editing: Object.freeze({ onSave }) });
   }
 
-  /** Stops editing a question, and empties the composer. */
+  /** Stops editing a question and restores the draft that was there before editing. */
   cancelEditing(): void {
     if (this.value.editing) {
-      this.update({ editing: undefined, text: '' });
+      const text = this.draftBeforeEditing;
+      this.draftBeforeEditing = '';
+      this.update({ editing: undefined, text });
     }
   }
 
   /** Empties the composer once a question, or an edit, is sent. The way to ask stays picked. */
   clearAfterSending(): void {
+    this.draftBeforeEditing = '';
     this.update({ text: '', attachments: [], editing: undefined });
   }
 

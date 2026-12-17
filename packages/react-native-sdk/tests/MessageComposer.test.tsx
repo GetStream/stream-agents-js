@@ -278,6 +278,7 @@ describe('MessageComposer', () => {
     act(() =>
       composer.addAttachments([{ name: 'one.jpg', uri: 'file:///one.jpg' }]),
     );
+    fireEvent.changeText(input(), 'Caption');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     const retry = 'ai-composer-photos-failed-action';
     await screen.findByTestId(retry);
@@ -285,10 +286,12 @@ describe('MessageComposer', () => {
     act(() => composer.startEditing('Earlier question', save));
     expect(screen.queryByTestId(retry)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Cancel editing' }));
+    expect(input().props.value).toBe('Caption');
     fireEvent.press(screen.getByTestId(retry));
     await waitFor(() =>
       expect(lastAttachmentUrls(state)).toEqual(['https://cdn.example/one']),
     );
+    expect(asked(state)).toEqual(['Caption']);
     expect(save).not.toHaveBeenCalled();
     expect(images).toHaveBeenCalledTimes(2);
   });

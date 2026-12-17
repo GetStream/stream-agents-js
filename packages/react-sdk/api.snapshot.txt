@@ -946,6 +946,7 @@ class MessageComposerState: typeof MessageComposerState
     cancelEditing: () => void
     clearAfterSending: () => void
     clearSent: (sent: Pick<MessageComposerStateValue<ComposerAttachment>, 'text' | 'attachments'>) => void
+    draftBeforeEditing: any
     focus: () => void
     getSnapshot: () => MessageComposerStateValue<ComposerAttachment>
     listeners: any
