@@ -1127,6 +1127,53 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
+  for (const terminal of ['responded', 'error'] as const) {
+    it(`delivers the replayed ${terminal} event even when earlier frames are missing`, async () => {
+      router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
+        body: { id: 'resp_1' },
+      });
+      const [session, first] = await opened();
+      const response = await session.responses.create('Hello', {
+        requestId: 'ours',
+      });
+      first.send({
+        type: 'response_delta',
+        request_id: 'ours',
+        text: 'Hel',
+        cursor: 'c1',
+      });
+      const events = response.events();
+      assert.equal((await events.next()).value?.kind, 'response_delta');
+      first.socket.terminate();
+
+      const second = await router.socket();
+      second.send({
+        type: 'resumed',
+        cursor: 'c9',
+        complete: false,
+        command: {
+          request_id: 'ours',
+          state: terminal === 'error' ? 'failed' : 'completed',
+        },
+      });
+      second.send({
+        type: terminal,
+        request_id: 'ours',
+        ...(terminal === 'error' ? { error: 'Rejected' } : { text: 'Hello!' }),
+        cursor: 'c9',
+      });
+      const result = response.wait({ signal: AbortSignal.timeout(1000) });
+      if (terminal === 'error') {
+        await assert.rejects(result, /Rejected/);
+      } else {
+        const answer = await result;
+        assert.equal(answer.text, 'Hello!');
+        assert.equal(answer.interrupted, false);
+      }
+      await session.close();
+    });
+  }
+
   it('asks a question the router lost in a restart once more, under a new request id and with what it went with', async () => {
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       body: { id: 'resp_1' },

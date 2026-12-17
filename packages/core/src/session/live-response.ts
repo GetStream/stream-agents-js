@@ -75,15 +75,16 @@ export class LiveResponse {
     this.buffer[this.count++ % this.limit] = event;
     switch (event.kind) {
       case 'resumed':
-        // A complete replay delivers the missing events next. With a gap and a terminal
-        // receipt the original answer cannot be recovered. Any reissue has its own id.
+        // Session delivers the entire replay batch synchronously. Even an incomplete
+        // replay can end with the answer or its error. Only interrupt if neither arrived.
         if (
           event.frame['complete'] === false &&
           command &&
           SETTLED.has(text(command, 'state'))
         ) {
-          this.finish(false, true);
-          return;
+          queueMicrotask(() => {
+            if (!this.result) this.finish(false, true);
+          });
         }
         break;
       case 'command_stopped':
