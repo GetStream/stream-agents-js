@@ -46,7 +46,22 @@ public class StreamAgentsDictationModule: NSObject {
     private var recognitionTask: SFSpeechRecognitionTask?
 
     // Runtime configuration and state of the current dictation session.
-    private var isListening: Bool = false
+    // Transitions run on the main queue. Only the synchronous isRecording() bridge method
+    // can read this value from another queue.
+    private let listeningLock = NSLock()
+    private var listening = false
+    private var isListening: Bool {
+        get {
+            listeningLock.lock()
+            defer { listeningLock.unlock() }
+            return listening
+        }
+        set {
+            listeningLock.lock()
+            listening = newValue
+            listeningLock.unlock()
+        }
+    }
     private var interimResultsEnabled: Bool = true
     private var currentLocale: Locale = .current
     private var silenceTimeoutMs: Double = 2500.0
@@ -70,7 +85,7 @@ public class StreamAgentsDictationModule: NSObject {
 
     // Set while the permission prompts of the first `start()` are on screen. `stop()` and
     // `cancel()` clear it, which abandons that start.
-    private var isAwaitingPermission: Bool = false
+    private var pendingPermission: UUID?
 
     // -------------------------------------------------------------------------
     // Event emitter plumbing
@@ -125,10 +140,14 @@ public class StreamAgentsDictationModule: NSObject {
      */
     @objc
     public func start(_ options: NSDictionary?) {
-        if isListening || isAwaitingPermission {
-            return
+        DispatchQueue.main.async {
+            self.begin(options)
         }
+    }
 
+    private func begin(_ options: NSDictionary?) {
+        guard !isListening, pendingPermission == nil else { return }
+        emitState(STATE_STARTING)
         if isAudioPermissionDenied() {
             emitError(
                 ERROR_NO_PERMISSION,
@@ -136,8 +155,6 @@ public class StreamAgentsDictationModule: NSObject {
             )
             return
         }
-
-        emitState(STATE_STARTING)
 
         // Runtime configuration derived from options.
         interimResultsEnabled = (options?["interimResults"] as? Bool) ?? true
@@ -158,10 +175,11 @@ public class StreamAgentsDictationModule: NSObject {
         // Permissions: on first use, wait for the user to answer the prompts before starting.
         // Starting right away would race the prompts and fail.
         if !hasAudioPermission() {
-            isAwaitingPermission = true
-            requestPermissions { [weak self] granted in
-                guard let self = self, self.isAwaitingPermission else { return }
-                self.isAwaitingPermission = false
+            let attempt = UUID()
+            pendingPermission = attempt
+            requestPermissions(for: attempt) { [weak self] granted in
+                guard let self = self, self.pendingPermission == attempt else { return }
+                self.pendingPermission = nil
 
                 if !granted {
                     self.emitError(
@@ -196,20 +214,12 @@ public class StreamAgentsDictationModule: NSObject {
 
         speechRecognizer = recognizer
 
-        // Configure and start the audio engine + recognition task on the main thread.
-        DispatchQueue.main.async {
-            do {
-                try self.setupAudioSession()
-                try self.startRecognition()
-            } catch {
-                self.isListening = false
-                self.stopAudioEngine()
-                self.emitState(self.STATE_IDLE)
-                self.emitError(
-                    self.ERROR_INTERNAL,
-                    message: "Failed to start recognition: \(error.localizedDescription)"
-                )
-            }
+        do {
+            try setupAudioSession()
+            try startRecognition()
+        } catch {
+            emitError(ERROR_INTERNAL, message: "Failed to start recognition: \(error.localizedDescription)")
+            finishRecognitionSession()
         }
     }
 
@@ -225,49 +235,21 @@ public class StreamAgentsDictationModule: NSObject {
      */
     @objc
     public func stop() {
-        if abandonPendingStart() {
-            return
-        }
-        if !isListening {
-            return
-        }
-
-        emitState(STATE_STOPPING)
-        stopSilenceMonitor()
-
         DispatchQueue.main.async {
+            guard !self.abandonPendingStart(), self.isListening else { return }
+            self.emitState(self.STATE_STOPPING)
+            self.stopSilenceMonitor()
             self.recognitionRequest?.endAudio()
         }
     }
 
-    /**
-     * Immediately cancels the current dictation session.
-     *
-     * - No-ops if we are not currently listening
-     * - Stops the audio engine and cancels the recognition task
-     * - Resets all internal state and emits `STATE_IDLE`
-     *
-     * Use this when the session should be aborted (e.g. user cancelled) rather
-     * than gracefully completed.
-     */
+    /// Aborts the current request without delivering any more results.
     @objc
     public func cancel() {
-        if abandonPendingStart() {
-            return
-        }
-        if !isListening {
-            return
-        }
-
-        stopSilenceMonitor()
-
         DispatchQueue.main.async {
-            self.stopAudioEngine()
+            guard !self.abandonPendingStart(), self.isListening else { return }
             self.recognitionTask?.cancel()
-            self.recognitionTask = nil
-            self.recognitionRequest = nil
-            self.isListening = false
-            self.emitState(self.STATE_IDLE)
+            self.finishRecognitionSession()
         }
     }
 
@@ -352,8 +334,8 @@ public class StreamAgentsDictationModule: NSObject {
         inputNode.removeTap(onBus: 0)
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) {
             [weak self] (buffer, _) in
-            self?.recognitionRequest?.append(buffer)
-            self?.measureLevel(buffer)
+            request.append(buffer)
+            self?.measureLevel(buffer, for: request)
         }
 
         audioEngine.prepare()
@@ -365,8 +347,11 @@ public class StreamAgentsDictationModule: NSObject {
 
         startSilenceMonitor()
 
+        // Speech delivers callbacks on the recognizer's queue. Keep it on the same main
+        // queue as start, stop and cancel, and ignore any callback from a previous request.
+        speechRecognizer?.queue = OperationQueue.main
         recognitionTask = speechRecognizer?.recognitionTask(with: request) { [weak self] result, error in
-            guard let self = self else { return }
+            guard let self = self, self.recognitionRequest === request else { return }
 
             if let result = result {
                 let text = result.bestTranscription.formattedString
@@ -379,20 +364,16 @@ public class StreamAgentsDictationModule: NSObject {
 
                 if result.isFinal {
                     self.finishRecognitionSession()
+                    return
                 }
             }
 
             if let error = error {
-                self.stopSilenceMonitor()
-                self.isListening = false
                 self.emitError(
                     self.ERROR_INTERNAL,
                     message: "Speech recognizer error: \(error.localizedDescription)"
                 )
-                self.emitState(self.STATE_IDLE)
-                self.stopAudioEngine()
-                self.recognitionTask = nil
-                self.recognitionRequest = nil
+                self.finishRecognitionSession()
             }
         }
     }
@@ -419,34 +400,10 @@ public class StreamAgentsDictationModule: NSObject {
      * not begin once they are answered. Returns `true` if there was one.
      */
     private func abandonPendingStart() -> Bool {
-        guard isAwaitingPermission else { return false }
-        isAwaitingPermission = false
+        guard pendingPermission != nil else { return false }
+        pendingPermission = nil
         emitState(STATE_IDLE)
         return true
-    }
-
-    /**
-     * Fully tears down the recognizer and audio engine and resets state.
-     *
-     * Intended for hard cleanup paths (e.g. deinit, React instance teardown).
-     * Ensures we:
-     * - stop the silence monitor
-     * - stop and detach taps from the audio engine
-     * - cancel and nil out the recognition task / request
-     * - release the `SFSpeechRecognizer` instance
-     * - emit `STATE_IDLE`
-     */
-    private func cleanupRecognizer() {
-        stopSilenceMonitor()
-        DispatchQueue.main.async {
-            self.stopAudioEngine()
-            self.recognitionTask?.cancel()
-            self.recognitionTask = nil
-            self.recognitionRequest = nil
-            self.speechRecognizer = nil
-            self.isListening = false
-            self.emitState(self.STATE_IDLE)
-        }
     }
 
     /**
@@ -456,6 +413,8 @@ public class StreamAgentsDictationModule: NSObject {
     private func stopAudioEngine() {
         if audioEngine.isRunning {
             audioEngine.stop()
+        }
+        if recognitionRequest != nil {
             audioEngine.inputNode.removeTap(onBus: 0)
         }
         restoreAudioSession()
@@ -495,20 +454,19 @@ public class StreamAgentsDictationModule: NSObject {
      * - `AVAudioSession` record permission is granted
      * - `SFSpeechRecognizer` authorization status is `.authorized`
      */
-    private func requestPermissions(completion: @escaping (Bool) -> Void) {
-        let audioSession = AVAudioSession.sharedInstance()
-
-        audioSession.requestRecordPermission { micGranted in
-            // Without the microphone there is nothing to transcribe, so the speech recognition
-            // prompt is not shown.
-            guard micGranted else {
-                DispatchQueue.main.async { completion(false) }
-                return
-            }
-            SFSpeechRecognizer.requestAuthorization { status in
-                let speechGranted = (status == .authorized)
-                DispatchQueue.main.async {
-                    completion(speechGranted)
+    private func requestPermissions(for attempt: UUID, completion: @escaping (Bool) -> Void) {
+        AVAudioSession.sharedInstance().requestRecordPermission { [weak self] micGranted in
+            DispatchQueue.main.async {
+                // Don't present a second prompt if the composer has gone away.
+                guard self?.pendingPermission == attempt else { return }
+                guard micGranted else {
+                    completion(false)
+                    return
+                }
+                SFSpeechRecognizer.requestAuthorization { status in
+                    DispatchQueue.main.async {
+                        completion(status == .authorized)
+                    }
                 }
             }
         }
@@ -601,7 +559,7 @@ public class StreamAgentsDictationModule: NSObject {
      * 0 and loud speech close to the phone (about -35 dBFS) reads 1, so talking lands around the
      * middle.
      */
-    private func measureLevel(_ buffer: AVAudioPCMBuffer) {
+    private func measureLevel(_ buffer: AVAudioPCMBuffer, for request: SFSpeechAudioBufferRecognitionRequest) {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastLevelTime >= 1.0 / 30.0,
               let samples = buffer.floatChannelData?[0],
@@ -616,6 +574,7 @@ public class StreamAgentsDictationModule: NSObject {
         let decibels = 20 * log10(max(rms, 1e-7))
         let level = min(max((decibels - LEVEL_FLOOR_DB) / (LEVEL_CEILING_DB - LEVEL_FLOOR_DB), 0), 1)
         DispatchQueue.main.async { [weak self] in
+            guard self?.recognitionRequest === request else { return }
             self?.eventSink?.emitOnLevel(["level": level])
         }
     }
