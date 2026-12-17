@@ -131,8 +131,11 @@ export async function sendRequest<T>(
   options: unknown,
   owner: AbortSignal,
 ): Promise<T> {
-  return whileActive(owner, (lifetime) =>
-    send<T>(backend, method, template, options, lifetime),
+  const caller = (options as { signal?: AbortSignal } | undefined)?.signal;
+  return whileActive(
+    owner,
+    (signal) => send<T>(backend, method, template, options, signal),
+    caller,
   );
 }
 
@@ -141,7 +144,7 @@ async function send<T>(
   method: Method,
   template: string,
   options: unknown,
-  lifetime: AbortSignal,
+  signal: AbortSignal,
 ): Promise<T> {
   const {
     path,
@@ -163,7 +166,6 @@ async function send<T>(
     [ON_ARRIVAL]?: () => void;
   };
 
-  const signal = caller ? anySignal([caller, lifetime]) : lifetime;
   const operation = `${method.toUpperCase()} ${template}`;
   const anonymously =
     operation === 'POST /v1/agents/guests' && backend.anonymous;
@@ -347,7 +349,13 @@ async function send<T>(
           'the router returned no event stream',
         );
       }
-      return response.body as T;
+      // The request scope ends at headers for a stream. Keep cancellation attached
+      // to the body until it closes, including when the consumer cancels its reader.
+      return (
+        caller
+          ? response.body.pipeThrough(new TransformStream(), { signal: caller })
+          : response.body
+      ) as T;
     }
     let content: string;
     try {
