@@ -55,7 +55,11 @@ export function useComposerSend<A extends { id: string }>(
     // Dictation, Enter and custom controls can bypass the button's disabled state.
     if (
       attachments.some(
-        (photo) => 'status' in photo && photo.status !== undefined,
+        (photo) =>
+          'status' in photo &&
+          (photo.status === 'loading' ||
+            photo.status === 'failed' ||
+            photo.status === 'expired'),
       )
     ) {
       return;

@@ -506,6 +506,32 @@ describe('useComposerSend', () => {
     await view.unmount();
   });
 
+  it('blocks only known unsendable attachment statuses and allows custom status values', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<
+      Photo & { status: string | number }
+    >();
+    const view = hooked(() => useComposerSend(state, composer, urls), {});
+    for (const status of ['loading', 'expired', 'failed']) {
+      const [photo] = composer.addAttachments([{ name: 'one', status }]);
+      view.current();
+      await tick();
+      assert.deepEqual(asked(state), []);
+      composer.removeAttachment(photo!.id);
+    }
+    composer.addAttachments([
+      { name: 'one', status: 'ready' },
+      { name: 'two', status: 200 },
+    ]);
+    view.current();
+    await tick();
+    assert.deepEqual(lastImages(state), [
+      'https://cdn.example/one',
+      'https://cdn.example/two',
+    ]);
+    await view.unmount();
+  });
+
   it('asks with the pictures made of the photos, starting no second send while they are read', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const composer = new MessageComposerState<Photo>();
