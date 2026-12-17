@@ -75,10 +75,10 @@ this client, and what was decided (all by the user, 2026-12-17).
 6. **No `ClientCapability`.** stream-video-js sends `SUBSCRIBER_VIDEO_PAUSE` by default
    (`Call.ts:387-389`); this client sends none (see [Deviations](#deviations)). `join.test.ts`
    asserts an empty list.
-7. **Leaving twice: throws, as stream-video-js.** Leaves made at the same time are merged, and
-   a leave once the call is left throws "Cannot leave call that has already been left"
-   (`Call.ts:828-848`). `leave.test.ts` asserts both. The `VoiceCall.leave` doc in
-   `src/call/types.ts`, which says it is safe to call more than once, needs to change to match.
+7. **Leaving twice: as stream-video-js.** A leave asked for while another is under way waits
+   for it; one asked for once the call is left rejects with "Cannot leave call that has already
+   been left." (`Call.ts:828-850`). The `VoiceCall.leave` contract in `src/call/types.ts` says
+   the same. `leave.test.ts` asserts both.
 8. **Publish options on a rejoin: echo the SFU's, as stream-video-js.** A rejoin sends the
    publish options the SFU gave last (`Call.ts:1657-1662`), its video option included.
    `reconnect.test.ts` asserts audio and video.
@@ -284,8 +284,8 @@ this client, and what was decided (all by the user, 2026-12-17).
   Call.ts:915-930 (subscriber and publisher disposed, then leaveAndClose); src/call/media-platform.ts (audioSession stopped once the call is left; microphone released)
 - stops pinging and reporting once left  
   StreamSfuClient.ts:405-418 (dispose clears the keep-alive and the connection check); Call.ts:909-911 (the stats reporter is stopped)
-- merges leaves made at the same time, and throws on a leave after the call was left  
-  Call.ts:842-848 (leaves run one at a time; one that finds LEFT returns); Call.ts:828-831 (a leave once LEFT throws); decision: leave() after left throws, as in stream-video-js (README, decision 7)
+- a leave asked for while another is under way waits for it; one asked for once left rejects  
+  Call.ts:828-850 (a leave once LEFT throws; leaves run one at a time, one that finds LEFT returns); src/call/types.ts (VoiceCall.leave); decision 7 in tests/call/README.md
 - cuts a long reason so the close frame fits in 123 bytes, and sends it whole in leaveCallRequest  
   StreamSfuClient.ts:466 (reason.substring(0, 115)); StreamSfuClient.ts:402 ('js-client: ' prefix); RFC 6455 5.5 (a control frame payload is at most 125 bytes: a 2-byte code and 123 of reason); decision: cut to fit, not to 115 (README, decision 9)
 - leaving during the join waits up to 1 s for the join response before telling the SFU  

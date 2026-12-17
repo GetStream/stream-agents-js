@@ -114,19 +114,36 @@ describe('leave', () => {
   );
 
   scenario(
-    'merges leaves made at the same time, and throws on a leave after the call was left',
+    'a leave asked for while another is under way waits for it; one asked for once left rejects',
     [
-      `${SVJS} Call.ts:842-848 (leaves run one at a time; one that finds LEFT returns)`,
-      `${SVJS} Call.ts:828-831 (a leave once LEFT throws)`,
-      'decision: leave() after left throws, as in stream-video-js (README, decision 7)',
+      `${SVJS} Call.ts:828-850 (a leave once LEFT throws; leaves run one at a time, one that finds LEFT returns)`,
+      'src/call/types.ts (VoiceCall.leave)',
+      'decision 7 in tests/call/README.md',
     ],
     async (world) => {
       const { fake, call } = world;
       await joinAndPublish(world);
-      await Promise.all([call.leave(), call.leave()]);
-      assert.equal(fake.socket.requests('leaveCallRequest').length, 1);
-      assert.equal(world.now().callingState, 'left');
-      await assert.rejects(call.leave(), /already been left/);
+      const settled: string[] = [];
+      const first = call.leave().then(() => settled.push('first'));
+      const second = call.leave().then(() => {
+        settled.push('second');
+        assert.equal(
+          world.now().callingState,
+          'left',
+          'the second waits for the call to be left',
+        );
+      });
+      await Promise.all([first, second]);
+      assert.deepEqual(settled, ['first', 'second']);
+      assert.equal(
+        fake.socket.requests('leaveCallRequest').length,
+        1,
+        'one leave reaches the SFU',
+      );
+
+      await assert.rejects(call.leave(), {
+        message: 'Cannot leave call that has already been left.',
+      });
       assert.equal(fake.socket.requests('leaveCallRequest').length, 1);
     },
   );
