@@ -1825,6 +1825,54 @@ describe('Session reconnecting', () => {
     assert.equal(await router.socketWithin(100), undefined);
   });
 
+  function refuseFirstDial(page: StreamAgents) {
+    let upgrades = 0;
+    const open = page.backend.openSocket.bind(page.backend);
+    page.backend.openSocket = (...args) =>
+      ++upgrades === 1 ? (refused() as ReturnType<typeof open>) : open(...args);
+    return () => upgrades;
+  }
+
+  it('cancels a refused first dial if another user signs in during backoff', async () => {
+    const page = new StreamAgents({ url: router.url, apiKey: 'key' });
+    await page.setUser('john', () => tokenFor('john'));
+    const upgrades = refuseFirstDial(page);
+    const expire = page.backend.expireToken.bind(page.backend);
+    page.backend.expireToken = (...args) => {
+      const retry = expire(...args);
+      // After the refusal was judged, before the timer for the next dial.
+      queueMicrotask(() => void page.setUser('jane', () => tokenFor('jane')));
+      return retry;
+    };
+
+    await assert.rejects(
+      Session.open(page, {}, { reconnect: QUICK }),
+      SocketClosedError,
+    );
+    assert.equal(page.backend.userId, 'jane');
+    assert.equal(await router.socketWithin(100), undefined);
+    assert.equal(upgrades(), 1);
+    assert.equal(
+      router.requestsTo('POST', '/v1/agents/sessions/sess_1/stop').length,
+      0,
+    );
+  });
+
+  it('retries a refused first dial with a replacement token for the same user', async () => {
+    const page = new StreamAgents({ url: router.url, apiKey: 'key' });
+    let tokens = 0;
+    await page.setUser('john', () => tokenFor('john', String(++tokens)));
+    const upgrades = refuseFirstDial(page);
+    const session = await Session.open(page, {}, { reconnect: QUICK });
+    try {
+      assert.equal(upgrades(), 2);
+      assert.equal(tokens, 2);
+      assert.equal(session.openedAs, 'john');
+    } finally {
+      await session.detach();
+    }
+  });
+
   it('tries a first dial nothing answers once, since a dial that timed out says nothing of the token', async () => {
     const backend = api.backend;
     let dials = 0;
@@ -2069,6 +2117,117 @@ describe('AgentChat reconnecting', () => {
 
   afterEach(async () => {
     await router.stop();
+  });
+
+  it('replaces the channel after coordinator refusal while keeping the router session', async () => {
+    const query = '/api/v2/chat/channels/agent/kept/query';
+    router.serve('POST', '/v1/agents/sessions', {
+      status: 201,
+      body: { ...LIVE, conversation_id: 'agent:kept' },
+    });
+    router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
+      body: { id: 'r1' },
+    });
+    router.serve('POST', query, (_, calls) => ({
+      body: { messages: calls ? [{ id: 'missed' }] : [] },
+    }));
+    // Send both the coordinator handshake and the channel queries to the test server.
+    const runtime = globalThis.WebSocket;
+    const page = new StreamAgents({
+      url: router.url,
+      apiKey: 'key',
+      fetch: (url, init) =>
+        fetch(
+          String(url).replace('https://chat.stream-io-api.com', router.url),
+          init,
+        ),
+    });
+    globalThis.WebSocket = class extends runtime {
+      constructor(url: string | URL) {
+        super(
+          String(url).replace(
+            'wss://chat.stream-io-api.com',
+            router.url.replace('http', 'ws'),
+          ),
+        );
+      }
+    };
+    const chat = new AgentChat({
+      sessionId: LIVE.id,
+      open: () => Session.open(page, {}, { reconnect: QUICK }),
+    });
+    try {
+      await page.setUser('john', tokenFor('john'));
+      const opening = chat.session();
+      const events = await router.socket();
+      const first = await router.socket();
+      await first.next();
+      first.send({ type: 'connection.ok', connection_id: 'first' });
+      const session = await opening;
+      const generation = page.peers.generation;
+      first.socket.terminate();
+      // The coordinator stops after three successive expired-token refusals.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const redial = await router.socket();
+        await redial.next();
+        redial.send({
+          type: 'connection.error',
+          error: { code: 40, StatusCode: 401, message: 'expired' },
+        });
+      }
+      await until(() => page.peers.generation !== generation);
+      assert.equal(chat.state.getLatestValue().failure?.kind, 'load');
+
+      await chat.stop();
+      assert.equal((await events.next())['type'], 'interrupt');
+      const blocked = assert.rejects(chat.send('Blocked'), /denied/);
+      const retry = await router.socket();
+      await retry.next();
+      retry.send({
+        type: 'connection.error',
+        error: { code: 17, StatusCode: 403, message: 'denied' },
+      });
+      await blocked;
+      assert.equal(
+        router.requestsTo('POST', '/v1/agents/sessions/sess_1/responses')
+          .length,
+        0,
+      );
+
+      const fresh = tokenFor('john', 'fresh');
+      await page.setUser('john', fresh);
+      const sending = Promise.all([
+        chat.send('Hello'),
+        chat.prepare(),
+        chat.readLatest(),
+      ]);
+      const next = await router.socket();
+      assert.equal((await next.next())['token'], fresh);
+      next.send({ type: 'connection.ok', connection_id: 'second' });
+      await sending;
+      assert.equal(await chat.session(), session);
+      assert.equal(events.socket.readyState, 1);
+      assert.deepEqual(
+        router
+          .requestsTo('POST', query)
+          .map((r) => r.query.get('connection_id')),
+        ['first', 'second'],
+      );
+      assert.equal(chat.state.getLatestValue().failure, undefined);
+      assert.equal(chat.state.getLatestValue().messages[0]?.id, 'missed');
+      next.send({
+        type: 'message.new',
+        cid: 'agent:kept',
+        message: { id: 'live' },
+      });
+      await until(() =>
+        chat.state.getLatestValue().messages.some((m) => m.id === 'live'),
+      );
+    } finally {
+      globalThis.WebSocket = runtime;
+      await chat.close();
+      await page.disconnect();
+    }
   });
 
   it('answers a call that arrived in what a socket that came back missed, before that shows', async () => {

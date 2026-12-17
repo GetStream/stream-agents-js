@@ -438,9 +438,14 @@ export class Session {
     created: Schemas['Session'],
     options: SessionOptions = {},
   ): Promise<Session> {
+    const user = client.backend.userId;
     try {
       return await Session.watching(client, created, options);
     } catch (cause) {
+      // Never stop the previous user's conversation with the next user's credentials.
+      if (client.backend.userId !== user) {
+        throw cause;
+      }
       // The session is live in the backend even though nothing here can watch it, so it is
       // stopped rather than left holding a call nobody is listening to.
       await client
@@ -470,8 +475,26 @@ export class Session {
 
     // Checked before dialling, so a mistake in them leaves no socket open.
     const how = dialling(created.id, options);
-    const socket = await dial(client, how);
-    return new Session(client, created, { ...how, socket }, options);
+    // Until the session takes over, cancel the first dial and its token retry on sign-out.
+    const user = client.backend.userId;
+    const opening = new AbortController();
+    const unfollow = client.backend.onUserChange(() => {
+      if (client.backend.userId !== user) {
+        opening.abort(
+          new SocketClosedError('the user signed out while the socket opened'),
+        );
+      }
+    });
+    try {
+      const socket = await dial(client, how, opening.signal);
+      if (opening.signal.aborted) {
+        socket.close();
+        opening.signal.throwIfAborted();
+      }
+      return new Session(client, created, { ...how, socket }, options);
+    } finally {
+      unfollow();
+    }
   }
 
   /**
