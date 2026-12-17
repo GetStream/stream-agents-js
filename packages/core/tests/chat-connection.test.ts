@@ -110,6 +110,34 @@ describe('ChatConnection', () => {
     assert.equal(connection.userId, 'john');
   });
 
+  it('ignores a token returned after another user signed in', async () => {
+    const connection = new ChatConnection('key', transport, {
+      baseURL: router.url,
+    });
+    open.push(connection);
+    let release: (token: string) => void = () => undefined;
+    const first = connection.connectUser(
+      { id: 'john' },
+      () =>
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const second = connection.connectUser({ id: 'jane' }, 'jane-token');
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({ type: 'connection.ok', connection_id: 'conn_2' });
+    await second;
+
+    release('john-token');
+    await assert.rejects(first, /closed/);
+    router.serve('POST', QUERY, page([]));
+    await connection.post(QUERY, {});
+    const [request] = router.requestsTo('POST', QUERY);
+    assert.equal(request?.query.get('user_id'), 'jane');
+    assert.equal(request?.headers['authorization'], 'jane-token');
+  });
+
   it('rejects when Stream Chat refuses the socket, and dials nothing more', async () => {
     const connection = new ChatConnection('key', transport, {
       baseURL: router.url,

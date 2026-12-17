@@ -107,22 +107,24 @@ export class ChatConnection {
     user: StreamUser,
     tokens: string | (() => Promise<string>),
   ): Promise<void> {
+    if (this.user) this.reset();
     this.user = user;
     this.tokens = typeof tokens === 'string' ? async () => tokens : tokens;
     this.closed = false;
     this.refusal = undefined;
     const session = ++this.session;
     try {
-      this.token = await this.tokens();
+      await this.refreshToken(session);
       this.stillOpen(session);
       try {
         await this.dial();
       } catch (cause) {
+        this.stillOpen(session);
         if (!this.tokenExpired) {
           throw cause;
         }
         this.tokenExpired = false;
-        await this.refreshToken();
+        await this.refreshToken(session);
         this.stillOpen(session);
         await this.dial();
       }
@@ -133,12 +135,24 @@ export class ChatConnection {
       }
       throw cause;
     }
+    this.stillOpen(session);
     this.stopNetwork = deviceNetwork.watch(() => this.wake());
   }
 
   /** Closes the socket for good. Requests still waiting for one reject. */
   async disconnectUser(): Promise<void> {
+    this.reset();
+  }
+
+  private reset(): void {
     this.closed = true;
+    this.token = undefined;
+    this.tokenExpired = false;
+    this.user = undefined;
+    this.tokens = undefined;
+    this.channels.clear();
+    this.listeners.clear();
+    this.dialing = false;
     this.session += 1;
     this.stopNetwork?.();
     this.stopNetwork = undefined;
@@ -190,7 +204,8 @@ export class ChatConnection {
       if (options.watch) {
         params.set('connection_id', await this.whenConnected());
       }
-      const token = this.token ?? (await this.refreshToken());
+      const token = this.token ?? (await this.refreshToken(session));
+      this.stillOpen(session);
       const { response, answer } = await this.answer(
         `${this.baseURL}${path}?${params.toString()}`,
         {
@@ -290,16 +305,20 @@ export class ChatConnection {
       : this.connected.promise;
   }
 
-  private async refreshToken(): Promise<string> {
+  private async refreshToken(session: number): Promise<string> {
+    this.stillOpen(session);
     if (!this.tokens) {
       throw new Error('the chat connection has no user');
     }
-    this.token = await this.tokens();
-    return this.token;
+    const token = await this.tokens();
+    this.stillOpen(session);
+    this.token = token;
+    return token;
   }
 
   /** Opens a socket and waits for Stream Chat to accept it. */
   private dial(): Promise<void> {
+    const session = this.session;
     this.dialing = true;
     const url = new URL(
       `${this.baseURL.replace(/^http/, 'ws')}/api/v2/connect`,
@@ -325,7 +344,7 @@ export class ChatConnection {
           return;
         }
         gaveUp = true;
-        this.dialing = false;
+        if (session === this.session) this.dialing = false;
         this.stopSocket(socket);
         reject(error);
       };
@@ -341,6 +360,10 @@ export class ChatConnection {
         this.connectTimeoutMs,
       );
       socket.addEventListener('open', () => {
+        if (session !== this.session || socket !== this.socket) {
+          fail(new Error('the chat connection was closed'));
+          return;
+        }
         socket.send(
           JSON.stringify({
             token: this.token,
@@ -350,7 +373,11 @@ export class ChatConnection {
         );
       });
       socket.addEventListener('message', (event: MessageEvent) => {
-        if (socket !== this.socket || typeof event.data !== 'string') {
+        if (
+          session !== this.session ||
+          socket !== this.socket ||
+          typeof event.data !== 'string'
+        ) {
           return;
         }
         let data: ChatEvent;
@@ -503,14 +530,12 @@ export class ChatConnection {
     try {
       if (this.tokenExpired) {
         this.tokenExpired = false;
-        await this.refreshToken();
+        await this.refreshToken(session);
       }
-      if (this.closed || session !== this.session) {
-        this.dialing = false;
-        return;
-      }
+      if (session !== this.session) return;
       await this.dial();
     } catch (cause) {
+      if (session !== this.session) return;
       this.dialing = false;
       this.socket = undefined;
       if (refusedForGood(cause)) {
@@ -521,6 +546,7 @@ export class ChatConnection {
       this.scheduleRetry();
       return;
     }
+    if (session !== this.session) return;
     // A socket that is new watches nothing, and the old one may have missed messages.
     for (const channel of this.channels.values()) {
       channel.recover();
