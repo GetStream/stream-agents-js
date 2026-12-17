@@ -6,6 +6,7 @@ import {
   CameraFrames,
   StreamAgents,
   ConfigurationError,
+  NoFrames,
   Session,
   StreamAgentsError,
   isLive,
@@ -426,6 +427,43 @@ describe('VoiceSession', () => {
     await voice.end();
   });
 
+  it('drops a browser frame that finishes encoding after the camera stops', async (t) => {
+    const [voice] = await started();
+    await voice.join();
+    calls[0]!.camera.state.mediaStream$.next({});
+    const encoding = gate();
+    const release = gate();
+    await inPage('Europe/Lisbon', async () => {
+      t.mock.timers.enable({ apis: ['setInterval'] });
+      Object.assign(document, {
+        createElement: () => ({
+          videoWidth: 8,
+          videoHeight: 8,
+          play: async () => undefined,
+          getContext: () => ({ drawImage: () => undefined }),
+          toBlob: (receive: (blob: Partial<Blob>) => void) =>
+            receive({
+              arrayBuffer: async () => {
+                encoding.open();
+                await release.wait;
+                return new ArrayBuffer(1);
+              },
+            }),
+        }),
+      });
+      await voice.setCameraEnabled(true);
+      const frames = framesOf(voice.session);
+      assert.ok(frames);
+      t.mock.timers.tick(CameraFrames.every);
+      await encoding.wait;
+      await voice.setCameraEnabled(false);
+      release.open();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.throws(() => frames.select(Date.now(), 1), NoFrames);
+    });
+    await voice.end();
+  });
+
   it('samples the camera through a registered track sampler where there is no DOM', async () => {
     const sampling: {
       id: string;
@@ -473,6 +511,9 @@ describe('VoiceSession', () => {
         ],
       );
 
+      sampling[0]!.keep(now, async () => 'late front');
+      const frames = await framesOf(voice.session)?.read(now, 2);
+      assert.ok(!frames?.some(({ jpeg }) => jpeg === 'late front'));
       const late = sampling[1]!.keep;
       await voice.setCameraEnabled(false);
       assert.equal(sampling[1]!.stopped, true);
