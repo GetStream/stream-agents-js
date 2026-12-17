@@ -20,7 +20,7 @@ import {
 } from '../socket/reconnect.js';
 import { deviceNetwork, type Network } from '../socket/network.js';
 import { HEALTHCHECK_INTERVAL_MS, Watchdog } from '../socket/watchdog.js';
-import { timeoutSignal, wait } from '../internal/abort.js';
+import { throwIfAborted, timeoutSignal, wait } from '../internal/abort.js';
 import { Responses } from './responses/responses.js';
 import { createResponse } from './responses/create.js';
 import { type CreateResponseOptions } from './responses/types.js';
@@ -310,6 +310,10 @@ export class Session {
     options: SessionOptions,
   ) {
     const socket = watched?.socket;
+    if (client.userSignal.aborted) {
+      socket?.close();
+      throwIfAborted(client.userSignal);
+    }
     this.client = client;
     this.peers = new SessionPeers({
       client,
@@ -405,6 +409,7 @@ export class Session {
     request: Schemas['CreateSessionRequest'],
     options: SessionOptions = {},
   ): Promise<Session> {
+    client = client.forSession();
     const declared = options.tools?.declared() ?? [];
     const created = await client.post('/v1/agents/sessions', {
       body: declared.length > 0 ? { ...request, tools: declared } : request,
@@ -441,6 +446,8 @@ export class Session {
     created: Schemas['Session'],
     options: SessionOptions = {},
   ): Promise<Session> {
+    client = client.forSession();
+    throwIfAborted(client.userSignal);
     // A conversation nothing is watching. The turns are the whole of what a caller here
     // does with it, and asking for a socket first would mean a page could not have one:
     // the proxy refuses the only socket a browser is able to open.
@@ -450,7 +457,7 @@ export class Session {
 
     // Checked before dialling, so a mistake in them leaves no socket open.
     const how = dialling(created.id, options);
-    const socket = await dial(client, how);
+    const socket = await dial(client, how, client.userSignal);
     return new Session(client, created, { ...how, socket }, options);
   }
 
@@ -464,6 +471,7 @@ export class Session {
     options: SessionOptions = {},
     resume?: Schemas['ResumeSessionRequest'],
   ): Session {
+    client = client.forSession();
     if (options.watch === false) {
       return new Session(client, created, undefined, options);
     }
@@ -1200,10 +1208,7 @@ export class Session {
    * handed to whoever is signed in now.
    */
   private notTheirs(): boolean {
-    return (
-      this.letGo === 'signed_out' ||
-      (this.openedAs !== '' && this.client.backend.userId !== this.openedAs)
-    );
+    return this.letGo === 'signed_out' || this.client.userSignal.aborted;
   }
 
   private noLongerTheirs(): ConfigurationError {
@@ -1248,7 +1253,7 @@ export class Session {
   }
 
   private async shut(): Promise<void> {
-    if (this.letGo === 'closed') {
+    if (this.letGo === 'closed' || this.notTheirs()) {
       return;
     }
     // A question being asked again would otherwise reach the router after the stop, and carry
@@ -1257,6 +1262,7 @@ export class Session {
     // A resume under way carries the conversation on once it lands: a stop sent before it would
     // find nothing running, be taken as closed, and leave it going with nobody watching.
     await this.resuming?.catch(() => undefined);
+    if (this.notTheirs()) return;
     // A socket that went quiet may be gone without a word, and a close written into it would
     // never arrive: the router is told over HTTP instead.
     if (this.socket && this.writable(this.socket)) {

@@ -53,12 +53,12 @@ export class Responses {
     branching?: Branching,
     watch?: WatchResponse,
   ) {
-    this.client = client;
+    this.client = client.forSession();
     this.sessionId = sessionId;
     this.asked = asked;
     this.branching = branching;
     this.watch = watch;
-    this.items = new Items(client, sessionId);
+    this.items = new Items(this.client, sessionId);
   }
 
   /**

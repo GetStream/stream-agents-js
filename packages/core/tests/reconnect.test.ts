@@ -1594,8 +1594,14 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('opens, and dials again, where the runtime has no AbortSignal.timeout or AbortSignal.any, as Hermes', async () => {
+  it('opens, and dials again, without AbortSignal.timeout, any or throwIfAborted', async () => {
     const { timeout, any } = AbortSignal;
+    const prototype = AbortSignal.prototype as unknown as Record<
+      string,
+      unknown
+    >;
+    const throwIfAborted = prototype['throwIfAborted'];
+    prototype['throwIfAborted'] = undefined;
     const statics = AbortSignal as unknown as Record<string, unknown>;
     statics['timeout'] = undefined;
     statics['any'] = undefined;
@@ -1608,6 +1614,7 @@ describe('Session reconnecting', () => {
       );
       await session.close();
     } finally {
+      prototype['throwIfAborted'] = throwIfAborted;
       statics['timeout'] = timeout;
       statics['any'] = any;
     }

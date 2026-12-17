@@ -1,3 +1,4 @@
+import { throwIfAborted } from '../internal/abort.js';
 import type { Schemas, StreamAgents } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
 import {
@@ -148,6 +149,7 @@ export class SessionPeers {
     const [type, ...rest] = channel.split(':');
 
     const connected = await this.host.client.peers.chat();
+    throwIfAborted(this.host.client.userSignal);
     const opened: SessionChat = {
       client: connected,
       channel: connected.channel(type ?? 'agent', rest.join(':')),
@@ -176,6 +178,7 @@ export class SessionPeers {
     }
 
     const connected = await this.host.client.peers.video();
+    throwIfAborted(this.host.client.userSignal);
     return { client: connected, call: connected.call('agent', this.host.id()) };
   }
 }

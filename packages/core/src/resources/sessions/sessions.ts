@@ -88,6 +88,7 @@ export class Sessions {
    * so the conversation's channel can be read while the router carries it on.
    */
   async attach(id: string, options: AttachOptions = {}): Promise<Session> {
+    const client = this.client.forSession();
     const { tool_timeout_ms, start, ...rest } = options;
     // Unwatched, no tool is run here, so none is declared.
     const declared = rest.watch === false ? [] : (rest.tools?.declared() ?? []);
@@ -106,19 +107,19 @@ export class Sessions {
     // there is nothing to start, so `start` is ignored and it is sent here.
     if (start === false && rest.watch !== false) {
       return Session.unstarted(
-        this.client,
+        client,
         await this.get(id),
         watching(rest),
         resume,
       );
     }
     const resumed = resume
-      ? await this.client.post('/v1/agents/sessions/{id}/resume', {
+      ? await client.post('/v1/agents/sessions/{id}/resume', {
           path: { id },
           body: resume,
         })
       : await this.get(id);
-    return Session.watching(this.client, resumed, watching(rest));
+    return Session.watching(client, resumed, watching(rest));
   }
 
   /** `attach`, under the name the Swift and Kotlin SDKs give it. */
@@ -255,6 +256,7 @@ export class Sessions {
    * the fork. `session.fork` does the same for one that is held, and passes its tools on.
    */
   async fork(id: string, options: ForkOptions = {}): Promise<Session> {
+    const client = this.client.forSession();
     const {
       tools,
       interim,
@@ -264,7 +266,7 @@ export class Sessions {
       modelOverwrites,
       ...rest
     } = options;
-    const forked = await this.client.post('/v1/agents/sessions/{id}/fork', {
+    const forked = await client.post('/v1/agents/sessions/{id}/fork', {
       path: { id },
       body: {
         ...rest,
@@ -272,7 +274,7 @@ export class Sessions {
       },
     });
     return Session.startWatching(
-      this.client,
+      client,
       forked,
       watching({ tools, interim, decisions, watch, reconnect }),
     );

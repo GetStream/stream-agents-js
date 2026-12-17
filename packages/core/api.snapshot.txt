@@ -124,6 +124,7 @@ class Backend: typeof Backend
     forgetToken: any
     identity: StreamUser | undefined
     isPage: any
+    lifetime: any
     maxRetries: number
     mint: any
     minted: any
@@ -2105,6 +2106,7 @@ class StreamAgents: typeof StreamAgents
     get: <P extends PathsWith<'get'>>(path: P, ...options: Record<string, never> extends RequestOptions<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never> ? [options?: RequestOptions<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never>] : [options: RequestOptions<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never>]) => Promise<Result<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never>>
     guestUser: (options?: GuestUserOptions, store?: GuestStore) => Promise<Guest>
     memories: Memories
+    owner?: any
     patch: <P extends PathsWith<'patch'>>(path: P, ...options: Record<string, never> extends RequestOptions<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never> ? [options?: RequestOptions<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never>] : [options: RequestOptions<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never>]) => Promise<Result<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never>>
     post: <P extends PathsWith<'post'>>(path: P, ...options: Record<string, never> extends RequestOptions<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never> ? [options?: RequestOptions<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never>] : [options: RequestOptions<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never>]) => Promise<Result<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never>>
     put: <P extends PathsWith<'put'>>(path: P, ...options: Record<string, never> extends RequestOptions<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never> ? [options?: RequestOptions<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never>] : [options: RequestOptions<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never>]) => Promise<Result<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never>>
