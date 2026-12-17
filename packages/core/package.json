@@ -78,7 +78,7 @@
     "sfu:sync": "node scripts/sync-sfu-protocol.mts",
     "dev": "yarn build && (vite build --watch --emptyOutDir false & tsc -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput)",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\"",
+    "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\" \"build/tests/call/*.test.js\"",
     "test:local": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/local.test.js\"",
     "test:qa": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/hosted.test.js\"",
     "test:integration": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/integration.test.js\"",
