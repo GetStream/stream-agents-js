@@ -73,6 +73,13 @@ backend's to choose, and the router refuses a device that names one. The chat's 
 (`app.json`) come with it. The app uses no Stream Chat UI SDK: the SDK connects the chat client
 itself once `agents.setUser` has run.
 
+Until it is released, `@stream-io/react-native-webrtc-audio-only` comes from a tarball in
+`vendor/`, packed from GetStream/react-native-webrtc's `feat/audio-only` with
+`node tools/audio-only-package.mjs run -- npm pack`. Its Android WebRTC artifact isn't published
+yet, so an Android build needs the full package for now: point the dependency at
+`@stream-io/react-native-webrtc` (packed from the same source with `npm pack`) before
+`yarn install`. An app can't have both packages: the iOS pod and the Android Gradle build refuse it.
+
 On iOS, if the app crashes at launch in `dyld` with a missing symbol, reinstall the pods without
 Expo's precompiled modules: `cd ios && EXPO_USE_PRECOMPILED_MODULES=0 pod install`, then build
 again.
@@ -103,7 +110,9 @@ The app talks to the router through
 - Voice mode (`components/VoiceMode`) is a call with the agent on the conversation's own session,
   as in the Swift, Android and Flutter samples: `VoiceState.forSession` puts the agent on the
   session's call with everything said so far, and what is said on the call is written into the
-  same channel, so the chat shows it once voice mode closes. The SDK's `VoiceView` asks for the
-  microphone, plays the call on the speaker through `@stream-io/video-react-native-sdk`, and
-  shows the glow, the captions, the tools the agent calls and a tool's question. ✕ hangs up and
-  goes back to the chat, and so does the agent leaving the call.
+  same channel, so the chat shows it once voice mode closes. The call runs on
+  `@stream-io/stream-agents/voice`, the SDK's audio-only call client, on
+  `@stream-io/react-native-webrtc-audio-only`; the app has no Stream Video SDK. The SDK's
+  `VoiceView` asks for the microphone, plays the call on the speaker, and shows the glow, the
+  captions, the tools the agent calls and a tool's question. ✕ hangs up and goes back to the
+  chat, and so does the agent leaving the call. Dictation is off while a call is live.
