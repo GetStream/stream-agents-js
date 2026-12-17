@@ -18,6 +18,8 @@ export const REPLY_ACTIONS_IN = FadeIn.duration(200).easing(
 
 export const THINKING_IN = REPLY_ACTIONS_IN;
 
+export const THINKING_AFTER_RISE = REPLY_ACTIONS_IN.delay(250);
+
 export const keyOf = (row: MessageListRow) => row.key;
 
 // A row reused for another takes one of its kind, which renders the same views, and the list

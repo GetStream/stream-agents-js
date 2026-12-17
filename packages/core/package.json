@@ -70,6 +70,7 @@
     "build-translations": "node scripts/generate-i18n-keys.mts && yarn run -T prettier --write --log-level warn src/react/i18n/keys.ts",
     "validate-translations": "yarn build-translations && git diff --exit-code -- src/react/i18n/keys.ts tests/i18n/catalog.fixture.json",
     "i18n:export": "node scripts/generate-i18n-keys.mts --json en.json",
+    "types:generate": "node scripts/generate-api.mts",
     "dev": "yarn build && (vite build --watch --emptyOutDir false & tsc -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput)",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\"",
@@ -84,7 +85,8 @@
   "dependencies": {
     "@stream-io/i18n": "^1.1.0",
     "@stream-io/logger": "^2.1.0",
-    "@stream-io/state-store": "^1.4.1"
+    "@stream-io/state-store": "^1.4.1",
+    "@stream-io/ws": "^0.6.0"
   },
   "devDependencies": {
     "@a2ui/web_core": "~0.18.0",
@@ -95,6 +97,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "happy-dom": "^21.0.4",
+    "openapi-typescript": "^7.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stream-chat": "^10.6.0",

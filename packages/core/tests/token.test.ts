@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -316,7 +317,7 @@ describe('a token function', () => {
       url: router.url,
       apiKey: 'vak_live_x',
     });
-    await api.setUser('jlahey', 'token-for-jim');
+    await api.setUser('jlahey', tokenFor('jim'));
 
     await assert.rejects(
       () => api.get('/v1/agents/sessions/{id}', { path: { id: 'sess_1' } }),
@@ -479,7 +480,7 @@ describe('a token function', () => {
   it('does not dial a refused socket again with a token handed in as it is', async () => {
     router.refuseSockets(() => true);
     const backend = new Backend({ url: router.url, apiKey: 'vak_live_x' });
-    await backend.setUser('jlahey', 'token-for-jim');
+    await backend.setUser('jlahey', tokenFor('jim'));
 
     await assert.rejects(
       () => Socket.dial(backend, '/v1/agents/sessions/x/events'),
@@ -490,7 +491,7 @@ describe('a token function', () => {
   it('leaves the credentials out of the error a refused socket raises, since errors end up in logs', async () => {
     router.refuseSockets(() => true);
     const backend = new Backend({ url: router.url, apiKey: 'vak_live_x' });
-    await backend.setUser('jlahey', 'token-for-jim');
+    await backend.setUser('jlahey', tokenFor('jim'));
 
     await assert.rejects(
       () => Socket.dial(backend, '/v1/agents/sessions/x/events'),
@@ -606,13 +607,13 @@ describe('a token function', () => {
     );
 
     const pending = backend.headers();
-    await backend.setUser('ana', 'token-for-ana');
-    release('token-for-jim');
+    await backend.setUser('ana', tokenFor('ana'));
+    release(tokenFor('jim'));
     await pending;
 
     assert.equal(
       (await backend.headers())['Authorization'],
-      'Bearer token-for-ana',
+      `Bearer ${tokenFor('ana')}`,
     );
   });
 });

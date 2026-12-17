@@ -50,6 +50,15 @@ export class ChatChannel {
     return this.state.getLatestValue().initialized;
   }
 
+  /** @internal A refusal ends this connection. A reader needs another channel to continue. */
+  onRefused(failed: (error: Error) => void): () => void {
+    return this.connection.state.subscribe((state) => {
+      if (state.kind === 'closed' && state.reason === 'refused') {
+        failed(state.cause ?? new Error('Stream Chat refused the connection'));
+      }
+    });
+  }
+
   /**
    * Calls `handler` with each event of `type` of this channel, just before `state` takes it in,
    * so whoever reads both hears of a change before it is published.

@@ -1,3 +1,5 @@
+import { RetryStrategy } from '@stream-io/ws';
+
 import type { Schemas } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
 
@@ -22,15 +24,17 @@ export interface Resumption {
  * - `connected`: carrying the conversation. `resumed` is set once it came back after a drop.
  * - `reconnecting`: it dropped and is being dialled again. `attempt` counts from 1, `retryAt` is
  *   when the next dial goes (milliseconds since the epoch), `since` when it dropped (the first of
- *   drops in a row, none of whose sockets lasted `steadyMs`), and `cause` what dropped it or what
+ *   drops in a row, none of whose sockets lasted 10 s), and `cause` what dropped it or what
  *   the last dial failed with.
  * - `offline`: it dropped while the device has no network. Nothing is dialled until it has.
- * - `disconnected`: it will not come back by itself. `reason` says why: `closed` by this side,
+ * - `closed`: it will not come back by itself. `reason` says why: `user`, this side closed it,
  *   which ended the conversation, `detached`, this client let go of a conversation that goes
  *   on, `ended` by the router (or the conversation is over), `refused` by the router,
  *   `gave_up` after trying for as long as it was allowed to, or `unwatched`, a session opened
  *   with `watch: false`. `cause` is the error behind it, when there was one. One more is named
  *   and not yet given: `signed_out`, the person the session was opened as signed out.
+ *
+ * The kinds are the ones `@stream-io/ws` gives the chat socket.
  *
  * More kinds and reasons can be added in a minor release: a `switch` over either needs a
  * `default`.
@@ -47,9 +51,9 @@ export type ConnectionState =
     }
   | { readonly kind: 'offline'; readonly since: number; readonly cause: Error }
   | {
-      readonly kind: 'disconnected';
+      readonly kind: 'closed';
       readonly reason:
-        | 'closed'
+        | 'user'
         | 'ended'
         | 'refused'
         | 'gave_up'
@@ -62,40 +66,58 @@ export type ConnectionState =
 /**
  * How a dropped socket is dialled again.
  *
- * Each wait doubles from `baseDelayMs` up to `maxDelayMs`, half of it random so a router that
- * restarts is not dialled by every client at once. A connection that stayed up `steadyMs` starts
- * the waits over; one that drops sooner carries on from where they were, so a link that accepts
- * and drops at once is not dialled twice a second.
+ * Each wait doubles from a quarter of a second up to 30 s, half of it random so a router that
+ * restarts is not dialled by every client at once. A connection that stayed up 10 s starts the
+ * waits over; one that drops sooner carries on from where they were, so a link that accepts and
+ * drops at once is not dialled twice a second.
  */
 export interface ReconnectOptions {
   /**
    * How long to keep trying before giving up, in milliseconds. Five minutes by default. Counted
    * from the first of drops in a row: a link that takes the socket and drops it at once is not
-   * given the whole window again on each.
+   * given the whole time again on each.
    */
-  windowMs?: number;
-  /** The first wait. 500 ms by default. */
-  baseDelayMs?: number;
-  /** The longest wait. 30 s by default. */
-  maxDelayMs?: number;
-  /** How long a connection must last for its drop to start the waits over. 10 s by default. */
-  steadyMs?: number;
+  giveUpAfterMs?: number;
   /**
    * How long one dial may take before it counts as failed, and the next is waited for. 10 s by
    * default. A network that went away without a word takes a dial as long as the device's own
    * connect timeout, minutes, and the page would say `attempt 1` all that while.
    */
-  dialTimeoutMs?: number;
+  connectTimeoutMs?: number;
+  /** @internal The ceiling of the first wait. Tests shorten it. */
+  baseDelayMs?: number;
+  /** @internal The longest wait. Tests shorten it. */
+  maxDelayMs?: number;
+  /** @internal How long a connection must last for its drop to start the waits over. */
+  steadyMs?: number;
 }
 
-/** The defaults of `ReconnectOptions`. The window is how long the router holds a text session nobody watches. */
+/** @internal The defaults of `ReconnectOptions`. Five minutes is how long the router holds a text session nobody watches. */
 export const RECONNECT_DEFAULTS: Required<ReconnectOptions> = Object.freeze({
-  windowMs: 5 * 60_000,
+  giveUpAfterMs: 5 * 60_000,
+  connectTimeoutMs: 10_000,
   baseDelayMs: 500,
   maxDelayMs: 30_000,
   steadyMs: 10_000,
-  dialTimeoutMs: 10_000,
 });
+
+/**
+ * @internal The waits between a session's dials: each up to twice the one before, from
+ * `baseDelayMs` to `maxDelayMs`, half of it random.
+ */
+export function retryStrategyOf(
+  options: Pick<
+    Required<ReconnectOptions>,
+    'baseDelayMs' | 'maxDelayMs' | 'steadyMs'
+  > = RECONNECT_DEFAULTS,
+): RetryStrategy {
+  return new RetryStrategy({
+    // A `RetryStrategy` counts its first wait from twice its base.
+    baseMs: options.baseDelayMs / 2,
+    maxMs: options.maxDelayMs,
+    stableAfterMs: options.steadyMs,
+  });
+}
 
 /**
  * @internal The options a session reconnects with, its defaults in place of what was left out or
@@ -129,14 +151,4 @@ export function reconnectOptionsOf(
     );
   }
   return resolved;
-}
-
-/** How long to wait before reconnect attempt `attempt` (from 1), half of it random. */
-export function reconnectDelay(
-  attempt: number,
-  baseMs: number = RECONNECT_DEFAULTS.baseDelayMs,
-  maxMs: number = RECONNECT_DEFAULTS.maxDelayMs,
-): number {
-  const ceiling = Math.min(maxMs, baseMs * 2 ** (attempt - 1));
-  return ceiling / 2 + Math.random() * (ceiling / 2);
 }

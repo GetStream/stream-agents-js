@@ -1,4 +1,4 @@
-import type { WebSocketLike } from '../../backend/options.js';
+import type { CoordinatorSocketState } from '@stream-io/ws';
 
 /** One message, as Stream Chat's API sends it: the app's own fields under `custom`. */
 export type ChatMessage = Readonly<Record<string, unknown>> & {
@@ -22,16 +22,22 @@ export type ChatChannelState = {
   readonly initialized: boolean;
 };
 
-/** How the connection reaches Stream Chat: the backend's fetch and WebSocket. */
-export interface ChatTransport {
-  request(url: string, init: RequestInit): Promise<Response>;
-  openSocket(url: string): WebSocketLike;
-}
+/**
+ * Where the socket to Stream Chat is: `idle` before a sign-in, then `connecting`,
+ * `authenticating`, `connected`, `reconnecting`, `offline` or `closed`, as
+ * `@stream-io/ws` says them.
+ */
+export type ChatConnectionState = CoordinatorSocketState;
 
 export interface ChatConnectionOptions {
+  /** Sends a request to Stream Chat: the backend's fetch. */
+  request: (url: string, init: RequestInit) => Promise<Response>;
   /** Stream Chat's base URL, for a test or a proxy. */
   baseURL?: string;
-  /** How long Stream Chat has to accept a socket before it is given up on, in milliseconds. */
+  /**
+   * How long Stream Chat has to accept a socket, and how long `connectUser` waits for the first
+   * one, in milliseconds.
+   */
   connectTimeoutMs?: number;
   /** How long Stream Chat has to answer a request before it fails, in milliseconds. */
   requestTimeoutMs?: number;

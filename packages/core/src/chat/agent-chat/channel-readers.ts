@@ -19,6 +19,8 @@ interface ReaderEvents {
 }
 
 export interface ChannelReader {
+  /** The built-in chat connection stopped retrying and was evicted. */
+  readonly refused?: boolean;
   start(): Promise<void>;
   loadOlder(loaded: readonly AgentChatMessage[]): Promise<void>;
   /** Reads the latest page again, into `messages`. */
@@ -227,8 +229,18 @@ function readerOwn(
   events: ReaderEvents,
 ): ChannelReader {
   const stops: (() => void)[] = [];
+  let refused = false;
   return {
+    get refused() {
+      return refused;
+    },
     async start() {
+      stops.push(
+        channel.onRefused((error) => {
+          refused = true;
+          events.failed(error);
+        }),
+      );
       stops.push(
         channel.state.subscribeWithSelector(
           ({ messages, hasOlder, initialized }) => ({

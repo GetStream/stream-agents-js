@@ -107,7 +107,7 @@ export class FakeSession {
         call_id: '',
       } as Schemas['Session'],
       connection: starting
-        ? { kind: 'disconnected', reason: 'unwatched' }
+        ? { kind: 'closed', reason: 'unwatched' }
         : { kind: 'connected' },
       turns: [],
       toolCalls: new Map(),

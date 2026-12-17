@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -96,7 +97,7 @@ class FakeSession {
   /** The session's socket dropped for good. */
   drop() {
     this.state.partialNext({
-      connection: { kind: 'disconnected', reason: 'ended' },
+      connection: { kind: 'closed', reason: 'ended' },
     });
   }
 
@@ -1917,7 +1918,7 @@ describe('AgentChat over an incognito session', () => {
   });
 
   it('shows a call waiting for the person to whoever is signed in, not to the name the agent joined as', async () => {
-    await api.setUser({ id: 'ana' }, 'token-for-ana');
+    await api.setUser({ id: 'ana' }, tokenFor('ana'));
     const tools = new Tools().register({
       name: 'share_location',
       description: 'Where the person is',

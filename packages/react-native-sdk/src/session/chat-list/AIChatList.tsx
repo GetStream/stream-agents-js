@@ -1,6 +1,7 @@
 import React, { type ReactNode, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
+  useAnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
 } from 'react-native-reanimated';
@@ -12,11 +13,16 @@ import type {
 } from '@legendapp/list/react-native';
 
 import { EmptyLiftContext } from './emptyLift';
+import {
+  type RiseFromComposer,
+  RiseFromComposerContext,
+} from './riseFromComposer';
 import { useChatListController } from './useChatListController';
 import { keyboardOverlapOf } from './useKeyboardOverlap';
 
 import { useAIIcons } from '../../icons';
 import { useBottomSafeArea } from '../../internal/hooks/useBottomSafeArea';
+import { useReduceMotion } from '../../internal/hooks/useReduceMotion';
 import { POP_IN, POP_OUT } from '../../internal/motion';
 import { primitives } from '../../internal/tokens';
 import { useAgentTranslation } from '../../i18n';
@@ -166,29 +172,43 @@ export const AIChatList = <T,>({
   );
   const emptyLift = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
 
+  const rootRef = useAnimatedRef<Animated.View>();
+  const reduceMotion = useReduceMotion();
+  const risen = useRef(new Set<string>()).current;
+  const rise = useMemo<RiseFromComposer>(
+    () => ({ below: lift, reduceMotion, risen, root: rootRef }),
+    [lift, reduceMotion, risen, rootRef],
+  );
+
   return (
-    <View style={[styles.container, conversation?.container]} testID={testID}>
+    <Animated.View
+      ref={rootRef}
+      style={[styles.container, conversation?.container]}
+      testID={testID}
+    >
       {/* Mounted even while there are no rows: the list follows the keyboard only from its next
           move, so one mounted while the keyboard is up would leave the first turn under it. The
           keyboard comes up over the list, which makes room for it below the latest turn: the room
           the pinned question leaves takes it first. */}
-      <KeyboardAwareLegendList
-        {...listProps}
-        contentContainerStyle={contentContainerStyle}
-        data={data}
-        drawDistance={DRAW_DISTANCE}
-        getItemType={getItemType}
-        initialScrollAtEnd
-        keyboardOffset={offset}
-        keyboardShouldPersistTaps="handled"
-        keyExtractor={keyExtractor}
-        ListHeaderComponent={loadsOlder ? LoadingOlder : null}
-        maintainVisibleContentPosition
-        recycleItems
-        ref={listRef}
-        renderItem={renderItem}
-        {...(testID ? { testID: `${testID}-list` } : {})}
-      />
+      <RiseFromComposerContext.Provider value={rise}>
+        <KeyboardAwareLegendList
+          {...listProps}
+          contentContainerStyle={contentContainerStyle}
+          data={data}
+          drawDistance={DRAW_DISTANCE}
+          getItemType={getItemType}
+          initialScrollAtEnd
+          keyboardOffset={offset}
+          keyboardShouldPersistTaps="handled"
+          keyExtractor={keyExtractor}
+          ListHeaderComponent={loadsOlder ? LoadingOlder : null}
+          maintainVisibleContentPosition
+          recycleItems
+          ref={listRef}
+          renderItem={renderItem}
+          {...(testID ? { testID: `${testID}-list` } : {})}
+        />
+      </RiseFromComposerContext.Provider>
       {isEmpty ? (
         <Animated.View
           pointerEvents="box-none"
@@ -214,7 +234,7 @@ export const AIChatList = <T,>({
           </Animated.View>
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 };
 

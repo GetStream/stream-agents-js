@@ -1,4 +1,4 @@
-import type { NetworkSource } from '../src/index.js';
+import { network } from '../src/index.js';
 
 /**
  * Runs `body` as a page whose browser says it is in `zone`, then puts the globals back.
@@ -53,28 +53,28 @@ async function reporting<T>(
 }
 
 /**
- * A device's network as an app reports it through `setNetworkSource`, the way React Native's
- * NetInfo does where there is no browser: the test says when it goes and when it comes back.
+ * A device's network as an app reports it to `network`, the way React Native's NetInfo does
+ * where there is no browser: the test says when it goes and when it comes back.
  */
-export class TestNetworkSource implements NetworkSource {
+export class TestNetworkSource {
   private down = false;
-  private readonly listeners = new Set<() => void>();
-
-  offline(): boolean {
-    return this.down;
-  }
-
-  subscribe(changed: () => void): () => void {
-    this.listeners.add(changed);
-    return () => this.listeners.delete(changed);
-  }
-
+  private readonly reports = new Set<(isOnline: boolean) => void>();
   private readonly shown = new Set<() => void>();
 
-  subscribeForeground(shown: () => void): () => void {
+  readonly statusReporter = (
+    report: (isOnline: boolean) => void,
+  ): (() => void) => {
+    this.reports.add(report);
+    if (this.down) {
+      report(false);
+    }
+    return () => this.reports.delete(report);
+  };
+
+  readonly foregroundReporter = (shown: () => void): (() => void) => {
     this.shown.add(shown);
     return () => this.shown.delete(shown);
-  }
+  };
 
   /** The app came back to the foreground. */
   foreground(): void {
@@ -84,16 +84,22 @@ export class TestNetworkSource implements NetworkSource {
   /** The device lost its network (`true`) or has it again (`false`). */
   set(down: boolean): void {
     this.down = down;
-    for (const changed of [...this.listeners]) changed();
+    for (const report of [...this.reports]) report(!down);
   }
 
-  /** Calls its listeners with nothing changed, as NetInfo does when only the Wi-Fi's strength moved. */
+  /** Reports again with nothing changed, as NetInfo does when only the Wi-Fi's strength moved. */
   poke(): void {
-    for (const changed of [...this.listeners]) changed();
+    for (const report of [...this.reports]) report(!this.down);
   }
 
   /** How many are listening, so a test can tell one let go. */
   get listening(): number {
-    return this.listeners.size;
+    return this.reports.size;
   }
+}
+
+/** Has `network` read from `source` from now on, or from the browser again for undefined. */
+export function setNetworkSource(source: TestNetworkSource | undefined): void {
+  network.setStatusReporter(source?.statusReporter);
+  network.setForegroundReporter(source?.foregroundReporter);
 }

@@ -182,8 +182,9 @@ export interface BackendOptions {
   /** Used for every request. Defaults to the global fetch. */
   fetch?: typeof fetch;
   /**
-   * Used for every socket. Defaults to the global WebSocket. It is called the way a browser's is,
-   * with the URL and the subprotocols that carry the credential.
+   * Used for every socket to the router. Defaults to the global WebSocket. It is called the way a
+   * browser's is, with the URL and the subprotocols that carry the credential. The socket to
+   * Stream Chat is not opened with it: that one always uses the global WebSocket.
    */
   webSocket?: WebSocketConstructor;
 }

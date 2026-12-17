@@ -126,8 +126,8 @@ describe('production hardening', () => {
     await session.close();
     assert.equal(isLive(session.state.getLatestValue()), false);
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
     const events = [];
     for await (const event of session.events()) {
@@ -151,8 +151,8 @@ describe('production hardening', () => {
     await session.close();
     assert.equal(isLive(session.state.getLatestValue()), false);
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
   });
 
@@ -171,8 +171,8 @@ describe('production hardening', () => {
     await session.close();
     assert.equal(isLive(session.state.getLatestValue()), false);
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
   });
 

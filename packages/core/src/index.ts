@@ -53,6 +53,18 @@ export {
   type ConnectionUser,
 } from './resources/connections.js';
 
+export {
+  ApiKeyCredentials,
+  BearerToken,
+  ClientCredentials,
+  type ConnectionCredentialValues,
+} from './resources/connection-credentials.js';
+
+export {
+  Conversations,
+  type ToolApprovalAnswer,
+} from './resources/conversations.js';
+
 export { Memories } from './resources/memories.js';
 
 export {
@@ -194,16 +206,17 @@ export {
 } from './ui/types.js';
 
 export {
-  RECONNECT_DEFAULTS,
   type ConnectionState,
   type ReconnectOptions,
   type Resumption,
 } from './socket/reconnect.js';
-export {
-  setNetworkSource,
-  setPlatformNetworkSource,
-  type NetworkSource,
-} from './socket/network.js';
+export { network } from './socket/network.js';
+export type {
+  ForegroundReporter,
+  NetworkMonitor,
+  NetworkState,
+  NetworkStatusReporter,
+} from '@stream-io/ws';
 export {
   toolCallTitle,
   turnToolCalls,

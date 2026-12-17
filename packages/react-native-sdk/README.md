@@ -42,7 +42,7 @@ npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native 
   expo-image-picker expo-clipboard @react-native-community/netinfo
 ```
 
-`expo-image-picker` lets the composer attach photos, `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is read from with `setNetworkSource`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
+`expo-image-picker` lets the composer attach photos, `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
 
 In a React Native app without Expo, install with npm, use `react-native-image-picker` and `@react-native-clipboard/clipboard` in place of the Expo modules, and then:
 

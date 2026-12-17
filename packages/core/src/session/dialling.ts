@@ -1,17 +1,17 @@
 import type { StreamAgents } from '../client/client.js';
-import { SocketClosedError } from '../errors/index.js';
 import {
   type ConnectionState,
-  RECONNECT_DEFAULTS,
-  type ReconnectOptions,
   reconnectOptionsOf,
 } from '../socket/reconnect.js';
-import { timeoutSignal, whileActive } from '../internal/abort.js';
-import { Socket } from '../socket/socket.js';
+import {
+  type RouterConnection,
+  type RouterDialling,
+  RouterSocket,
+} from '../socket/router-socket.js';
 import type { SessionOptions } from './types.js';
 
 /** A socket that will not come back by itself, and why. */
-export type Disconnected = Extract<ConnectionState, { kind: 'disconnected' }>;
+export type Disconnected = Extract<ConnectionState, { kind: 'closed' }>;
 
 /**
  * Whether the frame at `cursor` is the one at `until`, or one after it. A cursor names a stream
@@ -42,16 +42,12 @@ export function confirmedGone(
   cause: Error,
 ): Disconnected {
   return gone === 'ended'
-    ? { kind: 'disconnected', reason: 'ended' }
-    : { kind: 'disconnected', reason: gone, cause };
+    ? { kind: 'closed', reason: 'ended' }
+    : { kind: 'closed', reason: gone, cause };
 }
 
 /** Where a session's socket is dialled, with what, and how it is dialled again once it drops. */
-export interface Dialling {
-  path: string;
-  query: Record<string, string>;
-  redialing: Required<ReconnectOptions> | undefined;
-}
+export type Dialling = RouterDialling;
 
 /** How session `id`'s socket is dialled. Throws for reconnect options that make no sense. */
 export function dialling(id: string, options: SessionOptions): Dialling {
@@ -74,30 +70,15 @@ export function dialling(id: string, options: SessionOptions): Dialling {
     path: `/v1/agents/sessions/${encodeURIComponent(id)}/events`,
     query,
     redialing,
+    tag: id,
   };
 }
 
 /** Opens the socket, giving up after the dial timeout, or when `stopping` aborts. */
-export async function dial(
+export function dial(
   client: StreamAgents,
   how: Dialling,
   stopping?: AbortSignal,
-): Promise<Socket> {
-  // A network that answers nothing would otherwise hold the open for minutes.
-  const { dialTimeoutMs } = how.redialing ?? RECONNECT_DEFAULTS;
-  const late = timeoutSignal(dialTimeoutMs);
-  // A user's signal can outlive many sessions. Detach from it on every dial outcome.
-  return whileActive(
-    late.signal,
-    (signal) => Socket.dial(client.backend, how.path, how.query, signal),
-    stopping,
-  )
-    .catch((cause: unknown) => {
-      throw late.signal.aborted
-        ? new SocketClosedError(
-            `the router did not open the socket within ${dialTimeoutMs} ms`,
-          )
-        : cause;
-    })
-    .finally(late.clear);
+): Promise<RouterConnection> {
+  return RouterSocket.open(client.backend, how, stopping);
 }

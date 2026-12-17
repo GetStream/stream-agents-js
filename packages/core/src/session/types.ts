@@ -102,7 +102,7 @@ export interface SessionOptions {
    *
    * While it is away, the `connection` of `session.state` says so, and `events()`, the state and
    * the calls waiting for approval carry on. Once it is back the router sends what was missed. A
-   * session whose socket could not come back within `windowMs` ends, and is carried on with
+   * session whose socket could not come back within `giveUpAfterMs` ends, and is carried on with
    * `sessions.attach(id)`, which `AgentChat` does by itself.
    */
   reconnect?: false | ReconnectOptions;
