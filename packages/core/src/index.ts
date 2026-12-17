@@ -53,6 +53,18 @@ export {
   type ConnectionUser,
 } from './resources/connections.js';
 
+export {
+  ApiKeyCredentials,
+  BearerToken,
+  ClientCredentials,
+  type ConnectionCredentialValues,
+} from './resources/connection-credentials.js';
+
+export {
+  Conversations,
+  type ToolApprovalAnswer,
+} from './resources/conversations.js';
+
 export { Memories } from './resources/memories.js';
 
 export {

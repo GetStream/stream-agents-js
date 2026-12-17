@@ -47,6 +47,8 @@ export function declaredRequest(
     ...(declared.channels ? { channels: declared.channels } : {}),
     ...(declared.scheduling ? { scheduling: declared.scheduling } : {}),
     ...(declared.floorControl ? { floor_control: declared.floorControl } : {}),
+    // An empty object is sent, since that is how a file sets every limit back to its default.
+    ...(declared.limits ? { limits: declared.limits } : {}),
     ...(declared.keyterms?.length ? { keyterms: declared.keyterms } : {}),
     ...(declared.video ? { video: declared.video } : {}),
     ...(declared.dispatch ? { dispatch: declared.dispatch } : {}),

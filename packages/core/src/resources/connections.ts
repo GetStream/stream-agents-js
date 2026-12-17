@@ -1,6 +1,10 @@
 import type { Schemas } from '../client/client.js';
 import type { StreamAgents } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
+import {
+  credentialValues,
+  type ConnectionCredentialValues,
+} from './connection-credentials.js';
 
 /** One account the app or one of its users holds at a connector, such as a user's Linear. */
 export type Connection = Schemas['Connection'];
@@ -22,6 +26,18 @@ export interface ConnectionUser {
 export interface ConnectionOptions extends ConnectionUser {
   /** Tells the owner's connections to the same connector apart. */
   readonly label?: string;
+  /**
+   * How the connection signs in, one of the connector's schemes, such as
+   * `oauth2_client_credentials`. Left out, it is the connector's default: its only scheme, or
+   * the one scheme that is not `bearer`, `api_key` or `none`. A connector with several schemes
+   * and no such default refuses a connection that leaves it out.
+   */
+  readonly authScheme?: string;
+  /**
+   * Values for the connector's inputs, such as a region or an instance's domain. Each input
+   * with no default must be set unless the connector marks it optional.
+   */
+  readonly inputs?: Readonly<Record<string, string>>;
 }
 
 /** Where a consent sends the browser back to, and whose connection it is. */
@@ -83,6 +99,10 @@ export class Connections {
       body: {
         connector_id: connectorId,
         ...(options.label ? { label: options.label } : {}),
+        ...(options.authScheme ? { auth_scheme: options.authScheme } : {}),
+        ...(options.inputs && Object.keys(options.inputs).length > 0
+          ? { inputs: options.inputs }
+          : {}),
         owner,
       },
     });
@@ -108,6 +128,45 @@ export class Connections {
         ...(Object.keys(body).length > 0 ? { body } : {}),
       },
     );
+  }
+
+  /**
+   * Stores the credentials of a connection that signs in without a person's consent, and
+   * connects it: a client id and secret for `oauth2_client_credentials`, which the router trades
+   * for a token at once, a `BearerToken`, an `ApiKeyCredentials`, or `null` for `none`.
+   *
+   * It takes the connection as `create`, `get` or `list` returned it, and acts for its owner. Its
+   * `revision` must still be the stored one: a 409 `RouterError` says the connection changed
+   * since it was read, so read it again and retry. A 409 also answers a connection whose owner
+   * type the connector no longer takes, where a retry does not help; its message says which. A
+   * 400 is the router's refusal of the credentials, and its message says why.
+   *
+   * ```ts
+   * const connection = await api.connections.create("salesforce", {
+   *   authScheme: "oauth2_client_credentials",
+   * });
+   * await api.connections.setCredentials(connection, new ClientCredentials(id, secret));
+   * ```
+   */
+  async setCredentials(
+    connection: Pick<Connection, 'id' | 'owner' | 'revision'>,
+    credentials: ConnectionCredentialValues,
+  ): Promise<Connection> {
+    const values = credentialValues(credentials);
+    if (credentials !== null && values === undefined) {
+      throw new ConfigurationError(
+        'credentials are a ClientCredentials, a BearerToken, an ApiKeyCredentials or null',
+      );
+    }
+    const owner =
+      connection.owner.type === 'user' ? connection.owner.user_id : undefined;
+    return this.as(owner).put('/v1/agents/connections/{id}/credentials', {
+      path: { id: named(connection.id) },
+      body: {
+        expected_revision: connection.revision,
+        ...(values ? { values } : {}),
+      },
+    });
   }
 
   /** One connection. Its `status` is `pending` until the owner consents. */

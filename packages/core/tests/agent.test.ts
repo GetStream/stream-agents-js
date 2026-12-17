@@ -1302,6 +1302,135 @@ describe('Agent', () => {
         );
       });
 
+      it('sends limits in seconds, by either spelling, and none when agent.yaml names none, so the stored limits stay', async () => {
+        for (const [declared, sent] of [
+          [
+            'limits:\n  max-concurrent: 100\n  max-duration: 30m # half an hour\n  max-idle-timeout: 60s\n',
+            {
+              max_concurrent: 100,
+              max_duration_seconds: 1800,
+              max_idle_timeout_seconds: 60,
+            },
+          ],
+          [
+            'limits:\n  max_concurrent: 0\n  max_duration: 0\n  max_idle_timeout: 1m30s\n',
+            {
+              max_concurrent: 0,
+              max_duration_seconds: 0,
+              max_idle_timeout_seconds: 90,
+            },
+          ],
+          [
+            'limits:\n  max-duration: 1.5m\n  max-concurrent: ~\n',
+            { max_duration_seconds: 90 },
+          ],
+          // On one line, as Go reads it.
+          [
+            'limits: {max-concurrent: 10, max_duration: 1h, max-idle-timeout: "2m"}\n',
+            {
+              max_concurrent: 10,
+              max_duration_seconds: 3600,
+              max_idle_timeout_seconds: 120,
+            },
+          ],
+          // Every unit Go's time.ParseDuration takes, signs and bare fractions included.
+          [
+            'limits:\n  max-duration: 1000ms500000us500000000ns\n  max-idle-timeout: +.5m\n',
+            { max_duration_seconds: 2, max_idle_timeout_seconds: 30 },
+          ],
+          ['limits:\n  max-duration: "0"\n', { max_duration_seconds: 0 }],
+          [
+            'limits:\n  max-duration: 3000000\u00b5s\n  max-idle-timeout: 4000000\u03bcs\n',
+            { max_duration_seconds: 3, max_idle_timeout_seconds: 4 },
+          ],
+          // An empty one sets every limit back to the router's default.
+          ['limits: {}\n', {}],
+          ['llm: llm-fast\n', undefined],
+          ['limits:\n', undefined],
+          ['limits: null\n', undefined],
+          ['limits:\n  # later\n', undefined],
+          // Every setting null is a change nobody made, so the stored limits stay.
+          ['limits:\n  max-duration: ~\n  max-concurrent:\n', undefined],
+          ['limits: {max-duration: null}\n', undefined],
+        ] as const) {
+          const body = await synced(`name: jean\n${declared}`);
+
+          assert.deepEqual(body['limits'], sent, declared);
+          assert.equal('limits' in body, sent !== undefined, declared);
+        }
+      });
+
+      it('refuses limits Go would refuse, naming what is wrong', async () => {
+        for (const [declared, reason] of [
+          ['limits: 5\n', /limits is a mapping/],
+          ['limits: [max-duration]\n', /limits is a mapping/],
+          ['limits:\n  - max-duration: 30m\n', /limits is a mapping/],
+          [
+            'limits: {max-duration: 30m}\n  max-concurrent: 5\n',
+            /limits is a mapping/,
+          ],
+          [
+            'limits:\n  max-duration:\n    30m\n',
+            /limits\.max-duration is one value/,
+          ],
+          // Quoted, a count is text, which Go refuses.
+          [
+            'limits:\n  max-concurrent: "5"\n',
+            /max-concurrent must be an integer/,
+          ],
+          [
+            'limits:\n  max-concurrent: 1.5\n',
+            /max-concurrent must be an integer/,
+          ],
+          [
+            'limits:\n  max-duration: true\n',
+            /max-duration must be a duration/,
+          ],
+          ['limits:\n  max-duration: -30m\n', /non-negative duration/],
+          ['limits:\n  max-duration: 30x\n', /non-negative duration/],
+          ['limits:\n  max-duration: .s\n', /non-negative duration/],
+          ['limits:\n  max-duration: 1.0000001s\n', /whole seconds/],
+          ['limits:\n  max-duration: 100000000h\n', /of at most 2147483647s/],
+          [
+            'limits:\n  max-idle-timeout: 60\n',
+            /max-idle-timeout must be a positive duration/,
+          ],
+          [
+            'limits:\n  max-sessions: 5\n',
+            /"max-sessions" is not a limits setting/,
+          ],
+          [
+            'limits:\n  max-duration: 30m\n  max_duration: 1h\n',
+            /cannot set both max-duration and max_duration/,
+          ],
+          [
+            'limits:\n  max-concurrent: -1\n',
+            /max-concurrent must be an integer/,
+          ],
+          [
+            'limits:\n  max-concurrent: lots\n',
+            /max-concurrent must be an integer/,
+          ],
+          ['limits:\n  max-duration: 90\n', /max-duration must be a duration/],
+          ['limits:\n  max-duration: 1500ms\n', /whole seconds/],
+          [
+            'limits:\n  max-idle-timeout: 0\n',
+            /max-idle-timeout must be a positive duration/,
+          ],
+          [
+            'limits:\n  max-idle-timeout: 0s\n',
+            /max-idle-timeout must be a positive duration/,
+          ],
+        ] as const) {
+          await assert.rejects(
+            synced(`name: jean\n${declared}`),
+            (error: unknown) =>
+              error instanceof ConfigurationError && reason.test(error.message),
+            declared,
+          );
+        }
+      });
+
       it('sends how the sandbox is built and what it may reach', async () => {
         const body = await synced(
           [

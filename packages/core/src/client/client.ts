@@ -12,6 +12,7 @@ import {
   type VerifiedToken,
 } from '../backend/tokens.js';
 import { Connections } from '../resources/connections.js';
+import { Conversations } from '../resources/conversations.js';
 import {
   claimGuestUser,
   forgetGuest,
@@ -192,6 +193,8 @@ export class StreamAgents {
   readonly teams: Teams;
   /** The accounts the app and its users hold at connectors, such as a user's Linear. Server side only. */
   readonly connections: Connections;
+  /** The conversations agents hold in chat channels, reached without a live session. */
+  readonly conversations: Conversations;
   /**
    * The app's tools, registered once for every agent and run by `runDispatch`. An agent is
    * offered one only where a tool group of its agent.yaml names it.
@@ -234,6 +237,7 @@ export class StreamAgents {
     this.spendLimits = new SpendLimits(this);
     this.teams = new Teams(this, this.spendLimits);
     this.connections = new Connections(this);
+    this.conversations = new Conversations(this);
     this.peers = new StreamPeers(this.backend);
     this.state = new StateStore<ClientState>(
       Object.freeze({ user: userOf(this.backend, undefined) }),
