@@ -548,13 +548,25 @@ describe('Session reconnecting', () => {
     );
 
     const lines = logged.map(({ level, message }) => `${level} ${message}`);
-    assert.match(
-      lines[0] ?? '',
-      /^info \[agents:session\]\(sess_1\): socket dropped: .+$/,
+    // The socket says what happened to it, under a name of its own; the session, what it does.
+    const dropped = lines.indexOf(
+      'warn [agents:router](sess_1): The connection closed with code 1006',
     );
-    assert.match(
-      lines[1] ?? '',
-      /^debug \[agents:session\]\(sess_1\): reconnect attempt 1 in \d+ ms$/,
+    const dialling = lines.findIndex((line) =>
+      /^debug \[agents:session\]\(sess_1\): reconnect attempt 1 in \d+ ms$/.test(
+        line,
+      ),
+    );
+    const back = lines.indexOf(
+      'info [agents:router](sess_1): Connected to the router',
+    );
+    assert.ok(
+      dropped !== -1 && dropped < dialling && dialling < back,
+      `the drop, the dial and the connection, in that order: ${lines.join('\n')}`,
+    );
+    assert.ok(
+      lines.every((line) => !line.includes('socket dropped')),
+      `the drop is said once: ${lines.join('\n')}`,
     );
     assert.equal(
       lines.at(-1),
@@ -578,16 +590,26 @@ describe('Session reconnecting', () => {
     await session.wait();
 
     const lines = messages(logged);
-    assert.ok(
-      lines.includes(
-        '[agents:session](sess_1): reconnect attempt 1 failed (SocketClosedError)',
-      ),
-      `the refused dial, by name alone: ${lines.join('\n')}`,
+    const warned = messages(logged.filter(({ level }) => level === 'warn'));
+    const failed = warned.filter(
+      (line) =>
+        line ===
+        '[agents:router](sess_1): The connection closed with code 1006',
     );
-    const warned = logged.filter(({ level }) => level === 'warn');
-    assert.deepEqual(messages(warned), [
-      '[agents:session](sess_1): stopped reconnecting, no attempt got through within 150 ms (SocketClosedError)',
-    ]);
+    assert.ok(
+      failed.length >= 2,
+      `the drop and each refused dial, by the socket: ${lines.join('\n')}`,
+    );
+    assert.deepEqual(
+      warned.filter((line) => line.startsWith('[agents:session]')),
+      [
+        '[agents:session](sess_1): stopped reconnecting, no attempt got through within 150 ms (SocketClosedError)',
+      ],
+    );
+    assert.ok(
+      lines.every((line) => !/attempt \d+ failed/.test(line)),
+      `a failed dial is said once: ${lines.join('\n')}`,
+    );
     const host = new URL(router.url).host;
     assert.ok(
       lines.every((line) => !line.includes(host)),
@@ -608,8 +630,10 @@ describe('Session reconnecting', () => {
     first.socket.terminate();
     await session.wait();
 
-    const warned = logged.filter(({ level }) => level === 'warn');
-    assert.deepEqual(messages(warned), [
+    const warned = messages(
+      logged.filter(({ level }) => level === 'warn'),
+    ).filter((line) => line.startsWith('[agents:session]'));
+    assert.deepEqual(warned, [
       '[agents:session](sess_1): stopped reconnecting, the router says the conversation ended',
     ]);
   });
@@ -620,6 +644,7 @@ describe('Session reconnecting', () => {
     await session.detach();
 
     assert.deepEqual(messages(logged), [
+      '[agents:router](sess_1): Closing the connection',
       '[agents:session](sess_1): letting the socket go, as detached',
     ]);
   });
@@ -1876,10 +1901,6 @@ describe('Session reconnecting', () => {
     assert.equal(
       messages(logs).some((line) => /attempt 0/.test(line)),
       false,
-    );
-    assert.ok(
-      messages(logs).some((line) => /attempt 1 failed/.test(line)),
-      'the hurried dial that failed was the first',
     );
     await session.close();
   });

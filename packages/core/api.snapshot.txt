@@ -67,9 +67,9 @@ class AgentResponse: typeof AgentResponse
     text: (options?: WaitOptions) => Promise<string>
     wait: (options?: WaitOptions) => Promise<FinalResponse>
     watched: any
-type AgentsLoggerScope = 'agents:dispatch' | 'agents:session' | 'agents:stream'
+type AgentsLoggerScope = 'agents:dispatch' | 'agents:router' | 'agents:session' | 'agents:stream'
 const agentsLoggerSystem: {…}
-    configureLoggers: (optionsByScope?: Partial<{ "agents:dispatch": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:session": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:stream": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | undefined) => void
+    configureLoggers: (optionsByScope?: Partial<{ "agents:dispatch": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:router": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:session": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:stream": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | undefined) => void
     getLogger: (scope: AgentsLoggerScope, options?: { tags?: string[]; }) => Logger<AgentsLoggerScope>
     restoreDefaults: () => void
 type Amount = string | USD

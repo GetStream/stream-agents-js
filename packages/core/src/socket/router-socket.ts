@@ -3,7 +3,6 @@ import {
   NetworkMonitor,
   type FailureContext,
   type FailureVerdict,
-  type ManagedSocketConfig,
   type RetryStrategy,
   type SocketError,
   type SocketProtocol,
@@ -12,6 +11,7 @@ import {
 import type { Backend } from '../backend/backend.js';
 import type { WebSocketLike } from '../backend/options.js';
 import { SocketClosedError, SocketSilentError } from '../errors/index.js';
+import { agentsLoggerSystem } from '../logger.js';
 import { HEALTHCHECKS_MISSED } from './healthcheck.js';
 import { deviceNetwork, type Network } from './network.js';
 import {
@@ -31,19 +31,10 @@ const wait = (ms: number): Promise<void> =>
   });
 
 /**
- * The core says nothing in the log here: whoever owns the socket says what dropped, each dial and
- * why it stopped, in its own words and under its own name.
+ * What the core says of the socket: that it connected, each failure and that it was closed.
+ * Under a name of its own, so its lines are told from the chat socket's and from the session's.
  */
-const quiet = (): void => undefined;
-const logger: ManagedSocketConfig<unknown>['logger'] = {
-  trace: quiet,
-  debug: quiet,
-  info: quiet,
-  warn: quiet,
-  error: quiet,
-  withExtraTags: () => logger,
-  getLogLevel: () => 'error',
-};
+const routerLogger = agentsLoggerSystem.getLogger('agents:router');
 
 const BUFFERED_MESSAGES = 1024;
 const BUFFERED_BYTES = 8 * 1024 * 1024;
@@ -55,6 +46,8 @@ export interface RouterDialling {
   query: Record<string, string>;
   /** Undefined for a socket that is not dialled again: it ends with its first connection. */
   redialing: Required<ReconnectOptions> | undefined;
+  /** What its log lines are tagged with: the session's id. */
+  tag?: string;
 }
 
 /** What a kept socket waits in, between a connection that dropped and the next. */
@@ -321,7 +314,7 @@ export class RouterSocket {
     this.retry = retryStrategyOf(how.redialing ?? RECONNECT_DEFAULTS);
     this.managed = new ManagedSocket<Arrived, Message, void, Dial>({
       protocol: this.protocol(),
-      logger,
+      logger: how.tag ? routerLogger.withExtraTags(how.tag) : routerLogger,
       network: this.monitor,
       retry: this.retry,
       // What a dial needs first has its own limits, and the dial its own below: this one is

@@ -1365,11 +1365,12 @@ export class Session {
           };
           break;
         }
-        // A close the router sent says why in its own words. A failure has only the transport's
-        // message, which can name the router's URL, so it goes as its name alone.
-        this.log.info(
-          `socket dropped: ${dropped.code !== undefined ? dropped.message : described(dropped)}`,
-        );
+        // A close the router sent says why in its own words, which only this side reads. Any
+        // other drop, 1006 for a socket that went without a close included, is said by the
+        // socket itself, under `agents:router`.
+        if (dropped.code !== undefined && dropped.code !== 1006) {
+          this.log.info(`socket dropped: ${dropped.message}`);
+        }
         const next = await this.redial(socket);
         if (!(next instanceof RouterConnection)) {
           ended = next;
@@ -1425,10 +1426,7 @@ export class Session {
           this.showAway();
         }
       },
-      dialFailed: (cause, attempt) => {
-        this.log.info(
-          `reconnect attempt ${attempt} failed (${described(cause)})`,
-        );
+      dialFailed: (cause) => {
         // A browser is told nothing about why the socket was refused: the session says. A call's
         // is looked up before its next dial anyway.
         if (this.fold.state.isOnCall) {

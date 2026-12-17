@@ -70,6 +70,7 @@ export function dialling(id: string, options: SessionOptions): Dialling {
     path: `/v1/agents/sessions/${encodeURIComponent(id)}/events`,
     query,
     redialing,
+    tag: id,
   };
 }
 
