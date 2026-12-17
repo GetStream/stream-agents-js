@@ -179,7 +179,7 @@ export class SessionFold {
         if (input.connection !== this.current.connection) {
           this.change({ connection: input.connection });
         }
-        if (input.connection.kind === 'disconnected') {
+        if (input.connection.kind === 'closed') {
           // Nothing more comes: what was in flight is not, and nobody is asked anything.
           this.settleInFlight(now);
           this.cut.clear();
@@ -716,7 +716,7 @@ export class SessionFold {
   }
 
   private activity(): SessionActivity {
-    if (this.current.connection.kind === 'disconnected') {
+    if (this.current.connection.kind === 'closed') {
       return ACTIVITIES.idle;
     }
     if (this.hearing) {

@@ -206,16 +206,17 @@ export {
 } from './ui/types.js';
 
 export {
-  RECONNECT_DEFAULTS,
   type ConnectionState,
   type ReconnectOptions,
   type Resumption,
 } from './socket/reconnect.js';
-export {
-  setNetworkSource,
-  setPlatformNetworkSource,
-  type NetworkSource,
-} from './socket/network.js';
+export { network } from './socket/network.js';
+export type {
+  ForegroundReporter,
+  NetworkMonitor,
+  NetworkState,
+  NetworkStatusReporter,
+} from '@stream-io/ws';
 export {
   toolCallTitle,
   turnToolCalls,

@@ -67,9 +67,9 @@ class AgentResponse: typeof AgentResponse
     text: (options?: WaitOptions) => Promise<string>
     wait: (options?: WaitOptions) => Promise<FinalResponse>
     watched: any
-type AgentsLoggerScope = 'agents:dispatch' | 'agents:session' | 'agents:stream'
+type AgentsLoggerScope = 'agents:dispatch' | 'agents:router' | 'agents:session' | 'agents:stream'
 const agentsLoggerSystem: {…}
-    configureLoggers: (optionsByScope?: Partial<{ "agents:dispatch": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:session": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:stream": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | undefined) => void
+    configureLoggers: (optionsByScope?: Partial<{ "agents:dispatch": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:router": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:session": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | Partial<{ "agents:stream": Partial<{ sink: Sink | null; level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | null; }>; default: Partial<{ sink: Sink; level: 'trace' | 'debug' | 'info' | 'warn' | 'error'; }>; }> | undefined) => void
     getLogger: (scope: AgentsLoggerScope, options?: { tags?: string[]; }) => Logger<AgentsLoggerScope>
     restoreDefaults: () => void
 type Amount = string | USD
@@ -261,7 +261,7 @@ type ChatChannelState = {…}
     messages: ReadonlyArray<ChatMessage>
 interface ChatClient
     channel: (type: string, id: string) => unknown
-    connectUser: (user: { id: string; }, token: string | (() => Promise<string>)) => Promise<unknown>
+    connectUser: (user: { id: string; }, tokenProvider: () => Promise<string>) => Promise<unknown>
     disconnectUser: () => Promise<unknown>
     userID?: string | undefined
     userId?: string | undefined
@@ -332,7 +332,7 @@ class Connections: typeof Connections
     get: (id: string, options?: ConnectionUser) => Promise<Connection>
     list: (filter?: ConnectionFilter) => Promise<readonly Connection[]>
     setCredentials: (connection: Pick<Connection, 'id' | 'owner' | 'revision'>, credentials: ConnectionCredentialValues) => Promise<Connection>
-type ConnectionState = { readonly kind: 'connecting'; } | { readonly kind: 'connected'; readonly resumed?: Resumption; } | { readonly kind: 'reconnecting'; readonly attempt: number; readonly retryAt: number; readonly since: number; readonly cause: Error; } | { readonly kind: 'offline'; readonly since: number; readonly cause: Error; } | { readonly kind: 'disconnected'; readonly reason: 'closed' | 'ended' | 'refused' | 'gave_up' | 'unwatched' | 'detached' | 'signed_out'; readonly cause?: Error; }
+type ConnectionState = { readonly kind: 'connecting'; } | { readonly kind: 'connected'; readonly resumed?: Resumption; } | { readonly kind: 'reconnecting'; readonly attempt: number; readonly retryAt: number; readonly since: number; readonly cause: Error; } | { readonly kind: 'offline'; readonly since: number; readonly cause: Error; } | { readonly kind: 'closed'; readonly reason: 'user' | 'ended' | 'refused' | 'gave_up' | 'unwatched' | 'detached' | 'signed_out'; readonly cause?: Error; }
 interface ConnectionUser
     userId?: string
 interface ConnectorDeclaration
@@ -545,6 +545,7 @@ interface Folder
     skills: Array<Skill>
     stamp?: SyncStamp
     uiInstructions?: string
+type ForegroundReporter = (onForeground: () => void) => () => void
 function forgetGuest: (store?: GuestStore | undefined) => void
 interface ForkOptions
     agent?: string
@@ -712,10 +713,39 @@ function mergeOpenUIStatements: (base: string, patch: string) => string
 type Message = Frame | Uint8Array<ArrayBufferLike>
 type MessageHandler = (message: InboundMessage) => void | Promise<void>
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
-interface NetworkSource
-    offline: () => boolean
-    subscribe: (changed: () => void) => () => void
-    subscribeForeground?: (shown: () => void) => () => void
+const network: NetworkMonitor
+class NetworkMonitor: typeof NetworkMonitor
+    new(options?: NetworkMonitorOptions): NetworkMonitor
+    dispose: () => void
+    foregroundListeners: any
+    foregroundReporter: any
+    isOffline: boolean
+    isOnline: boolean | undefined
+    logger: any
+    notifyForeground: () => void
+    onForeground: (listener: () => void) => (() => void)
+    platformForegroundReporter: any
+    platformStatusReporter: any
+    restartForegroundReporter: any
+    restartStatusReporter: any
+    setForegroundReporter: (reporter: ForegroundReporter | undefined) => void
+    setPlatformReporters: (reporters: NetworkMonitorOptions) => void
+    setStatus: (isOnline: boolean) => void
+    setStatusReporter: (reporter: NetworkStatusReporter | undefined) => void
+    start: any
+    state: StateStore<NetworkState>
+    statusListeners: any
+    statusReporter: any
+    stopForegroundReporter: any
+    stopIfUnused: any
+    stopStatusReporter: any
+    subscribe: (listener: (isOnline: boolean | undefined) => void) => (() => void)
+    tell: any
+type NetworkState = {…}
+    isOnline: boolean | undefined
+    lastOfflineAt: Date | null
+    lastOnlineAt: Date | null
+type NetworkStatusReporter = (onStatusChange: (isOnline: boolean) => void) => () => void
 class NoCallError: typeof NoCallError
     new(sessionId: string): NoCallError
     cause?: unknown
@@ -763,18 +793,9 @@ interface ReasoningStep
     kind: 'reasoning'
     status: 'completed' | 'streaming'
     text: string
-const RECONNECT_DEFAULTS: {…}
-    baseDelayMs: number
-    dialTimeoutMs: number
-    maxDelayMs: number
-    steadyMs: number
-    windowMs: number
 interface ReconnectOptions
-    baseDelayMs?: number
-    dialTimeoutMs?: number
-    maxDelayMs?: number
-    steadyMs?: number
-    windowMs?: number
+    connectTimeoutMs?: number
+    giveUpAfterMs?: number
 function registerCameraTrackSampler: (sampler: CameraTrackSampler | undefined) => void
 type RequestOptions<Op> = { [K in keyof Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>]: K extends 'query' ? { [Q in keyof NonNullable<Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]>]: NonNullable<Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]>[Q] | undefined; } : Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]; } & (Op extends { readonly requestBody: { readonly content: { readonly 'application/json': infer B; }; }; } ? { readonly body: B; } : Op extends { readonly requestBody?: { readonly content: { readonly 'application/json': infer B; }; }; } ? { readonly body?: B; } : { readonly body?: never; }) & { readonly signal?: AbortSignal; readonly headers?: Readonly<Record<string, string>>; readonly idempotent?: boolean; }
 type ResponseRef = string | AgentResponse | { readonly branch?: components['schemas']['ResponseBranch']; readonly created_at: string; readonly error?: string; readonly error_code?: string; readonly finished_at?: string; readonly id: string; readonly parent_response_id?: string; readonly rewound_to?: components['schemas']['RewoundTo']; readonly said?: string; readonly session_id: string; readonly status: 'running' | 'completed' | 'failed' | 'cancelled' | 'refused'; } | { readonly at: string; readonly kind: 'said' | 'thought' | 'tool_call' | 'tool_result' | 'answer' | 'blocked' | 'error'; readonly ordinal: number; readonly payload?: { readonly [key: string]: unknown; }; readonly response_id: string; readonly session_id?: string; readonly text?: string; readonly tool_name?: string; }
@@ -1763,8 +1784,8 @@ class Session: typeof Session
     askedAbout: any
     asking: any
     askingAgain: any
-    attempts: any
     awaiting: any
+    away: any
     cameraFrames: any
     changing: any
     chat: () => Promise<SessionChat>
@@ -1795,19 +1816,23 @@ class Session: typeof Session
     finished: any
     fold: any
     fork: (options?: ForkOptions) => Promise<Session>
+    foundGone: any
     functionsFor: any
     gone: any
     held: any
     hold: any
     holding: any
     holds: any
-    hurry: any
     id: string
     interrupt: (options?: { requestId?: string; }) => Promise<void>
     letAskingAgainLand: any
     letGo: any
     liveResponses: any
     log: any
+    lookUp: any
+    lookingUp: any
+    network: Network
+    networkSource: any
     noLongerTheirs: any
     notTheirs: any
     on: (kind: string, handler: (event: SessionEvent) => void) => () => void
@@ -1816,7 +1841,7 @@ class Session: typeof Session
     onCallSettled: any
     oneAtATime: any
     openedOnCall: any
-    outage: any
+    owning: any
     peers: any
     pin: () => Promise<Schemas['Session']>
     provideCameraFrames: (frames: CameraFrames) => () => void
@@ -1842,6 +1867,8 @@ class Session: typeof Session
     sendAnswers: any
     settled: any
     show: any
+    showAway: any
+    showingAway: any
     shut: any
     signOut: any
     socket: any
@@ -1852,7 +1879,6 @@ class Session: typeof Session
     start: () => Promise<void>
     starting: any
     state: StateStore<SessionState>
-    steady: any
     take: any
     told: any
     tools: any
@@ -1867,7 +1893,6 @@ class Session: typeof Session
     voice: Voice
     wait: () => Promise<void>
     watch: any
-    watchdog: any
     withdraw: any
     withdrawIfHeld: any
     withdrawn: any
@@ -1997,8 +2022,6 @@ type SessionState = {…}
 interface SessionVideo
     call: unknown
     client: VideoClient
-function setNetworkSource: (source: NetworkSource | undefined) => void
-other setPlatformNetworkSource: any
 interface SimulationRunQuery
     limit?: number
     simulationId?: string

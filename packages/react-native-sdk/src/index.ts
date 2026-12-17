@@ -215,4 +215,11 @@ export * from './shared/message';
 export * from './shared/tools';
 export * from './shared/generative-ui';
 export * from './shared/composer';
-export { type NetworkSource, setNetworkSource } from '@stream-io/stream-agents';
+export {
+  network,
+  type ForegroundReporter,
+  type NetworkMonitor,
+  type NetworkState,
+  type NetworkStatusReporter,
+} from '@stream-io/stream-agents';
+export { appForeground, netInfoStatus } from './internal/network';

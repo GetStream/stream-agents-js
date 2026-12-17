@@ -7,7 +7,5 @@ import type { SessionState } from '../state-types.js';
 export function isLive({
   connection,
 }: Pick<SessionState, 'connection'>): boolean {
-  return (
-    connection.kind !== 'disconnected' || connection.reason === 'unwatched'
-  );
+  return connection.kind !== 'closed' || connection.reason === 'unwatched';
 }

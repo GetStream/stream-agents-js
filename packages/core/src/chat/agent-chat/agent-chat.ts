@@ -207,6 +207,11 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
    * Rejects when it can't open, to be asked again.
    */
   session(): Promise<Session> {
+    return this.recoverChannel() ?? this.routerSession();
+  }
+
+  /** @internal Stopping a reply or answering a tool call needs only the router. */
+  private routerSession(): Promise<Session> {
     if (this.closed) {
       return Promise.reject(new ConversationClosedError());
     }
@@ -240,6 +245,57 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
 
   /** Whether this chat opened its channel itself, through `session.chat()`, rather than being handed it. */
   private chatOpened = false;
+
+  /** @internal Stop receiving updates before switching to a different channel. */
+  private stopReading(): void {
+    this.reader?.stop();
+    this.reader = undefined;
+    this.channel = undefined;
+  }
+
+  /** @internal Concurrent reads and sends wait for the same replacement channel. */
+  private recovering: Promise<Session> | undefined;
+
+  /** @internal The coordinator can close for good while the router session stays live. */
+  private recoverChannel(): Promise<Session> | undefined {
+    const session = this.opened;
+    if (
+      this.closed ||
+      !session ||
+      !this.chatOpened ||
+      !isLive(session.state.getLatestValue())
+    ) {
+      return undefined;
+    }
+    if (this.recovering) {
+      return this.recovering;
+    }
+    if (this.reader && !this.reader.refused) {
+      return undefined;
+    }
+    const stillOpen = () => {
+      if (
+        this.closed ||
+        this.opened !== session ||
+        !isLive(session.state.getLatestValue())
+      ) {
+        throw new ConversationClosedError();
+      }
+    };
+    this.recovering = session
+      .chat()
+      .then(async ({ channel }) => {
+        stillOpen();
+        this.stopReading();
+        await this.follow(channel);
+        stillOpen();
+        return session;
+      })
+      .finally(() => {
+        this.recovering = undefined;
+      });
+    return this.recovering;
+  }
 
   /**
    * Follows a channel the conversation is kept in before its session opens, such as one from a
@@ -278,9 +334,9 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
     try {
       await reader.start();
     } catch (error) {
-      reader.stop();
-      this.reader = undefined;
-      this.channel = undefined;
+      if (this.reader === reader) {
+        this.stopReading();
+      }
       throw error;
     }
     if (!this.closed) {
@@ -335,7 +391,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
     if (this.sessionId === undefined && !this.opening) {
       return;
     }
-    const session = await this.session();
+    const session = await this.routerSession();
     await session.interrupt();
   }
 
@@ -352,7 +408,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
     toolCallId: string,
     answer: { allowed: boolean; summary?: string },
   ): Promise<void> {
-    const session = await this.session();
+    const session = await this.routerSession();
     const shown = callShown(
       this.state.getLatestValue().messages,
       toolCallId,
@@ -370,6 +426,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
     if (!this.state.getLatestValue().hasOlderMessages) {
       return;
     }
+    await this.recoverChannel();
     await this.reader?.loadOlder(this.state.getLatestValue().messages);
   }
 
@@ -378,6 +435,12 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
    * Rejects when they couldn't be read.
    */
   async readLatest(): Promise<void> {
+    const recovering = this.recoverChannel();
+    if (recovering) {
+      // Following the new channel already reads the latest page.
+      await recovering;
+      return;
+    }
     await this.reader?.readLatest();
   }
 
@@ -447,9 +510,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
     this.opening = undefined;
     this.opened = undefined;
     // The next question creates another conversation, in a channel of its own.
-    this.reader?.stop();
-    this.reader = undefined;
-    this.channel = undefined;
+    this.stopReading();
     this.rawMessages = [];
     this.change({
       session: undefined,
@@ -501,6 +562,10 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
       await letGoQuietly(session, this.letGo(session, opened, true));
       throw new ConversationClosedError();
     }
+    // If both sockets ended, the new session must also replace the refused reader.
+    if (this.chatOpened && this.reader?.refused) {
+      this.stopReading();
+    }
     // An incognito session keeps no channel: its messages are made from its socket instead.
     if (!this.reader && session.conversationId) {
       try {
@@ -522,9 +587,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
       if (reopened && reopened.channel !== this.channel) {
         // Another object for the channel: on another Stream Chat client, as after a sign-out
         // disconnected the one it was read on. That one says nothing more, so this one is read.
-        this.reader?.stop();
-        this.reader = undefined;
-        this.channel = undefined;
+        this.stopReading();
         try {
           await this.follow(reopened.channel);
         } catch (error) {
@@ -538,9 +601,9 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
       await letGoQuietly(session, this.letGo(session, opened, true));
       throw new ConversationClosedError();
     }
-    // What a regenerate, an edit or an activation hides leaves the channel shown here as the
-    // request is answered, whoever opened it. Let go of with the session.
-    if (this.channel !== undefined) {
+    // The session already prunes its own current channel, including any replacement.
+    // Only a channel supplied by the app needs to be tracked separately.
+    if (this.channel !== undefined && !this.chatOpened) {
       session.prunes(this.channel);
     }
     // An incognito conversation's messages are its session's, so they are in once it opens.
@@ -628,7 +691,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
       state.connection.kind === 'connected' &&
       state.connection.resumed?.complete === false
     ) {
-      this.reader?.readLatest().catch((error: unknown) => {
+      this.readLatest().catch((error: unknown) => {
         if (!this.closed) {
           this.change({ failure: failureOf('load', error) });
         }

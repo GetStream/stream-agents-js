@@ -14,7 +14,7 @@ import type { Request } from './types.js';
  */
 export async function started(session: Session): Promise<Session> {
   const { connection } = session.state.getLatestValue();
-  if (connection.kind === 'disconnected' && connection.reason === 'unwatched') {
+  if (connection.kind === 'closed' && connection.reason === 'unwatched') {
     try {
       await session.start();
     } catch (error) {

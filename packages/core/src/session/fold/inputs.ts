@@ -11,7 +11,7 @@ import type { SpeechSnapshot } from '../../voice/speech/types.js';
  * - `frame`: one frame, as the socket read it.
  * - `said`: what the caller typed, shown before the router has confirmed hearing it, under an
  *   id of the caller's choosing; `unsaid` takes it back out, for a question that could not be asked.
- * - `connection`: where the socket is now. `disconnected` is the end: nothing is in flight after it.
+ * - `connection`: where the socket is now. `closed` is the end: nothing is in flight after it.
  * - `resumed`: the socket came back. Not `complete`, some of what happened while it was away
  *   is gone, so what was in flight is no longer waited for.
  * - `session`: the session as the router last described it, which also says whether the agent

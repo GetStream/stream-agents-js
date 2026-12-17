@@ -13,7 +13,7 @@ type Frame = Record<string, unknown>;
 
 const CONNECTED: ConnectionState = Object.freeze({ kind: 'connected' });
 const ENDED: ConnectionState = Object.freeze({
-  kind: 'disconnected',
+  kind: 'closed',
   reason: 'ended',
 });
 /** A session with the agent on a call, the only place what was typed is heard back. */
@@ -997,7 +997,7 @@ describe('SessionFold', () => {
 
     it('says why a session stopped following its conversation', () => {
       const detached: ConnectionState = {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'detached',
       };
       const [state] = applied({ type: 'connection', connection: detached });
@@ -1352,7 +1352,7 @@ describe('SessionFold', () => {
       into.apply(
         {
           type: 'connection',
-          connection: { kind: 'disconnected', reason: 'closed' },
+          connection: { kind: 'closed', reason: 'user' },
         },
         11,
       );

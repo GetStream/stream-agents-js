@@ -81,7 +81,7 @@ export class FakeSession {
       activity: { kind: 'idle', skills: [] },
       approvals: [],
       connection: starting
-        ? { kind: 'disconnected', reason: 'unwatched' }
+        ? { kind: 'closed', reason: 'unwatched' }
         : { kind: 'connected' },
       failure: undefined,
       isAwaitingSpeech: false,
@@ -109,7 +109,7 @@ export class FakeSession {
   /** Drops the socket, as the network going or the app being in the background a while does. */
   drop() {
     this.state.partialNext({
-      connection: { kind: 'disconnected', reason: 'closed' },
+      connection: { kind: 'closed', reason: 'user' },
     } as Partial<SessionState>);
   }
 

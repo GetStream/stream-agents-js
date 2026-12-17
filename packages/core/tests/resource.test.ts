@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -270,7 +271,7 @@ describe('sessions', () => {
         'nothing dialled before start()',
       );
       assert.deepEqual(held.state.getLatestValue().connection, {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'unwatched',
       });
       assert.throws(
@@ -306,13 +307,10 @@ describe('sessions', () => {
 
       await assert.rejects(() => held.start());
       const refused = held.state.getLatestValue().connection;
-      assert.equal(refused.kind, 'disconnected');
-      assert.equal(
-        refused.kind === 'disconnected' && refused.reason,
-        'unwatched',
-      );
+      assert.equal(refused.kind, 'closed');
+      assert.equal(refused.kind === 'closed' && refused.reason, 'unwatched');
       assert.ok(
-        refused.kind === 'disconnected' && refused.cause instanceof Error,
+        refused.kind === 'closed' && refused.cause instanceof Error,
         'says why',
       );
 
@@ -332,7 +330,7 @@ describe('sessions', () => {
       await held.detach();
       await held.wait();
       await assert.rejects(() => held.start(), SocketClosedError);
-      assert.equal(held.state.getLatestValue().connection.kind, 'disconnected');
+      assert.equal(held.state.getLatestValue().connection.kind, 'closed');
       assert.equal(await router.socketWithin(50), undefined);
     });
 
@@ -445,7 +443,7 @@ describe('sessions', () => {
       // The socket may open before the stop is answered, and closes with the session.
       await starting.catch(() => undefined);
       await held.wait();
-      assert.equal(held.state.getLatestValue().connection.kind, 'disconnected');
+      assert.equal(held.state.getLatestValue().connection.kind, 'closed');
     });
 
     it('ends one never started as let go of when close fails, rather than leaving wait() on a live one', async () => {
@@ -460,9 +458,9 @@ describe('sessions', () => {
       await assert.rejects(() => held.close());
       await held.wait();
       const connection = held.state.getLatestValue().connection;
-      assert.equal(connection.kind, 'disconnected');
+      assert.equal(connection.kind, 'closed');
       assert.equal(
-        connection.kind === 'disconnected' && connection.reason,
+        connection.kind === 'closed' && connection.reason,
         'detached',
       );
       await assert.rejects(() => held.start(), SocketClosedError);
@@ -669,7 +667,7 @@ describe('sessions', () => {
     const asUser = new StreamAgents({
       url: router.url,
       apiKey: 'key',
-      token: 'token-for-jlahey',
+      token: tokenFor('jlahey'),
     });
     await offPage('Europe/Lisbon', async () => {
       const { session: asBackend } = await open();
@@ -2337,7 +2335,7 @@ describe('guest users', () => {
     api = new StreamAgents({ url: router.url, customerId: 'local' });
     router.serve('POST', '/v1/agents/guests', {
       status: 201,
-      body: { id: 'guest-1', token: 'token-for-guest', name: 'Guest' },
+      body: { id: 'guest-1', token: tokenFor('guest'), name: 'Guest' },
     });
   });
 
@@ -2360,7 +2358,7 @@ describe('guest users', () => {
 
   it('gives back the remembered guest rather than minting a second', async () => {
     const store = memory();
-    store.write(JSON.stringify({ id: 'guest-7', token: 'token-for-seven' }));
+    store.write(JSON.stringify({ id: 'guest-7', token: tokenFor('seven') }));
 
     const guest = await api.guestUser({}, store);
 
@@ -2373,7 +2371,7 @@ describe('guest users', () => {
       status: 201,
       body: {
         id: 'guest-1',
-        token: 'token-for-guest',
+        token: tokenFor('guest'),
         refresh_secret: 'secret-1',
       },
     });
@@ -2483,7 +2481,7 @@ describe('guest users', () => {
 
   it('mints a fresh one when the person says they are not that guest', async () => {
     const store = memory();
-    store.write(JSON.stringify({ id: 'guest-7', token: 'token-for-seven' }));
+    store.write(JSON.stringify({ id: 'guest-7', token: tokenFor('seven') }));
 
     const guest = await api.guestUser({ fresh: true }, store);
 
@@ -2551,7 +2549,7 @@ describe('guest users', () => {
       url: router.url,
       apiKey: 'vak_live_x',
     });
-    await page.setUser({ id: 'jlahey' }, 'token-for-jim');
+    await page.setUser({ id: 'jlahey' }, tokenFor('jim'));
 
     assert.throws(
       () => page.claimGuestUser('guest-1', 'jlahey'),

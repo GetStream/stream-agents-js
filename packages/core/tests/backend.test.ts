@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { inspect } from 'node:util';
@@ -96,11 +97,11 @@ describe('Backend', () => {
 
   it('names the SDK alone from a page, whose User-Agent the CORS lists do not allow', async () => {
     const page = new Backend({ url: router.url, apiKey: 'vak_live_x' });
-    await page.setUser({ id: 'jlahey' }, 'token-for-jim');
+    await page.setUser({ id: 'jlahey' }, tokenFor('jim'));
 
     assert.deepEqual(await inABrowser(() => page.headers()), {
       'X-Stream-Client': PAGE_CLIENT,
-      Authorization: 'Bearer token-for-jim',
+      Authorization: `Bearer ${tokenFor('jim')}`,
     });
     assert.deepEqual(await inABrowser(() => page.headers(true)), {
       'X-Stream-Client': PAGE_CLIENT,
@@ -278,7 +279,7 @@ describe('Backend', () => {
   it('goes to the hosted router, through the proxy, when nothing names another', () => {
     const backend = new Backend({
       apiKey: 'vak_live_x',
-      token: 'token-for-jim',
+      token: tokenFor('jim'),
     });
 
     assert.equal(backend.url, DEFAULT_URL);
@@ -313,7 +314,7 @@ describe('Backend', () => {
     const backend = new Backend({
       region: 'us-east4',
       apiKey: 'vak_live_x',
-      token: 'token-for-jim',
+      token: tokenFor('jim'),
     });
 
     assert.equal(
@@ -335,7 +336,7 @@ describe('Backend', () => {
       delete process.env['STREAM_ACCELERATION_URL'];
       const backend = new Backend({
         apiKey: 'vak_live_x',
-        token: 'token-for-jim',
+        token: tokenFor('jim'),
       });
 
       assert.equal(
@@ -355,7 +356,7 @@ describe('Backend', () => {
       const backend = new Backend({
         region: 'europe-west4',
         apiKey: 'vak_live_x',
-        token: 'token-for-jim',
+        token: tokenFor('jim'),
       });
 
       assert.equal(
@@ -467,13 +468,13 @@ describe('Backend', () => {
   it('takes the user and the token a caller says it is acting for', async () => {
     const backend = new Backend({ url: router.url, apiKey: 'vak_live_x' });
 
-    await backend.setUser({ id: 'jlahey', name: 'Jim Lahey' }, 'token-for-jim');
+    await backend.setUser({ id: 'jlahey', name: 'Jim Lahey' }, tokenFor('jim'));
 
     assert.equal(backend.userId, 'jlahey');
     assert.equal(backend.identity?.name, 'Jim Lahey');
     assert.deepEqual(await backend.headers(), {
       ...FROM_NODE,
-      Authorization: 'Bearer token-for-jim',
+      Authorization: `Bearer ${tokenFor('jim')}`,
     });
     assert.deepEqual(backend.query(), { api_key: 'vak_live_x' });
     assert.equal(backend.serverSide, false, 'a token is not a secret');
@@ -481,7 +482,7 @@ describe('Backend', () => {
 
   it('forgets the user and their token, which is signing out', async () => {
     const backend = new Backend({ url: router.url, apiKey: 'vak_live_x' });
-    await backend.setUser({ id: 'jlahey', name: 'Jim Lahey' }, 'token-for-jim');
+    await backend.setUser({ id: 'jlahey', name: 'Jim Lahey' }, tokenFor('jim'));
 
     backend.clearUser();
 
@@ -499,14 +500,14 @@ describe('Backend', () => {
     await api.setUser({
       id: 'guest-1',
       name: 'Guest',
-      token: 'token-for-guest',
+      token: tokenFor('guest'),
     });
 
     assert.equal(api.backend.userId, 'guest-1');
     assert.equal(api.backend.identity?.name, 'Guest');
     assert.equal(
       (await api.backend.headers())['Authorization'],
-      'Bearer token-for-guest',
+      `Bearer ${tokenFor('guest')}`,
     );
   });
 
@@ -548,11 +549,11 @@ describe('Backend', () => {
     assert.equal(await trusted.streamCredentials(), undefined);
 
     const page = new Backend({ url: router.url, apiKey: 'vak_live_x' });
-    await page.setUser({ id: 'jlahey' }, 'token-for-jim');
+    await page.setUser({ id: 'jlahey' }, tokenFor('jim'));
     assert.deepEqual(await page.streamCredentials(), {
       apiKey: 'vak_live_x',
       user: { id: 'jlahey' },
-      token: 'token-for-jim',
+      token: tokenFor('jim'),
     });
 
     // A backend gets a token for the user it is acting for rather than its own server
@@ -613,7 +614,7 @@ describe('Backend', () => {
 
   it('says a page that set its user is that user, so it reaches only their conversations', async () => {
     const backend = new Backend({ url: router.url, customerId: 'local' });
-    await backend.setUser({ id: 'jlahey', name: 'Jim Lahey' }, 'token-for-jim');
+    await backend.setUser({ id: 'jlahey', name: 'Jim Lahey' }, tokenFor('jim'));
 
     assert.equal(backend.serverSide, false);
     const claims = bearerClaimsOf(await backend.headers());
@@ -634,7 +635,7 @@ describe('Backend', () => {
       customerId: 'local',
       apiSecret: 'shh',
     });
-    await backend.setUser('jlahey', 'token-for-jim');
+    await backend.setUser('jlahey', tokenFor('jim'));
 
     assert.equal(backend.serverSide, false);
     assert.equal(
@@ -645,7 +646,7 @@ describe('Backend', () => {
 
   it("speaks for the app's backend again once the page's user is cleared", async () => {
     const backend = new Backend({ url: router.url, customerId: 'local' });
-    await backend.setUser('jlahey', 'token-for-jim');
+    await backend.setUser('jlahey', tokenFor('jim'));
     backend.clearUser();
 
     assert.equal(backend.serverSide, true);
@@ -873,7 +874,7 @@ describe('Backend', () => {
         apiKey: 'vak_live_x',
         apiSecret: 'shh',
       });
-      await server.setUser({ id: 'jlahey' }, 'token-for-jim');
+      await server.setUser({ id: 'jlahey' }, tokenFor('jim'));
 
       assert.equal(server.serverSide, true);
     } finally {

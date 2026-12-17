@@ -59,17 +59,25 @@ export class StreamPeers {
         this.given.chat.userId ?? this.given.chat.userID,
       );
     }
-    return this.shared('chat', this.chats, async () => {
+    return this.shared('chat', this.chats, async (forget) => {
       const credentials = await this.credentials('chat');
       const backend = this.backend;
       const client = new ChatConnection(credentials.apiKey, {
         request: (url, init) => backend.request(url, init),
-        openSocket: (url) => backend.openSocket(url),
       });
       await client.connectUser(
         chatUser(credentials.user),
         streamTokens(this.backend, credentials, 'chat'),
       );
+      // One Stream Chat refused for good stays closed: whoever asks next gets a new one, with
+      // whatever token the user has by then. The sessions holding this one ask again, and it
+      // is signed out, so nothing is sent with its token once nobody looks after it.
+      client.state.subscribe((state) => {
+        if (state.kind === 'closed' && state.reason === 'refused' && forget()) {
+          this.generationValue += 1;
+          void client.disconnectUser();
+        }
+      });
       return client;
     });
   }
@@ -217,7 +225,7 @@ export class StreamPeers {
   private shared<T>(
     what: string,
     cache: Map<string, Built<T>>,
-    open: () => Promise<T>,
+    open: (forget: () => boolean) => Promise<T>,
   ): Promise<T> {
     // A user changed on the backend rather than through the client is caught up with here.
     this.followUser();
@@ -236,15 +244,13 @@ export class StreamPeers {
             `the ${what} client was asked for as ${user}, who has since signed out`,
           );
         }
-        return open();
+        return open(forget);
       }),
     };
+    /** Whether it was still the one kept. */
+    const forget = (): boolean => cache.get(key) === built && cache.delete(key);
     cache.set(key, built);
-    built.opening.catch(() => {
-      if (cache.get(key) === built) {
-        cache.delete(key);
-      }
-    });
+    built.opening.catch(forget);
     return built.opening;
   }
 }

@@ -11,7 +11,7 @@ export interface ChatClient {
   channel(type: string, id: string): unknown;
   connectUser(
     user: { id: string },
-    token: string | (() => Promise<string>),
+    tokenProvider: () => Promise<string>,
   ): Promise<unknown>;
   disconnectUser(): Promise<unknown>;
 }
