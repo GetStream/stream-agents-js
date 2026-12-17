@@ -1154,6 +1154,43 @@ describe('useAgentSessionState', () => {
     await view.unmount();
   });
 
+  it('never renders the previous state for a different id, client or sign-in', async () => {
+    recording();
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'a',
+    });
+    const other = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'a',
+    });
+    const view = hooked(
+      ({ client, id }: { client: StreamAgents; id: string }) =>
+        useAgentSessionState(client.agent('support'), { sessionId: id }),
+      { client: api, id: 'one' },
+    );
+    const first = view.current;
+    assert.ok(first);
+    const start = view.results.length;
+    view.rerender({ client: api, id: 'two' });
+    assert.equal(view.results[start], undefined);
+    const second = view.current;
+    assert.ok(second && second !== first);
+    const next = view.results.length;
+    view.rerender({ client: other, id: 'two' });
+    assert.equal(view.results[next], undefined);
+    const third = view.current;
+    assert.ok(third && third !== second);
+    await other.setUser('john', 'b');
+    view.rerender({ client: other, id: 'two' });
+    assert.equal(view.current, third);
+    await other.setUser('jane', 'c');
+    await view.settle((value) => !!value && value !== third);
+    await view.unmount();
+  });
+
   it('starts another conversation, closing the one before, for another agent or session', async () => {
     const { made, open } = recording();
     const view = mounted(<Conversation name="support" />);

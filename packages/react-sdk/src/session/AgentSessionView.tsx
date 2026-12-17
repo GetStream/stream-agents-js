@@ -135,8 +135,16 @@ const SessionBody = ({
 export const AgentSessionView = ({
   componentFactory,
   ...props
-}: AgentSessionViewProps) => (
-  <ComponentFactoryProvider componentFactory={componentFactory}>
-    <SessionBody {...props} />
-  </ComponentFactoryProvider>
-);
+}: AgentSessionViewProps) => {
+  // A new state owns a fresh draft, dictation flow and row caches, including
+  // for previews and conversations that have no server id yet.
+  const [view, setView] = useState({ state: props.state, key: 0 });
+  if (view.state !== props.state) {
+    setView({ state: props.state, key: view.key + 1 });
+  }
+  return (
+    <ComponentFactoryProvider componentFactory={componentFactory}>
+      <SessionBody key={view.key} {...props} />
+    </ComponentFactoryProvider>
+  );
+};

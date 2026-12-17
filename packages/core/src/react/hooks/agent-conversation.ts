@@ -12,6 +12,7 @@ import {
 } from '../../chat/transport/types.js';
 import type { AgentHandle } from '../../resources/handle.js';
 import type { CreateSessionOptions } from '../../resources/sessions/types.js';
+import { useAgentOwner } from './agent-owner.js';
 import type { Tools } from '../../tools/tools.js';
 
 /** Who answers a tool that asks before it runs, as Stream's AI components take it. */
@@ -101,6 +102,7 @@ export interface AgentConversation<
 
 /** A conversation the hook made, and what it was made for. */
 interface Made<M extends AgentChatMessage, Conversation> {
+  readonly owner: object;
   readonly agent: string;
   readonly sessionId: string | undefined;
   readonly value: AgentConversation<M, Conversation>;
@@ -113,9 +115,9 @@ interface Made<M extends AgentChatMessage, Conversation> {
  * Answers undefined until then. Import `@stream-io/stream-agents/chat` once in the app, which is
  * what reads the channel.
  *
- * Only the agent's name and `sessionId` make another conversation: the other options are read
- * when one is made, so they need not be memoised. A new conversation keeps going when the app
- * passes back the id its session was given, as one that puts it in the URL does.
+ * A change of client, signed-in user, agent name or `sessionId` starts a new conversation.
+ * Other options are read when one is made, so they need not be memoised. A new conversation
+ * keeps going when the app passes back the id its session was given, as with a URL update.
  *
  * The hook closes the chat and disposes of the controller: an app ends a conversation by passing
  * another `sessionId`, or by unmounting the component, as with a React `key`. A chat the app
@@ -137,8 +139,7 @@ export function useAgentConversation<
   agent: AgentHandle,
   options: AgentConversationOptions<M, Message, Conversation>,
 ): AgentConversation<M, Conversation> | undefined {
-  const latest = useRef({ agent, options });
-  latest.current = { agent, options };
+  const owner = useAgentOwner(agent);
   const { name } = agent;
   const { sessionId } = options;
   const held = useRef<Made<M, Conversation>>(undefined);
@@ -148,6 +149,7 @@ export function useAgentConversation<
     if (
       current &&
       !current.value.chat.isClosed &&
+      current.owner === owner &&
       current.agent === name &&
       answersTo(current, sessionId)
     ) {
@@ -160,7 +162,6 @@ export function useAgentConversation<
     if (current) {
       letGo(current);
     }
-    const { agent: currentAgent, options: currentOptions } = latest.current;
     const {
       tools,
       session,
@@ -169,7 +170,7 @@ export function useAgentConversation<
       transport: carried,
       adapt,
       approver,
-    } = currentOptions;
+    } = options;
     const opening = tools ? { tools } : {};
     const chat = new AgentChat<M>({
       sessionId,
@@ -177,15 +178,15 @@ export function useAgentConversation<
         open ??
         ((id) =>
           id
-            ? currentAgent.sessions.attach(id, opening)
-            : currentAgent.sessions.create({ ...session, ...opening })),
+            ? agent.sessions.attach(id, opening)
+            : agent.sessions.create({ ...session, ...opening })),
       ...(pageSize === undefined ? {} : { pageSize }),
     });
     const transport = agentChatTransport(chat, {
       ...carried,
       adapt: (message, reasoningText) => adapt(message, { reasoningText }),
     });
-    const conversation = currentOptions.controller(
+    const conversation = options.controller(
       approver
         ? {
             transport,
@@ -197,9 +198,16 @@ export function useAgentConversation<
         : { transport },
       chat,
     );
-    held.current = { agent: name, sessionId, value: { chat, conversation } };
+    held.current = {
+      owner,
+      agent: name,
+      sessionId,
+      value: { chat, conversation },
+    };
     setMade(held.current);
-  }, [name, sessionId]);
+    // Read the handle and options only when making a new conversation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner, name, sessionId]);
   // Let go of on unmount only: another agent or id lets go of it above, unless it is kept. Once
   // let go of it is forgotten, so StrictMode's second mount makes a fresh one without letting
   // go of this one twice.
@@ -215,6 +223,7 @@ export function useAgentConversation<
   // Until the effect has made the next one, the last conversation is another's, and let go of.
   return made &&
     !made.value.chat.isClosed &&
+    made.owner === owner &&
     made.agent === name &&
     answersTo(made, sessionId)
     ? made.value
