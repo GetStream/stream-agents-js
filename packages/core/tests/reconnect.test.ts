@@ -1132,7 +1132,9 @@ describe('Session reconnecting', () => {
       body: { id: 'resp_1' },
     });
     const [session, first] = await opened();
-    await session.responses.create('Book the 9:40', { reasoningEffort: 'low' });
+    const original = await session.responses.create('Book the 9:40', {
+      reasoningEffort: 'low',
+    });
     const [asked] = router.requestsTo(
       'POST',
       '/v1/agents/sessions/sess_1/responses',
@@ -1174,6 +1176,11 @@ describe('Session reconnecting', () => {
       ['Book the 9:40'],
       'the question already shows',
     );
+
+    // The original handle cannot wait forever for the old id or take another turn's text.
+    const result = await original.wait({ signal: AbortSignal.timeout(1000) });
+    assert.equal(result.interrupted, true);
+    assert.equal(result.text, '');
 
     // The next socket asks after the question as asked again, and a second loss asks nothing more.
     second.socket.terminate();

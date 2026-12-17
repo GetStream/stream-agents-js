@@ -3,6 +3,14 @@ import type { Items } from './responses/items.js';
 import type { SessionEvent } from './types.js';
 import { nested, text } from '../socket/fields.js';
 
+/** The states a question is over in, which it is never moved out of. */
+export const SETTLED: ReadonlySet<string> = new Set([
+  'completed',
+  'cancelled',
+  'interrupted',
+  'failed',
+]);
+
 /** The answer across all steps of one question, including any work after tool calls. */
 export interface FinalResponse {
   readonly text: string;
@@ -42,6 +50,7 @@ export class LiveResponse {
   }
 
   push(event: SessionEvent): void {
+    if (this.result) return;
     const command = nested(event.frame, 'command');
     const requestId = text(
       command ?? nested(event.frame, 'message') ?? event.frame,
@@ -65,6 +74,18 @@ export class LiveResponse {
     }
     this.buffer[this.count++ % this.limit] = event;
     switch (event.kind) {
+      case 'resumed':
+        // A complete replay delivers the missing events next. With a gap and a terminal
+        // receipt the original answer cannot be recovered. Any reissue has its own id.
+        if (
+          event.frame['complete'] === false &&
+          command &&
+          SETTLED.has(text(command, 'state'))
+        ) {
+          this.finish(false, true);
+          return;
+        }
+        break;
       case 'command_stopped':
         if (
           command &&

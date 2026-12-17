@@ -10,7 +10,7 @@ import {
   ToolCallNotYoursError,
 } from '../errors/index.js';
 import { CameraFrames } from '../voice/camera-frames.js';
-import { LiveResponse } from './live-response.js';
+import { LiveResponse, SETTLED } from './live-response.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from '../logger.js';
 import {
   RECONNECT_DEFAULTS,
@@ -69,14 +69,6 @@ const ASK_AGAIN_WITHIN_MS = 5 * 60_000;
 
 /** How long `close()` lets a question being asked again reach the router before giving it up. */
 const ASK_AGAIN_CLOSE_WAIT_MS = 2_000;
-
-/** The states a question is over in, which it is never moved out of. */
-const SETTLED: ReadonlySet<string> = new Set([
-  'completed',
-  'cancelled',
-  'interrupted',
-  'failed',
-]);
 
 /**
  * How long what a socket that came back missed is waited for before it is shown without the
@@ -1902,6 +1894,7 @@ export class Session {
       SETTLED.has(text(said, 'state'))
     ) {
       this.awaiting = '';
+      this.question = undefined;
     }
   }
 
