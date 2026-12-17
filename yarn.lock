@@ -4844,6 +4844,9 @@ __metadata:
   resolution: "@stream-io/stream-agents@workspace:packages/core"
   dependencies:
     "@a2ui/web_core": "npm:~0.18.0"
+    "@protobuf-ts/runtime": "npm:^2.11.1"
+    "@protobuf-ts/runtime-rpc": "npm:^2.11.1"
+    "@protobuf-ts/twirp-transport": "npm:^2.11.1"
     "@stream-io/i18n": "npm:^1.1.0"
     "@stream-io/logger": "npm:^2.1.0"
     "@stream-io/node-sdk": "npm:^0.9.9"

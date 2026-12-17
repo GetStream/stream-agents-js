@@ -2953,6 +2953,117 @@ type VoiceToolApproval = {…}
     request: ToolApprovalRequest
 type VoiceTrouble = { readonly kind: 'call'; readonly failure: StreamAgentsError; } | { readonly kind: 'agent'; readonly failure: AgentFailure; }
 
+## @stream-io/stream-agents/voice
+type DeviceState = {…}
+    isLowPowerMode: boolean
+    thermalState: string | undefined
+const levelFromRms: (rms: number) => number
+interface MediaPlatform
+    attachRemoteAudio?: (stream: MediaStream, sessionId: string) => () => void
+    audioSession?: { start(): Promise<void>; stop(): Promise<void>; }
+    clientDetails: () => Promise<PlatformDetails>
+    createPeerConnection: (configuration: RTCConfiguration) => RTCPeerConnection
+    deviceState?: () => DeviceState | undefined
+    getMicrophone: (constraints: MediaTrackConstraints) => Promise<MediaStream>
+    localLevel?: () => number
+    onNetworkChange: (listener: (online: boolean) => void) => () => void
+type OnCallPhase = { readonly kind: 'ready'; } | { readonly kind: 'listening'; } | { readonly kind: 'thinking'; } | { readonly kind: 'working'; readonly skills: readonly string[]; } | { readonly kind: 'speaking'; }
+type PlatformDetails = {…}
+    device: { readonly name: string; readonly version: string; }
+    os: { readonly name: string; readonly version: string; readonly architecture: string; }
+    webrtcAudioOnly: boolean
+    webrtcVersion: string
+const rootMeanSquare: (samples: Uint8Array) => number
+function samePhase: (a: VoicePhase, b: VoicePhase) => boolean
+function sentenceIn: (text: string, count: number) => string
+interface VoiceCall
+    cid: string
+    join: (options?: { readonly create?: boolean; readonly muted?: boolean; }) => Promise<void>
+    leave: (options?: { readonly reason?: string; }) => Promise<void>
+    setMuted: (muted: boolean) => Promise<void>
+    state: StateStore<VoiceCallState>
+type VoiceCallCredentials = {…}
+    apiKey: string
+    baseUrl?: string | undefined
+    token: () => Promise<string>
+    userId: string
+type VoiceCallingState = 'reconnecting' | 'offline' | 'idle' | 'joining' | 'joined' | 'migrating' | 'reconnecting-failed' | 'left'
+type VoiceCallOptions = {…}
+    credentials: VoiceCallCredentials
+    id: string
+    platform: MediaPlatform
+    type: string
+type VoiceCallState = {…}
+    callingState: VoiceCallingState
+    isMuted: boolean
+    localParticipant: VoiceParticipant | undefined
+    participants: ReadonlyArray<VoiceParticipant>
+interface VoiceCaption
+    isPerson: boolean
+    isVisible: boolean
+    text: string
+class VoiceCaptionTracker: typeof VoiceCaptionTracker
+    new(): VoiceCaptionTracker
+    caption: VoiceCaption | undefined
+    lastAudible: any
+    lastChange: any
+    spoken: any
+    turnId: any
+    update: (input: { turn: Turn | undefined; agentIsAudible: boolean; agentIsAnswering: boolean; now: number; elapsed: number; }) => VoiceCaption | undefined
+class VoiceMeter: typeof VoiceMeter
+    new(audible: number, onset?: number): VoiceMeter
+    static HOLD_MS: any
+    audible: any
+    lastAudible: any
+    onset: any
+    read: (level: number | null, now: number) => number | undefined
+    stretchStart: any
+type VoiceParticipant = {…}
+    audioLevel: number
+    audioStream: MediaStream | undefined
+    image: string
+    isDominantSpeaker: boolean
+    isLocal: boolean
+    isSpeaking: boolean
+    joinedAt: Date | undefined
+    name: string
+    publishesAudio: boolean
+    sessionId: string
+    userId: string
+type VoicePhase = { readonly kind: 'idle'; } | { readonly kind: 'connecting'; } | { readonly kind: 'ready'; } | { readonly kind: 'listening'; } | { readonly kind: 'thinking'; } | { readonly kind: 'working'; readonly skills: readonly string[]; } | { readonly kind: 'speaking'; } | { readonly kind: 'failed'; }
+class VoicePresence: typeof VoicePresence
+    new(now: number): VoicePresence
+    phase: OnCallPhase
+    since: any
+    spokenTurn: any
+    step: (input: { now: number; agentAudible: boolean; personSpeaking: boolean; state: SessionActivity['kind']; skills: readonly string[]; turn: Turn | undefined; }) => OnCallPhase
+    wanted: any
+    wantedSince: any
+    writtenAt: any
+    writtenTurn: any
+type VoiceSessionState = {…}
+    call: VoiceCall | undefined
+    failure: StreamAgentsError | undefined
+    isMuted: boolean
+    status: VoiceStatus
+type VoiceStateValue = {…}
+    call: VoiceCall | undefined
+    canStart: boolean
+    caption: VoiceCaption | undefined
+    error: VoiceTrouble | undefined
+    isActive: boolean
+    isCallJoined: boolean
+    isMuted: boolean
+    pendingApproval: VoiceToolApproval | undefined
+    phase: VoicePhase
+    toolCalls: ReadonlyArray<AIToolCall>
+type VoiceStatus = 'connecting' | 'idle' | 'listening' | 'thinking' | 'speaking'
+type VoiceToolApproval = {…}
+    failed: boolean
+    isSending: boolean
+    request: ToolApprovalRequest
+type VoiceTrouble = { readonly kind: 'call'; readonly failure: StreamAgentsError; } | { readonly kind: 'agent'; readonly failure: AgentFailure; }
+
 ## @stream-io/stream-agents/react
 const afterDraft: (draft: string, heard: string) => string
 interface AgentConversation<M, Conversation>
