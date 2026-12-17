@@ -249,6 +249,11 @@ export const MessageComposer = ({
       attach((await mediaPicker?.pickPhotos(room)) ?? []);
     }
   };
+  const retryConversion = () => {
+    // A queued press can outlive the notice. Sending during an edit would save it.
+    const draft = composer.getSnapshot();
+    if (!draft.editing && draft.conversionFailureCount) send();
+  };
   const retry = () =>
     loadPhotos(
       composer,
@@ -306,11 +311,12 @@ export const MessageComposer = ({
                   'Photo access expired.',
                 )}
               />
-            ) : photosNotice === 'failed' || conversionFailureCount ? (
+            ) : photosNotice === 'failed' ||
+              (!editing && conversionFailureCount) ? (
               <ComposerNotice
                 action={{
                   label: t('common.retry.label', 'Retry'),
-                  onPress: conversionFailureCount ? send : retry,
+                  onPress: conversionFailureCount ? retryConversion : retry,
                 }}
                 kind="error"
                 testID="ai-composer-photos-failed"

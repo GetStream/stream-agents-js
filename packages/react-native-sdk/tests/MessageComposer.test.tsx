@@ -269,6 +269,30 @@ describe('MessageComposer', () => {
     expect(composer.getSnapshot()).toMatchObject({ attachments: [], text: '' });
   });
 
+  it('hides conversion retry during an edit and restores it after cancelling', async () => {
+    const images = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([{ url: 'https://cdn.example/one' }]);
+    const { composer, state } = setUp({ images });
+    act(() =>
+      composer.addAttachments([{ name: 'one.jpg', uri: 'file:///one.jpg' }]),
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    const retry = 'ai-composer-photos-failed-action';
+    await screen.findByTestId(retry);
+    const save = jest.fn();
+    act(() => composer.startEditing('Earlier question', save));
+    expect(screen.queryByTestId(retry)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel editing' }));
+    fireEvent.press(screen.getByTestId(retry));
+    await waitFor(() =>
+      expect(lastAttachmentUrls(state)).toEqual(['https://cdn.example/one']),
+    );
+    expect(save).not.toHaveBeenCalled();
+    expect(images).toHaveBeenCalledTimes(2);
+  });
+
   // Defect: the composer emptied once its photos were read, losing what was written and picked
   // while they were.
   it('takes only what was sent out of the composer, keeping what was written and picked meanwhile', async () => {
