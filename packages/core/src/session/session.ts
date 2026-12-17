@@ -10,7 +10,7 @@ import {
   ToolCallNotYoursError,
 } from '../errors/index.js';
 import { CameraFrames } from '../voice/camera-frames.js';
-import { LiveResponse, SETTLED } from './live-response.js';
+import { LiveResponse } from './live-response.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from '../logger.js';
 import {
   RECONNECT_DEFAULTS,
@@ -70,6 +70,14 @@ const ASK_AGAIN_WITHIN_MS = 5 * 60_000;
 /** How long `close()` lets a question being asked again reach the router before giving it up. */
 const ASK_AGAIN_CLOSE_WAIT_MS = 2_000;
 
+/** The states a question is over in, which it is never moved out of. */
+const SETTLED: ReadonlySet<string> = new Set([
+  'completed',
+  'cancelled',
+  'interrupted',
+  'failed',
+]);
+
 /**
  * How long what a socket that came back missed is waited for before it is shown without the
  * rest. The router sends it at once, so this only matters when its last frame never comes.
@@ -86,8 +94,6 @@ const ON_CALL_SETTLE_MS = 3_000;
 
 /** What a socket that came back missed, while it is still arriving. */
 interface Replay {
-  /** The cursor of the last frame missed. */
-  readonly until: string;
   /** The events of what arrived so far, told once all of it is in the state. */
   readonly events: SessionEvent[];
   readonly timer: ReturnType<typeof setTimeout>;
@@ -1696,6 +1702,20 @@ export class Session {
     resumed: boolean,
     watchdog: Watchdog,
   ): Promise<void> {
+    // The UI can publish a partial batch on its timer. Only the cursor or a closed
+    // socket tells us the final answer or error can no longer arrive in this replay.
+    let replayUntil = '';
+    let terminalRequest = '';
+    const endReplay = () => {
+      this.replayed();
+      if (terminalRequest) {
+        for (const live of this.liveResponses) {
+          if (live.requestId === terminalRequest) live.finish(false, true);
+        }
+      }
+      terminalRequest = '';
+      replayUntil = '';
+    };
     try {
       for await (const message of socket.messages()) {
         watchdog.heard();
@@ -1748,29 +1768,31 @@ export class Session {
           // everything that happened while the socket was away.
           const timer = setTimeout(() => this.replayed(), REPLAY_SETTLE_MS);
           (timer as { unref?: () => void }).unref?.();
-          this.replay = { until: cursor, events: [], timer };
+          replayUntil = cursor;
+          this.replay = { events: [], timer };
         }
-        if (!this.replay) {
-          this.publish();
-          if (event) {
-            this.deliver(event);
+        if (message.type === 'resumed' && message['complete'] === false) {
+          const command = nested(message, 'command');
+          if (command && SETTLED.has(text(command, 'state'))) {
+            terminalRequest = text(command, 'request_id');
           }
-          continue;
         }
-        if (event) {
-          this.replay.events.push(event);
+        if (this.replay) {
+          if (event) this.replay.events.push(event);
+        } else {
+          this.publish();
+          if (event) this.deliver(event);
         }
         if (
-          message.type !== 'resumed' &&
-          cursor &&
-          reached(cursor, this.replay.until)
+          message.type === 'resumed'
+            ? !replayUntil
+            : replayUntil && cursor && reached(cursor, replayUntil)
         ) {
-          this.replayed();
+          endReplay();
         }
       }
     } finally {
-      // A socket that closed part way through what it missed has no more of it to wait for.
-      this.replayed();
+      endReplay();
     }
   }
 

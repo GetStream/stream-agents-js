@@ -3,14 +3,6 @@ import type { Items } from './responses/items.js';
 import type { SessionEvent } from './types.js';
 import { nested, text } from '../socket/fields.js';
 
-/** The states a question is over in, which it is never moved out of. */
-export const SETTLED: ReadonlySet<string> = new Set([
-  'completed',
-  'cancelled',
-  'interrupted',
-  'failed',
-]);
-
 /** The answer across all steps of one question, including any work after tool calls. */
 export interface FinalResponse {
   readonly text: string;
@@ -27,7 +19,7 @@ export interface WaitOptions {
 
 /** Starts before the POST, since a reply can reach the socket before its handle arrives. */
 export class LiveResponse {
-  private readonly requestId: string;
+  readonly requestId: string;
   private readonly limit: number;
   private unsubscribe: (() => void) | undefined;
   private readonly buffer: SessionEvent[] = [];
@@ -74,19 +66,6 @@ export class LiveResponse {
     }
     this.buffer[this.count++ % this.limit] = event;
     switch (event.kind) {
-      case 'resumed':
-        // Session delivers the entire replay batch synchronously. Even an incomplete
-        // replay can end with the answer or its error. Only interrupt if neither arrived.
-        if (
-          event.frame['complete'] === false &&
-          command &&
-          SETTLED.has(text(command, 'state'))
-        ) {
-          queueMicrotask(() => {
-            if (!this.result) this.finish(false, true);
-          });
-        }
-        break;
       case 'command_stopped':
         if (
           command &&
