@@ -17,14 +17,12 @@ import {
   isLive,
   network as deviceStatus,
 } from '../src/index.js';
+import { deviceNetwork, type Network } from '../src/socket/network.js';
+import { HEALTHCHECK_INTERVAL_MS, Watchdog } from '../src/socket/watchdog.js';
 import {
-  deviceNetwork,
-  HEALTHCHECK_INTERVAL_MS,
   RECONNECT_DEFAULTS,
   reconnectOptionsOf,
-  Watchdog,
-  type Network,
-} from '../src/reconnect.js';
+} from '../src/socket/reconnect.js';
 import { useAgentChatSessionState, useStateStore } from '../src/react.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
 import { captureLogs, messages, quiet } from './logs.js';

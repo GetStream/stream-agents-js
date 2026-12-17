@@ -8,8 +8,8 @@ export {
   type A2UIRendererOptions,
   createA2UIRenderer,
 } from './a2ui/A2UIRenderer';
-export { A2UIChild, A2UIChildren } from './a2ui/A2UISurface';
-export { A2UI_BASIC_COMPONENTS } from './a2ui/components/basicComponents';
+export { A2UIChild, A2UIChildren } from './a2ui/surface/A2UINode';
+export { A2UI_BASIC_COMPONENTS } from './a2ui/components/registry';
 export type {
   A2UIComponentProps,
   A2UIComponents,

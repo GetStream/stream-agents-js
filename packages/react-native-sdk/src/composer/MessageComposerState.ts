@@ -16,9 +16,17 @@ export type ComposerAttachment = {
   readonly height?: number | undefined;
   /** Its size, in bytes. */
   readonly size?: number | undefined;
-  /** Its bytes, in base64, which the pickers read with it so it can be sent inline. */
+  /** Its bytes, in base64, read once it is picked so it can be sent inline. */
   readonly base64?: string | undefined;
+  /**
+   * Why it can't be sent yet: its bytes are still being read (`loading`), they couldn't be read
+   * (`failed`), or the photo is no longer there to read (`expired`). None once it can be sent.
+   */
+  readonly status?: ComposerAttachmentStatus | undefined;
 };
+
+/** Why a picked attachment can't be sent yet. See `ComposerAttachment.status`. */
+export type ComposerAttachmentStatus = 'loading' | 'failed' | 'expired';
 
 /** What the person is writing: `MessageComposerState.getSnapshot()`. */
 export type MessageComposerStateValue =

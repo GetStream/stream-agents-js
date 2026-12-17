@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from 'react';
 
-import type { AIMessage } from '../../agent-session-state.js';
+import type { AIMessage } from '../../agent-session/types.js';
 import { uiPartOf } from '../session/entries.js';
 import { type AIUIAction, aiUIActionProblem } from './action.js';
 import type { AIUIComponent } from './component.js';

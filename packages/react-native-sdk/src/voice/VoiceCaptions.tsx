@@ -9,7 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type VoiceCaptionsProps = {
   /**

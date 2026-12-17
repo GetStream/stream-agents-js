@@ -2,8 +2,8 @@ import {
   isAnswering,
   isFinished,
   waitsForPerson,
-} from '../../agent-messages.js';
-import type { AIToolCall } from '../../agent-session-state.js';
+} from '../../chat/messages/status.js';
+import type { AIToolCall } from '../../agent-session/types.js';
 
 export { isAnswering };
 

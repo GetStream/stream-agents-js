@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import type { AIToolApproval, AIToolCall } from '../../agent-session-state.js';
-import type { VoicePhase } from '../../voice-presence.js';
+import type { AIToolApproval, AIToolCall } from '../../agent-session/types.js';
+import type { VoicePhase } from '../../voice/presence.js';
 
 /**
  * What a `VoiceView` reads from `voice.state`, as `VoiceStateValue` has it. `call` is for a view

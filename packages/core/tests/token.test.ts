@@ -15,7 +15,7 @@ import {
 } from '../src/index.js';
 import { TestRouter, claimsOf, wsTokenOf } from './router.js';
 import { until } from './stream-chat.js';
-import { signToken } from '../src/backend.js';
+import { signToken } from '../src/backend/tokens.js';
 
 /** A token function that answers token-1, token-2, … and counts how often it was asked. */
 function counting(): { source: () => Promise<string>; asked: () => number } {

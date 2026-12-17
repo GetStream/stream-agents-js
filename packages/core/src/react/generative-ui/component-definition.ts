@@ -1,4 +1,4 @@
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 
 /** A JSON Schema, as a component's parameters are described to the agent. */
 export type AIUIJSONSchema = Record<string, unknown>;

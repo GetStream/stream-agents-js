@@ -3,7 +3,7 @@ import { toolAuthorizationOutcome } from '@stream-io/stream-agents/react';
 
 import { IconLoading } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type ToolAuthorizationCardProps = {
   readonly authorization: AIToolAuthorization;
@@ -22,9 +22,9 @@ export const ToolAuthorizationCard = ({
   onConnect,
   onDecline,
 }: ToolAuthorizationCardProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const open = authorization.status === undefined;
-  const outcome = toolAuthorizationOutcome(authorization, strings);
+  const outcome = toolAuthorizationOutcome(authorization, t);
   return (
     <div
       aria-busy={authorization.isSending}
@@ -63,8 +63,9 @@ export const ToolAuthorizationCard = ({
             type="button"
           >
             {authorization.isSending
-              ? strings.connectingAccount
-              : (authorization.connectTitle ?? strings.connect)}
+              ? t('toolCall.authorization.connecting.label', 'Connecting…')
+              : (authorization.connectTitle ??
+                t('toolCall.authorization.connect.label', 'Connect'))}
           </button>
           <button
             className="str-agents__button str-agents__button--secondary"
@@ -72,7 +73,8 @@ export const ToolAuthorizationCard = ({
             onClick={onDecline}
             type="button"
           >
-            {authorization.declineTitle ?? strings.notNow}
+            {authorization.declineTitle ??
+              t('toolCall.authorization.notNow.label', 'Not now')}
           </button>
           {authorization.isSending && (
             <span className="str-agents__spinner">
@@ -83,7 +85,10 @@ export const ToolAuthorizationCard = ({
       )}
       {authorization.failed && (
         <div className="str-agents__tool-approval-card__failure" role="alert">
-          {strings.signInCouldntOpen}
+          {t(
+            'toolCall.authorization.couldntOpen.error',
+            "The sign-in couldn't be opened. Try again.",
+          )}
         </div>
       )}
     </div>

@@ -16,7 +16,7 @@ import {
   IconMinusCircle,
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 // A status this package doesn't know reads as still running.
 const StatusIcon = ({ call }: { call: AIToolCall }) => {
@@ -47,7 +47,7 @@ export type AIToolCallViewProps = {
  * "Details".
  */
 export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
-  const strings = useAgentStrings();
+  const { t, language } = useAgentTranslation();
   const finished = isToolCallFinished(part);
   const waiting = isToolCallWaiting(part);
   const running = !finished && !waiting;
@@ -59,8 +59,8 @@ export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
       ? part.detail
       : undefined;
   const detail = failure
-    ? strings.toolCallFailed
-    : toolCallDetail(part, strings);
+    ? t('toolCall.status.failed.label', "Didn't complete")
+    : toolCallDetail(part, t);
   return (
     <div
       className={cx(
@@ -86,7 +86,7 @@ export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
         )}
         {failure && (
           <details className="str-agents__tool-call__failure">
-            <summary>{strings.toolCallFailureDetails}</summary>
+            <summary>{t('toolCall.failureDetails.label', 'Details')}</summary>
             <span className="str-agents__tool-call__failure-text">
               {failure}
             </span>
@@ -95,7 +95,7 @@ export const AIToolCallView = ({ className, part }: AIToolCallViewProps) => {
       </span>
       {elapsedMs !== undefined && (
         <span className="str-agents__tool-call__duration">
-          {formatCallDuration(elapsedMs / 1000)}
+          {formatCallDuration(elapsedMs / 1000, language)}
         </span>
       )}
     </div>

@@ -10,7 +10,7 @@ import {
   RELAXED_VALIDATION,
 } from '@a2ui/web_core';
 
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 import { a2uiAppCatalogIds } from './app-catalog.js';
 import {
   A2UI_VERSION,

@@ -20,9 +20,10 @@ import {
   isLive,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
-import * as stream from '../src/stream.js';
+import * as stream from '../src/stream/credentials.js';
 import { TestRouter } from './router.js';
-import { parseDeclaration, parseSkill } from '../src/folder.js';
+import { parseDeclaration } from '../src/folder/declaration/declaration.js';
+import { parseSkill } from '../src/folder/skills.js';
 
 const row: Schemas['Session'] = {
   id: 'session-1',

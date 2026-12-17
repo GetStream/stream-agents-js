@@ -9,11 +9,10 @@ import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn } from 'react-native-reanimated';
 
-import {
-  type AssistantMessageParams,
-  useComponentFactory,
-} from '../session/AgentSessionComponentFactory';
-import { useAgentTheme } from '../theme';
+import { type AssistantMessageParams } from '../session/component-factory/types';
+import { useComponentOverrides } from '../session/component-factory/context';
+import { AIMessageAttachmentView } from './AIMessageAttachmentView';
+import { useAgentTheme } from '../theme/context';
 import { AIMessagePartView } from './AIMessagePartView';
 import { SourcesRow } from './SourcesRow';
 import { StreamingMessageView } from './StreamingMessageView';
@@ -58,7 +57,7 @@ export const AssistantMessageItem = ({
   state,
   text,
 }: AssistantMessageItemProps) => {
-  const { Attachment } = useComponentFactory();
+  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
   const { message: messageTheme } = useAgentTheme();
   const turn = useAIThinkingTurn();
   const styles = messageTheme?.assistantMessage;

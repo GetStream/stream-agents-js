@@ -16,13 +16,18 @@ export {
 } from './session/AgentSessionView';
 export {
   type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
   type ConnectionFailedParams,
   type TopBarProps,
+} from './session/component-factory/types';
+export { ComponentFactoryProvider } from './session/component-factory/context';
+export {
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
-} from './session/AgentSessionComponentFactory';
-export { MessageList, type MessageListProps } from './session/MessageList';
+} from './session/component-factory/defaults';
+export {
+  MessageList,
+  type MessageListProps,
+} from './session/message-list/MessageList';
 export {
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
@@ -114,29 +119,36 @@ export {
 export {
   AddAttachmentsButton,
   ComposerDictationButton,
+} from './composer/ComposerButtons';
+export {
   type ComposerInputParams,
   type ComposerInputTrailingParams,
-  DefaultMessageComposerFactory,
   type LeadingComposerParams,
-  MessageComposer,
   type MessageComposerFactory,
-  MessageComposerInputView,
-  type MessageComposerProps,
   type TrailingComposerParams,
+} from './composer/composer-factory/types';
+export { DefaultMessageComposerFactory } from './composer/composer-factory/defaults';
+export {
+  MessageComposer,
+  type MessageComposerProps,
 } from './composer/MessageComposer';
+export { MessageComposerInputView } from './composer/MessageComposerInputView';
 export {
   type ComposerAttachment,
+  type ComposerAttachmentStatus,
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState';
+export { ChatOptionsList } from './composer/chat-options/ChatOptionsList';
 export {
-  ChatOptionsList,
   type ComposerPickerParams,
   MessageComposerPickerView,
+} from './composer/chat-options/MessageComposerPickerView';
+export {
   SelectedChatOptionChip,
   type SelectedChatOptionChipProps,
-  thinkHarderChatOption,
-} from './composer/ChatOptions';
+} from './composer/chat-options/SelectedChatOptionChip';
+export { thinkHarderChatOption } from './composer/chat-options/thinkHarder';
 export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
@@ -158,39 +170,36 @@ export {
   useComposerDictation,
 } from './composer/useComposerDictation';
 export {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from './composer/SuggestionsView';
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from './composer/suggestions/SuggestionCardDeck';
 export {
   SuggestionCardContent,
-  type SuggestionCardState,
   type SuggestionContentProps,
+} from './composer/suggestions/SuggestionCardContent';
+export {
+  type SuggestionCardState,
   useSuggestionCard,
-} from './composer/SuggestionCard';
+} from './composer/suggestions/context';
 
 export * from './dictation';
 
 export * from './generative-ui/index';
 
-export {
-  type AgentStrings,
-  AgentStringsProvider,
-  type AgentStringsProviderProps,
-  defaultAgentStrings,
-  useAgentStrings,
-} from './strings';
+export * from './i18n';
 export {
   type AgentColors,
   type AgentShapes,
   type AgentTheme,
+} from './theme/types';
+export {
   AgentThemeProvider,
   type AgentThemeProviderProps,
-  darkAgentTheme,
-  type DeepPartial,
-  defaultAgentTheme,
-  mergeAgentTheme,
   useAgentTheme,
-} from './theme';
+} from './theme/context';
+export { darkAgentTheme, defaultAgentTheme } from './theme/create';
+export { type DeepPartial } from './internal/types';
+export { mergeAgentTheme } from './theme/merge';
 export {
   type AIIcon,
   type AIIconProps,

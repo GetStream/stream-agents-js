@@ -14,7 +14,7 @@ npm install @stream-io/stream-agents
 
 It runs on Node 22 or newer and in any browser. `session.chat()` reads Stream Chat through a
 small client of this package's own, so an app needs no `stream-chat` for it. An app that shows
-Stream Chat itself hands its own `StreamChat` (stream-chat 10) to `client.use({ chat })`, so
+Stream Chat itself hands its own `StreamChat` (stream-chat 9 or 10) to `client.use({ chat })`, so
 there is one socket rather than two.
 
 ## Quick start

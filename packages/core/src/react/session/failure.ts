@@ -1,6 +1,6 @@
-import type { AgentSessionStateValue } from '../../agent-session-state.js';
+import type { AgentSessionStateValue } from '../../agent-session/types.js';
 import { RouterError } from '../../errors/router-error.js';
-import type { CoreAgentStrings } from '../strings.js';
+import type { CoreTFunction } from '../i18n/types.js';
 
 /** Why a session could not be opened: `SessionConnectionState` when it is `failed`. */
 export type SessionFailure = Extract<
@@ -25,17 +25,25 @@ const isOutOfCredit = (cause: unknown) =>
  */
 export const sessionFailureText = (
   failure: SessionFailure,
-  strings: Pick<
-    CoreAgentStrings,
-    | 'connectionFailedTitle'
-    | 'offlineMessage'
-    | 'offlineTitle'
-    | 'outOfCreditMessage'
-    | 'outOfCreditTitle'
-  >,
+  t: CoreTFunction,
 ): { readonly title: string; readonly message: string } =>
   failure.isOffline
-    ? { message: strings.offlineMessage, title: strings.offlineTitle }
+    ? {
+        message: t(
+          'session.offline.description',
+          'Check your connection and try again.',
+        ),
+        title: t('session.offline.title', "You're offline"),
+      }
     : isOutOfCredit(failure.cause)
-      ? { message: strings.outOfCreditMessage, title: strings.outOfCreditTitle }
-      : { message: failure.message, title: strings.connectionFailedTitle };
+      ? {
+          message: t(
+            'session.outOfCredit.description',
+            "This app has used all the agent time it's allowed for now. Try again later.",
+          ),
+          title: t('session.outOfCredit.title', 'Usage limit reached'),
+        }
+      : {
+          message: failure.message,
+          title: t('session.connectionFailed.title', "Couldn't connect"),
+        };

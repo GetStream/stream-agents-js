@@ -20,8 +20,8 @@ import {
 } from '../internal/icons/ComposerIcons';
 import { FADE_IN, FADE_OUT, POP_IN, POP_OUT } from '../internal/motion';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { ComposerButton } from './ComposerButton';
 import { VoiceWaveform } from './VoiceWaveform';
 
@@ -38,7 +38,7 @@ export type DictationViewProps = {
   readonly onSend: () => void;
 };
 
-const Spinner = () => {
+export const Spinner = ({ size = 20 }: { readonly size?: number }) => {
   const {
     composer: { border, primaryButtonBackground },
   } = useAgentTheme();
@@ -60,6 +60,7 @@ const Spinner = () => {
     <Animated.View style={style}>
       <LoadingIcon
         color={primaryButtonBackground ?? '#005FFF'}
+        size={size}
         track={border ?? '#D5DBE1'}
       />
     </Animated.View>
@@ -77,7 +78,7 @@ export const DictationView = ({
   onStop,
   phase,
 }: DictationViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
     composer: { dictation, placeholder, transcribing, waveform },
   } = useAgentTheme();
@@ -87,7 +88,10 @@ export const DictationView = ({
     <View style={[styles.row, dictation]} testID="ai-composer-dictation">
       <Animated.View entering={POP_IN}>
         <ComposerButton
-          accessibilityLabel={strings.cancelDictation}
+          accessibilityLabel={t(
+            'composer.dictation.cancel.accessibilityLabel',
+            'Cancel dictation',
+          )}
           Icon={XmarkIcon}
           kind="secondary"
           leading
@@ -116,7 +120,7 @@ export const DictationView = ({
           <Text
             style={[styles.transcribing, { color: placeholder }, transcribing]}
           >
-            {strings.transcribing}
+            {t('composer.dictation.transcribing.label', 'Transcribing…')}
           </Text>
         </Animated.View>
       )}
@@ -124,7 +128,10 @@ export const DictationView = ({
         {dictating ? (
           <Animated.View entering={POP_IN} exiting={POP_OUT}>
             <ComposerButton
-              accessibilityLabel={strings.stopDictation}
+              accessibilityLabel={t(
+                'composer.dictation.stop.accessibilityLabel',
+                'Stop dictation',
+              )}
               Icon={RecordingStopIcon}
               kind="secondary"
               onPress={onStop}
@@ -134,7 +141,7 @@ export const DictationView = ({
         ) : null}
         <Animated.View entering={POP_IN}>
           <ComposerButton
-            accessibilityLabel={strings.send}
+            accessibilityLabel={t('composer.send.accessibilityLabel', 'Send')}
             disabled={!dictating}
             Icon={ArrowUpIcon}
             kind="primary"

@@ -1,9 +1,9 @@
+import type { AgentSessionState } from '../../agent-session/state.js';
 import type {
-  AgentSessionState,
   AgentSessionStateValue,
   AIMessage,
   MessageAttachment,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 import type { MessageListTurn } from './entries.js';
 import type { AIReplyActions, BranchSwitch } from './slots.js';
 

@@ -79,23 +79,27 @@ export const useStarters = (): Suggestion[] => {
   return useMemo(
     () => [
       {
+        actionTitle: 'Check my calendar',
         description:
           "List today's meetings with their times and who's in each, and flag any that overlap.",
         icon: <Calendar color={accent} />,
         title: "What's on my calendar today?",
       },
       {
+        actionTitle: 'Set the reminder',
         icon: <Bell color={accent} />,
         prompt: 'Remind me to call mum at 6pm',
         title: 'Remind me to call mum',
       },
       {
+        actionTitle: 'Plan my trip',
         description:
           'Two days of things to see, where to eat and how to get around, for a first visit. Museums, viewpoints and the old trams, with a day trip to Sintra if the weather holds, and a few places to hear fado at night.',
         icon: <Pin color={accent} />,
         title: 'Plan a long weekend in Lisbon with a day trip to Sintra',
       },
       {
+        actionTitle: 'Find a recipe',
         description:
           "Ideas for dinner with what's usually in the fridge, ready in under 30 minutes.",
         icon: <Bowl color={accent} />,

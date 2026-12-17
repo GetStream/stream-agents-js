@@ -12,8 +12,10 @@
  * ```
  *
  * Its own entry point so `prism-react-renderer` and `prismjs` are resolved only for an app that asked for it,
- * and loaded only once a reply shows code. Any other highlighter, such as one on Shiki, plugs in
- * the same way: `{ highlighter: MyHighlighter }`.
+ * and loaded only once a reply shows code. More languages come in with
+ * `aiCodePlugin({ languages: [lua] })`, each a grammar from `refractor/<language>`, as on React
+ * Native. Any other highlighter, such as one on Shiki, plugs in the same way:
+ * `{ highlighter: MyHighlighter }`.
  */
 import type { AIMarkdownPlugin } from '../../index.js';
 import {

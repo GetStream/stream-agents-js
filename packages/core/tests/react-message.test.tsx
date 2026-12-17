@@ -9,7 +9,7 @@ import type {
   MessageAttachment,
   MessagePart,
   ToolPart,
-} from '../src/agent-session-state.js';
+} from '../src/agent-session/types.js';
 import {
   attachmentDetails,
   attachmentDisplayName,
@@ -31,6 +31,7 @@ import {
   formatFileSize,
 } from '../src/react/message/attachments.js';
 import { linkScheme } from '../src/react/message/links.js';
+import { english } from './translate.js';
 import { hooked } from './hooked.js';
 
 /** Moves the clock on by `ms`, with what React does for the timers that fire, at once. */
@@ -384,11 +385,10 @@ describe('attachments', () => {
   });
 
   it('names an attachment by its name, else by the file its URL names, else by its kind', () => {
-    const strings = { image: 'Image', file: 'File' };
     assert.equal(
       attachmentDisplayName(
         attachment({ kind: 'file', name: 'a.pdf' }),
-        strings,
+        english,
         'https://x.io/b.pdf',
       ),
       'a.pdf',
@@ -396,7 +396,7 @@ describe('attachments', () => {
     assert.equal(
       attachmentDisplayName(
         attachment({ kind: 'file' }),
-        strings,
+        english,
         'https://x.io/files/b.pdf?sig=1',
       ),
       'b.pdf',
@@ -404,20 +404,20 @@ describe('attachments', () => {
     assert.equal(
       attachmentDisplayName(
         attachment({ kind: 'image' }),
-        strings,
+        english,
         'data:image/png;base64,AA',
       ),
       'Image',
     );
     assert.equal(
-      attachmentDisplayName(attachment({ kind: 'file' }), strings, undefined),
+      attachmentDisplayName(attachment({ kind: 'file' }), english, undefined),
       'File',
     );
     // A URL the view refused names nothing.
     assert.equal(
       attachmentDisplayName(
         attachment({ kind: 'file', url: 'javascript:alert(1)' }),
-        strings,
+        english,
         undefined,
       ),
       'File',

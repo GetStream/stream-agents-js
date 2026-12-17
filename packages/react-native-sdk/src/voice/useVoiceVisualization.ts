@@ -23,7 +23,7 @@ import type { VoiceVisualizationStyle } from './styles';
 import type { VoiceVisualizationProps } from './types';
 
 import { useReduceMotion } from '../internal/hooks/useReduceMotion';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 /** How long the visualization takes to fade in once its first frame is drawn, as on iOS. */
 const FADE_IN_MS = 300;

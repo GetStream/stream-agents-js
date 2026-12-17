@@ -3,11 +3,9 @@ import { describe, it } from 'node:test';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 
-import {
-  AgentSessionState,
-  type AIMessage,
-  previewMessage,
-} from '../src/agent-session-state.js';
+import { AgentSessionState } from '../src/agent-session/state.js';
+import { type AIMessage } from '../src/agent-session/types.js';
+import { previewMessage } from '../src/agent-session/preview.js';
 import {
   AI_UI_ACTION_MAX_BYTES,
   type AIUIAction,

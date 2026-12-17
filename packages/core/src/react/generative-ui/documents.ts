@@ -1,4 +1,4 @@
-import type { UIPart } from '../../agent-session-state.js';
+import type { UIPart } from '../../agent-session/types.js';
 
 /**
  * The format a reply's UI is written in, such as `a2ui` or `openui`. Formats are an open set: a

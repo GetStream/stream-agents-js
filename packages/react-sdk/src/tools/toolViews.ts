@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 
-import type { ToolViewParams } from '../session/AgentSessionComponentFactory.js';
+import type { ToolViewParams } from '../session/component-factory/types.js';
 
 /** The views made for each store, by tool name. */
 const made = new WeakMap<object, Map<string, ComponentType<ToolViewParams>>>();

@@ -8,7 +8,7 @@ import {
 } from '@a2ui/web_core';
 
 import { aiUIWords, withoutSecretValues } from '../generative-ui/helpers.js';
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 import type { A2UIEngine } from './engine.js';
 import { type A2UIError, errorOf, type RendererError } from './errors.js';
 import {
@@ -112,8 +112,9 @@ export class A2UIReplyState {
   }
 
   // The components of a message one at a time, with what goes wrong with each, or `undefined`
-  // when the message has no batch of them to feed again. A surface made with components is made
-  // before they are added, and stays when they fail, so they are added to it.
+  // when the message has no batch of them to feed again. A surface made with components is not
+  // made when one of them fails, even its only one, so it is made without them first, then they
+  // are added to it.
   private oneAtATime(message: Record<string, unknown>) {
     const { createSurface, updateComponents } = message;
     const batch = isRecord(updateComponents)
@@ -124,17 +125,23 @@ export class A2UIReplyState {
     if (
       !batch ||
       !Array.isArray(batch.components) ||
-      batch.components.length < 2
+      batch.components.length < (batch === createSurface ? 1 : 2)
     ) {
       return undefined;
     }
     const { surfaceId } = batch;
-    if (
-      batch === createSurface &&
-      (typeof surfaceId !== 'string' ||
-        !this.processor.model.getSurface(surfaceId))
-    ) {
-      return undefined;
+    if (batch === createSurface) {
+      if (typeof surfaceId !== 'string') return undefined;
+      if (!this.processor.model.getSurface(surfaceId)) {
+        const { components: _components, ...surface } = batch;
+        const made = this.processor.processMessagesWithErrors({
+          createSurface: surface,
+          version: message.version,
+        } as never);
+        if (made.length || !this.processor.model.getSurface(surfaceId)) {
+          return undefined;
+        }
+      }
     }
     return batch.components.flatMap((component: unknown) =>
       this.processor.processMessagesWithErrors({

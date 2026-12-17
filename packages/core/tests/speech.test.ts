@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { Speech } from '../src/index.js';
-import { DEFAULT_CHARS_PER_MS, SPEECH_GRACE_MS } from '../src/speech.js';
+import {
+  DEFAULT_CHARS_PER_MS,
+  SPEECH_GRACE_MS,
+} from '../src/voice/speech/speech.js';
 
 // The frames are the session socket's, as `frameOf` in acceleration/internal/api/sessionws.go
 // writes them.

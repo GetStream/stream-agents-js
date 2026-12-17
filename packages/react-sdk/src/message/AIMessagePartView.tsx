@@ -9,7 +9,12 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { StreamingReasoningView } from '../reasoning/StreamingReasoningView.js';
-import { useComponentFactory } from '../session/AgentSessionComponentFactory.js';
+import {
+  NO_TOOL_VIEWS,
+  Nothing,
+  useComponentOverrides,
+} from '../session/component-factory/context.js';
+import { ToolAuthorizationCard } from '../tools/ToolAuthorizationCard.js';
 import { AIToolCallView } from '../tools/AIToolCallView.js';
 import { ToolApprovalCard } from '../tools/ToolApprovalCard.js';
 import { ToolCallsPanel } from '../tools/ToolCallsPanel.js';
@@ -33,7 +38,10 @@ export const AIToolCallPartView = ({
   call,
   showToolCalls,
 }: AIToolCallPartViewProps) => {
-  const { ToolAuthorization, ToolViews } = useComponentFactory();
+  const {
+    ToolAuthorization = ToolAuthorizationCard,
+    ToolViews = NO_TOOL_VIEWS,
+  } = useComponentOverrides();
   // A tool with a view of its own shows it, in place of its row.
   const ToolView = Object.hasOwn(ToolViews, call.name)
     ? ToolViews[call.name]
@@ -93,7 +101,7 @@ export const AIMessagePartView = ({
   part,
   showToolCalls,
 }: AIMessagePartViewProps) => {
-  const { OtherPart } = useComponentFactory();
+  const { OtherPart = Nothing } = useComponentOverrides();
   switch (part.type) {
     case 'reasoning':
       return <StreamingReasoningView part={part} />;

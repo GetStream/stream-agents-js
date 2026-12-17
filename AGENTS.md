@@ -13,19 +13,19 @@ Yarn 4 monorepo for the Stream Agents JS SDKs: `@stream-io/stream-agents` (`pack
 ## Versioning: stay on 0.x
 
 - All packages are versioned independently and stay on `0.x.y`.
-- Breaking change: `minor`. Everything else: `patch`. Never `major`; CI and the release workflow reject any version `>= 1.0.0`.
+- **Every changeset bumps `patch` by default, breaking changes included.** Use `minor` only when explicitly told to for that change, and never `major`. Say in the summary when a change breaks something; the bump type stays `patch`. CI and the release workflow also reject any version `>= 1.0.0`.
 - Never edit `version` fields or `CHANGELOG.md` by hand; the Release workflow does that from the changesets.
 
 ## Commands (same as CI)
 
 ```bash
 yarn install --immutable
-yarn lint:ci:all      # ESLint + Prettier, check mode
+yarn lint:ci:all      # ESLint + Prettier, check mode, then the import-cycle guard
 yarn build:all        # before typecheck/tests: the views and samples read the core's dist/
 yarn typecheck:all
 yarn test:scripts
 yarn test:ci:all
-yarn api:check        # the views' public API vs api.snapshot.txt (yarn api:snapshot updates it)
+yarn api:check        # each package's public API vs its api.snapshot.txt (yarn api:snapshot updates it)
 yarn changeset:check  # changeset present, no 1.0.0
 ```
 
@@ -38,4 +38,5 @@ Fix lint and formatting with `yarn lint:all`. Run one workspace's script with `y
 - Don't add dependencies with install scripts without allowing them in `dependenciesMeta`; don't weaken `.yarnrc.yml` (`enableScripts`, `npmMinimalAgeGate`).
 - Shared TypeScript settings live in `packages/typescript-config`; packages `extends` them instead of copying compiler options.
 - No new warnings: `lint:ci:all` runs with `--max-warnings=0`.
+- No new runtime import cycles: `yarn check:cycles` (part of `lint:ci:all`) fails on one, and on an entry of its `ALLOWED` list that a change untied; delete that entry in the same change.
 - Never commit to `main` directly; open a PR.

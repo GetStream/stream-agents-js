@@ -1,10 +1,11 @@
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   type ComposerAttachment,
   SelectedAttachmentsRow,
 } from '../src/index.js';
-import { byLabel, click, render } from './render.js';
+import { byLabel, click, keyDown, render } from './render.js';
 
 const attachment = (id: string, file: File): ComposerAttachment => ({
   id,
@@ -38,6 +39,38 @@ describe('SelectedAttachmentsRow', () => {
   afterEach(() => {
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
+  });
+
+  it('fades the edges with more files beyond them, as it scrolls', () => {
+    const { container } = render(
+      <SelectedAttachmentsRow
+        attachments={['a', 'b', 'c', 'd'].map((id) => picture(id))}
+        onRemove={() => {}}
+      />,
+    );
+    const row = container.querySelector<HTMLElement>(
+      '.str-agents__attachment-preview',
+    )!;
+    expect(row.hasAttribute('data-more-after')).toBe(false);
+    // Four thumbnails in room for two and a bit.
+    Object.defineProperties(row, {
+      clientWidth: { configurable: true, value: 150 },
+      scrollWidth: { configurable: true, value: 260 },
+    });
+    const scrollTo = (left: number) =>
+      act(() => {
+        row.scrollLeft = left;
+        row.dispatchEvent(new Event('scroll'));
+      });
+    scrollTo(0);
+    expect(row.hasAttribute('data-more-after')).toBe(true);
+    expect(row.hasAttribute('data-more-before')).toBe(false);
+    scrollTo(50);
+    expect(row.hasAttribute('data-more-after')).toBe(true);
+    expect(row.hasAttribute('data-more-before')).toBe(true);
+    scrollTo(110);
+    expect(row.hasAttribute('data-more-after')).toBe(false);
+    expect(row.hasAttribute('data-more-before')).toBe(true);
   });
 
   it('shows a picture as a thumbnail named by its file, without its name below', () => {
@@ -111,12 +144,121 @@ describe('SelectedAttachmentsRow', () => {
     expect(removed).toEqual(['f1']);
   });
 
-  it('renders nothing while nothing is picked', () => {
+  it('shows no row while nothing is picked', () => {
     const { container } = render(
       <SelectedAttachmentsRow attachments={[]} onRemove={() => undefined} />,
     );
 
-    expect(container.innerHTML).toBe('');
+    expect(
+      container.querySelector('.str-agents__attachment-preview'),
+    ).toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('');
+  });
+
+  it('tells a screen reader how many photos are attached, and of one removed, and pops the new ones in', () => {
+    const first = picture('p1', 'boarding.png');
+    const second = picture('p2');
+    const third = picture('p3');
+    const { container, rerender } = render(
+      <SelectedAttachmentsRow
+        attachments={[first]}
+        onRemove={() => undefined}
+      />,
+    );
+    const status = () =>
+      container.querySelector('[role="status"]')?.textContent;
+    // What was there from the start was not added just now.
+    expect(status()).toBe('');
+
+    rerender(
+      <SelectedAttachmentsRow
+        attachments={[first, second, third]}
+        onRemove={() => undefined}
+      />,
+    );
+    // How many there are now, as the composer says on React Native too.
+    expect(status()).toBe('3 photos attached');
+    const items = [
+      ...container.querySelectorAll<HTMLElement>(
+        '.str-agents__attachment-preview__item',
+      ),
+    ];
+    expect(items.map((item) => item.hasAttribute('data-arriving'))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(items[2]!.style.getPropertyValue('--str-agents__index')).toBe('1');
+
+    rerender(
+      <SelectedAttachmentsRow
+        attachments={[second, third]}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(status()).toBe('boarding.png removed');
+
+    // The same words again are a new line, which a screen reader reads again.
+    const line = container.querySelector('[role="status"] > span');
+    rerender(
+      <SelectedAttachmentsRow
+        attachments={[second, third, picture('p4')]}
+        onRemove={() => undefined}
+      />,
+    );
+    const first4 = container.querySelector('[role="status"] > span');
+    rerender(
+      <SelectedAttachmentsRow
+        attachments={[second, third, picture('p5')]}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(status()).toBe('3 photos attached');
+    expect(container.querySelector('[role="status"] > span')).not.toBe(first4);
+    expect(first4).not.toBe(line);
+  });
+
+  it('moves between the remove buttons with the arrow keys', () => {
+    const { container } = render(
+      <SelectedAttachmentsRow
+        attachments={[picture('p1'), picture('p2'), picture('p3')]}
+        onRemove={() => undefined}
+      />,
+    );
+    const buttons = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '.str-agents__attachment-preview__delete-button',
+      ),
+    ];
+    act(() => buttons[0]!.focus());
+    keyDown(buttons[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(buttons[1]);
+    keyDown(buttons[1]!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(buttons[0]);
+    // The first stays where it is.
+    keyDown(buttons[0]!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it('says a picture that could not be read, by its place among them', () => {
+    const { container } = render(
+      <SelectedAttachmentsRow
+        attachments={[
+          { ...picture('p1', 'broken.png'), status: 'failed' },
+          picture('p2'),
+        ]}
+        onRemove={() => undefined}
+      />,
+    );
+    const [broken, fine] = container.querySelectorAll(
+      '.str-agents__attachment-preview__item',
+    );
+    expect(broken!.hasAttribute('data-failed')).toBe(true);
+    expect(fine!.hasAttribute('data-failed')).toBe(false);
+    expect(
+      broken!.querySelector('.str-agents__attachment-preview__file-size')
+        ?.textContent,
+    ).toBe('Photo 1 of 2 failed to load');
   });
 
   it("makes one object URL per picture, lets go of a removed one's, and of the rest when it leaves", () => {
