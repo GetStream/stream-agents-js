@@ -2,78 +2,41 @@ import type { ImageSource } from '@stream-io/stream-agents';
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type ChatOption,
-  type ComposerInputParams as CoreComposerInputParams,
-  type ComposerInputTrailingParams as CoreComposerInputTrailingParams,
   isAnswering,
   statusShown,
-  type TrailingComposerParams as CoreTrailingComposerParams,
   useComposerSend,
   useDictationFlow,
   useMessageComposerState,
   useStateStore,
 } from '@stream-io/stream-agents/react';
 import {
-  type ComponentType,
   type ReactNode,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import {
   AccessibilityInfo,
-  Platform,
   Pressable,
-  type ScrollViewInstance,
   StyleSheet,
   Text,
-  TextInput,
-  type TextInputInstance,
   View,
 } from 'react-native';
-import Animated, {
-  LayoutAnimationConfig,
-  type SharedValue,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useDictationAudioLevel } from '../dictation/useDictationAudioLevel';
 import { useBottomSafeArea } from '../internal/hooks/useBottomSafeArea';
-import {
-  ArrowUpIcon,
-  type ComposerIconProps,
-  MicrophoneIcon,
-  PlusIcon,
-  RecordingStopIcon,
-  WaveformIcon,
-  XmarkIcon,
-} from '../internal/icons/ComposerIcons';
+import { XmarkIcon } from '../internal/icons/ComposerIcons';
 import { KeyboardStickyView } from '../internal/keyboard';
-import {
-  FADE_IN,
-  FADE_OUT,
-  FOLD_SPRING,
-  POP_IN,
-  POP_OUT,
-  SETTLE,
-} from '../internal/motion';
+import { FADE_IN, FADE_OUT, SETTLE } from '../internal/motion';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
-import {
-  type ComposerPickerParams,
-  MessageComposerPickerView,
-  SelectedChatOptionChip,
-} from './ChatOptions';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { ComposerButton } from './ComposerButton';
 import { ComposerNotice } from './ComposerNotice';
 import { DictationView } from './DictationView';
-import { EditingMessageChip } from './EditingMessageChip';
 import { mediaPicker, type PickedPhoto } from './mediaPicker';
 import {
   type ComposerAttachment,
@@ -81,397 +44,10 @@ import {
 } from './MessageComposerState';
 import { loadPhotos } from './photoLoading';
 import { photoSources } from './photos';
-import { SelectedAttachmentsRow } from './SelectedAttachmentsRow';
 import { DICTATION_DENIED, useComposerDictation } from './useComposerDictation';
-
-/** What the `LeadingComposerView` slot renders: the plus, which opens the attach menu. */
-export type LeadingComposerParams = {
-  /** Opens the attach menu, or closes it while it is open. */
-  readonly onTap: () => void;
-  /** Whether the attach menu is open: the button then closes it, and shows so. */
-  readonly expanded: boolean;
-  /** Whether tapping opens a menu. */
-  readonly opensMenu: boolean;
-  readonly disabled: boolean;
-};
-
-/**
- * What the `ComposerInputView` slot renders: what goes in the pill while the person isn't
- * dictating. One line while it is empty and not focused, with `leading` before the text and the
- * buttons after it; else the photos and the text, with the buttons in a row under them.
- */
-export type ComposerInputParams =
-  CoreComposerInputParams<MessageComposerState> & {
-    /** What `LeadingComposerView` renders: the plus. */
-    readonly leading: ReactNode;
-    /**
-     * Starts voice mode, offered on the main button while there is nothing to send. Without it,
-     * that button is a send button, which can't be pressed until there is something to send.
-     */
-    readonly onStartVoice?: (() => void) | undefined;
-  };
-
-/** What the `ComposerInputTrailingView` slot renders: the controls before the main button, such as dictation. */
-export type ComposerInputTrailingParams =
-  CoreComposerInputTrailingParams<MessageComposerState> & {
-    /** Starts dictation, where the app has the native dictation module: undefined where it hasn't. */
-    readonly onStartDictation?: (() => void) | undefined;
-  };
-
-/** What the `TrailingComposerView` slot renders: anything after the pill. */
-export type TrailingComposerParams =
-  CoreTrailingComposerParams<MessageComposerState>;
-
-/**
- * The views of a `MessageComposer`, one per slot: the counterpart of iOS's
- * `MessageComposerFactory`. Pass the slots to change as `composerFactory`; the rest are
- * `DefaultMessageComposerFactory`'s.
- */
-export type MessageComposerFactory = {
-  readonly LeadingComposerView: ComponentType<LeadingComposerParams>;
-  readonly ComposerInputView: ComponentType<ComposerInputParams>;
-  readonly ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>;
-  readonly TrailingComposerView: ComponentType<TrailingComposerParams>;
-  readonly ComposerPickerView: ComponentType<ComposerPickerParams>;
-};
-
-/** How tall the photos and text grow before they scroll inside the pill. */
-const SCROLL_AREA_MAX_HEIGHT = Platform.select({
-  // Eight lines, and the room above them.
-  ios: 8 * primitives.typographyLineHeightNormal + primitives.spacingSm,
-  // Six.
-  default: 6 * primitives.typographyLineHeightNormal + primitives.spacingSm,
-});
-
-// The plus turns into the X as the circle behind it fills in, on the fold's spring.
-const PlusOrClose = ({
-  color,
-  progress,
-}: ComposerIconProps & { readonly progress: SharedValue<number> }) => {
-  const {
-    composer: { secondaryButtonBackground },
-  } = useAgentTheme();
-  const circle = useAnimatedStyle(() => ({
-    opacity: Math.min(Math.max(progress.value, 0), 1),
-  }));
-  const plus = useAnimatedStyle(() => ({
-    opacity: Math.min(Math.max(1 - progress.value, 0), 1),
-    transform: [{ rotate: `${45 * progress.value}deg` }],
-  }));
-  const close = useAnimatedStyle(() => ({
-    opacity: Math.min(Math.max(progress.value, 0), 1),
-    transform: [{ rotate: `${45 * (progress.value - 1)}deg` }],
-  }));
-  return (
-    <>
-      <Animated.View
-        style={[
-          styles.closeCircle,
-          { backgroundColor: secondaryButtonBackground },
-          circle,
-        ]}
-      />
-      <Animated.View style={plus}>
-        <PlusIcon color={color} />
-      </Animated.View>
-      <Animated.View style={[styles.closeGlyph, close]}>
-        <XmarkIcon color={color} />
-      </Animated.View>
-    </>
-  );
-};
-
-/** The plus: it opens the attach menu, and closes it as an X while it is open. */
-export const AddAttachmentsButton = ({
-  disabled,
-  expanded,
-  onTap,
-}: LeadingComposerParams) => {
-  const strings = useAgentStrings();
-  const progress = useSharedValue(expanded ? 1 : 0);
-  useEffect(() => {
-    progress.value = withSpring(expanded ? 1 : 0, FOLD_SPRING);
-  }, [expanded, progress]);
-  const Icon = useMemo(
-    () =>
-      function AddIcon(props: ComposerIconProps) {
-        return <PlusOrClose {...props} progress={progress} />;
-      },
-    [progress],
-  );
-  return (
-    <ComposerButton
-      accessibilityLabel={expanded ? strings.close : strings.addAttachments}
-      accessibilityState={{ expanded }}
-      disabled={disabled}
-      Icon={Icon}
-      leading
-      onPress={onTap}
-      testID="ai-composer-add"
-    />
-  );
-};
-
-export type ComposerPrimaryButtonProps = {
-  /** Whether the agent is answering: the button then stops it. */
-  readonly isAnswering: boolean;
-  /** Whether there is something to send. */
-  readonly canSend: boolean;
-  readonly onSend: () => void;
-  readonly onStop: () => void;
-  /** Starts voice mode, offered while there is nothing to send. */
-  readonly onStartVoice?: (() => void) | undefined;
-  readonly disabled?: boolean | undefined;
-};
-
-/**
- * The composer's main button: stop while the agent answers, send while there is something to
- * send, and otherwise voice mode where it is offered, else a send button that can't be pressed.
- */
-export const ComposerPrimaryButton = ({
-  canSend,
-  disabled = false,
-  isAnswering: answering,
-  onSend,
-  onStartVoice,
-  onStop,
-}: ComposerPrimaryButtonProps) => {
-  const strings = useAgentStrings();
-  const button = answering ? (
-    <ComposerButton
-      accessibilityLabel={strings.stopGenerating}
-      Icon={RecordingStopIcon}
-      kind="primary"
-      onPress={onStop}
-      testID="stop-generating"
-    />
-  ) : !canSend && onStartVoice && !disabled ? (
-    <ComposerButton
-      accessibilityLabel={strings.startVoice}
-      Icon={WaveformIcon}
-      kind="primary"
-      onPress={onStartVoice}
-      testID="ai-composer-voice"
-    />
-  ) : (
-    <ComposerButton
-      accessibilityLabel={strings.send}
-      disabled={!canSend}
-      Icon={ArrowUpIcon}
-      kind="primary"
-      onPress={onSend}
-      testID="ai-composer-send"
-    />
-  );
-  const shown = answering
-    ? 'stop'
-    : !canSend && onStartVoice && !disabled
-      ? 'voice'
-      : 'send';
-  return (
-    <Animated.View entering={POP_IN} exiting={POP_OUT} key={shown}>
-      {button}
-    </Animated.View>
-  );
-};
-
-/**
- * Where the person writes, inside the composer's pill: on one line while it is empty and not
- * focused, else the photos they picked, that they are editing a question and the way to ask
- * they chose above the text, growing with it until it scrolls, and the buttons in a row under
- * them. The main button sends, stops the agent while it answers, or starts voice mode while
- * there is nothing to send.
- */
-export const MessageComposerInputView = ({
-  composer,
-  disabled,
-  isAnswering: answering,
-  leading,
-  onSend,
-  onStartVoice,
-  onStop,
-  placeholder,
-  trailing,
-}: ComposerInputParams) => {
-  const strings = useAgentStrings();
-  const {
-    composer: {
-      caret,
-      inputPill,
-      placeholder: placeholderColor,
-      text: textColor,
-      textInput,
-    },
-  } = useAgentTheme();
-  const { attachments, editing, selectedChatOption, text } =
-    useMessageComposerState(composer);
-  const inputRef = useRef<TextInputInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const contentHeight = useRef(0);
-  const [focused, setFocused] = useState(false);
-  const pending = attachments.some(({ status }) => status !== undefined);
-  const canSend =
-    !disabled &&
-    !pending &&
-    (text.trim() !== '' || (!editing && attachments.length > 0));
-  const hasTray = attachments.length > 0 || !!editing || !!selectedChatOption;
-  const stacked = focused || text !== '' || hasTray;
-
-  const isEditing = !!editing;
-  useEffect(() => {
-    if (!isEditing) return;
-    if (Platform.OS === 'ios') {
-      inputRef.current?.setNativeProps({ text: composer.getSnapshot().text });
-    }
-    inputRef.current?.focus();
-  }, [composer, isEditing]);
-
-  useEffect(
-    () =>
-      composer.onFocus(() => {
-        if (Platform.OS === 'ios') {
-          inputRef.current?.setNativeProps({
-            text: composer.getSnapshot().text,
-          });
-        }
-        inputRef.current?.focus();
-      }),
-    [composer],
-  );
-
-  useEffect(() => {
-    if (Platform.OS === 'ios' && text === '') {
-      inputRef.current?.setNativeProps({ text: '' });
-    }
-  }, [text]);
-
-  // Inline, the text sits between the plus and the buttons, so it makes room for what they take.
-  const [leadingWidth, setLeadingWidth] = useState<number>();
-  const [actionsWidth, setActionsWidth] = useState<number>();
-  const measured = leadingWidth !== undefined && actionsWidth !== undefined;
-  // From the frame after they are measured, so the text doesn't move into place as it shows.
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!measured || settled) return;
-    const frame = requestAnimationFrame(() => setSettled(true));
-    return () => cancelAnimationFrame(frame);
-  }, [measured, settled]);
-
-  // The plus and the buttons keep their corners in both layouts, and the text keeps its place in
-  // the tree, so nothing remounts as the composer goes from one line to two rows: the text keeps
-  // the focus and the keyboard, and each part moves to where it goes.
-  return (
-    <View style={inputPill}>
-      <Animated.ScrollView
-        keyboardShouldPersistTaps="handled"
-        layout={SETTLE}
-        onContentSizeChange={(_, height) => {
-          const grew = height > contentHeight.current;
-          contentHeight.current = height;
-          if (focused && grew)
-            scrollRef.current?.scrollToEnd({ animated: false });
-        }}
-        ref={scrollRef}
-        scrollEnabled={stacked}
-        style={styles.scrollArea}
-      >
-        {stacked && hasTray ? (
-          <Animated.View
-            entering={FADE_IN}
-            exiting={FADE_OUT}
-            layout={SETTLE}
-            style={styles.tray}
-          >
-            <SelectedAttachmentsRow
-              attachments={attachments}
-              onRemove={(id) => composer.removeAttachment(id)}
-            />
-            {editing ? (
-              <Animated.View
-                entering={FADE_IN}
-                exiting={FADE_OUT}
-                layout={SETTLE}
-              >
-                <EditingMessageChip onCancel={() => composer.cancelEditing()} />
-              </Animated.View>
-            ) : null}
-            {selectedChatOption ? (
-              <Animated.View
-                entering={FADE_IN}
-                exiting={FADE_OUT}
-                layout={SETTLE}
-              >
-                <SelectedChatOptionChip
-                  onRemove={() => composer.selectChatOption(undefined)}
-                  option={selectedChatOption}
-                />
-              </Animated.View>
-            ) : null}
-          </Animated.View>
-        ) : null}
-        <Animated.View
-          {...(settled ? { layout: SETTLE } : {})}
-          style={
-            stacked
-              ? styles.textArea
-              : [
-                  styles.textInline,
-                  {
-                    marginEnd: actionsWidth ?? 0,
-                    marginStart: leadingWidth ?? 0,
-                  },
-                ]
-          }
-        >
-          <TextInput
-            accessibilityLabel={strings.composerInput}
-            editable={!disabled}
-            multiline
-            onBlur={() => setFocused(false)}
-            onChangeText={(next) => composer.setText(next)}
-            onFocus={() => setFocused(true)}
-            placeholder={placeholder}
-            placeholderTextColor={placeholderColor}
-            ref={inputRef}
-            scrollEnabled={false}
-            selectionColor={caret}
-            style={[styles.textInput, { color: textColor }, textInput]}
-            testID="ai-composer-input"
-            underlineColorAndroid="transparent"
-            value={text}
-          />
-        </Animated.View>
-      </Animated.ScrollView>
-      {stacked ? <View style={styles.actionsRow} /> : null}
-      <Animated.View
-        layout={SETTLE}
-        onLayout={({ nativeEvent }) =>
-          setLeadingWidth(nativeEvent.layout.width)
-        }
-        style={styles.leadingCorner}
-      >
-        {leading}
-      </Animated.View>
-      <Animated.View
-        layout={SETTLE}
-        onLayout={({ nativeEvent }) =>
-          setActionsWidth(nativeEvent.layout.width)
-        }
-        style={styles.actionsCorner}
-      >
-        {trailing}
-        <ComposerPrimaryButton
-          canSend={canSend}
-          disabled={disabled || pending}
-          isAnswering={answering}
-          onSend={onSend}
-          onStartVoice={onStartVoice}
-          onStop={onStop}
-        />
-      </Animated.View>
-    </View>
-  );
-};
+import { attachmentNotice, MAX_ATTACHMENTS } from './attachments';
+import { DefaultMessageComposerFactory } from './composer-factory/defaults';
+import type { MessageComposerFactory } from './composer-factory/types';
 
 /**
  * The content behind the composer fading into `color`, from its top edge to halfway down, and
@@ -510,65 +86,6 @@ const Backdrop = ({
   );
 };
 
-/** The microphone before the main button, where the app can dictate. */
-export const ComposerDictationButton = ({
-  disabled,
-  onStartDictation,
-}: ComposerInputTrailingParams) => {
-  const strings = useAgentStrings();
-  return onStartDictation ? (
-    <Animated.View entering={POP_IN} exiting={POP_OUT}>
-      <ComposerButton
-        accessibilityLabel={strings.startDictation}
-        disabled={disabled}
-        Icon={MicrophoneIcon}
-        onPress={onStartDictation}
-        testID="ai-composer-dictate"
-      />
-    </Animated.View>
-  ) : null;
-};
-
-const Nothing = () => null;
-
-// Defaults that name their views when they render: see DefaultAgentSessionComponentFactory.
-/** The views a `MessageComposer` shows unless told otherwise. */
-export const DefaultMessageComposerFactory: MessageComposerFactory =
-  Object.freeze({
-    LeadingComposerView: (props: LeadingComposerParams) => (
-      <AddAttachmentsButton {...props} />
-    ),
-    ComposerInputView: (props: ComposerInputParams) => (
-      <MessageComposerInputView {...props} />
-    ),
-    ComposerInputTrailingView: (props: ComposerInputTrailingParams) => (
-      <ComposerDictationButton {...props} />
-    ),
-    TrailingComposerView: Nothing,
-    ComposerPickerView: (props: ComposerPickerParams) => (
-      <MessageComposerPickerView {...props} />
-    ),
-  });
-
-const MAX_ATTACHMENTS = 10;
-
-const attachmentNotice = (
-  attachments: readonly ComposerAttachment[],
-  full: boolean,
-): 'expired' | 'failed' | 'loading' | 'full' | undefined => {
-  const has = (status: ComposerAttachment['status']) =>
-    attachments.some((attachment) => attachment.status === status);
-  return has('expired')
-    ? 'expired'
-    : has('failed')
-      ? 'failed'
-      : has('loading')
-        ? 'loading'
-        : full
-          ? 'full'
-          : undefined;
-};
-
 export type MessageComposerProps = {
   /** The conversation the person writes in. */
   readonly state: AgentSessionState;
@@ -579,7 +96,7 @@ export type MessageComposerProps = {
   readonly composerState?: MessageComposerState | undefined;
   /** The composer's views to change. The rest are `DefaultMessageComposerFactory`'s. */
   readonly composerFactory?: Partial<MessageComposerFactory> | undefined;
-  /** The hint in the empty text. `strings.composerPlaceholder` by default. */
+  /** The hint in the empty text. `t('composer.input.placeholder', 'Ask anything')` by default. */
   readonly placeholder?: string | undefined;
   /**
    * Whether the person can add photos, with the camera or from the library, where the app has
@@ -599,7 +116,7 @@ export type MessageComposerProps = {
   readonly onStartVoice?: (() => void) | undefined;
   /**
    * The ways to ask the attach menu offers as agent actions, such as
-   * `thinkHarderChatOption(strings)`. Unless given, those of `composerState`, which has none of
+   * `thinkHarderChatOption(t)`. Unless given, those of `composerState`, which has none of
    * its own.
    */
   readonly chatOptions?: readonly ChatOption[] | undefined;
@@ -649,7 +166,7 @@ export const MessageComposer = ({
   placeholder,
   state,
 }: MessageComposerProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
     composer: {
       backdrop,
@@ -716,7 +233,11 @@ export const MessageComposer = ({
     const added = composer.addAttachments(picked.slice(0, Math.max(room, 0)));
     if (added.length) {
       AccessibilityInfo.announceForAccessibility(
-        strings.photosAttached(composer.getSnapshot().attachments.length),
+        t('composer.photos.attached.accessibilityLabel', {
+          count: composer.getSnapshot().attachments.length,
+          defaultValue_one: '{{ count }} photo attached',
+          defaultValue_other: '{{ count }} photos attached',
+        }),
       );
       loadPhotos(composer, added);
     }
@@ -773,33 +294,50 @@ export const MessageComposer = ({
             ) : null}
             {photosNotice === 'expired' ? (
               <ComposerNotice
-                action={{ label: strings.chooseAgain, onPress: chooseAgain }}
+                action={{
+                  label: t('composer.photos.chooseAgain.label', 'Choose again'),
+                  onPress: chooseAgain,
+                }}
                 kind="warning"
                 testID="ai-composer-photos-expired"
-                text={strings.photoAccessExpired}
+                text={t(
+                  'composer.photos.accessExpired.error',
+                  'Photo access expired.',
+                )}
               />
             ) : photosNotice === 'failed' ? (
               <ComposerNotice
-                action={{ label: strings.retry, onPress: retry }}
+                action={{
+                  label: t('common.retry.label', 'Retry'),
+                  onPress: retry,
+                }}
                 kind="error"
                 testID="ai-composer-photos-failed"
-                text={strings.photosFailed(
-                  attachments.filter(
+                text={t('composer.photos.failed.error', {
+                  count: attachments.filter(
                     (attachment) => attachment.status === 'failed',
                   ).length,
-                )}
+                  defaultValue_one: 'One photo could not be added.',
+                  defaultValue_other: '{{ count }} photos could not be added.',
+                })}
               />
             ) : photosNotice === 'loading' ? (
               <ComposerNotice
                 kind="info"
                 testID="ai-composer-photos-loading"
-                text={strings.photosLoading}
+                text={t(
+                  'composer.photos.loading.error',
+                  'Sending is paused until photos finish loading.',
+                )}
               />
             ) : photosNotice === 'full' ? (
               <ComposerNotice
                 kind="info"
                 testID="ai-composer-attachments-full"
-                text={strings.attachmentLimitReached}
+                text={t(
+                  'composer.attachments.limitReached.error',
+                  'Remove an attachment to add another.',
+                )}
               />
             ) : null}
             {denied ? (
@@ -817,10 +355,13 @@ export const MessageComposer = ({
                     noticeText,
                   ]}
                 >
-                  {strings.speechRecognitionDenied}
+                  {t(
+                    'composer.dictation.deniedSettings.error',
+                    "Dictation isn't allowed. Allow the microphone and speech recognition in Settings.",
+                  )}
                 </Text>
                 <ComposerButton
-                  accessibilityLabel={strings.dismiss}
+                  accessibilityLabel={t('common.dismiss.label', 'Dismiss')}
                   Icon={XmarkIcon}
                   onPress={() => flow.dismissError()}
                 />
@@ -908,7 +449,10 @@ export const MessageComposer = ({
                         onSend={send}
                         onStartVoice={onStartVoice}
                         onStop={() => state.interrupt()}
-                        placeholder={placeholder ?? strings.composerPlaceholder}
+                        placeholder={
+                          placeholder ??
+                          t('composer.input.placeholder', 'Ask anything')
+                        }
                         trailing={
                           enableVoiceDictation ? (
                             <ComposerInputTrailingView
@@ -954,16 +498,6 @@ export const MessageComposer = ({
 
 const styles = StyleSheet.create({
   backdropBelow: { end: 0, position: 'absolute', start: 0 },
-  actionsCorner: {
-    alignItems: 'center',
-    bottom: 0,
-    end: 0,
-    flexDirection: 'row',
-    gap: primitives.spacingXs,
-    paddingEnd: primitives.spacingXs,
-    position: 'absolute',
-  },
-  actionsRow: { height: 48 },
   backdrop: {
     bottom: -10000,
     end: -10000,
@@ -972,24 +506,6 @@ const styles = StyleSheet.create({
     top: -10000,
   },
   container: { padding: primitives.spacingMd },
-  closeCircle: {
-    bottom: 0,
-    end: 0,
-    position: 'absolute',
-    start: 0,
-    top: 0,
-    borderRadius: 16,
-  },
-  closeGlyph: {
-    bottom: 0,
-    end: 0,
-    position: 'absolute',
-    start: 0,
-    top: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  leadingCorner: { bottom: 0, position: 'absolute', start: 0 },
   leadingInset: { width: primitives.spacingMd },
   menuAnchor: {
     bottom: 48,
@@ -1019,27 +535,10 @@ const styles = StyleSheet.create({
   },
   pillAnchor: { flex: 1 },
   row: { alignItems: 'flex-end', flexDirection: 'row' },
-  scrollArea: { flexGrow: 0, maxHeight: SCROLL_AREA_MAX_HEIGHT },
   spacer: { flex: 1 },
-  textArea: {
-    marginHorizontal: primitives.spacingMd,
-    marginTop: primitives.spacingSm,
-  },
-  textInline: { marginVertical: primitives.spacingSm },
-  textInput: {
-    fontSize: primitives.typographyFontSizeMd,
-    lineHeight: primitives.typographyLineHeightNormal,
-    paddingHorizontal: 0,
-    paddingVertical: 2,
-  },
   trailing: {
     justifyContent: 'center',
     marginStart: primitives.spacingXs,
     minHeight: 48,
-  },
-  tray: {
-    gap: primitives.spacingXxs,
-    paddingHorizontal: primitives.spacingXs,
-    paddingTop: primitives.spacingXs,
   },
 });

@@ -11,20 +11,17 @@ import { useEffect } from 'react';
 import { Image, Pressable, Text } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { thinkHarderChatOption } from '../src/composer/ChatOptions';
+import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
   MessageComposer,
   type MessageComposerProps,
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
-import {
-  type SuggestionContentProps,
-  useSuggestionCard,
-} from '../src/composer/SuggestionCard';
-import { SuggestionCardDeck } from '../src/composer/SuggestionCardDeck';
-import { ComponentFactoryProvider } from '../src/session/AgentSessionComponentFactory';
-import { defaultAgentStrings } from '../src/strings';
-import { question, reply } from './fixtures';
+import { type SuggestionContentProps } from '../src/composer/suggestions/SuggestionCardContent';
+import { useSuggestionCard } from '../src/composer/suggestions/context';
+import { SuggestionCardDeck } from '../src/composer/suggestions/SuggestionCardDeck';
+import { ComponentFactoryProvider } from '../src/session/component-factory/context';
+import { englishT, question, reply } from './fixtures';
 
 const asked = (state: AgentSessionState) =>
   state.state
@@ -110,7 +107,7 @@ describe('MessageComposer', () => {
   // Defect: the way to ask dropped after one question, or a chip that can't take it back.
   it('keeps the way to ask picked across questions, closes the menu on picking, and takes it back', async () => {
     const { composer, state } = setUp({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(englishT)],
     });
 
     openMenu();
@@ -307,7 +304,7 @@ describe('MessageComposer', () => {
   // or a cancel that leaves the old text in the box.
   it('says the person is editing, saves the edit on send, and cancels it', () => {
     const { composer, state } = setUp({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(englishT)],
     });
     const saved: string[] = [];
     expect(screen.queryByTestId('ai-editing-message')).toBeNull();
@@ -394,7 +391,7 @@ describe('MessageComposer', () => {
         <>
           <Text testID="length">{text.length}</Text>
           <MessageComposer
-            chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+            chatOptions={[thinkHarderChatOption(englishT)]}
             composerState={composer}
             state={AgentSessionState.preview({ messages: [], reply: null })}
           />

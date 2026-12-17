@@ -1,7 +1,7 @@
 import type { AIToolCall } from '@stream-io/stream-agents/chat';
 
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { AIToolCallView } from './AIToolCallView.js';
 
 export type ToolCallsPanelProps = {
@@ -23,7 +23,7 @@ export const ToolCallsPanel = ({
   showToolCalls = true,
   toolCalls,
 }: ToolCallsPanelProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const shown = showToolCalls
     ? toolCalls
     : toolCalls.filter((call) => call.authorization?.canRetry);
@@ -41,7 +41,7 @@ export const ToolCallsPanel = ({
               onClick={() => onRetryAuthorization(call)}
               type="button"
             >
-              {strings.tryAgain}
+              {t('common.tryAgain.label', 'Try again')}
             </button>
           )}
         </div>

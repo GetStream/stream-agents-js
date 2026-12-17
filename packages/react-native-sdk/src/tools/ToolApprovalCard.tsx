@@ -17,8 +17,8 @@ import {
 
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { ToolCard, ToolCardButton } from './ToolCard';
 
 export type ToolApprovalCardProps = {
@@ -32,7 +32,7 @@ export type ToolApprovalCardProps = {
  * "What it sends" button, which the person presses to read it.
  */
 const ToolArguments = ({ text }: { readonly text: string }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, messageParts } = useAgentTheme();
   const { Chevron } = useAIIcons();
   const card = messageParts?.approvalCard;
@@ -46,7 +46,7 @@ const ToolArguments = ({ text }: { readonly text: string }) => {
         card?.argumentsLabel,
       ]}
     >
-      {strings.whatItSends}
+      {t('toolCall.approval.whatItSends.label', 'What it sends')}
     </Text>
   );
   return (
@@ -112,7 +112,7 @@ export const ToolApprovalCard = ({
   approval,
   onDecide,
 }: ToolApprovalCardProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const card = useAgentTheme().messageParts?.approvalCard;
   const busy = approval.isSending;
   const args = toolArgumentsText(approval.arguments);
@@ -127,7 +127,9 @@ export const ToolApprovalCard = ({
         <>
           <ToolCardButton
             disabled={busy}
-            label={approval.allowTitle ?? strings.allow}
+            label={
+              approval.allowTitle ?? t('toolCall.approval.allow.label', 'Allow')
+            }
             onPress={() => decide(true)}
             primary
             style={card?.allowButton}
@@ -135,7 +137,10 @@ export const ToolApprovalCard = ({
           />
           <ToolCardButton
             disabled={busy}
-            label={approval.declineTitle ?? strings.dontAllow}
+            label={
+              approval.declineTitle ??
+              t('toolCall.approval.dontAllow.label', "Don't Allow")
+            }
             onPress={() => decide(false)}
             style={card?.declineButton}
             textStyle={card?.declineButtonText}
@@ -143,7 +148,14 @@ export const ToolApprovalCard = ({
         </>
       }
       busy={busy}
-      failure={approval.failed ? strings.answerNotSent : undefined}
+      failure={
+        approval.failed
+          ? t(
+              'toolCall.approval.answerNotSent.error',
+              "Your answer couldn't be sent. Try again.",
+            )
+          : undefined
+      }
       lines={approvalLines(approval)}
       style={card}
       testID="ai-tool-approval-card"

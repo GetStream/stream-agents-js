@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { messageField } from '../src/message-field.js';
+import { messageField } from '../src/chat/message-field.js';
 
 describe('messageField', () => {
   it('reads a field top level, as stream-chat 9 has it', () => {

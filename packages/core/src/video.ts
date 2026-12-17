@@ -10,7 +10,7 @@
 
 import { StreamVideoClient } from '@stream-io/video-client';
 
-import { registerVideo } from './stream.js';
+import { registerVideo } from './stream/video-registry.js';
 
 registerVideo(StreamVideoClient);
 
@@ -18,24 +18,28 @@ export {
   VoiceSession,
   type VoiceSessionState,
   type VoiceStatus,
-} from './voice-session.js';
+} from './voice/session.js';
+export { VoiceState } from './voice/state.js';
 export {
-  VoiceState,
   type VoiceStatePreviewOptions,
   type VoiceStateValue,
   type VoiceToolApproval,
   type VoiceTrouble,
-} from './voice-state.js';
+} from './voice/state-types.js';
 export {
   AudioLevel,
-  type OnCallPhase,
-  type VoiceCaption,
-  VoiceCaptionTracker,
-  VoiceMeter,
-  type VoicePhase,
-  VoicePresence,
   levelFromRms,
   rootMeanSquare,
+} from './voice/audio-level.js';
+export {
+  type OnCallPhase,
+  type VoicePhase,
+  VoicePresence,
   samePhase,
+} from './voice/presence.js';
+export {
+  type VoiceCaption,
+  VoiceCaptionTracker,
   sentenceIn,
-} from './voice-presence.js';
+} from './voice/captions.js';
+export { VoiceMeter } from './voice/meter.js';

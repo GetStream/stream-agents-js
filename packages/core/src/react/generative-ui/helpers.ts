@@ -1,6 +1,6 @@
 // What the generated UI layer and its renderers share. Free of React and of any renderer's
 // packages, so what writes an agent's instructions on a server reads it too.
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 
 /**
  * `value` without the person's secrets, such as a password they typed into an obscured field:

@@ -8,7 +8,7 @@ import {
   type SurfaceModel,
 } from '@a2ui/web_core';
 
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 import { textOf } from './parts.js';
 
 // A data model path as A2UI resolves it from where a component is drawn: an absolute one as it

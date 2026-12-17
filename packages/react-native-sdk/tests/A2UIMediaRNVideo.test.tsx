@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createA2UIRenderer } from '../src/a2ui/A2UIRenderer';
 import { AIUIHost } from '../src/generative-ui/AIUIHost';
 import { AIUIView } from '../src/generative-ui/AIUIView';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 type VideoProps = {
   audioOnly?: boolean;

@@ -52,7 +52,10 @@
     "*.css"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "yarn build-translations && vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build-translations": "node scripts/generate-i18n-keys.mts && yarn run -T prettier --write --log-level warn src/i18n/keys.ts",
+    "validate-translations": "yarn build-translations && git diff --exit-code -- src/i18n/keys.ts tests/i18n/catalog.fixture.json",
+    "i18n:export": "node scripts/generate-i18n-keys.mts --json en.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "prepublishOnly": "yarn build",
@@ -60,6 +63,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@stream-io/i18n": "^1.1.0",
     "decode-named-character-reference": "^1.3.0",
     "marked": "^18.4.0"
   },

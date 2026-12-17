@@ -1,8 +1,6 @@
-import {
-  ChatChannel,
-  type ChatConnection,
-  type ChatEvent,
-} from '../src/chat-connection.js';
+import { ChatChannel } from '../src/chat/connection/channel.js';
+import { type ChatConnection } from '../src/chat/connection/connection.js';
+import { type ChatEvent } from '../src/chat/connection/types.js';
 
 type Message = { id: string; [field: string]: unknown };
 

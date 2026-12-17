@@ -13,8 +13,8 @@ import {
   IconMinusCircle,
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import type { ToolViewParams } from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import type { ToolViewParams } from '../session/component-factory/types.js';
+import { type StreamTFunction, useAgentTranslation } from '../i18n/index.js';
 import { AIToolCallView } from './AIToolCallView.js';
 import { memoToolView } from './toolViews.js';
 
@@ -31,6 +31,21 @@ const StepIcon = ({ status }: Pick<PlanItem, 'status'>) => {
   }
 };
 
+// A step's status in words, for a screen reader. A status this package doesn't know reads as not
+// started.
+const stepStatusLabel = (status: PlanItem['status'], t: StreamTFunction) => {
+  switch (status) {
+    case 'done':
+      return t('plan.step.done.label', 'Done');
+    case 'in_progress':
+      return t('plan.step.inProgress.label', 'In progress');
+    case 'skipped':
+      return t('plan.step.skipped.label', 'Skipped');
+    default:
+      return t('plan.step.notStarted.label', 'Not started');
+  }
+};
+
 export type AgentTaskListProps = {
   readonly items: readonly PlanItem[];
   readonly className?: string | undefined;
@@ -41,17 +56,22 @@ export type AgentTaskListProps = {
  * skipped, and how many are done.
  */
 export const AgentTaskList = ({ className, items }: AgentTaskListProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const done = items.filter(({ status }) => status === 'done').length;
   return (
     <section
-      aria-label={strings.plan}
+      aria-label={t('plan.header.title', 'Plan')}
       className={cx('str-agents__task-list', className)}
     >
       <div className="str-agents__task-list__header">
-        <span className="str-agents__task-list__title">{strings.plan}</span>
+        <span className="str-agents__task-list__title">
+          {t('plan.header.title', 'Plan')}
+        </span>
         <span className="str-agents__task-list__progress">
-          {strings.planProgress(done, items.length)}
+          {t('plan.progress.label', '{{ done }} of {{ total }} done', {
+            done,
+            total: items.length,
+          })}
         </span>
       </div>
       <ol className="str-agents__task-list__items">
@@ -66,7 +86,7 @@ export const AgentTaskList = ({ className, items }: AgentTaskListProps) => {
             </span>
             <span className="str-agents__task-list__text">{item.title}</span>
             <span className="str-agents__visually-hidden">
-              {strings.planStepStatus(item.status)}
+              {stepStatusLabel(item.status, t)}
             </span>
           </li>
         ))}

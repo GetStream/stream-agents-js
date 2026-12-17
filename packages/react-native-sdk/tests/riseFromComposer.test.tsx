@@ -9,7 +9,7 @@ import Animated, {
 import {
   RiseFromComposerContext,
   RisingRow,
-} from '../src/session/list/riseFromComposer';
+} from '../src/session/chat-list/riseFromComposer';
 
 const Rise = ({ children }: { children: ReactNode }) => {
   const below = useSharedValue(0);

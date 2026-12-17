@@ -50,9 +50,15 @@ export type Suggestion = {
   readonly description?: string | undefined;
   /** An icon on the card, each view's own. */
   readonly icon?: ReactNode;
+  /** A shorter title the card shows once the starters open into their list, such as "Calendar". */
+  readonly shortTitle?: string | undefined;
   /** What picking it asks. Its title unless given. */
   readonly prompt?: string | undefined;
-  /** The title of the card's button, which asks `prompt` at once. No button unless given. */
+  /**
+   * The words on the card's button once the starters open into their list, such as "Check my
+   * calendar": the button asks `prompt` at once, where the view is given a way to. No button
+   * unless given.
+   */
   readonly actionTitle?: string | undefined;
 };
 

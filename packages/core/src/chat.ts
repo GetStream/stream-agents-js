@@ -9,9 +9,9 @@
  * handed its stream-chat 9 or 10 client over with `client.use({ chat })`.
  */
 
-export { LiveUI } from './live-ui.js';
+export { LiveUI } from './chat/live-ui.js';
+export { AgentSessionState } from './agent-session/state.js';
 export {
-  AgentSessionState,
   type AIMessage,
   type AIToolApproval,
   type AIToolAuthorization,
@@ -20,7 +20,6 @@ export {
   type AgentSessionPreviewOptions,
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
-  previewMessage,
   type CreateAgentSession,
   type AgentSessionResponseOptions,
   type MessageAttachment,
@@ -36,27 +35,30 @@ export {
   type ThinkingStatus,
   type ToolPart,
   type UIPart,
-} from './agent-session-state.js';
+} from './agent-session/types.js';
+export { previewMessage } from './agent-session/preview.js';
 export {
   AgentChat,
-  type AgentActivity,
   type AgentChatFailure,
+  type AgentChatState,
+  type ReasoningText,
+} from './chat/agent-chat/agent-chat.js';
+export {
+  type AgentActivity,
   type AgentChatMessage,
   type AgentChatOptions,
   type AgentChatSendOptions,
-  type AgentChatState,
   type OpenAgentSession,
-  type ReasoningText,
-} from './agent-chat.js';
+} from './chat/agent-chat/types.js';
+export { AGENT_ACTIVITY_STATES } from './chat/transport/activity.js';
+export { agentChatTransport } from './chat/transport/transport.js';
 export {
-  AGENT_ACTIVITY_STATES,
-  agentChatTransport,
   type AgentChatTransportOptions,
   type AgentTransport,
   type AgentTransportActivity,
   type AgentTransportFeed,
   type AgentTransportRequest,
-} from './agent-chat-transport.js';
+} from './chat/transport/types.js';
 export {
   AgentBranchError,
   ConversationClosedError,

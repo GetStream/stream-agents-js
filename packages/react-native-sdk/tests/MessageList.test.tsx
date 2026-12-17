@@ -19,8 +19,11 @@ import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
 import type {
   AssistantMessageParams,
   UserMessageParams,
-} from '../src/session/AgentSessionComponentFactory';
-import { MessageList, type MessageListProps } from '../src/session/MessageList';
+} from '../src/session/component-factory/types';
+import {
+  MessageList,
+  type MessageListProps,
+} from '../src/session/message-list/MessageList';
 import { approval, toolCall } from './fixtures';
 import {
   layoutOf,

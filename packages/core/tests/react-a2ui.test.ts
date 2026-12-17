@@ -34,7 +34,7 @@ import {
   withSecretsMasked,
 } from '../src/react/a2ui.js';
 import { A2UI_PROTOCOL } from '../src/generated/a2ui.js';
-import { compileA2UIPrompt } from '../src/ui-a2ui.js';
+import { compileA2UIPrompt } from '../src/ui/a2ui/prompt.js';
 import {
   a2uiAppCatalogDocument,
   a2uiAppCatalogIds,

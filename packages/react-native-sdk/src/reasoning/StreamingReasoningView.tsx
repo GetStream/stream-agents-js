@@ -36,7 +36,6 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { useAIIcons } from '../icons';
-import { deviceLocale } from '../internal/locale';
 import { FOLD_SPRING } from '../internal/motion';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
@@ -45,13 +44,10 @@ import {
   useReplyLinkHandler,
   useReplyMarkdown,
 } from '../message/ReplyMarkdown';
-import { useAgentStrings } from '../strings';
-import {
-  type AgentTheme,
-  AgentThemeProvider,
-  type DeepPartial,
-  useAgentTheme,
-} from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { type AgentTheme } from '../theme/types';
+import { AgentThemeProvider, useAgentTheme } from '../theme/context';
+import { type DeepPartial } from '../internal/types';
 
 // Links open, and rules apply, as in the reply's text.
 const ReasoningParagraph = memo(({ text }: { text: string }) => {
@@ -192,7 +188,7 @@ export const StreamingReasoningView = ({
   maxExpandedHeight = 260,
   ...props
 }: StreamingReasoningViewProps) => {
-  const strings = useAgentStrings();
+  const { language, t } = useAgentTranslation();
   const theme = useAgentTheme();
   const { Chevron, Reasoning } = useAIIcons();
   const { colors, messageParts } = theme;
@@ -208,7 +204,7 @@ export const StreamingReasoningView = ({
     text,
     title,
     toggle,
-  } = useReasoningState(props, strings, deviceLocale());
+  } = useReasoningState(props, t, language);
 
   // The panel shrinks in place as it folds, so what is below it glides up rather than jumps, and
   // goes once folded. Live reasoning joins at no height and unfolds; a finished trace that opens

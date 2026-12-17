@@ -11,8 +11,8 @@ import { POP_IN, POP_OUT, SETTLE } from '../internal/motion';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { Spinner } from './DictationView';
 import type { ComposerAttachment } from './MessageComposerState';
 
@@ -36,7 +36,7 @@ export const SelectedAttachmentsRow = ({
   attachments,
   onRemove,
 }: SelectedAttachmentsRowProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
     colors: {
       accentError,
@@ -74,16 +74,33 @@ export const SelectedAttachmentsRow = ({
       {attachments.map((attachment, index) => {
         const name =
           attachment.name ||
-          (isImage(attachment) ? strings.image : strings.unknownFileName);
+          (isImage(attachment)
+            ? t('message.attachment.image.label', 'Image')
+            : t(
+                'composer.attachment.unknownFileName.label',
+                'Unknown file name',
+              ));
         const position = index + 1;
-        const count = attachments.length;
+        const total = attachments.length;
         const { status } = attachment;
         const label =
           status === 'loading'
-            ? strings.photoLoadingLabel(position, count)
+            ? t(
+                'composer.photo.loading.accessibilityLabel',
+                'Loading photo {{ position }} of {{ total }}',
+                { position, total },
+              )
             : status
-              ? strings.photoFailedLabel(position, count)
-              : strings.photoLabel(position, count);
+              ? t(
+                  'composer.photo.failed.accessibilityLabel',
+                  'Photo {{ position }} of {{ total }} failed to load',
+                  { position, total },
+                )
+              : t(
+                  'composer.photo.accessibilityLabel',
+                  'Photo {{ position }} of {{ total }}',
+                  { position, total },
+                );
         return (
           <Animated.View
             entering={POP_IN}
@@ -179,8 +196,16 @@ export const SelectedAttachmentsRow = ({
             <Pressable
               accessibilityLabel={
                 isImage(attachment)
-                  ? strings.removePhoto(position, count)
-                  : strings.removeAttachment(name)
+                  ? t(
+                      'composer.photo.remove.accessibilityLabel',
+                      'Remove photo {{ position }} of {{ total }}',
+                      { position, total },
+                    )
+                  : t(
+                      'composer.attachment.remove.accessibilityLabel',
+                      'Remove {{ name }}',
+                      { name },
+                    )
               }
               accessibilityRole="button"
               onPress={() => onRemove(attachment.id)}

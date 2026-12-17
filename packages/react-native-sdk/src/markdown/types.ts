@@ -18,7 +18,7 @@ import type {
   State,
 } from 'simple-markdown';
 
-import type { DeepPartial } from '../theme';
+import type { DeepPartial } from '../internal/types';
 
 export type LinkInfo = {
   raw: string;

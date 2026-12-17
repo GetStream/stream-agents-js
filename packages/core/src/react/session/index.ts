@@ -49,4 +49,8 @@ export type {
   UserMessageParams,
 } from './slots.js';
 export { useAgentSessionState } from './useAgentSessionState.js';
-export { type AgentSessionView, useAgentSessionView } from './view.js';
+export {
+  type AgentSessionView,
+  sendSuggestion,
+  useAgentSessionView,
+} from './view.js';

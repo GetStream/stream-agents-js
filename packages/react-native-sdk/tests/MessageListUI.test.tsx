@@ -10,8 +10,11 @@ import { getAnimatedStyle as reanimatedStyleOf } from 'react-native-reanimated';
 
 import { AIUIHost, type AIUIRenderer } from '../src';
 import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
-import type { AssistantMessageParams } from '../src/session/AgentSessionComponentFactory';
-import { MessageList, type MessageListProps } from '../src/session/MessageList';
+import type { AssistantMessageParams } from '../src/session/component-factory/types';
+import {
+  MessageList,
+  type MessageListProps,
+} from '../src/session/message-list/MessageList';
 import {
   layOut,
   renderList,

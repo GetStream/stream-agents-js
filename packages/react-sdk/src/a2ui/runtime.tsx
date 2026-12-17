@@ -42,7 +42,7 @@ export { a2uiEngineKit };
 
 import { A2UIPlaceholder } from './A2UIPlaceholder.js';
 import type { WebA2UIEngine } from './A2UIRenderer.js';
-import { STREAM_BASIC_COMPONENTS } from './basicComponents.js';
+import { STREAM_BASIC_COMPONENTS } from './components/registry.js';
 
 // The declared parameters of an app's component as the agent wrote them, bindings and functions
 // worked out, following the data model and the component's updates.

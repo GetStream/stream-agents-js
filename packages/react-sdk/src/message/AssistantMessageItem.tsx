@@ -7,10 +7,9 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { cx } from '../internal/utils.js';
-import {
-  type AssistantMessageParams,
-  useComponentFactory,
-} from '../session/AgentSessionComponentFactory.js';
+import { type AssistantMessageParams } from '../session/component-factory/types.js';
+import { useComponentOverrides } from '../session/component-factory/context.js';
+import { AIMessageAttachmentView } from './AIMessageAttachmentView.js';
 import { AIMessagePartView } from './AIMessagePartView.js';
 import { SourcesRow } from './SourcesRow.js';
 import { StreamingMessageView } from './StreamingMessageView.js';
@@ -40,7 +39,7 @@ export const AssistantMessageItem = ({
   state,
   text,
 }: AssistantMessageItemProps) => {
-  const { Attachment } = useComponentFactory();
+  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
   const actions = toolCallActions(state, {
     onConnectTool,
     onDecideTool,

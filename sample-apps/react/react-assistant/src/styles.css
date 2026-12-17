@@ -452,7 +452,12 @@ button {
   max-width: var(--str-agents__composer-max-width);
 }
 
-/* The conversation fades out under the composer, in the column it is in. */
+/* The conversation fades out under the composer, in the column it is in: the bar's own fade, in
+   place of the list's. */
+.chat .str-agents__message-list__edge {
+  display: none;
+}
+
 .composer-bar::before {
   position: absolute;
   inset: 0 max(0px, calc((100% - var(--column)) / 2));
@@ -1019,4 +1024,9 @@ button {
   margin: 0 auto;
   padding: 0 16px;
   overflow-y: auto;
+}
+
+/* The starters step aside while the person dictates, as in the SDK's AgentSessionView. */
+.composer-bar:has(.str-agents__dictation) .str-agents__suggestions {
+  display: none;
 }

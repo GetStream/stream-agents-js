@@ -12,18 +12,19 @@ Dependency install scripts are disabled (`enableScripts: false`). If a new depen
 
 Run everything from the repository root:
 
-| Command              | What it does                                            |
-| -------------------- | ------------------------------------------------------- |
-| `yarn build:all`     | Builds every workspace in dependency order              |
-| `yarn build:libs`    | Builds only the publishable packages                    |
-| `yarn typecheck:all` | Typechecks every workspace                              |
-| `yarn test:ci:all`   | Runs every workspace's `test-ci` script                 |
-| `yarn test:scripts`  | Tests the repository scripts under `scripts/`           |
-| `yarn api:check`     | Checks the views' public API against `api.snapshot.txt` |
-| `yarn api:snapshot`  | Records the views' public API after a deliberate change |
-| `yarn lint:all`      | ESLint `--fix` and Prettier `--write`                   |
-| `yarn lint:ci:all`   | ESLint and Prettier in check mode, as CI runs them      |
-| `yarn changeset`     | Adds a changeset                                        |
+| Command              | What it does                                                       |
+| -------------------- | ------------------------------------------------------------------ |
+| `yarn build:all`     | Builds every workspace in dependency order                         |
+| `yarn build:libs`    | Builds only the publishable packages                               |
+| `yarn typecheck:all` | Typechecks every workspace                                         |
+| `yarn test:ci:all`   | Runs every workspace's `test-ci` script                            |
+| `yarn test:scripts`  | Tests the repository scripts under `scripts/`                      |
+| `yarn api:check`     | Checks each package's public API against its `api.snapshot.txt`    |
+| `yarn api:snapshot`  | Records each package's public API after a deliberate change        |
+| `yarn check:cycles`  | Fails on a runtime import cycle inside a package's `src`           |
+| `yarn lint:all`      | ESLint `--fix`, Prettier `--write`, then the import-cycle guard    |
+| `yarn lint:ci:all`   | ESLint and Prettier in check mode, then the guard, as CI runs them |
+| `yarn changeset`     | Adds a changeset                                                   |
 
 To run a script in one workspace: `yarn workspace <package-name> run <script>`.
 

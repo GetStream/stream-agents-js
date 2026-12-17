@@ -1,6 +1,7 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
+  sendSuggestion,
   type SuggestionItem,
   useAgentSessionView,
 } from '@stream-io/stream-agents/react';
@@ -10,11 +11,9 @@ import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { MessageComposerState } from '../composer/MessageComposerState';
 import type { AIUIHost } from '../generative-ui/AIUIHost';
 import type { ReplyMarkdownOptions } from '../message/ReplyMarkdown';
-import {
-  type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
-  useComponentFactory,
-} from './AgentSessionComponentFactory';
+import { type AgentSessionComponentFactory } from './component-factory/types';
+import { ComponentFactoryProvider } from './component-factory/context';
+import { useComponentFactory } from './component-factory/defaults';
 
 export type AgentSessionViewProps = {
   /** The conversation it shows and writes in. */
@@ -63,19 +62,16 @@ const SessionBody = ({
     hasMessages,
     isOffline,
     retry,
-  } = useAgentSessionView(state, composerState);
+  } = useAgentSessionView(state);
   const pickSuggestion = (prompt: string) => {
     pickedPrompt.current = prompt;
     composerState.setText(prompt);
     composerState.focus();
   };
-  const sendSuggestion = (prompt: string) => {
+  const sendPicked = (prompt: string) => {
     setSuggestionsOpen(false);
     pickedPrompt.current = undefined;
-    state.createResponse(prompt, {
-      reasoningEffort:
-        composerState.getSnapshot().selectedChatOption?.reasoningEffort,
-    });
+    sendSuggestion(state, composerState, prompt);
   };
   const closeSuggestions = () => {
     setSuggestionsOpen(false);
@@ -108,7 +104,7 @@ const SessionBody = ({
                 <factory.SuggestionsView
                   isExpanded={suggestionsOpen}
                   onExpandedChange={setSuggestionsOpen}
-                  onSuggestionSend={sendSuggestion}
+                  onSuggestionSend={sendPicked}
                   onSuggestionTap={pickSuggestion}
                   suggestions={suggestions}
                 />

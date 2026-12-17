@@ -1,5 +1,7 @@
 import { Prism as DEFAULT_PRISM, type PrismLib } from 'prism-react-renderer';
 
+import { takeLanguages } from './pendingLanguages.js';
+
 // The names a block may give a language, by the one Prism knows it by.
 const ALIASES: Readonly<Record<string, string>> = {
   sh: 'bash',
@@ -222,3 +224,45 @@ export const useGrammar = (prism: PrismLib, language: string) => {
     throw entry.promise;
   }
 };
+
+// A grammar as `refractor` writes them, which React Native's plugin takes too: a function that
+// adds its language to the Prism it is given, named and with its aliases.
+type LanguageGrammar = ((prism: unknown) => void) & {
+  readonly displayName?: string;
+  readonly aliases?: readonly string[];
+};
+
+const registered = new WeakSet<object>();
+
+// The default Prism, with `register` for a grammar that builds on another, such as TSX on JSX.
+const registry = {
+  ...DEFAULT_PRISM,
+  register: (grammar: unknown) => registerLanguage(grammar),
+};
+
+const registerLanguage = (grammar: unknown) => {
+  if (typeof grammar !== 'function' || registered.has(grammar)) {
+    return;
+  }
+  registered.add(grammar);
+  const { aliases = [], displayName } = grammar as LanguageGrammar;
+  try {
+    (grammar as LanguageGrammar)(registry);
+  } catch {
+    // A grammar that fails leaves its blocks plain.
+    return;
+  }
+  const added = displayName ? DEFAULT_PRISM.languages[displayName] : undefined;
+  if (!added) {
+    return;
+  }
+  for (const alias of aliases) {
+    DEFAULT_PRISM.languages[alias.toLowerCase()] ??= added;
+  }
+};
+
+takeLanguages((languages) => {
+  for (const language of languages) {
+    registerLanguage(language);
+  }
+});

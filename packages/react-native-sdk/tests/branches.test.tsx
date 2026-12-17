@@ -15,8 +15,11 @@ import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
 import type {
   BranchSwitch,
   UserMessageParams,
-} from '../src/session/AgentSessionComponentFactory';
-import { MessageList, type MessageListProps } from '../src/session/MessageList';
+} from '../src/session/component-factory/types';
+import {
+  MessageList,
+  type MessageListProps,
+} from '../src/session/message-list/MessageList';
 import { renderList, reply, update, user } from './list';
 
 const THINKING: ThinkingStatus = { kind: 'thinking', label: undefined };

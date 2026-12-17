@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { IconFile } from '../icons.js';
 import { safeAttachmentUrl } from '../internal/urls.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { AttachmentLightbox } from './AttachmentLightbox.js';
 
 export { safeAttachmentUrl } from '../internal/urls.js';
@@ -34,10 +34,10 @@ export const AIMessageAttachmentView = ({
   className,
   role = 'assistant',
 }: AIMessageAttachmentViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [enlarged, setEnlarged] = useState(false);
   const url = safeAttachmentUrl(attachment.url);
-  const name = attachmentDisplayName(attachment, strings, url);
+  const name = attachmentDisplayName(attachment, t, url);
   const classes = cx(
     'str-agents__message-attachment',
     `str-agents__message-attachment--${attachment.kind}`,

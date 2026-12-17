@@ -3,17 +3,17 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 import { StrictMode } from 'react';
 
+import { AgentSessionState } from '../src/agent-session/state.js';
 import {
-  AgentSessionState,
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
   type AIMessage,
   type AIToolCall,
   type MessagePart,
-  previewMessage,
   type ThinkingStatus,
-} from '../src/agent-session-state.js';
-import type { AgentHandle } from '../src/handle.js';
+} from '../src/agent-session/types.js';
+import { previewMessage } from '../src/agent-session/preview.js';
+import type { AgentHandle } from '../src/resources/handle.js';
 import {
   branchSwitchOf,
   type ChatOption,
@@ -22,6 +22,7 @@ import {
   type MessageListRow,
   type MessageListOffers,
   replyActionsOf,
+  sendSuggestion,
   sessionFailureText,
   turnsOf,
   type TurnThinkingClock,
@@ -33,11 +34,11 @@ import {
   useSessionFooter,
 } from '../src/react.js';
 import { RouterError } from '../src/errors/router-error.js';
-import { coreAgentStrings } from '../src/react/strings.js';
-import { AIPendingMessageTracker } from '../src/react/session/entries.js';
+import { AIPendingMessageTracker } from '../src/react/session/pending-message-tracker.js';
 import { unrenderedActiveToolCalls } from '../src/react/session/footer.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
+import { english } from './translate.js';
 
 /** The person's message. */
 const user = (id: string, text: string, fields: Partial<AIMessage> = {}) =>
@@ -968,15 +969,15 @@ describe("the session's footer", () => {
       message: 'Unauthorized',
       isOffline: false,
     } as const;
-    assert.deepEqual(sessionFailureText(failed, coreAgentStrings), {
+    assert.deepEqual(sessionFailureText(failed, english), {
       message: 'Unauthorized',
-      title: coreAgentStrings.connectionFailedTitle,
+      title: "Couldn't connect",
     });
     assert.deepEqual(
-      sessionFailureText({ ...failed, isOffline: true }, coreAgentStrings),
+      sessionFailureText({ ...failed, isOffline: true }, english),
       {
-        message: coreAgentStrings.offlineMessage,
-        title: coreAgentStrings.offlineTitle,
+        message: 'Check your connection and try again.',
+        title: "You're offline",
       },
     );
   });
@@ -991,27 +992,22 @@ describe("the session's footer", () => {
       isOffline: false,
     });
     const outOfCredit = {
-      message: coreAgentStrings.outOfCreditMessage,
-      title: coreAgentStrings.outOfCreditTitle,
+      message:
+        "This app has used all the agent time it's allowed for now. Try again later.",
+      title: 'Usage limit reached',
     };
     assert.deepEqual(
-      sessionFailureText(refused(402, 'spend_limit_reached'), coreAgentStrings),
+      sessionFailureText(refused(402, 'spend_limit_reached'), english),
       outOfCredit,
     );
     assert.deepEqual(
-      sessionFailureText(
-        refused(402, 'system_limit_reached'),
-        coreAgentStrings,
-      ),
+      sessionFailureText(refused(402, 'system_limit_reached'), english),
       outOfCredit,
     );
-    assert.deepEqual(
-      sessionFailureText(refused(403, 'forbidden'), coreAgentStrings),
-      {
-        message: 'Payment required',
-        title: coreAgentStrings.connectionFailedTitle,
-      },
-    );
+    assert.deepEqual(sessionFailureText(refused(403, 'forbidden'), english), {
+      message: 'Payment required',
+      title: "Couldn't connect",
+    });
   });
 });
 
@@ -1157,7 +1153,7 @@ describe('useAgentSessionState', () => {
 });
 
 describe('useAgentSessionView', () => {
-  /** A conversation showing `value`, recording what is asked of it. */
+  /** A conversation showing `value`, counting the times it is tried again. */
   function conversation(value: Partial<AgentSessionStateValue>) {
     const store = new StateStore({
       connection: { kind: 'connected' },
@@ -1165,21 +1161,14 @@ describe('useAgentSessionView', () => {
       isOffline: false,
       ...value,
     } as AgentSessionStateValue);
-    const asked: { text: string; reasoningEffort: unknown }[] = [];
     let retried = 0;
     const state = {
       state: store,
-      createResponse: (
-        text: string,
-        { reasoningEffort }: { reasoningEffort?: unknown } = {},
-      ) => {
-        asked.push({ text, reasoningEffort });
-      },
       retry: () => {
         retried += 1;
       },
     } as unknown as AgentSessionState;
-    return { asked, retried: () => retried, state, store };
+    return { retried: () => retried, state, store };
   }
 
   it('shows the session opening only while there is nothing to show under it', async () => {
@@ -1188,10 +1177,7 @@ describe('useAgentSessionView', () => {
         kind: 'connecting',
       } as AgentSessionStateValue['connection'],
     });
-    const view = hooked(
-      () => useAgentSessionView(state, new MessageComposerState()),
-      {},
-    );
+    const view = hooked(() => useAgentSessionView(state), {});
     assert.equal(view.current.body, 'connecting');
     store.partialNext({ hasMessages: true });
     await view.settle((shown) => shown.body === 'conversation');
@@ -1203,27 +1189,32 @@ describe('useAgentSessionView', () => {
     const { retried, state } = conversation({
       connection: { kind: 'failed' } as AgentSessionStateValue['connection'],
     });
-    const view = hooked(
-      () => useAgentSessionView(state, new MessageComposerState()),
-      {},
-    );
+    const view = hooked(() => useAgentSessionView(state), {});
     assert.equal(view.current.body, 'failed');
     view.current.retry();
     assert.equal(retried(), 1);
     await view.unmount();
   });
+});
 
-  it('asks a starter with the way to ask picked in the composer', async () => {
-    const { asked, state } = conversation({});
+describe('sendSuggestion', () => {
+  it('asks a starter with the way to ask picked in the composer', () => {
+    const asked: { text: string; reasoningEffort: unknown }[] = [];
+    const state = {
+      createResponse: (
+        text: string,
+        { reasoningEffort }: { reasoningEffort?: unknown } = {},
+      ) => {
+        asked.push({ text, reasoningEffort });
+      },
+    } as unknown as AgentSessionState;
     const composer = new MessageComposerState();
     composer.selectChatOption({
       id: 'think',
       title: 'Think harder',
       reasoningEffort: 'high',
     } as ChatOption);
-    const view = hooked(() => useAgentSessionView(state, composer), {});
-    view.current.askSuggestion('Plan a trip');
+    sendSuggestion(state, composer, 'Plan a trip');
     assert.deepEqual(asked, [{ text: 'Plan a trip', reasoningEffort: 'high' }]);
-    await view.unmount();
   });
 });

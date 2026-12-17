@@ -1,4 +1,4 @@
-import { keyboardOverlapOf } from '../src/session/list/useKeyboardOverlap';
+import { keyboardOverlapOf } from '../src/session/chat-list/useKeyboardOverlap';
 
 describe('keyboardOverlapOf', () => {
   // Defect: the list making room for the whole keyboard, though the composer's offset (such as a

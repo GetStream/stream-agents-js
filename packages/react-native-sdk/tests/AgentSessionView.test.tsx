@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { thinkHarderChatOption } from '../src/composer/ChatOptions';
+import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
   MessageComposer,
   type MessageComposerProps,
@@ -21,7 +21,7 @@ import {
   AgentSessionView,
   type AgentSessionViewProps,
 } from '../src/session/AgentSessionView';
-import { defaultAgentStrings } from '../src/strings';
+import { englishT } from './fixtures';
 import { renderList, reply, update, user } from './list';
 
 // Under the root an app has, which a code block's scroller needs.
@@ -214,7 +214,7 @@ describe('AgentSessionView', () => {
   it('asks a starter with the reasoning effort of the way to ask picked in the composer', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const createResponse = jest.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(defaultAgentStrings);
+    const option = thinkHarderChatOption(englishT);
     const WithOptions = (props: MessageComposerProps) => (
       <MessageComposer {...props} chatOptions={[option]} />
     );
@@ -247,7 +247,7 @@ describe('AgentSessionView', () => {
   it("asks a card's prompt at once from its button, past the composer, with the way to ask picked there", async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const createResponse = jest.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(defaultAgentStrings);
+    const option = thinkHarderChatOption(englishT);
     const WithOptions = (props: MessageComposerProps) => (
       <MessageComposer {...props} chatOptions={[option]} />
     );

@@ -1,12 +1,12 @@
 import { useStateStore } from '@stream-io/state-store/react-bindings';
 
+import type { AgentSessionState } from '../../agent-session/state.js';
 import type {
-  AgentSessionState,
   AgentSessionStateValue,
   AIMessage,
   AIToolCall,
   ThinkingStatus,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 
 /**
  * The live tool calls not yet on the latest reply. With `showToolCalls` false, only the sign-ins

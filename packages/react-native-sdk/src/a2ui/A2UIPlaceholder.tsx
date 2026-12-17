@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 /** What shows while a reply's first surface is being written. */
 export const A2UIPlaceholder = () => {

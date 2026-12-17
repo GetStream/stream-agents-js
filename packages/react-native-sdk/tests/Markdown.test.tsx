@@ -23,7 +23,7 @@ import {
 import { aiChartsPlugin } from '../src/plugins/charts';
 import { aiCodePlugin } from '../src/plugins/code';
 import zig from 'react-syntax-highlighter/dist/esm/languages/prism/zig';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 // What the app's clipboard package was given.
 const mockCopied: string[] = [];
