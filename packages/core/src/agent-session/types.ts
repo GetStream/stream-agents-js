@@ -319,7 +319,8 @@ export type AgentSessionStateOptions = {
   session?: Omit<CreateSessionOptions, 'tools'> | undefined;
   /**
    * Whether `close()` ends the session. False detaches it instead, for a conversation the person
-   * comes back to. True by default, false for `fromSession`.
+   * comes back to. Defaults to false for an attached `sessionId` or `fromSession`, true for
+   * newly created sessions and custom openers. Calls started here still end.
    */
   closeOnDispose?: boolean | undefined;
   /**

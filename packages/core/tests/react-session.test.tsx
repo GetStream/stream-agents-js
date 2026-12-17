@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 import { StrictMode } from 'react';
 
+import { StreamAgents } from '../src/index.js';
 import { AgentSessionState } from '../src/agent-session/state.js';
 import {
   type AgentSessionStateOptions,
@@ -1096,6 +1097,47 @@ describe('useAgentSessionState', () => {
 
     await view.unmount();
     assert.deepEqual(open(), []);
+  });
+
+  it('detaches a resumed session through Strict Mode remounts unless explicitly ended', async () => {
+    const methods: string[] = [];
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'token',
+      fetch: async (url, init) => {
+        methods.push(init?.method + ' ' + new URL(String(url)).pathname);
+        return Response.json({
+          id: 'one',
+          user_id: 'john',
+          agent_id: 'support',
+        });
+      },
+    });
+    function Resumed({ closeOnDispose }: { closeOnDispose?: boolean }) {
+      useAgentSessionState(api.agent('support'), {
+        sessionId: 'one',
+        session: { watch: false },
+        closeOnDispose,
+      });
+      return null;
+    }
+    const view = mounted(
+      <StrictMode>
+        <Resumed />
+      </StrictMode>,
+    );
+    await view.settle(() => methods.length >= 2);
+    await view.unmount();
+    assert.deepEqual(methods, [
+      'GET /v1/agents/sessions/one',
+      'GET /v1/agents/sessions/one',
+    ]);
+
+    const explicit = mounted(<Resumed closeOnDispose />);
+    await explicit.settle(() => methods.length >= 3);
+    await explicit.unmount();
+    assert.equal(methods.at(-1), 'POST /v1/agents/sessions/one/stop');
   });
 
   it('keeps the conversation over renders that make a new handle for the same agent', async () => {
