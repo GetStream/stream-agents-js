@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { AgentChat } from '../src/chat.js';
@@ -1842,6 +1843,27 @@ describe('Session reconnecting', () => {
         ended.cause instanceof SocketSilentError,
     );
     assert.equal(await router.socketWithin(100), undefined);
+  });
+
+  it('releases account listeners after successful and failed dials without AbortSignal.any', async () => {
+    const { any } = AbortSignal;
+    const statics = AbortSignal as unknown as Record<string, unknown>;
+    statics['any'] = undefined;
+    const listeners = () => getEventListeners(api.userSignal, 'abort').length;
+    const baseline = listeners();
+    try {
+      for (let i = 0; i < 3; i++) {
+        const [session] = await opened();
+        await session.detach();
+        assert.equal(listeners(), baseline);
+      }
+      api.backend.openSocket = () =>
+        refused() as ReturnType<typeof api.backend.openSocket>;
+      await assert.rejects(Session.open(api, {}), SocketClosedError);
+      assert.equal(listeners(), baseline);
+    } finally {
+      statics['any'] = any;
+    }
   });
 
   it('gives up on a first dial nothing answers', async () => {

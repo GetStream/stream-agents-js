@@ -6,9 +6,8 @@ import {
   type ReconnectOptions,
   reconnectOptionsOf,
 } from '../socket/reconnect.js';
-import { timeoutSignal } from '../internal/abort.js';
+import { timeoutSignal, whileActive } from '../internal/abort.js';
 import { Socket } from '../socket/socket.js';
-import { anySignal } from '../internal/abort.js';
 import type { SessionOptions } from './types.js';
 
 /** A socket that will not come back by itself, and why. */
@@ -87,8 +86,12 @@ export async function dial(
   // A network that answers nothing would otherwise hold the open for minutes.
   const { dialTimeoutMs } = how.redialing ?? RECONNECT_DEFAULTS;
   const late = timeoutSignal(dialTimeoutMs);
-  const signal = stopping ? anySignal([late.signal, stopping]) : late.signal;
-  return Socket.dial(client.backend, how.path, how.query, signal)
+  // A user's signal can outlive many sessions. Detach from it on every dial outcome.
+  return whileActive(
+    late.signal,
+    (signal) => Socket.dial(client.backend, how.path, how.query, signal),
+    stopping,
+  )
     .catch((cause: unknown) => {
       throw late.signal.aborted
         ? new SocketClosedError(
