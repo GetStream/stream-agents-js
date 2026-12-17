@@ -31,6 +31,8 @@ export type MessageComposerStateValue<A extends { id: string }> = {
   readonly text: string;
   /** The photos or files the person picked, each in the shape its platform holds them. */
   readonly attachments: readonly A[];
+  /** How many photos could not be converted on send. Retry sending or change the selection. */
+  readonly conversionFailureCount?: number | undefined;
   /** The ways to ask the menu offers. */
   readonly chatOptions: readonly ChatOption[];
   readonly selectedChatOption: ChatOption | undefined;
@@ -202,8 +204,14 @@ export class MessageComposerState<A extends { id: string }> {
     });
   }
 
+  /** @internal Keeps the complete draft when a photo could not be prepared for sending. */
+  conversionFailed(count: number): void {
+    this.update({ conversionFailureCount: count });
+  }
+
   private update(change: Partial<MessageComposerStateValue<A>>): void {
     const next = { ...this.value, ...change };
+    if (change.attachments) delete next.conversionFailureCount;
     if (
       (Object.keys(change) as (keyof MessageComposerStateValue<A>)[]).every(
         (key) => next[key] === this.value[key],

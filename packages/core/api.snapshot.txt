@@ -4266,6 +4266,7 @@ class MessageComposerState: typeof MessageComposerState
 type MessageComposerStateValue<A> = {…}
     attachments: ReadonlyArray<A>
     chatOptions: ReadonlyArray<ChatOption>
+    conversionFailureCount?: number | undefined
     editing: ComposerEditing | undefined
     pickerShown: boolean
     selectedChatOption: ChatOption | undefined

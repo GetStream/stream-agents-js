@@ -557,25 +557,67 @@ describe('useComposerSend', () => {
     await view.unmount();
   });
 
-  it('keeps the draft when no photo could be read and there is no text, and sends again once they are', async () => {
-    const state = AgentSessionState.preview({ messages: [], reply: null });
-    const composer = new MessageComposerState<Photo>();
-    const view = sending({
-      state,
-      composer,
-      toImages: () => Promise.resolve([]),
-    });
-    composer.addAttachments([{ name: 'broken.png' }]);
-    view.current();
-    await tick();
-    assert.deepEqual(asked(state), []);
-    assert.equal(composer.getSnapshot().attachments.length, 1);
+  it('ignores conversion after unmount, disabling, changing owners or removing an attachment', async () => {
+    for (const reason of [
+      'unmount',
+      'disabled',
+      'state',
+      'composer',
+      'removed',
+    ]) {
+      const state = AgentSessionState.preview({ messages: [], reply: null });
+      const composer = new MessageComposerState<Photo>({
+        text: 'Original draft',
+      });
+      const [photo] = composer.addAttachments([{ name: 'one' }]);
+      const read = deferred<ImageSource[]>();
+      const props = { state, composer, toImages: () => read.promise };
+      const view = sending(props);
+      view.current();
+      if (reason === 'unmount') await view.unmount();
+      if (reason === 'disabled') view.rerender({ ...props, disabled: true });
+      if (reason === 'state')
+        view.rerender({ ...props, state: AgentSessionState.preview() });
+      if (reason === 'composer')
+        view.rerender({
+          ...props,
+          composer: new MessageComposerState<Photo>(),
+        });
+      if (reason === 'removed') composer.removeAttachment(photo!.id);
+      read.resolve([{ url: 'https://cdn.example/one' }]);
+      await tick();
+      assert.deepEqual(asked(state), [], reason);
+      assert.equal(composer.getSnapshot().text, 'Original draft', reason);
+      if (reason !== 'unmount') await view.unmount();
+    }
+  });
 
-    composer.setText('Never mind');
+  it('preserves a partial or failed conversion with text and allows retry', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<Photo>({ text: 'Both photos' });
+    composer.addAttachments([{ name: 'one' }, { name: 'two' }]);
+    const view = sending({ state, composer, toImages: urls });
+    for (const toImages of [
+      () => {
+        throw new Error('sync');
+      },
+      () => Promise.reject(new Error('async')),
+      () => Promise.resolve([{ url: 'https://cdn.example/one' }]),
+    ]) {
+      view.rerender({ state, composer, toImages });
+      view.current();
+      await tick();
+      assert.deepEqual(asked(state), []);
+      assert.equal(composer.getSnapshot().text, 'Both photos');
+      assert.equal(composer.getSnapshot().attachments.length, 2);
+      assert.ok(composer.getSnapshot().conversionFailureCount);
+    }
+    view.rerender({ state, composer, toImages: urls });
     view.current();
     await tick();
-    assert.deepEqual(asked(state), ['Never mind']);
-    assert.deepEqual(lastImages(state), []);
+    assert.deepEqual(asked(state), ['Both photos']);
+    assert.equal(lastImages(state).length, 2);
+    assert.equal(composer.getSnapshot().conversionFailureCount, undefined);
     await view.unmount();
   });
 });

@@ -193,6 +193,20 @@ describe("the composer's dictation", () => {
     expect(text()).toBe('');
   });
 
+  it('keeps dictated words and a loading photo together in the draft', async () => {
+    mockNativeModule = recognizer();
+    const { composer, asked, text } = renderComposer();
+    act(() =>
+      composer.addAttachments([{ uri: 'file:///one.jpg', status: 'loading' }]),
+    );
+    await press('Start dictation');
+    await dictating();
+    await press('Send');
+    expect(asked()).toEqual([]);
+    expect(text()).toBe('hello there world');
+    expect(composer.getSnapshot().attachments).toHaveLength(1);
+  });
+
   // Defect: cancelling keeps what was said, or loses what was typed.
   it('drops what was said on cancel, and keeps what was typed', async () => {
     mockNativeModule = recognizer();

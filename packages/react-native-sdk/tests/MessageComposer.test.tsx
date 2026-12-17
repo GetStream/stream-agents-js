@@ -248,27 +248,24 @@ describe('MessageComposer', () => {
     );
   });
 
-  // Defect: a draft cleared for a photo that couldn't be read, losing what was written meanwhile.
-  it("keeps the draft when its photo can't be read, and asks the text once more is written, leaving the photo out", async () => {
-    const { composer, state } = setUp();
-    // A photo read without its bytes, at a URL the router can't reach.
+  it('keeps the draft on upload failure and retries the complete send', async () => {
+    const images = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([{ url: 'https://cdn.example/one' }]);
+    const { composer, state } = setUp({ images });
     act(() =>
-      composer.addAttachments([
-        { name: 'broken.png', uri: 'file:///broken.png' },
-      ]),
+      composer.addAttachments([{ name: 'one.jpg', uri: 'file:///one.jpg' }]),
     );
-
+    fireEvent.changeText(input(), 'Where?');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
-    // Written while the photo is read: a draft cleared for nothing would lose it.
-    fireEvent.changeText(input(), 'Never mind');
-    await waitFor(() => {
-      // Pressed again until the photo has been read, as a person would.
-      const send = screen.queryByRole('button', { name: 'Send' });
-      if (send) fireEvent.press(send);
-      expect(asked(state)).toEqual(['Never mind']);
-    });
-
-    expect(lastAttachmentUrls(state)).toEqual([]);
+    const retry = await screen.findByTestId('ai-composer-photos-failed-action');
+    expect(asked(state)).toEqual([]);
+    expect(composer.getSnapshot().text).toBe('Where?');
+    expect(composer.getSnapshot().attachments).toHaveLength(1);
+    fireEvent.press(retry);
+    await waitFor(() => expect(asked(state)).toEqual(['Where?']));
+    expect(lastAttachmentUrls(state)).toEqual(['https://cdn.example/one']);
     expect(composer.getSnapshot()).toMatchObject({ attachments: [], text: '' });
   });
 

@@ -133,8 +133,8 @@ export type MessageComposerProps = {
   /**
    * The pictures a question is asked with, from the photos picked. By default each is sent
    * inline, as a data URI of a JPEG of at most 1280 pixels a side at a quality of 0.7, made once
-   * it was picked; pass your own to shrink them further or to upload them. The draft
-   * stays until it settles.
+   * it was picked. Pass your own to shrink or upload them, returning one image per attachment.
+   * If conversion fails or returns fewer images, the entire draft stays for retry.
    */
   readonly images?:
     | ((attachments: readonly ComposerAttachment[]) => Promise<ImageSource[]>)
@@ -196,6 +196,7 @@ export const MessageComposer = ({
   const {
     attachments,
     chatOptions: offered,
+    conversionFailureCount,
     editing,
     pickerShown,
   } = useMessageComposerState(composer);
@@ -305,18 +306,20 @@ export const MessageComposer = ({
                   'Photo access expired.',
                 )}
               />
-            ) : photosNotice === 'failed' ? (
+            ) : photosNotice === 'failed' || conversionFailureCount ? (
               <ComposerNotice
                 action={{
                   label: t('common.retry.label', 'Retry'),
-                  onPress: retry,
+                  onPress: conversionFailureCount ? send : retry,
                 }}
                 kind="error"
                 testID="ai-composer-photos-failed"
                 text={t('composer.photos.failed.error', {
-                  count: attachments.filter(
-                    (attachment) => attachment.status === 'failed',
-                  ).length,
+                  count:
+                    conversionFailureCount ??
+                    attachments.filter(
+                      (attachment) => attachment.status === 'failed',
+                    ).length,
                   defaultValue_one: 'One photo could not be added.',
                   defaultValue_other: '{{ count }} photos could not be added.',
                 })}
