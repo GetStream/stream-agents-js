@@ -8,7 +8,7 @@ import {
   SfuJoinError,
   SfuTimeoutError,
 } from '../../src/call/errors.js';
-import { StreamSfuClient } from '../../src/call/sfu-client.js';
+import { StreamSfuClient, toCloseReason } from '../../src/call/sfu-client.js';
 import { JoinRequest } from '../../src/generated/sfu/video/sfu/event/events.js';
 import {
   ErrorCode,
@@ -230,10 +230,55 @@ describe('call client: SFU client', () => {
     });
   });
 
+  it('cuts a long leave reason so the close frame fits in 123 bytes, and announces it whole', async () => {
+    const { client, ws } = create();
+    const joining = client.join(joinRequest());
+    ws.open();
+    await waitFor(() => ws.requests('joinRequest').length === 1);
+    ws.emit({
+      oneofKind: 'joinResponse',
+      joinResponse: {
+        reconnected: false,
+        fastReconnectDeadlineSeconds: 0,
+        publishOptions: [],
+      },
+    });
+    await joining;
+
+    const reason = 'x'.repeat(200);
+    await client.leaveAndClose(reason);
+    assert.equal(
+      ws.requests('leaveCallRequest')[0]?.leaveCallRequest.reason,
+      reason,
+    );
+    assert.deepEqual(ws.closedWith, {
+      code: StreamSfuClient.NORMAL_CLOSURE,
+      reason: `js-client: ${'x'.repeat(112)}`,
+    });
+  });
+
   it('reports an unclean close to the call', () => {
     const { ws, closes } = create();
     ws.open();
     ws.close(1006, 'gone');
     assert.deepEqual(closes, ['1006 gone']);
+  });
+});
+
+describe('call client: close reason', () => {
+  const bytes = (value: string) => new TextEncoder().encode(value).length;
+
+  it('keeps a reason that fits', () => {
+    assert.equal(toCloseReason('js-client: bye'), 'js-client: bye');
+  });
+
+  it('cuts to 123 bytes, never inside a character', () => {
+    const ascii = toCloseReason('a'.repeat(300));
+    assert.equal(ascii, 'a'.repeat(123));
+    const wide = toCloseReason('é'.repeat(100)); // 2 bytes each
+    assert.equal(bytes(wide), 122);
+    assert.equal(wide, 'é'.repeat(61));
+    const emoji = toCloseReason('😀'.repeat(40)); // 4 bytes, one code point each
+    assert.equal(bytes(emoji), 120);
   });
 });

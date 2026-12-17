@@ -428,6 +428,20 @@ describe('call client: VoiceCallClient', () => {
     await assert.rejects(call.leave(), /already been left/);
   });
 
+  it('gives a join asked for while another is under way that one, as stream-video-js does', async () => {
+    const audio = audioSession();
+    const platform = fakePlatform({ audioSession: audio.session });
+    const call = makeCall(platform);
+    const first = call.join();
+    const second = call.join();
+    assert.equal(first, second);
+    await Promise.all([first, second]);
+    assert.equal(backend.coordinatorJoins.length, 1);
+    assert.equal(platform.microphones, 1);
+    assert.deepEqual(audio.calls, ['start']);
+    await call.leave();
+  });
+
   it('refuses a second join while joined', async () => {
     const call = makeCall();
     await call.join({ muted: true });

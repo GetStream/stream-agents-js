@@ -275,7 +275,7 @@ export class StreamSfuClient {
       ws.readyState === WebSocket.CONNECTING
     ) {
       this.logger.debug(`Closing SFU WS connection: ${code} - ${reason}`);
-      ws.close(code, `js-client: ${reason}`);
+      ws.close(code, toCloseReason(`js-client: ${reason}`));
     }
     if (!this.isClosingClean) {
       this.notifySignalClose(`${code} ${reason ?? ''}`);
@@ -619,3 +619,26 @@ export class StreamSfuClient {
     }, this.connectionCheckIntervalInMs);
   };
 }
+
+/** The most a WebSocket close reason may have, in UTF-8 bytes (RFC 6455 5.5: 125 less the code). */
+const MAX_CLOSE_REASON_BYTES = 123;
+
+/**
+ * Cuts `reason` so the close frame fits: `ws.close` throws on a longer one. Deviation
+ * (approved, README decision 9 of the call scenarios): stream-video-js cuts the reason to 115
+ * characters before the `js-client: ` prefix (`StreamSfuClient.ts:402, 466`), up to 126 bytes.
+ * `leaveCallRequest` still carries the reason whole.
+ */
+export const toCloseReason = (reason: string): string => {
+  const encoder = new TextEncoder();
+  if (encoder.encode(reason).length <= MAX_CLOSE_REASON_BYTES) return reason;
+  let cut = '';
+  let bytes = 0;
+  for (const char of reason) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > MAX_CLOSE_REASON_BYTES) break;
+    cut += char;
+    bytes += size;
+  }
+  return cut;
+};
