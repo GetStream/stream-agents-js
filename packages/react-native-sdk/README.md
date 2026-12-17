@@ -24,14 +24,14 @@ React 19 and React Native 0.80 or later. The package has native code, so an Expo
 
 ## Packages
 
-| Package                                                | What it provides                                                                                                                                                                  |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                       |
-| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.         |
-| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`. Needs `@shopify/react-native-skia`, and `@stream-io/video-react-native-sdk` for the call. |
-| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. Needs `@a2ui/web_core`.                                                                                                       |
-| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`. Needs `react-syntax-highlighter`.                                                                                               |
-| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`. Needs `@shopify/react-native-skia` and `victory-native`.                                                                                |
+| Package                                                | What it provides                                                                                                                                                                          |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                               |
+| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.                 |
+| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`. Needs `@shopify/react-native-skia`, and `@stream-io/react-native-webrtc-audio-only` for the call. |
+| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. Needs `@a2ui/web_core`.                                                                                                               |
+| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`. Needs `react-syntax-highlighter`.                                                                                                       |
+| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`. Needs `@shopify/react-native-skia` and `victory-native`.                                                                                        |
 
 ## Installation
 
@@ -48,6 +48,7 @@ In a React Native app without Expo, install with npm, use `react-native-image-pi
 
 - Add `react-native-worklets/plugin` last in `babel.config.js`, and run `pod install` in `ios/`.
 - For dictation, put `$StreamAgentsEnableDictation = true` above `use_native_modules!` in the Podfile, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` to `Info.plist`, and add `RECORD_AUDIO` to the Android manifest. iOS stops the app if a usage text is missing.
+- For voice, add `NSMicrophoneUsageDescription` and the `audio` entry of `UIBackgroundModes` to `Info.plist`. On Android the package's own manifest declares the microphone foreground service and its permissions, merged only into apps with WebRTC.
 - For the composer's camera, add `NSCameraUsageDescription` and `CAMERA`.
 - An app that React Native 0.88+ builds with Swift Package Manager (`npx react-native spm`) links the package without CocoaPods. The Podfile switch doesn't apply there: turn dictation on with `"stream-agents": { "enableDictation": true }` in the app's `package.json` (CocoaPods reads it too), and reset Xcode's package caches after changing it.
 
@@ -113,20 +114,20 @@ To carry on an earlier conversation, pass its id: `useAgentSessionState(agent, {
 
 ### 3. Add real-time voice
 
-The call goes through Stream's React Native video SDK. Install it and its WebRTC, and add both config plugins to `app.json` (`"@stream-io/video-react-native-sdk"` and `["@config-plugins/react-native-webrtc", { "microphonePermission": "…" }]`):
+The call runs on `@stream-io/stream-agents/voice`, an audio-only call client, on the audio-only WebRTC build. Install it, then rebuild the app; the package's config plugin adds the microphone usage text, iOS background audio and Android's microphone foreground service:
 
 ```bash
-npx expo install @stream-io/video-react-native-sdk @stream-io/video-client @stream-io/react-native-webrtc \
-  @config-plugins/react-native-webrtc @react-native-community/netinfo @shopify/react-native-skia
+npx expo install @stream-io/react-native-webrtc-audio-only @react-native-community/netinfo @shopify/react-native-skia
 ```
 
-`VoiceState.forSession(state)` carries the chat's conversation on over a call, so chat and voice share one transcript. `VoiceView` asks for the microphone, plays the call on the speaker, and shows the agent, the captions, the tools it calls and a tool's question:
+An app that also uses Stream Video keeps the full `@stream-io/react-native-webrtc` instead: voice runs on whichever is installed, and an app can't have both. Voice is audio only: the agent can't see through the camera.
+
+`VoiceState.forSession(state)` carries the chat's conversation on over a call, so chat and voice share one transcript. `VoiceView` asks for the microphone, plays the call on the speaker, and shows the agent, the captions, the tools it calls and a tool's question. The composer's dictation is off while a call is live:
 
 ```tsx
-import '@stream-io/video-react-native-sdk'; // Sets WebRTC up, before the call's code.
 import { useState } from 'react';
 import { Button } from 'react-native';
-import { VoiceState } from '@stream-io/stream-agents/video';
+import { VoiceState } from '@stream-io/stream-agents/voice';
 import { VoiceView } from '@stream-io/stream-agents-react-native/voice';
 
 export function ChatWithVoice() {
@@ -153,6 +154,15 @@ export function ChatWithVoice() {
 ```
 
 For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.agent("my-agent")))`. `viewFactory` swaps any of the view's parts, such as `TopBar` for a way back to the chat.
+
+On Android a call keeps going in the background with a notification, from a foreground service of type `microphone` (Google Play asks apps with one to declare it). To change the notification, override these resources in the app:
+
+| Resource                                           | What it is                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------- |
+| `@string/stream_agents_voice_notification_channel` | The notification channel's name                                |
+| `@string/stream_agents_voice_notification_title`   | The notification's title; empty (the default) for the app name |
+| `@string/stream_agents_voice_notification_text`    | The notification's text                                        |
+| `@drawable/stream_agents_voice_notification_icon`  | The notification's small icon                                  |
 
 `VoiceGlow` and `VoiceWave` draw a voice agent as it listens, thinks and speaks on their own too, such as while the person dictates:
 

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { dictationStore, type DictationStoreState } from '../dictation/store';
 import { useDictation } from '../dictation/useDictation';
 import { MicrophoneIcon } from '../internal/icons/ComposerIcons';
+import { VOICE_ACTIVE, voiceActivity } from '../internal/voiceActivity';
 import {
   isDictationAvailable,
   warnIfDictationUnavailable,
@@ -32,7 +33,8 @@ export type SpeechToTextButtonProps = {
 /**
  * Dictation with the platform's speech recognizer that writes as the person speaks: pressed, it
  * listens, and pressed again, it stops. Renders nothing in a build without the native dictation
- * module. It passes on only the dictation it started, and cancels that dictation when it unmounts.
+ * module, and is disabled during a voice call. It passes on only the dictation it started, and
+ * cancels that dictation when it unmounts.
  */
 export const SpeechToTextButton = (props: SpeechToTextButtonProps) => {
   if (!isDictationAvailable()) {
@@ -48,6 +50,10 @@ const DEFAULT_OPTIONS = { interimResults: true, silenceTimeoutMs: 2500 };
 const selector = ({ isRecording, source }: DictationStoreState) => ({
   isRecording,
   source,
+});
+
+const voiceSelector = ({ isLive }: { readonly isLive: boolean }) => ({
+  isLive,
 });
 
 const AvailableSpeechToTextButton = ({
@@ -73,10 +79,11 @@ const AvailableSpeechToTextButton = ({
   const emitTranscript = useStableCallback((text: string) =>
     onTranscript(text),
   );
+  const { isLive: voiceLive } = useStateStore(voiceActivity, voiceSelector);
   const emitError = useStableCallback((error: DictationError) => {
     if (onError) {
       onError(error.code);
-    } else if (__DEV__) {
+    } else if (__DEV__ && error.code !== VOICE_ACTIVE) {
       console.error(`Dictation stopped: ${error.code} ${error.message}`);
     }
   });
@@ -119,7 +126,8 @@ const AvailableSpeechToTextButton = ({
           : t('composer.dictation.start.accessibilityLabel', 'Start dictation')
       }
       accessibilityState={{ selected: isListening }}
-      disabled={disabled}
+      // Off during a voice call, which holds the microphone.
+      disabled={disabled || (voiceLive && !isListening)}
       Icon={MicrophoneIcon}
       onPress={
         isListening

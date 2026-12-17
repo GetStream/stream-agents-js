@@ -4701,8 +4701,6 @@ __metadata:
     "@stream-io/i18n": "npm:^1.1.0"
     "@stream-io/state-store": "npm:^1.4.1"
     "@stream-io/stream-agents": "workspace:^"
-    "@stream-io/video-client": "npm:^1.68.1"
-    "@stream-io/video-react-native-sdk": "npm:1.48.0"
     "@testing-library/react-native": "npm:13.3.3"
     "@types/jest": "npm:30.0.0"
     "@types/react": "npm:~19.3.3"
@@ -4727,8 +4725,9 @@ __metadata:
     "@react-native-clipboard/clipboard": "*"
     "@react-native-community/netinfo": "*"
     "@shopify/react-native-skia": ">=2.0.0"
+    "@stream-io/react-native-webrtc": ">=156.0.0"
+    "@stream-io/react-native-webrtc-audio-only": ">=156.0.0"
     "@stream-io/stream-agents": "workspace:^"
-    "@stream-io/video-react-native-sdk": ^1.48.0
     expo: ">=53.0.0"
     expo-audio: "*"
     expo-clipboard: "*"
@@ -4754,7 +4753,9 @@ __metadata:
       optional: true
     "@shopify/react-native-skia":
       optional: true
-    "@stream-io/video-react-native-sdk":
+    "@stream-io/react-native-webrtc":
+      optional: true
+    "@stream-io/react-native-webrtc-audio-only":
       optional: true
     expo:
       optional: true
