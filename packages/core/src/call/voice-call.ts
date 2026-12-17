@@ -87,8 +87,7 @@ const SEND_AUDIO = 'send-audio';
  * - a FAST reconnect is handled as a REJOIN;
  * - no `ClientEventReporter`;
  * - going offline and back follows `MediaPlatform.onNetworkChange` and always rejoins;
- * - the microphone follows `join({ muted })` and `setMuted()` instead of the call settings;
- * - `leave()` may be called more than once.
+ * - the microphone follows `join({ muted })` and `setMuted()` instead of the call settings.
  */
 export class VoiceCallClient implements VoiceCall {
   readonly cid: string;
@@ -272,16 +271,12 @@ export class VoiceCallClient implements VoiceCall {
     else await this.microphone.enable();
   };
 
-  /** Leaves the call; a call already left is left alone. */
+  /**
+   * Leaves the call. A leave asked for while another is under way waits for it; one asked for
+   * once the call is left rejects with `Cannot leave call that has already been left.`, as
+   * stream-video-js's `Call.leave` does.
+   */
   leave = async ({ reason }: { readonly reason?: string } = {}) => {
-    if (this.callState.callingState === CallingState.LEFT) return;
-    if (
-      this.callState.callingState === CallingState.IDLE &&
-      !this.initialized
-    ) {
-      this.callState.setCallingState(CallingState.LEFT);
-      return;
-    }
     await this.leaveCall(reason !== undefined ? { message: reason } : {});
   };
 

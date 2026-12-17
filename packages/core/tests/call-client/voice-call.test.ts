@@ -310,7 +310,7 @@ describe('call client: VoiceCallClient', () => {
     assert.equal(call.state.getLatestValue().callingState, 'left');
   });
 
-  it('leaves: announces the leave, stops the audio session, and may be called again', async () => {
+  it('leaves: announces the leave, stops the audio session, and rejects a second leave', async () => {
     const audio = audioSession();
     const call = makeCall(fakePlatform({ audioSession: audio.session }));
     await call.join();
@@ -325,14 +325,32 @@ describe('call client: VoiceCallClient', () => {
     assert.deepEqual(audio.calls, ['start', 'stop']);
     assert.ok(FakePeerConnection.created.every((pc) => pc.closed));
 
-    await call.leave();
+    await assert.rejects(call.leave(), {
+      message: 'Cannot leave call that has already been left.',
+    });
     assert.equal(call.state.getLatestValue().callingState, 'left');
   });
 
-  it('a leave before the join is a no-op', async () => {
+  it('a leave asked for while another is under way waits for it', async () => {
+    const call = makeCall();
+    await call.join({ muted: true });
+    const ws = backend.socket;
+    await Promise.all([
+      call.leave({ reason: 'first' }),
+      call.leave({ reason: 'second' }),
+    ]);
+    assert.equal(call.state.getLatestValue().callingState, 'left');
+    assert.deepEqual(
+      ws.requests('leaveCallRequest').map((r) => r.leaveCallRequest.reason),
+      ['first'],
+    );
+  });
+
+  it('a leave before the join leaves, and a second one rejects', async () => {
     const call = makeCall();
     await call.leave();
     assert.equal(call.state.getLatestValue().callingState, 'left');
+    await assert.rejects(call.leave(), /already been left/);
   });
 
   it('refuses a second join while joined', async () => {
