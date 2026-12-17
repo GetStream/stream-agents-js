@@ -17,6 +17,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableMap
+import io.getstream.agents.reactnative.audio.StreamAgentsAudioOwnership
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -63,6 +64,9 @@ class StreamAgentsDictationController(
         private const val ERROR_NOT_AVAILABLE = "NOT_AVAILABLE"
         private const val ERROR_INTERNAL = "INTERNAL_ERROR"
         private const val ERROR_ANDROID = "ANDROID_ERROR"
+        // Refused because a voice call holds the audio (D9). Lowercase, as the audio spec
+        // (`NativeStreamAgentsAudio.ts`) names it.
+        private const val ERROR_VOICE_ACTIVE = "voice-active"
 
         private const val DEFAULT_SILENCE_TIMEOUT_MS = 2500L
     }
@@ -81,15 +85,56 @@ class StreamAgentsDictationController(
 
     private var silenceRunnable: Runnable? = null
 
+    // Runs on the main thread when a voice call starts taking the audio (see `cancelForVoiceCall()`).
+    private val voiceWillStartListener = Runnable { cancelForVoiceCall() }
+    // Set when a voice call cancelled the recognizer, which may then still report the cancellation
+    // as `ERROR_CLIENT`: that error is not passed on. Cleared by the next start.
+    private var cancelledForVoice = false
+
     /** Called from the owning module's `initialize()`. */
     fun initialize() {
         reactContext.addLifecycleEventListener(this)
+        StreamAgentsAudioOwnership.addVoiceWillStartListener(voiceWillStartListener)
     }
 
     /** Called from the owning module's `invalidate()`. */
     fun invalidate() {
         reactContext.removeLifecycleEventListener(this)
+        StreamAgentsAudioOwnership.removeVoiceWillStartListener(voiceWillStartListener)
         cleanupRecognizer()
+    }
+
+    // ---------------------------------------------------------------------------
+    // Voice calls (D9)
+    // ---------------------------------------------------------------------------
+
+    /**
+     * A live voice call holds the audio alone: the recognizer's microphone would compete with the
+     * call's. Dictation is refused while one is live, with the code `voice-active`. Returns `true`
+     * if it was.
+     */
+    private fun refuseIfVoiceCallActive(): Boolean {
+        if (!StreamAgentsAudioOwnership.isVoiceActive) return false
+        emitError(ERROR_VOICE_ACTIVE, "Dictation is not available while a voice call is live.")
+        emitState(STATE_IDLE)
+        return true
+    }
+
+    /**
+     * Stops dictation at once, on the main thread, because a voice call is taking the audio. The
+     * recognizer is cancelled before this returns, which stops its recording; a start still queued
+     * for the main thread is refused when it runs.
+     */
+    private fun cancelForVoiceCall() {
+        if (!isListening.getAndSet(false)) return
+        stopSilenceMonitor()
+        cancelledForVoice = true
+        try {
+            speechRecognizer?.cancel()
+        } catch (_: Throwable) {
+            // ignore
+        }
+        emitState(STATE_IDLE)
     }
 
     // ---------------------------------------------------------------------------
@@ -131,6 +176,8 @@ class StreamAgentsDictationController(
             DEFAULT_SILENCE_TIMEOUT_MS
         }
 
+        if (refuseIfVoiceCallActive()) return
+
         if (!hasAudioPermission()) {
             emitError(
                 ERROR_NO_PERMISSION,
@@ -150,6 +197,8 @@ class StreamAgentsDictationController(
         }
 
         mainHandler.post {
+            // A voice call may have started since `start()`, while this waited for the main thread.
+            if (refuseIfVoiceCallActive()) return@post
             try {
                 setupRecognizerIfNeeded()
 
@@ -166,6 +215,7 @@ class StreamAgentsDictationController(
 
                 lastSpeechTimeMs = System.currentTimeMillis()
                 isSpeechInProgress = false
+                cancelledForVoice = false
                 isListening.set(true)
                 emitState(STATE_LISTENING)
 
@@ -352,6 +402,10 @@ class StreamAgentsDictationController(
                 }
 
                 override fun onError(error: Int) {
+                    if (cancelledForVoice) {
+                        cancelledForVoice = false
+                        return
+                    }
                     stopSilenceMonitor()
                     isListening.set(false)
                     emitAndroidError(error)
