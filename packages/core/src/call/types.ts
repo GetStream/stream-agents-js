@@ -87,6 +87,10 @@ export interface VoiceCall {
     readonly muted?: boolean;
   }): Promise<void>;
   setMuted(muted: boolean): Promise<void>;
-  /** Leaves the call and closes everything it opened; safe to call more than once. */
+  /**
+   * Leaves the call and closes everything it opened. A leave asked for while another is under
+   * way waits for it; one asked for once the call is left rejects, as stream-video-js's
+   * `Call.leave` does (`Cannot leave call that has already been left.`).
+   */
   leave(options?: { readonly reason?: string }): Promise<void>;
 }
