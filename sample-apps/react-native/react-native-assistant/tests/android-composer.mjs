@@ -24,3 +24,35 @@ test('Android exposes the Send button inside the composer above the keyboard', (
   assert.ok(send.left >= composer.left && send.right <= composer.right);
   assert.ok(send.top >= composer.top && send.bottom <= composer.bottom);
 });
+
+test('Android starts without ambiguous links or native Reanimated dependency warnings', () => {
+  const app = 'io.getstream.expochatgptsample';
+  const pid = adb('shell', 'pidof', '-s', app).trim();
+  const log = adb('logcat', '-d', '--pid=' + pid, '-s', 'ReactNativeJS');
+  assert.ok(
+    log.includes('Running "main"'),
+    'Restart the debug app to capture startup',
+  );
+  const warnings = log
+    .split('\n')
+    .filter((line) =>
+      /Linking found multiple possible URI schemes|Reanimated.*Dependencies should only be used on the web/.test(
+        line,
+      ),
+    );
+  assert.deepEqual(warnings, []);
+  for (const scheme of ['expochatgptsample', app]) {
+    const handler = adb(
+      'shell',
+      'cmd',
+      'package',
+      'resolve-activity',
+      '--brief',
+      '-a',
+      'android.intent.action.VIEW',
+      '-d',
+      scheme + '://sign-in',
+    );
+    assert.ok(handler.includes(app + '/'), 'Missing URL handler for ' + scheme);
+  }
+});

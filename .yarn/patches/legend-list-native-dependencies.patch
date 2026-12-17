@@ -1,0 +1,48 @@
+diff --git a/keyboard.js b/keyboard.js
+--- a/keyboard.js
++++ b/keyboard.js
+@@ -64,5 +64,5 @@
+     }
+   }, [extent, holdShrink, committedSize]);
+-  const style = Reanimated.useAnimatedStyle(() => ({ minHeight: holdShrink ? extent.value : 0 }), [holdShrink]);
++  const style = Reanimated.useAnimatedStyle(() => ({ minHeight: holdShrink ? extent.value : 0 }), reactNative$1.Platform.OS === "web" ? [holdShrink] : undefined);
+   const wrapperStyle = React.useMemo(
+     () => contentRowGap || contentAlignItems ? [{ alignItems: contentAlignItems, rowGap: contentRowGap }, style] : style,
+@@ -230,5 +230,5 @@
+       }
+     },
+-    [contentInsetEndAdjustment, isHorizontal, keyboard, keyboardOffset, reportViewabilityInset]
++    reactNative$1.Platform.OS === "web" ? [contentInsetEndAdjustment, isHorizontal, keyboard, keyboardOffset, reportViewabilityInset] : undefined
+   );
+   React.useEffect(() => {
+@@ -326,5 +326,5 @@
+       if (current.scroll > end) Reanimated.scrollTo(scrollRef, 0, end, false);
+     },
+-    [freeze, getEndInset, isHorizontal, keyboardOffset, reportClosingInset]
++    reactNative$1.Platform.OS === "web" ? [freeze, getEndInset, isHorizontal, keyboardOffset, reportClosingInset] : undefined
+   );
+   const memoList = React.useCallback(
+diff --git a/keyboard.mjs b/keyboard.mjs
+--- a/keyboard.mjs
++++ b/keyboard.mjs
+@@ -40,5 +40,5 @@
+     }
+   }, [extent, holdShrink, committedSize]);
+-  const style = useAnimatedStyle(() => ({ minHeight: holdShrink ? extent.value : 0 }), [holdShrink]);
++  const style = useAnimatedStyle(() => ({ minHeight: holdShrink ? extent.value : 0 }), Platform.OS === "web" ? [holdShrink] : undefined);
+   const wrapperStyle = useMemo(
+     () => contentRowGap || contentAlignItems ? [{ alignItems: contentAlignItems, rowGap: contentRowGap }, style] : style,
+@@ -206,5 +206,5 @@
+       }
+     },
+-    [contentInsetEndAdjustment, isHorizontal, keyboard, keyboardOffset, reportViewabilityInset]
++    Platform.OS === "web" ? [contentInsetEndAdjustment, isHorizontal, keyboard, keyboardOffset, reportViewabilityInset] : undefined
+   );
+   useEffect(() => {
+@@ -302,5 +302,5 @@
+       if (current.scroll > end) scrollTo(scrollRef, 0, end, false);
+     },
+-    [freeze, getEndInset, isHorizontal, keyboardOffset, reportClosingInset]
++    Platform.OS === "web" ? [freeze, getEndInset, isHorizontal, keyboardOffset, reportClosingInset] : undefined
+   );
+   const memoList = useCallback(
