@@ -42,6 +42,11 @@ export function plugVoiceCalls(calls: Partial<VoiceCalls>): () => void {
   };
 }
 
+/** @internal What is plugged in now. */
+export function pluggedVoiceCalls(): VoiceCalls {
+  return plugged.current;
+}
+
 /** @internal A call dialled for a session, and the platform it runs on. */
 export type Dialled = {
   readonly call: VoiceCall;

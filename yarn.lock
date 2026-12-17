@@ -4857,11 +4857,13 @@ __metadata:
     "@types/node": "npm:^22.20.7"
     "@types/react": "npm:^19.3.3"
     "@types/react-dom": "npm:^19.3.0"
+    "@types/sdp-transform": "npm:^2.15.0"
     "@types/ws": "npm:^8.18.2"
     happy-dom: "npm:^21.0.4"
     openapi-typescript: "npm:^7.13.0"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
+    sdp-transform: "npm:^2.15.0"
     stream-chat: "npm:^10.6.0"
     stream-chat-v9: "npm:stream-chat@^9"
     typescript: "npm:~6.0.3"
@@ -5340,6 +5342,13 @@ __metadata:
   dependencies:
     csstype: "npm:^3.2.2"
   checksum: 10/d892d32fa78dcc07f937640e32815e8f792d664b661f2cf960d4f84f4799a0b774fbd45ee0ed6490040635038f3cee3a6bea641743be39c6965e8f4575accbcb
+  languageName: node
+  linkType: hard
+
+"@types/sdp-transform@npm:^2.15.0":
+  version: 2.15.0
+  resolution: "@types/sdp-transform@npm:2.15.0"
+  checksum: 10/4959381837749f3b870fc74659e7d4b1e9f6539cedb1ce5c013278831cf9a62b840fd2698d27dc283603311c03a28cd5d7e0a4c9a8e870df2862df2fc69b160f
   languageName: node
   linkType: hard
 
