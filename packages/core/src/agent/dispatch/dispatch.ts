@@ -130,7 +130,11 @@ export class Dispatch {
    */
   private readonly hostedCalls = new Map<
     string,
-    { readonly cancel: AbortController; readonly work: Promise<void> }
+    {
+      readonly id: string;
+      readonly cancel: AbortController;
+      readonly work: Promise<void>;
+    }
   >();
   /** The stop under way while hosted calls finish, which a second `stop` leaves alone. */
   private draining: Promise<void> | undefined;
@@ -544,16 +548,9 @@ export class Dispatch {
             this.runHosted(message, hostedSignal);
             break;
           case 'tool_held':
-            this.holds.answer(text(message, 'id'), true);
+          case 'tool_cancel':
+            this.answerHosted(message);
             break;
-          case 'tool_cancel': {
-            const id = text(message, 'id');
-            this.holds.answer(id, false);
-            if (!this.holds.held(id)) {
-              this.hostedCalls.get(hostedKey(message))?.cancel.abort();
-            }
-            break;
-          }
           case 'hosting':
             // The router took the offer. Nothing changes here: the calls simply start.
             break;
@@ -692,13 +689,39 @@ export class Dispatch {
     }
   }
 
+  /** Older routers omit the session. An ambiguous hold never authorizes a write. */
+  private answerHosted(frame: Frame): void {
+    const id = text(frame, 'id');
+    let key = hostedKey(frame);
+    if (!text(frame, 'session_id')) {
+      const matches = [...this.hostedCalls].filter(
+        ([, call]) => call.id === id,
+      );
+      if (matches.length > 1) {
+        logger.warn(`ambiguous ${frame.type} for hosted call ${id}`);
+        for (const [candidate] of matches) this.holds.answer(candidate, false);
+        return;
+      }
+      if (!matches[0]) return;
+      key = matches[0][0];
+    }
+    const held = frame.type === 'tool_held';
+    this.holds.answer(key, held);
+    if (!held && !this.holds.held(key))
+      this.hostedCalls.get(key)?.cancel.abort();
+  }
+
   /**
    * Answers one hosted call, on its own for the same reason a call is: an investigation
    * takes a minute, and the socket it arrived on is also what delivers the next.
    */
   private runHosted(frame: Frame, signal: AbortSignal): void {
+    const key = hostedKey(frame);
+    if (this.hostedCalls.has(key)) return;
     const id = text(frame, 'id');
     const name = text(frame, 'name');
+    const sessionId = text(frame, 'session_id');
+    const session = sessionId ? { session_id: sessionId } : {};
     const offer = this.hosted.find((one) => one.tools.has(name));
     // id is tool_call_id under the name a router from before it reads.
     if (!offer) {
@@ -707,6 +730,7 @@ export class Dispatch {
       );
       this.tell({
         type: 'tool_result',
+        ...session,
         tool_call_id: id,
         id,
         error: `this worker does not run ${name}`,
@@ -714,46 +738,53 @@ export class Dispatch {
       return;
     }
 
-    const key = hostedKey(frame);
     const cancel = new AbortController();
-    const line = socketLine((sent) => this.tell(sent), this.holds);
+    const line = socketLine(
+      (sent) => this.tell({ ...sent, ...session }),
+      this.holds,
+      key,
+    );
     const toolCallContext = toolCallContextOf(frame, '', line, signal);
-    const work = (async () => {
-      const result: Record<string, unknown> = {
-        type: 'tool_result',
-        tool_call_id: id,
-        id,
-      };
-      const started = performance.now();
-      let failed = false;
-      try {
-        result['output'] = await offer.tools.call(
-          name,
-          text(frame, 'arguments'),
-          anySignal([signal, cancel.signal]),
-          toolCallContext,
-        );
-      } catch (cause) {
-        failed = true;
-        // What the model is told is the tools' own choice (`onError`), since it may repeat it.
-        result['error'] = offer.tools.failure(name, id, cause);
-        if (!cancel.signal.aborted) {
-          logger.warn(
-            `tool ${name} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
-            cause,
+    // Reserve the key below before validation or a handler can run.
+    const work = Promise.resolve()
+      .then(async () => {
+        const result: Record<string, unknown> = {
+          type: 'tool_result',
+          ...session,
+          tool_call_id: id,
+          id,
+        };
+        const started = performance.now();
+        let failed = false;
+        try {
+          result['output'] = await offer.tools.call(
+            name,
+            text(frame, 'arguments'),
+            anySignal([signal, cancel.signal]),
+            toolCallContext,
           );
+        } catch (cause) {
+          failed = true;
+          // What the model is told is the tools' own choice (`onError`), since it may repeat it.
+          result['error'] = offer.tools.failure(name, id, cause);
+          if (!cancel.signal.aborted) {
+            logger.warn(
+              `tool ${name} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+              cause,
+            );
+          }
+        } finally {
+          this.holds.forget(key);
         }
-      } finally {
-        this.holds.forget(id);
-      }
-      // A call the router cancelled has no answer to give: the router gave up on it.
-      if (!cancel.signal.aborted) {
-        this.toolCalls.add(performance.now() - started, failed);
-        this.tell(result);
-      }
-    })().catch(() => undefined);
+        // A call the router cancelled has no answer to give: the router gave up on it.
+        if (!cancel.signal.aborted) {
+          this.toolCalls.add(performance.now() - started, failed);
+          this.tell(result);
+        }
+      })
+      .catch(() => undefined);
     // Held until it has answered, which is what `stop` waits for.
-    const held = { cancel, work };
+    const held = { id, cancel, work };
     this.hostedCalls.set(key, held);
     void work.finally(() => {
       if (this.hostedCalls.get(key) === held) {
@@ -844,5 +875,5 @@ export class Dispatch {
 
 /** A hosted call's id within its session: two sessions' models can pick the same one. */
 function hostedKey(frame: Frame): string {
-  return `${text(frame, 'session_id')}/${text(frame, 'id')}`;
+  return JSON.stringify([text(frame, 'session_id'), text(frame, 'id')]);
 }

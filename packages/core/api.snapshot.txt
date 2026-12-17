@@ -423,6 +423,7 @@ const DEFAULT_URL: 'https://accelerate.gcp.stream-io-api.com'
 class Dispatch: typeof Dispatch
     new(options?: DispatchOptions): Dispatch
     answer: (message: InboundMessage) => Promise<AgentResponse>
+    answerHosted: any
     answering: any
     capacity: number
     change: any
