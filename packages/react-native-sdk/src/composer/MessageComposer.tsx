@@ -279,12 +279,14 @@ export const MessageComposer = ({
     TrailingComposerView !== DefaultMessageComposerFactory.TrailingComposerView;
 
   return (
-    <Animated.View layout={SETTLE} pointerEvents="box-none">
-      <KeyboardStickyView
-        offset={offset}
-        pointerEvents="box-none"
-        testID="ai-composer-sticky"
-      >
+    // Android clips accessibility bounds to the parent. Move the layout wrapper
+    // with the keyboard so Send stays reachable when the keyboard is open.
+    <KeyboardStickyView
+      offset={offset}
+      pointerEvents="box-none"
+      testID="ai-composer-sticky"
+    >
+      <Animated.View layout={SETTLE} pointerEvents="box-none">
         <LayoutAnimationConfig skipEntering>
           {/* Edge to edge, as the room around the composer is its own. */}
           {header ? (
@@ -500,8 +502,8 @@ export const MessageComposer = ({
             </Animated.View>
           </Animated.View>
         </LayoutAnimationConfig>
-      </KeyboardStickyView>
-    </Animated.View>
+      </Animated.View>
+    </KeyboardStickyView>
   );
 };
 

@@ -73,6 +73,11 @@ describe('MessageComposer', () => {
     expect(input().props.value).toBe('');
   });
 
+  it('moves the entire composer with the keyboard so no stationary parent clips Send', () => {
+    const { root } = setUp();
+    expect(root.props.testID).toBe('ai-composer-sticky');
+  });
+
   // Defect: a send button for an empty or blank draft, which would ask nothing.
   it("can't send while the text is empty or only spaces", () => {
     const { state } = setUp();
