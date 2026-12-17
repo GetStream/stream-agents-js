@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { dictationStore, type DictationStoreState } from '../dictation/store';
 import { useDictation } from '../dictation/useDictation';
+import { VOICE_ACTIVE } from '../internal/voiceActivity';
 import {
   isDictationAvailable,
   warnIfDictationUnavailable,
@@ -66,6 +67,14 @@ export const useComposerDictation = <A extends { id: string }>(
         // Ended once the recognizer is idle, which comes after its last words.
         if (next.state === 'idle' && previous.state !== 'idle') {
           flow.ended();
+        }
+        // Refused, or cut short, by a voice call: what was heard is kept, and there is nothing
+        // to tell the person, whose microphone button is off while the call lasts.
+        if (
+          next.error?.code === VOICE_ACTIVE &&
+          next.error !== previous.error
+        ) {
+          flow.dismissError();
         }
       }),
     [flow, source],

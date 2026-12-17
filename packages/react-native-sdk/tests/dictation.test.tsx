@@ -15,6 +15,7 @@ import { dictationStore, dictationStoreApi } from '../src/dictation/store';
 import { useDictation } from '../src/dictation/useDictation';
 import { useDictationAudioLevel } from '../src/dictation/useDictationAudioLevel';
 import { isDictationAvailable, nativeDictation } from '../src/native/dictation';
+import { setVoiceLive } from '../src/internal/voiceActivity';
 import type { DictationStartOptions } from '../src/native-specs/NativeStreamAgentsDictation';
 
 const emit = (event: 'State' | 'Result' | 'Error' | 'Level', payload: object) =>
@@ -114,7 +115,10 @@ const press = (label: string) =>
 
 afterEach(() => {
   mockNativeModule = null;
-  act(() => dictationStoreApi.reset());
+  act(() => {
+    setVoiceLive(false);
+    dictationStoreApi.reset();
+  });
 });
 
 describe('without the native dictation module', () => {
@@ -340,5 +344,62 @@ describe('useDictationAudioLevel', () => {
     unmount();
     act(() => emit('Level', { level: 0.9 }));
     expect(level.value).toBeNull();
+  });
+});
+
+describe('during a voice call', () => {
+  // Defect: dictation taking the audio session from the call, which cuts its microphone off.
+  it('disables the microphone while the call holds the audio session, and enables it after', async () => {
+    mockNativeModule = recognizer();
+    const start = jest.spyOn(mockNativeModule, 'start');
+    renderComposer();
+
+    act(() => setVoiceLive(true));
+    expect(screen.getByLabelText('Start dictation')).toBeDisabled();
+    await press('Start dictation');
+    expect(start).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('ai-composer-dictation')).toBeNull();
+
+    act(() => setVoiceLive(false));
+    expect(screen.getByLabelText('Start dictation')).toBeEnabled();
+    await press('Start dictation');
+    await dictating();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses dictation started elsewhere with voice-active, without the native module', async () => {
+    mockNativeModule = recognizer();
+    const start = jest.spyOn(mockNativeModule, 'start');
+    const { result } = renderHook(() =>
+      useDictation(undefined, { source: 'voice-mode' }),
+    );
+    act(() => setVoiceLive(true));
+
+    await act(() => result.current.start());
+
+    expect(start).not.toHaveBeenCalled();
+    expect(dictationStore.getLatestValue()).toMatchObject({
+      error: { code: 'voice-active' },
+      isRecording: false,
+      source: 'voice-mode',
+      state: 'idle',
+    });
+  });
+
+  // Defect: a dictation the native module refused, or cut short, as a call started left as an
+  // error to dismiss, or its words lost.
+  it('keeps what was heard when the native module cuts dictation short, and says nothing', async () => {
+    mockNativeModule = recognizer();
+    const { text } = renderComposer();
+
+    await press('Start dictation');
+    await dictating();
+    act(() => {
+      emit('Error', { code: 'voice-active', message: 'A voice call is live' });
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('Message')).toBeTruthy());
+    expect(text()).toBe('hello there');
+    expect(screen.queryByTestId('ai-composer-dictation-denied')).toBeNull();
   });
 });

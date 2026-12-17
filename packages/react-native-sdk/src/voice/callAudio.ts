@@ -1,35 +1,94 @@
+import { CallFailedError, ConfigurationError } from '@stream-io/stream-agents';
 import { PermissionsAndroid, Platform } from 'react-native';
 
-type CallManager = {
-  start: (config?: {
-    audioRole?: 'communicator' | 'listener';
-    deviceEndpointType?: 'speaker' | 'earpiece';
-  }) => void;
-  stop: () => void;
-};
+import { setVoiceLive } from '../internal/voiceActivity';
+import NativeStreamAgentsAudio from '../native-specs/NativeStreamAgentsAudio';
 
-let callManager: CallManager | undefined;
-
-try {
-  // Stream's React Native video SDK, which routes a call's audio, and which only a call needs.
-  callManager = require('@stream-io/video-react-native-sdk').callManager;
-} catch {
-  // `@stream-io/video-react-native-sdk` is not installed.
-}
+let starting: Promise<void> | undefined;
 
 /**
- * Plays the call on the speaker rather than the earpiece, as iOS's and Android's `VoiceSession`
- * do: an agent you talk to hands-free wants the speaker. It takes effect as the call is joined, so
- * it is called before.
+ * What `StreamAgentsAudio.start` rejected with, as the voice call's errors: the codes both
+ * platforms give, and Android's `foreground-service`. `stopped` is no failure: the call was left
+ * before its session started.
  */
-export const startCallAudio = () =>
-  callManager?.start({
-    audioRole: 'communicator',
-    deviceEndpointType: 'speaker',
-  });
+export const audioSessionError = (error: unknown): Error | undefined => {
+  const code = (error as { code?: unknown } | null)?.code;
+  switch (code) {
+    case 'stopped':
+      return undefined;
+    case 'unavailable':
+      return new ConfigurationError(
+        'voice needs @stream-io/react-native-webrtc-audio-only, or @stream-io/react-native-webrtc ' +
+          'in an app that also uses Stream Video: install it and rebuild the app',
+      );
+    case 'audio-session':
+      return new CallFailedError(
+        new Error(
+          'the audio session could not be had, such as during a phone call',
+          { cause: error },
+        ),
+      );
+    case 'foreground-service':
+      return new CallFailedError(
+        new Error(
+          "the call's foreground service could not start, so it stops being heard in the " +
+            'background: the microphone permission is missing, or the app was in the background',
+          { cause: error },
+        ),
+      );
+    default:
+      return error instanceof Error ? error : new CallFailedError(error);
+  }
+};
 
-/** Hands the audio back to the app once the call is over. */
-export const stopCallAudio = () => callManager?.stop();
+/**
+ * The call's audio session, on `StreamAgentsAudio`: the `audioSession` of this package's
+ * `MediaPlatform`, which the call client starts once it has joined and stops once it has left.
+ *
+ * - `start` plays the call on the speaker rather than the earpiece, as iOS's and Android's
+ *   `VoiceSession` do: an agent you talk to hands-free wants the speaker. A wired headset or
+ *   Bluetooth still wins. Dictation is refused from here on.
+ * - `stop` hands the audio back to the app, and dictation with it.
+ *
+ * A session that can't be had, such as during a phone call, rejects `start` (see
+ * `audioSessionError`): the call goes on without it, as it does with Stream Video's
+ * `callManager`.
+ */
+export const callAudioSession = {
+  start: async (): Promise<void> => {
+    setVoiceLive(true);
+    const native = NativeStreamAgentsAudio;
+    if (!native) {
+      return;
+    }
+    const started = native.start({ route: 'speaker' }).catch((error) => {
+      const failure = audioSessionError(error);
+      if (failure) throw failure;
+    });
+    starting = started;
+    await started;
+  },
+  stop: async (): Promise<void> => {
+    starting = undefined;
+    try {
+      await NativeStreamAgentsAudio?.stop();
+    } finally {
+      setVoiceLive(false);
+    }
+  },
+};
+
+/**
+ * Settles once a `start` in progress has, however it went: the microphone is opened only after
+ * the session is configured for the call, whatever order the call client asks in.
+ */
+export const audioSessionStarted = async (): Promise<void> => {
+  try {
+    await starting;
+  } catch {
+    // Started without the session: the call goes on, as `start` says.
+  }
+};
 
 /**
  * Asks for the microphone, as iOS's and Android's `VoiceView` do before a call. Android asks here;
