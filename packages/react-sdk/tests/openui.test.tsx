@@ -30,6 +30,8 @@ import { ohridProgram } from './openui-ohrid.js';
 import { click, render, typeInto, waitFor } from './render.js';
 
 const runtime = () => import('../src/openui/runtime.js');
+const actions = () => import('../src/openui/actions.js');
+const library = () => import('../src/openui/library.js');
 
 // The renderer loads OpenUI's runtime the first time it shows a program. Loaded inside the first
 // test, it ate that test's `waitFor`: on a CI runner the cold import takes longer than its 3 s.
@@ -84,7 +86,7 @@ const calendarCheck = defineAIUIComponent<{ end: Date; start: Date }>(
 const setup = (options: OpenUIRendererOptions = {}) => {
   const sent: AIUIAction[] = [];
   const errors: OpenUIError[] = [];
-  const opened: URL[] = [];
+  const opened: string[] = [];
   const ui = new AIUIHost({
     components: [placeCard, tripMap, calendarCheck],
     open: (url) => opened.push(url),
@@ -218,11 +220,11 @@ describe('a reply written in OpenUI', () => {
     });
     // The browser does not follow it: the host opened it.
     expect(followed).toBe(false);
-    expect(opened).toEqual([new URL('https://en.wikipedia.org/wiki/Ohrid')]);
+    expect(opened).toEqual(['https://en.wikipedia.org/wiki/Ohrid']);
 
     click(byRole('button', 'Read about Ohrid'));
     await waitFor(() => expect(opened).toHaveLength(2));
-    expect(opened[1]).toEqual(new URL('https://en.wikipedia.org/wiki/Ohrid'));
+    expect(opened[1]).toEqual('https://en.wikipedia.org/wiki/Ohrid');
   });
 
   it('keeps what the person chose when the reply shows again', async () => {
@@ -346,7 +348,7 @@ describe('OpenUI actions', () => {
     );
 
   it('leaves what the person typed in a password field out of what goes to the agent', async () => {
-    const { actOn } = await runtime();
+    const { actOn } = await actions();
     const sent: AIUIAction[] = [];
     actOn(
       engineSending(sent),
@@ -384,7 +386,7 @@ describe('OpenUI actions', () => {
   });
 
   it('leaves a password out of the words of the control the person pressed', async () => {
-    const { actOn } = await runtime();
+    const { actOn } = await actions();
     const sent: AIUIAction[] = [];
     actOn(
       engineSending(sent),
@@ -465,7 +467,7 @@ describe('OpenUI actions', () => {
   });
 
   it("sends no action the library defines but the agent can't take, and says so", async () => {
-    const { actOn } = await runtime();
+    const { actOn } = await actions();
     const sent: AIUIAction[] = [];
     const errors: { code: string; messageId: string | undefined }[] = [];
     actOn(engineSending(sent, errors), 'a1', {
@@ -488,7 +490,7 @@ describe("the app's tools in a program", () => {
     );
 
   it('runs one that changes something only while the person acts', async () => {
-    const { hostToolProvider } = await runtime();
+    const { hostToolProvider } = await actions();
     const booked: unknown[] = [];
     let acting = false;
     const provider = hostToolProvider(
@@ -592,7 +594,7 @@ describe("the app's tools in a program", () => {
   });
 
   it('answers a Query that asks again within 5 s with what it got, rather than running the tool', async () => {
-    const { hostToolProvider } = await runtime();
+    const { hostToolProvider } = await actions();
     // Each answer says which run of the tool gave it.
     let runs = 0;
     const provider = hostToolProvider(
@@ -635,7 +637,7 @@ describe('media a program links to', () => {
 
 describe('what the agent is told', () => {
   it("names and describes the app's components as StreamChatOpenUI does", async () => {
-    const { openUIDescriptionOf, openUITypeName } = await runtime();
+    const { openUIDescriptionOf, openUITypeName } = await library();
     expect(openUITypeName('calendar_check')).toBe('CalendarCheck');
     expect(openUIDescriptionOf(definitionOf('place_card'))).toMatch(
       /^One place of a plan.*title: The place's exact English Wikipedia article title.*Tapping the card asks you about the place\.$/,

@@ -17,7 +17,7 @@ import type { VoiceState } from '@stream-io/stream-agents/video';
 import { type ComponentType, useMemo } from 'react';
 
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import {
   NeedsInputCard,
   type NeedsInputCardProps,
@@ -116,7 +116,7 @@ export const VoiceView = ({
   visual = 'glow',
   voice,
 }: VoiceViewProps) => {
-  const strings = useAgentStrings();
+  const { t, language } = useAgentTranslation();
   const factory = useVoiceViewFactory(DefaultVoiceViewFactory, viewFactory);
   const {
     call,
@@ -134,7 +134,7 @@ export const VoiceView = ({
 
   useAutoStartOnce(voice, autoStart);
 
-  const reason = troubleOf(error, strings);
+  const reason = troubleOf(error, t);
 
   return (
     <div className={cx('str-agents', 'str-agents__voice', className)}>
@@ -143,7 +143,7 @@ export const VoiceView = ({
         <factory.Indicator
           audioLevel={audioLevel}
           colors={indicatorColors}
-          label={phaseLabel(phase, strings)}
+          label={phaseLabel(phase, t, language)}
           listeningColors={listeningColors}
           state={visualizationState(phase)}
           visual={visual}

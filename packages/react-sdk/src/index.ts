@@ -7,13 +7,19 @@ export {
 } from './session/AgentSessionView.js';
 export {
   type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
   type ConnectionFailedParams,
   type ToolViewParams,
+  type TopBarProps,
+} from './session/component-factory/types.js';
+export { ComponentFactoryProvider } from './session/component-factory/context.js';
+export {
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
-} from './session/AgentSessionComponentFactory.js';
-export { MessageList, type MessageListProps } from './session/MessageList.js';
+} from './session/component-factory/defaults.js';
+export {
+  MessageList,
+  type MessageListProps,
+} from './session/message-list/MessageList.js';
 export {
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
@@ -105,12 +111,11 @@ export {
   type StreamingReasoningViewProps,
 } from './reasoning/StreamingReasoningView.js';
 
+export { AIMarkdown, type AIMarkdownProps } from './markdown/AIMarkdown.js';
 export {
-  AIMarkdown,
   AIMarkdownImageUrlProvider,
   type AIMarkdownImageUrlProviderProps,
-  type AIMarkdownProps,
-} from './markdown/AIMarkdown.js';
+} from './markdown/elements.js';
 
 export {
   type AICodeHighlighterProps,
@@ -126,31 +131,38 @@ export {
 export {
   AddAttachmentsButton,
   ComposerDictationButton,
-  type ComposerInputParams,
-  type ComposerInputTrailingParams,
   ComposerPrimaryButton,
   type ComposerPrimaryButtonProps,
-  DefaultMessageComposerFactory,
+} from './composer/ComposerButtons.js';
+export {
+  type ComposerInputParams,
+  type ComposerInputTrailingParams,
   type LeadingComposerParams,
-  MessageComposer,
   type MessageComposerFactory,
-  MessageComposerInputView,
-  type MessageComposerProps,
   type TrailingComposerParams,
+} from './composer/composer-factory/types.js';
+export { DefaultMessageComposerFactory } from './composer/composer-factory/defaults.js';
+export {
+  MessageComposer,
+  type MessageComposerProps,
 } from './composer/MessageComposer.js';
+export { MessageComposerInputView } from './composer/MessageComposerInputView.js';
 export {
   type ComposerAttachment,
+  type ComposerAttachmentStatus,
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState.js';
+export { ChatOptionsList } from './composer/chat-options/ChatOptionsList.js';
 export {
-  ChatOptionsList,
   type ComposerPickerParams,
   MessageComposerPickerView,
+} from './composer/chat-options/MessageComposerPickerView.js';
+export {
   SelectedChatOptionChip,
   type SelectedChatOptionChipProps,
-  thinkHarderChatOption,
-} from './composer/ChatOptions.js';
+} from './composer/chat-options/SelectedChatOptionChip.js';
+export { thinkHarderChatOption } from './composer/chat-options/thinkHarder.js';
 export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
@@ -168,23 +180,23 @@ export {
   type SpeechToTextButtonProps,
 } from './composer/SpeechToTextButton.js';
 export {
-  useSpeechToText,
-  type UseSpeechToTextOptions,
-} from './composer/useSpeechToText.js';
+  isDictationAvailable,
+  useDictation,
+  type UseDictationOptions,
+} from './composer/useDictation.js';
 export {
-  SuggestionsView,
-  type SuggestionsViewProps,
-} from './composer/SuggestionsView.js';
+  SuggestionCardContent,
+  type SuggestionContentProps,
+} from './composer/suggestions/SuggestionCardContent.js';
+export {
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from './composer/suggestions/SuggestionCardDeck.js';
+export { type Starters, useStarters } from './composer/useStarters.js';
 
 export * from './generative-ui/index.js';
 
-export {
-  type AgentStrings,
-  AgentStringsProvider,
-  type AgentStringsProviderProps,
-  defaultAgentStrings,
-  useAgentStrings,
-} from './strings.js';
+export * from './i18n/index.js';
 export * from './icons.js';
 
 // What this package hands on from the views' shared core, one file per area.

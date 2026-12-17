@@ -8,4 +8,4 @@ export {
   openUIInstructions,
   type OpenUIRendererOptions,
 } from './openui/OpenUIRenderer.js';
-export type { OpenUILibrary } from './openui/runtime.js';
+export type { OpenUILibrary } from './openui/library.js';

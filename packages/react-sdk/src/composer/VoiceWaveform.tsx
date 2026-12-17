@@ -23,7 +23,7 @@ export type VoiceWaveformProps = {
    * The live level of the voice, from 0 to 1, read once a frame, such as the microphone's while
    * the person dictates. `null`, or none given, draws silence.
    */
-  readonly getLevel?: (() => number | null) | undefined;
+  readonly level?: (() => number | null) | undefined;
   readonly className?: string | undefined;
 };
 
@@ -32,7 +32,10 @@ export type VoiceWaveformProps = {
  * move left, or, for someone who asked for less motion, the bars grow and shrink in place.
  * Decorative: what it shows is said in words beside it.
  */
-export const VoiceWaveform = ({ className, getLevel }: VoiceWaveformProps) => {
+export const VoiceWaveform = ({
+  className,
+  level: readLevel,
+}: VoiceWaveformProps) => {
   const root = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(DEFAULT_BARS);
   const reducedMotion = useReducedMotion();
@@ -58,14 +61,18 @@ export const VoiceWaveform = ({ className, getLevel }: VoiceWaveformProps) => {
   // Drawn straight onto the bars once a frame, so the level re-renders nothing.
   useEffect(() => {
     const element = root.current;
-    if (!element || !getLevel || typeof requestAnimationFrame === 'undefined') {
+    if (
+      !element ||
+      !readLevel ||
+      typeof requestAnimationFrame === 'undefined'
+    ) {
       return;
     }
     const bars = Array.from(element.children) as HTMLElement[];
     const history = new Array<number>(bars.length).fill(0);
     let last = 0;
     let frame = requestAnimationFrame(function draw(now) {
-      const level = Math.min(1, Math.max(0, getLevel() ?? 0));
+      const level = Math.min(1, Math.max(0, readLevel() ?? 0));
       if (reducedMotion) {
         bars.forEach((bar, index) => {
           const height = Math.max(SILENT, level * profile(index, bars.length));
@@ -82,7 +89,7 @@ export const VoiceWaveform = ({ className, getLevel }: VoiceWaveformProps) => {
       frame = requestAnimationFrame(draw);
     });
     return () => cancelAnimationFrame(frame);
-  }, [count, getLevel, reducedMotion]);
+  }, [count, readLevel, reducedMotion]);
 
   return (
     <div

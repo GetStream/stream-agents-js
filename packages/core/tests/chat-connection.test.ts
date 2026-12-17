@@ -3,13 +3,11 @@ import { CoordinatorSocketError } from '@stream-io/ws';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { followRewinds } from '../src/branches.js';
-import {
-  ChatConnection,
-  ChatRequestError,
-  type ChatChannel,
-  type ChatConnectionOptions,
-} from '../src/chat-connection.js';
+import { followRewinds } from '../src/chat/branches/rewinds.js';
+import { ChatConnection } from '../src/chat/connection/connection.js';
+import { ChatRequestError } from '../src/chat/connection/errors.js';
+import { type ChatChannel } from '../src/chat/connection/channel.js';
+import { type ChatConnectionOptions } from '../src/chat/connection/types.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
 import { TestRouter, type Connection } from './router.js';
 import { until } from './stream-chat.js';

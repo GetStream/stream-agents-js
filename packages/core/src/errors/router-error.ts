@@ -1,5 +1,6 @@
 import type { components } from '../generated/api.js';
 import { StreamAgentsError } from './stream-agents-error.js';
+import { objectOf, stringOf } from '../internal/guards.js';
 
 /**
  * The kind of failure, which decides the status: one the spec names, or one a newer router
@@ -158,16 +159,6 @@ function envelopeOf(text: string): Record<string, unknown> | undefined {
     return undefined;
   }
   return objectOf(objectOf(parsed)?.['error']);
-}
-
-function objectOf(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-function stringOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
 }
 
 /**

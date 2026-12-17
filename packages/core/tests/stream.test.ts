@@ -1,4 +1,4 @@
-import type { ChatConnection } from '../src/chat-connection.js';
+import type { ChatConnection } from '../src/chat/connection/connection.js';
 import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -10,11 +10,9 @@ import {
 } from '../src/index.js';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import {
-  registerVideo,
-  streamTokens,
-  type VideoConstructor,
-} from '../src/stream.js';
+import { registerVideo } from '../src/stream/video-registry.js';
+import { streamTokens } from '../src/stream/credentials.js';
+import { type VideoConstructor } from '../src/stream/types.js';
 import { ChatSockets } from './chat-socket.js';
 import { captureLogs, messages, quiet } from './logs.js';
 

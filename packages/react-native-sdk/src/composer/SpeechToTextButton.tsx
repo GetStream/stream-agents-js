@@ -14,7 +14,7 @@ import {
   warnIfDictationUnavailable,
 } from '../native/dictation';
 import type { DictationError } from '../native-specs/NativeStreamAgentsDictation';
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 import { ComposerButton } from './ComposerButton';
 
 export type SpeechToTextButtonProps = {
@@ -57,7 +57,7 @@ const AvailableSpeechToTextButton = ({
   onStart,
   onTranscript,
 }: SpeechToTextButtonProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [source] = useState(() => `speech-to-text-${randomUUID()}`);
   const options = useMemo(
     () => (lang ? { ...DEFAULT_OPTIONS, language: lang } : DEFAULT_OPTIONS),
@@ -114,7 +114,9 @@ const AvailableSpeechToTextButton = ({
   return (
     <ComposerButton
       accessibilityLabel={
-        isListening ? strings.stopDictation : strings.startDictation
+        isListening
+          ? t('composer.dictation.stop.accessibilityLabel', 'Stop dictation')
+          : t('composer.dictation.start.accessibilityLabel', 'Start dictation')
       }
       accessibilityState={{ selected: isListening }}
       disabled={disabled}

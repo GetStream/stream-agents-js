@@ -21,9 +21,10 @@ import {
   Title,
   Tooltip,
 } from 'chart.js';
+import { formatList } from '@stream-io/stream-agents/react';
 import { useEffect, useRef } from 'react';
 
-import { useAgentStrings } from '../../index.js';
+import { useAgentTranslation } from '../../index.js';
 import {
   type ChartColors,
   type ChartConfig,
@@ -92,7 +93,7 @@ const watchTheme = (element: Element, onChange: () => void) => {
  * its config or theme changes and let go of when it leaves. Loaded only once a reply shows a chart.
  */
 const Chart = ({ config }: { config: ChartConfig }) => {
-  const strings = useAgentStrings();
+  const { t, language } = useAgentTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const element = canvas.current;
@@ -120,15 +121,20 @@ const Chart = ({ config }: { config: ChartConfig }) => {
       chart.destroy();
     };
   }, [config]);
+  const series = config.data.datasets.flatMap(({ label }) =>
+    typeof label === 'string' && label ? [label] : [],
+  );
   return (
     <div className="str-agents__chart">
       {/* Named by its series, as a picture is by its alt. */}
       <canvas
-        aria-label={strings.chart(
-          config.data.datasets.flatMap(({ label }) =>
-            typeof label === 'string' && label ? [label] : [],
-          ),
-        )}
+        aria-label={
+          series.length
+            ? t('chart.withSeries.accessibilityLabel', 'Chart: {{ series }}', {
+                series: formatList(series, language),
+              })
+            : t('chart.accessibilityLabel', 'Chart')
+        }
         ref={canvas}
         role="img"
       />

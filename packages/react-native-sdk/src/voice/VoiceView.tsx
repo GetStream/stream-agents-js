@@ -21,8 +21,8 @@ import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { type SharedValue, useSharedValue } from 'react-native-reanimated';
 
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import {
   ToolCallsPanel,
   type ToolCallsPanelProps,
@@ -152,7 +152,7 @@ export const VoiceView = ({
   visual = 'glow',
   voice,
 }: VoiceViewProps) => {
-  const strings = useAgentStrings();
+  const { language, t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   const factory = useVoiceViewFactory(DefaultVoiceViewFactory, viewFactory);
   const {
@@ -197,8 +197,11 @@ export const VoiceView = ({
   useAutoStartOnce({ start }, autoStart);
 
   const reason = microphoneRefused
-    ? strings.microphoneNeeded
-    : troubleOf(error, strings);
+    ? t(
+        'voice.microphoneNeeded.error',
+        'Microphone permission is required to talk to the agent.',
+      )
+    : troubleOf(error, t);
 
   return (
     <View style={[styles.container, style]}>
@@ -207,7 +210,7 @@ export const VoiceView = ({
         <factory.Indicator
           audioLevel={audioLevel}
           colors={indicatorColors}
-          label={phaseLabel(phase, strings)}
+          label={phaseLabel(phase, t, language)}
           listeningColors={listeningColors}
           state={visualizationState(phase)}
           visual={visual}

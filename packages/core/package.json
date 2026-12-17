@@ -1,6 +1,6 @@
 {
   "name": "@stream-io/stream-agents",
-  "version": "0.9.3",
+  "version": "0.9.5",
   "description": "Stream Agents for JavaScript: the client for agents that run on the Stream acceleration backend, and the conversations they hold.",
   "license": "Apache-2.0",
   "repository": {
@@ -66,7 +66,10 @@
     "./dist/video.js"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "yarn build-translations && vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build-translations": "node scripts/generate-i18n-keys.mts && yarn run -T prettier --write --log-level warn src/react/i18n/keys.ts",
+    "validate-translations": "yarn build-translations && git diff --exit-code -- src/react/i18n/keys.ts tests/i18n/catalog.fixture.json",
+    "i18n:export": "node scripts/generate-i18n-keys.mts --json en.json",
     "dev": "yarn build && (vite build --watch --emptyOutDir false & tsc -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput)",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\"",
@@ -79,12 +82,13 @@
     "clean": "rm -rf dist build"
   },
   "dependencies": {
+    "@stream-io/i18n": "^1.1.0",
     "@stream-io/logger": "^2.1.0",
     "@stream-io/state-store": "^1.4.1",
     "@stream-io/ws": "^0.6.0"
   },
   "devDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@stream-io/node-sdk": "^0.9.9",
     "@stream-io/video-client": "^1.68.1",
     "@types/node": "^22.20.7",
@@ -95,16 +99,17 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stream-chat": "^10.6.0",
+    "stream-chat-v9": "npm:stream-chat@^9",
     "typescript": "~6.0.3",
     "vite": "^8.4.2",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@stream-io/video-client": "^1.0.0",
     "react": ">=18",
-    "stream-chat": "^10.0.2"
+    "stream-chat": "^9.0.0 || ^10.0.2"
   },
   "peerDependenciesMeta": {
     "@a2ui/web_core": {

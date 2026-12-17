@@ -2,10 +2,7 @@ import type {
   AgentSessionStateValue,
   ToolPart,
 } from '@stream-io/stream-agents/chat';
-import {
-  useMessageComposerState,
-  useStateStore,
-} from '@stream-io/stream-agents/react';
+import { sendSuggestion, useStateStore } from '@stream-io/stream-agents/react';
 import {
   AIReplyActionsView,
   AIUIHost,
@@ -16,9 +13,10 @@ import {
   MessageComposer,
   MessageComposerState,
   MessageList,
-  SuggestionsView,
+  SuggestionCardDeck,
   taskPlanViews,
   userQuestionViews,
+  useStarters,
   type AgentSessionComponentFactory,
   type AssistantMessageParams,
   type ChatOption,
@@ -38,11 +36,15 @@ import { ChatScreenContext, tripComponents } from './tripComponents';
 const STARTERS: readonly Suggestion[] = [
   {
     title: "What's on my calendar today?",
+    shortTitle: 'Calendar',
+    actionTitle: 'Check my calendar',
     description: "List today's meetings with their times",
     icon: <StarterIcon d="M4 7h16M8 3v4M16 3v4M5 5h14v15H5z" />,
   },
   {
     title: 'Remind me to call mum at 6pm',
+    shortTitle: 'Reminder',
+    actionTitle: 'Set the reminder',
     description: 'A reminder with an alert when it is due',
     icon: (
       <StarterIcon d="M12 8v4l2.5 2.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />
@@ -50,6 +52,8 @@ const STARTERS: readonly Suggestion[] = [
   },
   {
     title: 'Plan a weekend in Lisbon',
+    shortTitle: 'Lisbon weekend',
+    actionTitle: 'Plan it',
     description: 'Where to stay, eat and wander, day by day',
     icon: (
       <StarterIcon d="M12 21s-6-5.5-6-11a6 6 0 1 1 12 0c0 5.5-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
@@ -57,6 +61,8 @@ const STARTERS: readonly Suggestion[] = [
   },
   {
     title: 'What should I cook tonight?',
+    shortTitle: 'Dinner',
+    actionTitle: 'Find a recipe',
     description: "Ideas from what's quick and in season",
     icon: (
       <StarterIcon d="M5 11h14a7 7 0 0 1-14 0zM8 7c0-1.5 1-2 1-3M12 7c0-1.5 1-2 1-3M16 7c0-1.5 1-2 1-3" />
@@ -108,7 +114,17 @@ const shown = ({
  * question on its way, whether the agent thinks or writes, an error with a way to try again, the
  * reply actions and the Send button turning into Stop. Stream's views show it.
  */
-export function ChatView({ screen }: { screen: ChatScreen }) {
+export function ChatView({
+  screen,
+  onStartersOpenChange,
+  startersOpen,
+}: {
+  screen: ChatScreen;
+  /** Whether the starters are open as a list, such as to close them from the top bar. */
+  startersOpen?: boolean;
+  /** Hears the starters open into their list and close. */
+  onStartersOpenChange?: (open: boolean) => void;
+}) {
   const { state } = screen;
   const { failure: screenFailure } = useStore(screen);
   const { connection, hasMessages, status } = useStateStore(state.state, shown);
@@ -116,8 +132,9 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
   const bar = useRef<HTMLDivElement>(null);
   const { ui, unsent } = useGeneratedUI(screen);
   const [composer] = useState(() => new MessageComposerState());
-  // A picked photo starts a question of the person's own, so the starters step aside.
-  const { attachments } = useMessageComposerState(composer);
+  // A starter picked goes into the composer, to send as it is or change first; the starters
+  // step aside for a question of the person's own.
+  const starters = useStarters(composer, STARTERS);
 
   useEffect(() => {
     const element = bar.current;
@@ -140,6 +157,12 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
 
   const isWelcoming =
     !hasMessages && (!screen.carriesOn || connection.kind === 'ready');
+  const hasStarters = isWelcoming && starters.suggestions.length > 0;
+  // Starters that go, with the conversation or as they step aside, are no longer open.
+  useEffect(() => {
+    if (!hasStarters) return undefined;
+    return () => onStartersOpenChange?.(false);
+  }, [hasStarters, onStartersOpenChange]);
   // A question that failed says why itself, with Try again, under the conversation.
   const openFailure =
     connection.kind === 'failed' && status.kind !== 'error'
@@ -157,10 +180,14 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
       />
       {/* The conversation fades away under the composer, rather than stopping at a hairline. */}
       <div className="composer-bar" ref={bar}>
-        {isWelcoming && !attachments.length && (
-          <SuggestionsView
-            onSuggestionTap={(text) => state.createResponse(text)}
-            suggestions={STARTERS}
+        {hasStarters && (
+          <SuggestionCardDeck
+            {...starters}
+            isExpanded={startersOpen}
+            onExpandedChange={onStartersOpenChange}
+            onSuggestionSend={(prompt) =>
+              sendSuggestion(state, composer, prompt)
+            }
           />
         )}
         {(screenFailure ?? unsent) && (

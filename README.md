@@ -18,7 +18,7 @@ Features: React and React Native components, state stores, agents and tools from
 
 ## UI Components
 
-Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with `componentFactory`, CSS variables and `AgentStringsProvider`:
+Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with `componentFactory`, CSS variables and `AgentTranslationProvider`:
 
 <table>
   <tr>
@@ -95,7 +95,7 @@ Your own components are made with `defineAIUIComponent`. React Native renders A2
 - Quickstarts: build an agent and connect a React app to it, with the backend in [Python](https://getstream.io/agents/docs/quickstart/?client=react&server=python), [Go](https://getstream.io/agents/docs/quickstart/?client=react&server=go-golang), [Node](https://getstream.io/agents/docs/quickstart/?client=react&server=javascript), [Ruby](https://getstream.io/agents/docs/quickstart/?client=react&server=ruby), [PHP](https://getstream.io/agents/docs/quickstart/?client=react&server=php), [.NET](https://getstream.io/agents/docs/quickstart/?client=react&server=dotnet-csharp) or [Rust](https://getstream.io/agents/docs/quickstart/?client=react&server=rust). The [React Native quickstart](https://getstream.io/agents/docs/quickstart/?client=react-native&server=go-golang) does the same for a phone.
 - [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=react): a custom UI on `AgentSessionState` and `VoiceState`
-- [UI and theming](https://getstream.io/agents/docs/ui/?client=react): CSS variables, strings, component factories and generative UI
+- [UI and theming](https://getstream.io/agents/docs/ui/?client=react): CSS variables, translations, component factories and generative UI
 - Sample apps: [`react-assistant`](sample-apps/react/react-assistant) and [`react-native-assistant`](sample-apps/react-native/react-native-assistant), complete assistants with a list of conversations, voice, tools, connectors and generative UI
 - Agent skills: [`stream-react`](https://getstream.io/agent-skills/docs/skills/stream-react/) and [`stream-react-native`](https://getstream.io/agent-skills/docs/skills/stream-react-native/) teach Claude Code, Cursor or Codex to build with these SDKs. Add one with `getstream skills stream-react`, or start from [getstream.io/SKILL.md](https://getstream.io/SKILL.md)
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream apps
@@ -132,7 +132,7 @@ npm install @stream-io/stream-agents @stream-io/stream-agents-react
 npm install @stream-io/video-client
 ```
 
-Reading a conversation needs no Stream Chat SDK: `@stream-io/stream-agents` reads Stream Chat through a client of its own. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 10) to `client.use({ chat })`, so there is one socket.
+Reading a conversation needs no Stream Chat SDK: `@stream-io/stream-agents` reads Stream Chat through a client of its own. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 9 or 10) to `client.use({ chat })`, so there is one socket.
 
 For React Native, the views need gesture, keyboard, animation and SVG libraries, and dictation and voice need permissions and config plugins. The full list is in [the React Native SDK's installation](packages/react-native-sdk/README.md#installation).
 

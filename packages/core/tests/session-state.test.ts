@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Schemas } from '../src/client.js';
-import type { ConnectionState } from '../src/reconnect.js';
-import type { ToolApprovalRequest } from '../src/session.js';
-import {
-  SessionFold,
-  isLive,
-  type SessionInput,
-} from '../src/session-state.js';
-import type { SessionState } from '../src/state-types.js';
+import type { Schemas } from '../src/client/client.js';
+import type { ConnectionState } from '../src/socket/reconnect.js';
+import type { ToolApprovalRequest } from '../src/session/types.js';
+import { SessionFold } from '../src/session/fold/fold.js';
+import { isLive } from '../src/session/fold/is-live.js';
+import { type SessionInput } from '../src/session/fold/inputs.js';
+import type { SessionState } from '../src/session/state-types.js';
 
 type Frame = Record<string, unknown>;
 

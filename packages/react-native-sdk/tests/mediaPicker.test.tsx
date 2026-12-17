@@ -9,6 +9,7 @@ import {
 
 import { MessageComposer } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
+import { givePhotoFiles } from './photoFiles';
 
 type FakeAsset = {
   base64?: string;
@@ -20,7 +21,8 @@ type FakeAsset = {
 };
 
 // `expo-image-picker` as the app would have it, with a library of one photo and a camera. Like the
-// real one, it reads a photo's bytes only when asked to.
+// real one, it reads a photo's bytes only when asked to, which the composer no longer does: it
+// reads them from the file once the photo shows.
 jest.mock(
   'expo-image-picker',
   () => {
@@ -52,10 +54,12 @@ jest.mock(
       ],
       getCameraPermissionsAsync: () => Promise.resolve(picker.camera),
       requestCameraPermissionsAsync: () => Promise.resolve(picker.camera),
-      getMediaLibraryPermissionsAsync: () =>
+      getMediaLibraryPermissionsAsync: jest.fn(() =>
         Promise.resolve({ canAskAgain: true, granted: true }),
-      requestMediaLibraryPermissionsAsync: () =>
+      ),
+      requestMediaLibraryPermissionsAsync: jest.fn(() =>
         Promise.resolve({ canAskAgain: true, granted: true }),
+      ),
       launchImageLibraryAsync: (options: { base64?: boolean }) =>
         Promise.resolve({
           assets: withBytes(picker.library, options),
@@ -72,8 +76,20 @@ jest.mock(
   { virtual: true },
 );
 
-const fakePicker = (): { camera: { canAskAgain: boolean; granted: boolean } } =>
-  require('expo-image-picker');
+const fakePicker = (): {
+  camera: { canAskAgain: boolean; granted: boolean };
+  getMediaLibraryPermissionsAsync: jest.Mock;
+  requestMediaLibraryPermissionsAsync: jest.Mock;
+} => require('expo-image-picker');
+
+let takeFiles: () => void;
+beforeEach(() => {
+  takeFiles = givePhotoFiles({
+    'file:///ohrid.jpg': 'AAAA',
+    'file:///DCIM/shot.jpg': 'CCCC',
+  });
+});
+afterEach(() => takeFiles());
 
 const setUp = (enableAttachments?: boolean) => {
   const state = AgentSessionState.preview({ messages: [], reply: null });
@@ -110,15 +126,23 @@ describe('MessageComposer with a photo picker', () => {
     openMenu();
     await pick('Photos');
 
-    expect(composer.getSnapshot().attachments).toEqual([
-      expect.objectContaining({
-        base64: 'AAAA',
-        mimeType: 'image/jpeg',
-        name: 'ohrid.jpg',
-        uri: 'file:///ohrid.jpg',
-      }),
-    ]);
+    await waitFor(() =>
+      expect(composer.getSnapshot().attachments).toEqual([
+        expect.objectContaining({
+          base64: 'AAAA',
+          mimeType: 'image/jpeg',
+          name: 'ohrid.jpg',
+          status: undefined,
+          uri: 'file:///ohrid.jpg',
+        }),
+      ]),
+    );
     expect(composer.getSnapshot().pickerShown).toBe(false);
+    // The system picker needs no permission to the photo library.
+    expect(fakePicker().getMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
+    expect(
+      fakePicker().requestMediaLibraryPermissionsAsync,
+    ).not.toHaveBeenCalled();
 
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>
@@ -145,17 +169,18 @@ describe('MessageComposer with a photo picker', () => {
     openMenu();
     await pick('Camera');
 
-    expect(composer.getSnapshot().attachments).toEqual([
-      expect.objectContaining({
-        base64: 'CCCC',
-        name: expect.stringMatching(/^image_.+\.jpg$/),
-        uri: 'file:///DCIM/shot.jpg',
-      }),
-    ]);
+    await waitFor(() =>
+      expect(composer.getSnapshot().attachments).toEqual([
+        expect.objectContaining({
+          base64: 'CCCC',
+          name: expect.stringMatching(/^image_.+\.jpg$/),
+          status: undefined,
+          uri: 'file:///DCIM/shot.jpg',
+        }),
+      ]),
+    );
     expect(
-      screen.getByRole('button', {
-        name: `Remove ${composer.getSnapshot().attachments[0]!.name}`,
-      }),
+      screen.getByRole('button', { name: 'Remove photo 1 of 1' }),
     ).toBeTruthy();
   });
 

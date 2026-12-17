@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 
 import type { ComposerIconProps } from '../internal/icons/ComposerIcons';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 /** A plain button, a grey one, or the main one in the accent. */
 export type ComposerButtonKind = 'plain' | 'secondary' | 'primary';

@@ -9,7 +9,7 @@ import type {
   AgentTransport,
 } from '../src/chat.js';
 import { StreamAgents, Tools } from '../src/index.js';
-import { messageField } from '../src/message-field.js';
+import { messageField } from '../src/chat/message-field.js';
 import {
   useAgentConversation,
   type AgentConversation,

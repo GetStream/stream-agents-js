@@ -14,7 +14,7 @@ import { setClipboardString } from '../../internal/clipboard';
 import { androidCodeLineHeight, CODE_FONT_SIZE } from '../../internal/codeText';
 import { primitives } from '../../internal/tokens';
 import { PerfText } from '../../native/PerfText';
-import { useAgentStrings } from '../../strings';
+import { useAgentTranslation } from '../../i18n';
 import { MarkdownReactiveScrollView } from '../MarkdownReactiveScrollView';
 import { useMarkdownPlugins } from '../plugins';
 import type { MarkdownComponentProps, RuleRenderFunction } from '../types';
@@ -24,10 +24,10 @@ export const CodeBlockCopyButton = ({
 }: {
   onPress?: PressableProps['onPress'];
 }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   return (
     <Pressable
-      accessibilityLabel={strings.copy}
+      accessibilityLabel={t('common.copy.label', 'Copy')}
       accessibilityRole="button"
       style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
       onPress={onPress}

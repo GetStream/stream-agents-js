@@ -22,7 +22,7 @@ import {
   type CreateResponseOptions,
   type ToolDecision,
 } from '../src/index.js';
-import { messageField } from '../src/message-field.js';
+import { messageField } from '../src/chat/message-field.js';
 import { captureLogs, quiet } from './logs.js';
 import { TestRouter } from './router.js';
 import { TestChannel } from './chat-channel.js';
@@ -138,6 +138,72 @@ class FakeSession {
   async delete() {
     this.deleted += 1;
     if (this.failDelete) throw this.failDelete;
+  }
+}
+
+/** A stream-chat 9 channel: `state.messages`, one `on` for every event, `query` for older pages. */
+class ChannelV9 {
+  readonly state = { messages: [] as Message[] };
+  /** What the next `watch` loads. */
+  latest: Message[] = [];
+  /** What `query` answers with, or the error it fails with. */
+  older: Message[] | Error = [];
+  readonly queried: { id_lt: string; limit: number }[] = [];
+  private readonly handlers = new Set<
+    (event: { type: string; message?: Message }) => void
+  >();
+
+  on(handler: (event: { type: string; message?: Message }) => void) {
+    this.handlers.add(handler);
+    return { unsubscribe: () => void this.handlers.delete(handler) };
+  }
+  emit(event: { type: string; message?: Message }) {
+    if (event.type === 'message.new' && event.message)
+      this.state.messages = [...this.state.messages, event.message];
+    if (event.type === 'message.updated' && event.message) {
+      const updated = event.message;
+      this.state.messages = this.state.messages.map((message) =>
+        message.id === updated.id ? updated : message,
+      );
+    }
+    if (event.type === 'channel.truncated') this.state.messages = [];
+    for (const handler of [...this.handlers]) handler(event);
+  }
+  get listeners() {
+    return this.handlers.size;
+  }
+  /** What the next `watch` fails with, if anything. */
+  watchError: Error | undefined;
+  private readonly clientHandlers = new Set<
+    (event: { type: string; online?: boolean }) => void
+  >();
+
+  async watch(options: { messages: { limit: number } }) {
+    if (this.watchError) throw this.watchError;
+    this.state.messages = [...this.latest];
+    return { messages: this.latest.slice(-options.messages.limit) };
+  }
+  async query(options: { messages: { id_lt: string; limit: number } }) {
+    this.queried.push(options.messages);
+    if (this.older instanceof Error) throw this.older;
+    this.state.messages = [...this.older, ...this.state.messages];
+    return { messages: this.older };
+  }
+  getClient() {
+    return {
+      on: (
+        _type: string,
+        handler: (event: { type: string; online?: boolean }) => void,
+      ) => {
+        this.clientHandlers.add(handler);
+        return { unsubscribe: () => void this.clientHandlers.delete(handler) };
+      },
+    };
+  }
+  /** The connection coming back. */
+  reconnect() {
+    for (const handler of [...this.clientHandlers])
+      handler({ type: 'connection.changed', online: true });
   }
 }
 
@@ -1030,6 +1096,156 @@ describe('AgentChat', () => {
 
     it("follows new messages and reads each live update's thinking", async () => {
       const channel = new TestChannel();
+      const { open } = opener(channel);
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await chat.prepare();
+
+      channel.emit({ type: 'message.new', message: { id: 'r1', text: '' } });
+      channel.emit({
+        type: 'message.updated',
+        message: {
+          id: 'r1',
+          text: '',
+          reasoning: { id: 's1', offset: 0, text: 'Thinking it over' },
+        },
+      });
+
+      const state = chat.state.getLatestValue();
+      assert.deepEqual(
+        state.messages.map((message) => message.id),
+        ['r1'],
+      );
+      assert.deepEqual(state.reasoning, {
+        r1: { s1: { text: 'Thinking it over', end: 16 } },
+      });
+      assert.equal(chat.reasoningText('r1', 's1'), 'Thinking it over');
+      assert.equal(chat.reasoningText('r1', 's2'), undefined);
+
+      await chat.close();
+      assert.equal(channel.listeners, 0);
+    });
+  });
+
+  describe('on stream-chat 9', () => {
+    it('shows a truncated channel without the messages it dropped', async () => {
+      const channel = new ChannelV9();
+      channel.latest = [{ id: 'a' }, { id: 'b' }];
+      const { open } = opener(channel);
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await chat.prepare();
+      assert.equal(chat.state.getLatestValue().messages.length, 2);
+
+      channel.emit({ type: 'channel.truncated' });
+      assert.deepEqual(chat.state.getLatestValue().messages, []);
+    });
+
+    it('offers no older messages after a reconnect once they ran out', async () => {
+      const channel = new ChannelV9();
+      channel.latest = [{ id: 'c' }, { id: 'd' }];
+      const { open } = opener(channel);
+      const chat = new AgentChat<Message>({
+        sessionId: 's1',
+        open,
+        pageSize: 2,
+      });
+      await chat.prepare();
+      assert.equal(chat.state.getLatestValue().hasOlderMessages, true);
+
+      channel.older = [{ id: 'b' }];
+      await chat.loadOlderMessages();
+      assert.equal(chat.state.getLatestValue().hasOlderMessages, false);
+
+      channel.reconnect();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(chat.state.getLatestValue().hasOlderMessages, false);
+    });
+
+    it('refuses an object that is no channel', async () => {
+      const { open } = opener({ id: 'not-a-channel' });
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await assert.rejects(
+        chat.prepare(),
+        /Expected a channel of session\.chat\(\)/,
+      );
+    });
+
+    it("says when the channel can't be read again after the connection came back, until it can", async () => {
+      const channel = new ChannelV9();
+      const { open } = opener(channel);
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await chat.prepare();
+
+      channel.watchError = new Error('token expired');
+      channel.reconnect();
+      await new Promise((resolve) => setImmediate(resolve));
+      const failure = chat.state.getLatestValue().failure;
+      assert.deepEqual(
+        [failure?.message, failure?.kind],
+        ['token expired', 'load'],
+        "its messages couldn't be read",
+      );
+      assert.equal(
+        failure?.cause,
+        channel.watchError,
+        'the error itself is its cause',
+      );
+
+      channel.watchError = undefined;
+      channel.reconnect();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(chat.state.getLatestValue().failure, undefined);
+    });
+
+    it("loads older messages before the oldest one, and rejects when they can't load", async () => {
+      const channel = new ChannelV9();
+      channel.latest = [{ id: 'c' }, { id: 'd' }];
+      const { open } = opener(channel);
+      const chat = new AgentChat<Message>({
+        sessionId: 's1',
+        open,
+        pageSize: 2,
+      });
+      await chat.prepare();
+
+      channel.older = [{ id: 'a' }, { id: 'b' }];
+      await chat.loadOlderMessages();
+      assert.deepEqual(channel.queried, [{ id_lt: 'c', limit: 2 }]);
+      assert.deepEqual(
+        chat.state.getLatestValue().messages.map((message) => message.id),
+        ['a', 'b', 'c', 'd'],
+      );
+
+      channel.older = new Error('offline');
+      await assert.rejects(chat.loadOlderMessages(), /offline/);
+    });
+
+    it("publishes a live update's thinking with the messages it changed, as one frozen value", async () => {
+      const channel = new ChannelV9();
+      const { open } = opener(channel);
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await chat.prepare();
+      channel.emit({ type: 'message.new', message: { id: 'r1', text: '' } });
+      const told: AgentChatState<Message>[] = [];
+      chat.state.subscribe((state, before) => before && told.push(state));
+
+      channel.emit({
+        type: 'message.updated',
+        message: {
+          id: 'r1',
+          text: 'Hi',
+          reasoning: { id: 's1', offset: 0, text: 'Thinking it over' },
+        },
+      });
+      await Promise.resolve();
+
+      assert.equal(told.length, 1);
+      assert.equal(told[0]?.messages[0]?.text, 'Hi');
+      assert.equal(told[0]?.reasoning['r1']?.['s1']?.text, 'Thinking it over');
+      assert.ok(Object.isFrozen(told[0]));
+    });
+
+    it("follows new messages and reads each live update's thinking", async () => {
+      const channel = new ChannelV9();
       const { open } = opener(channel);
       const chat = new AgentChat<Message>({ sessionId: 's1', open });
       await chat.prepare();

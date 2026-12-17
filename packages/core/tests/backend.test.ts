@@ -19,7 +19,8 @@ import {
 } from '../src/index.js';
 import * as root from '../src/index.js';
 import { TestRouter, bearerClaimsOf, claimsOf, wsTokenOf } from './router.js';
-import { regionUrl, signToken } from '../src/backend.js';
+import { regionUrl } from '../src/backend/region.js';
+import { signToken } from '../src/backend/tokens.js';
 
 /** The client a request from Node and one from a page name themselves as. */
 const NODE_CLIENT = `stream-agents-js-v${VERSION}-node`;

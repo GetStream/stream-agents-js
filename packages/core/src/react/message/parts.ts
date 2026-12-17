@@ -1,12 +1,12 @@
+import type { AgentSessionState } from '../../agent-session/state.js';
 import type {
-  AgentSessionState,
   AIToolApproval,
   AIToolAuthorization,
   AIToolCall,
   MessagePart,
   SourcePart,
   ToolPart,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 import { isToolCallFinished } from '../internal/status.js';
 
 /**

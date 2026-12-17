@@ -17,7 +17,7 @@ import {
   A2UI_BASIC_CATALOG_ID,
   basicCatalogDefinitions,
 } from './basic-catalog.js';
-import { basicFunctionsOf } from './basic-functions.js';
+import { basicFunctionsOf } from './basic-functions/functions.js';
 import {
   a2uiAppCatalogDocument,
   a2uiAppCatalogIds,

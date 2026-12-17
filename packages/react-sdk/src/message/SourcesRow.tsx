@@ -3,7 +3,7 @@ import { hostOf } from '@stream-io/stream-agents/react';
 
 import { safeLinkUrl } from '../internal/urls.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type SourcesRowProps = {
   readonly sources: readonly SourcePart[];
@@ -12,13 +12,13 @@ export type SourcesRowProps = {
 
 /** The pages a reply cites, each a link with its title and site. Only web links open. */
 export const SourcesRow = ({ className, sources }: SourcesRowProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   if (!sources.length) {
     return null;
   }
   return (
     <ul
-      aria-label={strings.sources}
+      aria-label={t('message.sources.label', 'Sources')}
       className={cx('str-agents__sources', className)}
     >
       {sources.map((source) => {

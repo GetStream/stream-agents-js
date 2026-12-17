@@ -1,4 +1,4 @@
-import type { BranchErrorCode } from '../branches.js';
+import type { BranchErrorCode } from '../chat/branches/marks.js';
 import { StreamAgentsError } from './stream-agents-error.js';
 
 /**

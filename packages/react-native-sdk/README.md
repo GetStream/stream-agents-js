@@ -13,7 +13,7 @@ The official React Native SDK for [Stream Agents](https://getstream.io/agents/do
 - [Quickstart](https://getstream.io/agents/docs/quickstart/?client=react-native&server=go-golang): build an agent and connect a React Native app to it
 - [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=react-native): a custom UI on `AgentSessionState`
-- [UI and theming](https://getstream.io/agents/docs/ui/?client=react-native): themes, strings, component factories and generative UI
+- [UI and theming](https://getstream.io/agents/docs/ui/?client=react-native): themes, translations, component factories and generative UI
 - [`react-native-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react-native/react-native-assistant): a complete sample app, with a list of conversations, generated UI and voice mode
 - [`stream-react-native` agent skill](https://getstream.io/agent-skills/docs/skills/stream-react-native/): teaches Claude Code, Cursor or Codex to build with this SDK. Add it with `getstream skills stream-react-native`, or start from [getstream.io/SKILL.md](https://getstream.io/SKILL.md)
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream apps
@@ -195,7 +195,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## What else is in the box
 
-- **Custom UI at any depth.** Theme the views with `AgentThemeProvider`, translate them with `AgentStringsProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState`.
+- **Custom UI at any depth.** Theme the views with `AgentThemeProvider`, translate them with `AgentTranslationProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState`.
 - **Connector sign-ins** open in the system's sign-in browser with `authSessionSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react-native).
 - **Highlighted code and charts in replies** are plugins, so an app bundles their libraries only when it shows them. Without a plugin, code shows plain and a chart as its code. Register them once, around the views:
 

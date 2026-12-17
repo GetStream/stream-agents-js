@@ -10,7 +10,7 @@ import {
   type BackendOptions,
 } from '../src/index.js';
 import { TestRouter, type Received } from './router.js';
-import { regionUrl } from '../src/backend.js';
+import { regionUrl } from '../src/backend/region.js';
 
 const DEFAULT_HOST = 'accelerate.gcp.stream-io-api.com';
 const REGIONAL_HOST = 'accelerate-us-east4.gcp.stream-io-api.com';

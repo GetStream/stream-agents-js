@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAIIcons } from '../icons';
 import { Close } from '../internal/icons/Close';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 
 export type EditingMessageChipProps = {
   readonly onCancel: () => void;
@@ -12,7 +12,7 @@ export type EditingMessageChipProps = {
 
 /** Says the person is editing a message they sent, with a button that cancels it. */
 export const EditingMessageChip = ({ onCancel }: EditingMessageChipProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { chatOptions: theme, colors } = useAgentTheme();
   const { Edit } = useAIIcons();
 
@@ -31,10 +31,13 @@ export const EditingMessageChip = ({ onCancel }: EditingMessageChipProps) => {
       <Text
         style={[styles.title, { color: theme?.chipText }, theme?.chipTitle]}
       >
-        {strings.editing}
+        {t('composer.editing.label', 'Editing')}
       </Text>
       <Pressable
-        accessibilityLabel={strings.cancelEditing}
+        accessibilityLabel={t(
+          'composer.editing.cancel.accessibilityLabel',
+          'Cancel editing',
+        )}
         accessibilityRole="button"
         hitSlop={8}
         onPress={onCancel}

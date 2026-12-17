@@ -17,7 +17,7 @@ import {
   supportBranchOf,
   type SupportBranch,
 } from '../src/index.js';
-import { messageField } from '../src/message-field.js';
+import { messageField } from '../src/chat/message-field.js';
 import { TestRouter } from './router.js';
 import {
   QUERY_PATH,

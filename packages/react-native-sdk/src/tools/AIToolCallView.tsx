@@ -8,11 +8,10 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { useAIIcons } from '../icons';
-import { deviceLocale } from '../internal/locale';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 
 export type AIToolCallViewProps = {
   readonly part: AIToolCall;
@@ -23,13 +22,13 @@ export type AIToolCallViewProps = {
  * while it runs and fixed once it is done.
  */
 export const AIToolCallView = ({ part }: AIToolCallViewProps) => {
-  const strings = useAgentStrings();
+  const { language, t } = useAgentTranslation();
   const { colors, messageParts } = useAgentTheme();
   const { Cancelled, Check, Failed, HandRaised, Key } = useAIIcons();
   const detail =
     part.authorization?.status === 'declined'
-      ? (part.detail ?? strings.toolCallDeclined)
-      : toolCallDetail(part, strings);
+      ? (part.detail ?? t('toolCall.status.declined.label', 'Declined'))
+      : toolCallDetail(part, t);
   const elapsedMs = useToolCallElapsed(part);
 
   // A status this package doesn't know reads as still in progress.
@@ -97,7 +96,7 @@ export const AIToolCallView = ({ part }: AIToolCallViewProps) => {
             messageParts?.toolCall?.duration,
           ]}
         >
-          {formatCallDuration(elapsedMs / 1000, deviceLocale())}
+          {formatCallDuration(elapsedMs / 1000, language)}
         </Text>
       ) : null}
     </View>

@@ -42,7 +42,7 @@ export { a2uiEngineKit };
 
 import { A2UIPlaceholder } from './A2UIPlaceholder.js';
 import type { WebA2UIEngine } from './A2UIRenderer.js';
-import { STREAM_BASIC_COMPONENTS } from './basicComponents.js';
+import { STREAM_BASIC_COMPONENTS } from './components/registry.js';
 
 // The declared parameters of an app's component as the agent wrote them, bindings and functions
 // worked out, following the data model and the component's updates.
@@ -141,10 +141,14 @@ const showingNoSecrets =
   (rendered) => {
     const props = withSecretsMasked(rendered.context, rendered.props);
     if (props === rendered.props) return View(rendered);
+    const { accessibilityRef, validationErrorsRef } = rendered;
     const masked = {
       buildChild: rendered.buildChild,
       context: rendered.context,
       props,
+      // Where `@a2ui/react` names the part and points to its problems, kept for the view.
+      ...(accessibilityRef ? { accessibilityRef } : {}),
+      ...(validationErrorsRef ? { validationErrorsRef } : {}),
     };
     // Read only if the view reads it, as `@a2ui/react` hands it over.
     Object.defineProperty(masked, 'metadata', {

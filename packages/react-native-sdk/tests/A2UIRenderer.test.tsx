@@ -29,7 +29,7 @@ import {
 import {
   formatMoment,
   parseMoment,
-} from '../src/a2ui/components/DateTimeInput';
+} from '../src/a2ui/components/date-time/moment';
 import { A2UI_ICON_PATHS } from '../src/a2ui/components/iconPaths';
 import {
   type AIUIAction,
@@ -41,7 +41,7 @@ import {
   defineAIUIComponent,
   parseAIUIComponentDefinition,
 } from '../src';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 const definitionOf = (name: string) => {
   const definition = parseAIUIComponentDefinition(
@@ -1328,6 +1328,49 @@ describe('the basic catalog', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.payload.context).toEqual({ email: 'ana@example.com' });
+  });
+
+  it('reads accessibility and checks the agent writes with the A2UI 1.0 `@` keys', async () => {
+    const { ui } = setup();
+    await renderReply(
+      ui,
+      surfaceOf(
+        [
+          { children: ['email', 'send'], component: 'Column', id: 'root' },
+          {
+            '@accessibility': { label: 'Your email' },
+            component: 'TextField',
+            id: 'email',
+            label: 'Email',
+            value: { '@path': '/email' },
+          },
+          ...button(
+            'send',
+            'Send',
+            { event: { name: 'subscribe' } },
+            {
+              '@checks': [
+                {
+                  condition: {
+                    '@call': 'email',
+                    args: { value: { '@path': '/email' } },
+                  },
+                  message: 'An email, please',
+                },
+              ],
+            },
+          ),
+        ],
+        { email: '' },
+      ),
+    );
+    const send = await screen.findByRole('button', { name: 'Send' });
+    expect(send).toBeDisabled();
+    expect(screen.getByLabelText('Your email')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Email'), 'ana@example.com');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
+    );
   });
 
   it('chooses one option or several, as chips or check marks', async () => {

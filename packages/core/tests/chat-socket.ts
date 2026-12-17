@@ -1,4 +1,7 @@
-import type { WebSocketConstructor, WebSocketLike } from '../src/backend.js';
+import type {
+  WebSocketConstructor,
+  WebSocketLike,
+} from '../src/backend/options.js';
 
 /** The runtime's WebSocket, kept while a `ChatSockets` stands in for it. */
 const RuntimeWebSocket = globalThis.WebSocket;
