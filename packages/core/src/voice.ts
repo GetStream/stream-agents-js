@@ -9,7 +9,16 @@
  * Web apps, and React Native apps that also use Stream Video, stay on
  * `@stream-io/stream-agents/video`. `VoiceSession` and `VoiceState` here are that entry's,
  * less the camera and the Stream Video client.
+ *
+ * Importing it plugs in the call client; `registerMediaPlatform` hands it the platform, which
+ * `@stream-io/stream-agents-react-native` does as it loads.
  */
+
+import { plugCallClient } from './voice-call/register.js';
+
+plugCallClient();
+
+export { registerMediaPlatform } from './voice-call/register.js';
 
 export type {
   DeviceState,

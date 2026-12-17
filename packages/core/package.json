@@ -67,7 +67,8 @@
   ],
   "sideEffects": [
     "./dist/chat.js",
-    "./dist/video.js"
+    "./dist/video.js",
+    "./dist/voice.js"
   ],
   "scripts": {
     "build": "yarn build-translations && vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",

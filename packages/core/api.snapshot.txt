@@ -2973,6 +2973,7 @@ type PlatformDetails = {…}
     os: { readonly name: string; readonly version: string; readonly architecture: string; }
     webrtcAudioOnly: boolean
     webrtcVersion: string
+function registerMediaPlatform: (platform: MediaPlatform) => void
 const rootMeanSquare: (samples: Uint8Array) => number
 function samePhase: (a: VoicePhase, b: VoicePhase) => boolean
 function sentenceIn: (text: string, count: number) => string
