@@ -2623,7 +2623,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@legendapp/list@npm:3.9.2, @legendapp/list@npm:^3.7.1":
+"@legendapp/list@npm:^3.7.1, @legendapp/list@npm:^3.9.2":
   version: 3.9.2
   resolution: "@legendapp/list@npm:3.9.2"
   dependencies:
@@ -2636,22 +2636,6 @@ __metadata:
     react-native:
       optional: true
   checksum: 10/3c662bbb600a6bc8b69dfb1f3043b0372d03183eef8c85320311d4a2df783bf9955951d02803c7ff6a4076f393d793a050da25df1d81f5f08863ce1483d2969f
-  languageName: node
-  linkType: hard
-
-"@legendapp/list@patch:@legendapp/list@npm%3A3.9.2#./.yarn/patches/legend-list-native-dependencies.patch::locator=%40stream-io%2Fagents-js-root%40workspace%3A.":
-  version: 3.9.2
-  resolution: "@legendapp/list@patch:@legendapp/list@npm%3A3.9.2#./.yarn/patches/legend-list-native-dependencies.patch::version=3.9.2&hash=0d424e&locator=%40stream-io%2Fagents-js-root%40workspace%3A."
-  dependencies:
-    use-sync-external-store: "npm:^1.5.0"
-  peerDependencies:
-    react: "*"
-  peerDependenciesMeta:
-    react-dom:
-      optional: true
-    react-native:
-      optional: true
-  checksum: 10/1aab1b884402fcb20492f15d6f25ddce815a762406b4f01f6e65ee1cec979f019684d51a808ce62ef0a9183f8b649c8f8701f5d248d7b898c925e41a36d27d5d
   languageName: node
   linkType: hard
 

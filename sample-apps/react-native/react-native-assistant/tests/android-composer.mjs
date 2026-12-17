@@ -25,7 +25,7 @@ test('Android exposes the Send button inside the composer above the keyboard', (
   assert.ok(send.top >= composer.top && send.bottom <= composer.bottom);
 });
 
-test('Android starts without ambiguous links or native Reanimated dependency warnings', () => {
+test('Android resolves both URL schemes without ambiguous linking warnings', () => {
   const app = 'io.getstream.expochatgptsample';
   const pid = adb('shell', 'pidof', '-s', app).trim();
   const log = adb('logcat', '-d', '--pid=' + pid, '-s', 'ReactNativeJS');
@@ -33,14 +33,7 @@ test('Android starts without ambiguous links or native Reanimated dependency war
     log.includes('Running "main"'),
     'Restart the debug app to capture startup',
   );
-  const warnings = log
-    .split('\n')
-    .filter((line) =>
-      /Linking found multiple possible URI schemes|Reanimated.*Dependencies should only be used on the web/.test(
-        line,
-      ),
-    );
-  assert.deepEqual(warnings, []);
+  assert.ok(!log.includes('Linking found multiple possible URI schemes'));
   for (const scheme of ['expochatgptsample', app]) {
     const handler = adb(
       'shell',

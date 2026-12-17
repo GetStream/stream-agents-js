@@ -25,9 +25,6 @@
     "release:version": "changeset version && node scripts/release/format-changelog.mts && node scripts/release/assert-zero-major.mts && yarn install --mode=update-lockfile",
     "release:publish": "changeset publish"
   },
-  "resolutions": {
-    "@legendapp/list@^3.9.2": "patch:@legendapp/list@npm%3A3.9.2#./.yarn/patches/legend-list-native-dependencies.patch"
-  },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
     "@changesets/types": "^7.1.0",

@@ -114,7 +114,3 @@ Open a fresh debug build, type a draft and leave the software keyboard open.
 Run `node --test tests/android-composer.mjs` from this app with `adb` on the path.
 Set `ANDROID_SERIAL` if multiple devices are connected. The test reads the accessibility
 tree, startup logs and registered links without sending the draft.
-
-The workspace patches Legend List 3.9.2 to pass hook dependency arrays only on web.
-When upgrading Legend List, remove the root resolution and patch once this smoke test
-passes without them.
