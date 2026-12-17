@@ -87,7 +87,8 @@ const SEND_AUDIO = 'send-audio';
  * - a FAST reconnect is handled as a REJOIN;
  * - no `ClientEventReporter`;
  * - going offline and back follows `MediaPlatform.onNetworkChange` and always rejoins;
- * - the microphone follows `join({ muted })` and `setMuted()` instead of the call settings.
+ * - the microphone follows `join({ muted })` and `setMuted()` instead of the call settings;
+ * - a platform audio session that fails to start fails the join.
  */
 export class VoiceCallClient implements VoiceCall {
   readonly cid: string;
@@ -236,15 +237,30 @@ export class VoiceCallClient implements VoiceCall {
   // --- VoiceCall ---
 
   /**
-   * Joins the call, then turns the microphone on unless `muted` (or `setMuted(true)` before the
-   * join). A microphone that fails leaves the call and rejects the join.
+   * Joins the call, starts the platform's audio session, then turns the microphone on unless
+   * `muted` (or `setMuted(true)` before the join). An audio session or a microphone that fails
+   * leaves the call and rejects the join with its error.
    */
   join = async (
     options: { readonly create?: boolean; readonly muted?: boolean } = {},
   ) => {
     const { create, muted } = options;
     await this.joinCall(create !== undefined ? { create } : {});
-    if (this.callState.callingState === CallingState.LEFT) return;
+    if (this.hasLeft()) return;
+    try {
+      await this.startAudioSession();
+    } catch (err) {
+      // a leave that superseded this join wins
+      if (this.hasLeft()) return;
+      this.logger.warn('Failed to start the audio session', err);
+      await this.leave({ reason: 'audio session failed' }).catch(
+        (e: unknown) => {
+          this.logger.warn('Failed to leave after the audio session failed', e);
+        },
+      );
+      throw err;
+    }
+    if (this.hasLeft()) return;
     const turnOn = !(muted ?? this.mutedIntent ?? false);
     if (!turnOn || !this.canPublish(TrackType.AUDIO)) return;
     try {
@@ -256,6 +272,30 @@ export class VoiceCallClient implements VoiceCall {
       });
       throw err;
     }
+  };
+
+  // TypeScript keeps a `callingState` check's narrowing across the awaits in `join()`
+  private hasLeft = () => this.callState.callingState === CallingState.LEFT;
+
+  /**
+   * Starts the platform's audio session once per join, before the first publish; a rejection
+   * fails the join. Deviation (approved): stream-video-js starts its native call manager
+   * without waiting, so a call without audio carries on unnoticed. Rejoins and migrations
+   * don't start it again.
+   */
+  private startAudioSession = async () => {
+    const session = this.platform.audioSession;
+    if (!session || this.audioSessionStarted) return;
+    const leaveGeneration = this.leaveGeneration;
+    await session.start();
+    if (this.leaveGeneration !== leaveGeneration) {
+      // a leave ran while the session started, and found nothing to stop
+      await session.stop().catch((err: unknown) => {
+        this.logger.warn('Failed to stop the audio session', err);
+      });
+      return;
+    }
+    this.audioSessionStarted = true;
   };
 
   setMuted = async (muted: boolean) => {
@@ -783,15 +823,6 @@ export class VoiceCallClient implements VoiceCall {
         StreamSfuClient.DISPOSE_OLD_SOCKET,
         'Closing unhealthy WS after reconnect',
       );
-    }
-
-    // start the platform's audio session once per join, before the first publish
-    // (fire-and-forget, as stream-video-js starts its native call manager)
-    if (!this.audioSessionStarted && !supersededByLeave()) {
-      this.platform.audioSession?.start().catch((err: unknown) => {
-        this.logger.warn('Failed to start the audio session', err);
-      });
-      this.audioSessionStarted = true;
     }
 
     // reset the reconnect strategy to unspecified after a successful reconnection

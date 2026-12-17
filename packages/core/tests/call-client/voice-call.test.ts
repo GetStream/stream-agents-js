@@ -310,6 +310,81 @@ describe('call client: VoiceCallClient', () => {
     assert.equal(call.state.getLatestValue().callingState, 'left');
   });
 
+  it('starts the audio session before the microphone', async () => {
+    const order: string[] = [];
+    const platform = fakePlatform({
+      audioSession: {
+        start: async () => {
+          order.push('audio session');
+        },
+        stop: async () => undefined,
+      },
+    });
+    const getMicrophone = platform.getMicrophone.bind(platform);
+    platform.getMicrophone = async (constraints) => {
+      order.push('microphone');
+      return getMicrophone(constraints);
+    };
+    const call = makeCall(platform);
+    await call.join();
+    assert.deepEqual(order, ['audio session', 'microphone']);
+    await call.leave();
+  });
+
+  it('fails the join with the audio session error, and leaves nothing open', async () => {
+    const failure = new Error('audio focus refused');
+    const calls: string[] = [];
+    const platform = fakePlatform({
+      audioSession: {
+        start: async () => {
+          calls.push('start');
+          throw failure;
+        },
+        stop: async () => {
+          calls.push('stop');
+        },
+      },
+    });
+    const call = makeCall(platform);
+    await assert.rejects(call.join(), (err) => err === failure);
+
+    assert.equal(call.state.getLatestValue().callingState, 'left');
+    assert.equal(platform.microphones, 0);
+    // the session never started, so it isn't stopped
+    assert.deepEqual(calls, ['start']);
+    const ws = backend.socket;
+    assert.equal(ws.closedWith?.code, 1000);
+    assert.equal(ws.requests('leaveCallRequest').length, 1);
+    assert.ok(FakePeerConnection.created.every((pc) => pc.closed));
+    assert.deepEqual(backend.sockets.length, 1);
+  });
+
+  it('a leave while the audio session starts wins, and stops the session', async () => {
+    const calls: string[] = [];
+    let started: () => void = () => undefined;
+    const platform = fakePlatform({
+      audioSession: {
+        start: () => {
+          calls.push('start');
+          return new Promise<void>((resolve) => (started = resolve));
+        },
+        stop: async () => {
+          calls.push('stop');
+        },
+      },
+    });
+    const call = makeCall(platform);
+    const joining = call.join();
+    await waitFor(() => calls.length === 1);
+    await call.leave();
+    started();
+    await joining;
+
+    assert.equal(call.state.getLatestValue().callingState, 'left');
+    assert.equal(platform.microphones, 0);
+    assert.deepEqual(calls, ['start', 'stop']);
+  });
+
   it('leaves: announces the leave, stops the audio session, and rejects a second leave', async () => {
     const audio = audioSession();
     const call = makeCall(fakePlatform({ audioSession: audio.session }));
@@ -361,7 +436,8 @@ describe('call client: VoiceCallClient', () => {
   });
 
   it('rejoins with a new session when the SFU socket drops', async () => {
-    const platform = fakePlatform();
+    const audio = audioSession();
+    const platform = fakePlatform({ audioSession: audio.session });
     const call = makeCall(platform);
     await call.join();
     const [first] = backend.joinRequests;
@@ -390,6 +466,8 @@ describe('call client: VoiceCallClient', () => {
     // the microphone is published again on the new publisher
     await waitFor(() => backend.twirpCalls('SetPublisher').length === 2);
     assert.equal(platform.microphones, 1);
+    // a rejoin doesn't start the audio session again
+    assert.deepEqual(audio.calls, ['start']);
     await call.leave();
   });
 
