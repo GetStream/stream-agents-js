@@ -9,7 +9,7 @@
 // Run after `yarn build:libs`: it reads each package's `dist`.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
@@ -202,7 +202,7 @@ function snapshot(name) {
       jsx: ts.JsxEmit.ReactJSX,
       strict: true,
       exactOptionalPropertyTypes: true,
-      skipLibCheck: true,
+      skipLibCheck: false,
       noEmit: true,
       lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
     },
@@ -219,6 +219,22 @@ function snapshot(name) {
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const symbol of exported) out.push(describe(checker, symbol, source));
     out.push('');
+  }
+  // stripInternal can leave dangling references even when the sources typecheck.
+  // Check the declarations we ship without making our peers' own declarations a CI gate.
+  const dist = join(root, 'dist') + sep;
+  const errors = program
+    .getSourceFiles()
+    .filter((source) => resolve(source.fileName).startsWith(dist))
+    .flatMap((source) => program.getSemanticDiagnostics(source));
+  if (errors.length) {
+    throw new Error(
+      ts.formatDiagnostics(errors, {
+        getCanonicalFileName: (file) => file,
+        getCurrentDirectory: process.cwd,
+        getNewLine: () => '\n',
+      }),
+    );
   }
   return out.join('\n');
 }

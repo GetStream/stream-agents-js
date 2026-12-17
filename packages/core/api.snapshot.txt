@@ -1950,7 +1950,7 @@ interface SessionVideo
     call: unknown
     client: VideoClient
 function setNetworkSource: (source: NetworkSource | undefined) => void
-other setPlatformNetworkSource: any
+function setPlatformNetworkSource: (source: NetworkSource | undefined) => void
 interface SimulationRunQuery
     limit?: number
     simulationId?: string
@@ -2447,7 +2447,7 @@ class AgentBranchError: typeof AgentBranchError
     retryable: boolean
     stack?: string
 class AgentChat: typeof AgentChat
-    new<M extends AgentChatMessage = AgentChatMessage>({ sessionId, open, pageSize, release, }: AgentChatOptions): AgentChat<M>
+    new<M extends AgentChatMessage = AgentChatMessage>(options: AgentChatOptions): AgentChat<M>
     accepted: any
     asked: any
     change: any

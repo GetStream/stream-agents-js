@@ -84,7 +84,7 @@ export function setNetworkSource(source: NetworkSource | undefined): void {
 }
 
 /**
- * @internal The platform's network, which an SDK names for its platform: read wherever the app
+ * The platform's network, which an SDK names for its platform: read wherever the app
  * named none with `setNetworkSource`, whichever of the two is set first.
  */
 export function setPlatformNetworkSource(

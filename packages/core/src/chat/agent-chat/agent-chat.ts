@@ -111,12 +111,13 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
   private sending = 0;
   private closed = false;
 
-  constructor({
-    sessionId,
-    open,
-    pageSize = AGENT_CHAT_PAGE_SIZE,
-    release,
-  }: AgentChatOptions) {
+  constructor(options: AgentChatOptions) {
+    const {
+      sessionId,
+      open,
+      pageSize = AGENT_CHAT_PAGE_SIZE,
+      release,
+    } = options;
     this.sessionId = sessionId;
     this.openSession = open;
     this.pageSize = pageSize;

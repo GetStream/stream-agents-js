@@ -12,7 +12,7 @@ import { RouterError, SocketClosedError } from './errors/index.js';
 export type AgentsLoggerScope =
   'agents:dispatch' | 'agents:session' | 'agents:stream';
 
-/** @internal */
+/** The logger used by the SDK for one of its scopes. */
 export type ScopedLogger = scopedLogger.Logger<AgentsLoggerScope>;
 
 export { LogLevelEnum } from '@stream-io/logger';
