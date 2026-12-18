@@ -228,4 +228,79 @@ describe('mute state', () => {
       ]);
     },
   );
+  scenario(
+    'publishes a microphone unmuted while joining, once joined',
+    [
+      `${SVJS} Call.ts:1817-1826 (applyDeviceConfig({ publish: true }) after the join publishes an enabled microphone)`,
+      `${SVJS} devices/DeviceManager.ts:846-859 (enabled before JOINED: the publish is deferred)`,
+    ],
+    async ({ fake, call, now }) => {
+      fake.joinBehaviour = () => ({ kind: 'accept', delayMs: 300 });
+      const joining = call.join({ create: true, muted: true });
+      const socket = await fake.waitForSocket(1);
+      await socket.waitForRequest('joinRequest');
+      await call.setMuted(false);
+      await joining;
+
+      await fake.waitForRpc('SetPublisher');
+      const update = await fake.waitForRpc('UpdateMuteStates');
+      assert.deepEqual(update.request.muteStates, [
+        { trackType: TrackType.AUDIO, muted: false },
+      ]);
+      assert.equal(now().isMuted, false);
+    },
+  );
+
+  scenario(
+    'keeps a microphone muted while joining off once joined',
+    [`${SVJS} Call.ts:1817-1826 (only an enabled microphone is published)`],
+    async ({ fake, platform, call, now }) => {
+      fake.joinBehaviour = () => ({ kind: 'accept', delayMs: 300 });
+      const joining = call.join({ create: true });
+      const socket = await fake.waitForSocket(1);
+      await socket.waitForRequest('joinRequest');
+      await call.setMuted(true);
+      await joining;
+      await new Promise((r) => setTimeout(r, 200));
+
+      assert.equal(now().isMuted, true);
+      assert.equal(fake.calls('SetPublisher').length, 0);
+      assert.equal(
+        platform.operations.filter((o) => o.op === 'getMicrophone').length,
+        0,
+      );
+    },
+  );
+
+  scenario(
+    'publishes a microphone unmuted while rejoining, after joining muted',
+    [
+      `${SVJS} Call.ts:2739-2761 (reconnectRejoin restores the published tracks)`,
+      'a microphone never published before is not among them: synced as after a MIGRATE',
+    ],
+    async (world) => {
+      const { fake, call, now } = world;
+      await call.join({ create: true, muted: true });
+      const first = fake.socket;
+      fake.joinBehaviour = (socket) =>
+        socket.index === 2
+          ? { kind: 'accept', delayMs: 500 }
+          : { kind: 'accept' };
+      first.send(
+        sfuEvents.error(
+          ErrorCode.INTERNAL_SERVER_ERROR,
+          'sfu hiccup',
+          WebsocketReconnectStrategy.REJOIN,
+        ),
+      );
+      const second = await fake.waitForSocket(2);
+      await second.waitForRequest('joinRequest');
+      await call.setMuted(false);
+
+      await world.waitForState('joined');
+      const publish = await fake.waitForRpc('SetPublisher');
+      assert.equal(publish.request.sessionId, second.sessionId);
+      assert.equal(now().isMuted, false);
+    },
+  );
 });

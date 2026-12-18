@@ -299,15 +299,17 @@ describe('call client: VoiceCallClient', () => {
     await call.leave();
   });
 
-  it('leaves the call when the microphone fails, and rejects the join', async () => {
+  it('stays on the call, muted, when the microphone fails', async () => {
     const platform = fakePlatform({
       getMicrophone: async () => {
         throw new Error('denied');
       },
     });
     const call = makeCall(platform);
-    await assert.rejects(call.join(), /denied/);
-    assert.equal(call.state.getLatestValue().callingState, 'left');
+    await call.join();
+    assert.equal(call.state.getLatestValue().callingState, 'joined');
+    assert.equal(call.state.getLatestValue().isMuted, true);
+    await call.leave();
   });
 
   it('starts the audio session before the microphone', async () => {
@@ -383,6 +385,37 @@ describe('call client: VoiceCallClient', () => {
     assert.equal(call.state.getLatestValue().callingState, 'left');
     assert.equal(platform.microphones, 0);
     assert.deepEqual(calls, ['start', 'stop']);
+  });
+
+  it('a leave asked for as the join lands leaves no audio session behind', async () => {
+    const calls: string[] = [];
+    let started: () => void = () => undefined;
+    const platform = fakePlatform({
+      audioSession: {
+        // held until the leave is over, as a slow native start would be
+        start: () => {
+          calls.push('start');
+          return new Promise<void>((resolve) => (started = resolve));
+        },
+        stop: async () => {
+          calls.push('stop');
+        },
+      },
+    });
+    const call = makeCall(platform);
+    const joining = call.join();
+    // joined, but the join's own steps after it (the peer connections) still to run
+    await waitFor(() => call.state.getLatestValue().callingState === 'joined');
+    await call.leave();
+    started();
+    await joining;
+
+    assert.equal(call.state.getLatestValue().callingState, 'left');
+    assert.equal(
+      calls.filter((c) => c === 'start').length,
+      calls.filter((c) => c === 'stop').length,
+      `every start is stopped: ${calls.join(', ')}`,
+    );
   });
 
   it('leaves: announces the leave, stops the audio session, and rejects a second leave', async () => {

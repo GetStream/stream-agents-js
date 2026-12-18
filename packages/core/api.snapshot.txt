@@ -3048,6 +3048,7 @@ class VoiceSession: typeof VoiceSession
     static of: (session: Session) => VoiceSession
     static resume: (client: StreamAgents, sessionId: string, options?: { readonly interim?: boolean; }) => Promise<VoiceSession>
     static start: (agent: AgentHandle, options?: CreateSessionOptions) => Promise<VoiceSession>
+    callingChanged: any
     change: any
     connect: any
     dialling: any

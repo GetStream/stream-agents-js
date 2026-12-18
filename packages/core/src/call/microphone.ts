@@ -96,7 +96,10 @@ export class Microphone {
   statusChangeSettled = () => settled(this.statusChangeConcurrencyTag);
 
   // Ported from stream-video-js@87866c1d9 packages/client/src/devices/DeviceManager.ts (syncPublishedStream)
-  /** Publishes the stream enabled while the call wasn't JOINED, after a MIGRATE. */
+  /**
+   * Publishes the stream enabled while the call wasn't JOINED, once it is: after a join, a
+   * rejoin or a MIGRATE.
+   */
   syncPublishedStream = async () => {
     await this.statusChangeSettled();
     if (this.call.callingState !== CallingState.JOINED) return;

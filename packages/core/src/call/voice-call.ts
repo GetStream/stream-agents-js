@@ -164,7 +164,7 @@ export class VoiceCallClient implements VoiceCall {
     string,
     { stream: MediaStream; detach: () => void }
   >();
-  /** Whether `join()` turns the microphone on, kept from `setMuted()` before the join. */
+  /** Whether `join()` turns the microphone on: its `muted`, or the latest `setMuted()`. */
   private mutedIntent: boolean | undefined;
 
   /** Hooks run when the call is left, e.g. to remove event handlers. */
@@ -238,22 +238,29 @@ export class VoiceCallClient implements VoiceCall {
 
   /**
    * Joins the call, starts the platform's audio session, then turns the microphone on unless
-   * `muted` (or `setMuted(true)` before the join). An audio session or a microphone that fails
-   * leaves the call and rejects the join with its error. A join asked for while another is
-   * under way gets that one's promise, as stream-video-js's `join` is a `singleFlight`.
+   * `muted` (or `setMuted(true)` since). An audio session that fails leaves the call and
+   * rejects the join with its error. A microphone that fails leaves the call joined and muted,
+   * as stream-video-js's `applyDeviceConfig` does: the call is still heard. A join asked for
+   * while another is under way gets that one's promise, as stream-video-js's `join` is a
+   * `singleFlight`.
    */
   join = singleFlight(
     async (
       options: { readonly create?: boolean; readonly muted?: boolean } = {},
     ): Promise<void> => {
       const { create, muted } = options;
+      if (muted !== undefined) this.mutedIntent = muted;
+      // a leave asked for from here on supersedes this join, even before it has set LEFT
+      const joinLeaveGeneration = this.leaveGeneration;
+      const supersededByLeave = () =>
+        this.leaveGeneration !== joinLeaveGeneration || this.hasLeft();
       await this.joinCall(create !== undefined ? { create } : {});
-      if (this.hasLeft()) return;
+      if (supersededByLeave()) return;
       try {
-        await this.startAudioSession();
+        await this.startAudioSession(joinLeaveGeneration);
       } catch (err) {
         // a leave that superseded this join wins
-        if (this.hasLeft()) return;
+        if (supersededByLeave()) return;
         this.logger.warn('Failed to start the audio session', err);
         await this.leave({ reason: 'audio session failed' }).catch(
           (e: unknown) => {
@@ -265,19 +272,18 @@ export class VoiceCallClient implements VoiceCall {
         );
         throw err;
       }
-      if (this.hasLeft()) return;
-      const turnOn = !(muted ?? this.mutedIntent ?? false);
-      if (!turnOn || !this.canPublish(TrackType.AUDIO)) return;
+      if (supersededByLeave()) return;
       try {
+        // a microphone turned on while joining waits for JOINED: publish it now, as
+        // stream-video-js's `applyDeviceConfig({ publish: true })` does after the join
+        await this.microphone.syncPublishedStream();
+        if (supersededByLeave()) return;
+        const turnOn = !(this.mutedIntent ?? false);
+        if (!turnOn || this.microphone.enabled) return;
+        if (!this.canPublish(TrackType.AUDIO)) return;
         await this.microphone.enable();
       } catch (err) {
         this.logger.warn('Mic init failed', err);
-        await this.leave({ reason: 'microphone failed' }).catch(
-          (e: unknown) => {
-            this.logger.warn('Failed to leave after the microphone failed', e);
-          },
-        );
-        throw err;
       }
     },
   );
@@ -290,13 +296,17 @@ export class VoiceCallClient implements VoiceCall {
    * fails the join. Deviation (approved): stream-video-js starts its native call manager
    * without waiting, so a call without audio carries on unnoticed. Rejoins and migrations
    * don't start it again.
+   *
+   * `joinLeaveGeneration` is the join's: a leave asked for since the join began, which may not
+   * have set LEFT yet, means not starting it, or stopping it once started, as that leave may
+   * already be past stopping it.
    */
-  private startAudioSession = async () => {
+  private startAudioSession = async (joinLeaveGeneration: number) => {
     const session = this.platform.audioSession;
     if (!session || this.audioSessionStarted) return;
-    const leaveGeneration = this.leaveGeneration;
+    if (this.leaveGeneration !== joinLeaveGeneration) return;
     await session.start();
-    if (this.leaveGeneration !== leaveGeneration) {
+    if (this.leaveGeneration !== joinLeaveGeneration) {
       // a leave ran while the session started, and found nothing to stop
       await session.stop().catch((err: unknown) => {
         this.logger.warn('Failed to stop the audio session', err);
@@ -307,12 +317,13 @@ export class VoiceCallClient implements VoiceCall {
   };
 
   setMuted = async (muted: boolean) => {
+    // what `join()` turns the microphone to, also when asked for while it joins
+    this.mutedIntent = muted;
     const { callingState } = this.callState;
     if (
       callingState === CallingState.IDLE ||
       callingState === CallingState.LEFT
     ) {
-      this.mutedIntent = muted;
       return;
     }
     if (muted) await this.microphone.disable();
@@ -1316,6 +1327,9 @@ export class VoiceCallClient implements VoiceCall {
     await this.restorePublishedTracks();
     if (this.leaveGeneration !== reconnectLeaveGeneration) return;
     this.restoreSubscribedTracks();
+    // a microphone turned on while reconnecting, and never published before, isn't among the
+    // restored tracks: publish it too
+    this.syncPublishedTracks();
     this.sfuStatsReporter?.sendReconnectionTime(
       WebsocketReconnectStrategy.REJOIN,
       (Date.now() - reconnectStartTime) / 1000,

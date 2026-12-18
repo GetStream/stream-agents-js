@@ -56,6 +56,7 @@ describe('VoiceSession on the audio-only call', () => {
   let restore: () => void;
   let failJoin: unknown;
   let holdJoin: Promise<void> | undefined;
+  let failMicrophone: unknown;
 
   beforeEach(async () => {
     router = await TestRouter.start();
@@ -76,8 +77,13 @@ describe('VoiceSession on the audio-only call', () => {
     log = [];
     failJoin = undefined;
     holdJoin = undefined;
+    failMicrophone = undefined;
     ({ calls, restore } = fakeCalls(log, {
-      script: (): Script => ({ join: failJoin, held: holdJoin }),
+      script: (): Script => ({
+        join: failJoin,
+        held: holdJoin,
+        microphone: failMicrophone,
+      }),
     }));
   });
 
@@ -125,7 +131,11 @@ describe('VoiceSession on the audio-only call', () => {
     const [voice] = await started();
     await voice.join();
 
-    assert.deepEqual(log, ['join {"create":true,"muted":false}']);
+    assert.deepEqual(
+      log,
+      ['join {"create":true,"muted":true}', 'mic.on'],
+      'joined muted, then the microphone turned on once on the call',
+    );
     const call = calls[0]!;
     assert.equal(voice.state.getLatestValue().call, call);
     assert.equal(call.cid, 'agent:sess_1');
@@ -292,6 +302,47 @@ describe('VoiceSession on the audio-only call', () => {
     await voice.end();
   });
 
+  it('stays on the call when the microphone fails, and shows why', async () => {
+    failMicrophone = new Error('microphone permission denied');
+    const [voice] = await started();
+    await voice.join();
+
+    assert.deepEqual(log, ['join {"create":true,"muted":true}', 'mic.failed']);
+    const { call, isMuted, failure } = voice.state.getLatestValue();
+    assert.equal(call, calls[0], 'still on the call, hearing the agent');
+    assert.equal(isMuted, true);
+    assert.match(String(failure?.cause), /permission denied/);
+    await voice.end();
+  });
+
+  it('lets go of a call that left by itself, and dials a fresh one on the next join', async () => {
+    const [voice] = await started();
+    await voice.join();
+    calls[0]!.going('left');
+    await until(
+      () => voice.state.getLatestValue().call === undefined,
+      'the left call was kept',
+    );
+    const { status, failure } = voice.state.getLatestValue();
+    assert.equal(status, 'idle');
+    assert.ok(failure, 'why is shown');
+    assert.equal(log.includes('leave'), false, 'a left call is not left again');
+
+    await voice.join();
+    assert.equal(voice.state.getLatestValue().call, calls[1]);
+    await voice.leave();
+  });
+
+  it('shows a call that could not reconnect as failed, and still leaves it', async () => {
+    const [voice] = await started();
+    await voice.join();
+    calls[0]!.going('reconnecting-failed');
+    assert.ok(voice.state.getLatestValue().failure);
+    assert.equal(voice.state.getLatestValue().call, calls[0]);
+    await voice.leave();
+    assert.equal(log.at(-1), 'leave');
+  });
+
   it('joins muted when muted before joining, so the microphone is never published', async () => {
     const [voice] = await started();
     await voice.setMuted(true);
@@ -315,7 +366,11 @@ describe('VoiceSession on the audio-only call', () => {
     await voice.setMuted(true);
     joined.open();
     await joining;
-    await until(() => log.at(-1) === 'mic.off', 'the wish was lost');
+    assert.equal(
+      log.includes('mic.on'),
+      false,
+      'the microphone is never turned on',
+    );
     assert.equal(voice.state.getLatestValue().isMuted, true);
     await voice.end();
   });
@@ -549,7 +604,7 @@ describe('VoiceSession on the audio-only call', () => {
 
     assert.deepEqual(
       log.slice(log.indexOf('leave')),
-      ['leave', 'left', 'join {"create":true,"muted":false}'],
+      ['leave', 'left', 'join {"create":true,"muted":true}', 'mic.on'],
       'the call is left before the next is dialled',
     );
     assert.equal(voice.state.getLatestValue().call, calls[1]);

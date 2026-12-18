@@ -259,6 +259,7 @@ describe('negotiation', () => {
       `${SVJS} StreamSfuClient.ts:484-495 (setPublisher: retryable with 3 max attempts)`,
       `${SVJS} rpc/retryable.ts:35-66 (retry with retryInterval between attempts)`,
       `${SVJS} Call.ts:1817-1826, rtc/Publisher.ts:208 (the join waits for the publish: not awaited here, as the clock must move)`,
+      `${SVJS} Call.ts:4065-4081 (applyDeviceConfig: 'Mic init failed' is logged, and the call stays joined)`,
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
@@ -273,10 +274,13 @@ describe('negotiation', () => {
       await fake.waitForRpc('SetPublisher', 3);
       await clock.advance(10_000);
       assert.equal(fake.calls('SetPublisher').length, 3);
-      assert.ok(
-        (await joining) instanceof Error,
-        'the microphone failed, so the join fails (src/call/types.ts)',
+      assert.equal(
+        await joining,
+        undefined,
+        'the microphone failed, and the call stays joined without it',
       );
+      assert.equal(call.state.getLatestValue().callingState, 'joined');
+      assert.equal(call.state.getLatestValue().isMuted, true);
     },
   );
 

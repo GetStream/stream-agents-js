@@ -1,7 +1,11 @@
 import { StateStore } from '@stream-io/state-store';
 
 import type { MediaPlatform } from '../call/media-platform.js';
-import type { VoiceCall, VoiceCallState } from '../call/types.js';
+import type {
+  VoiceCall,
+  VoiceCallingState,
+  VoiceCallState,
+} from '../call/types.js';
 import type { StreamAgents } from '../client/client.js';
 import {
   ConfigurationError,
@@ -332,13 +336,11 @@ export class VoiceSession {
       await call.leave().catch(() => undefined);
       return;
     }
-    // Muted before joining stays muted: a microphone turned on here would be published. Read
-    // now rather than as dialling began: muted while the call was made is muted too.
-    const muted = this.state.getLatestValue().isMuted;
     try {
       // Created rather than only joined: which of this device and the agent arrives first is
-      // a race, and the agent's own join creates it the same way.
-      await call.join({ create: true, muted });
+      // a race, and the agent's own join creates it the same way. Joined muted: the microphone
+      // is turned on below, once on the call, so one that can't be had doesn't fail the join.
+      await call.join({ create: true, muted: true });
     } catch (cause) {
       // Not left holding the microphone for a call this device never got on.
       await call.leave().catch(() => undefined);
@@ -351,17 +353,26 @@ export class VoiceSession {
       return;
     }
 
-    const wanted = this.state.getLatestValue().isMuted;
+    // Muted before joining, or while dialling, stays muted. Read now rather than as dialling
+    // began: unmuted while the call was made is unmuted too.
+    const muted = this.state.getLatestValue().isMuted;
     this.platform = platform;
-    this.change({ call, isMuted: muted, failure: undefined });
+    this.change({ call, isMuted: true, failure: undefined });
     // From here the microphone is as the call says it is.
     this.follow(call);
-    if (wanted !== muted) {
-      // Muted or unmuted while dialling. A failure is kept in the snapshot by setMuted.
-      void this.setMuted(wanted).catch(() => undefined);
-    }
     // The session may have ended while this dialled, before anything here was following it.
     this.sessionChanged();
+    if (
+      !muted &&
+      !stale() &&
+      this.phase.kind === 'joining' &&
+      this.state.getLatestValue().call === call
+    ) {
+      // A microphone that can't be had, such as one the person refused, leaves this device on
+      // the call, hearing the agent: setMuted keeps why in `failure`, as stream-video-js goes
+      // on without it.
+      await this.setMuted(false).catch(() => undefined);
+    }
   }
 
   /** Keeps what went wrong for the snapshot, as one of this package's errors whatever was thrown. */
@@ -385,6 +396,10 @@ export class VoiceSession {
         this.change({ isMuted });
       },
     );
+    const calling = call.state.subscribeWithSelector(
+      ({ callingState }) => ({ callingState }),
+      ({ callingState }) => this.callingChanged(call, callingState),
+    );
     let utterance = this.session.state.getLatestValue().speech?.synthesisId;
     const session = this.session.state.subscribeWithSelector(
       followed,
@@ -402,7 +417,33 @@ export class VoiceSession {
         this.change({});
       },
     );
-    this.stops.push(speakers, session, () => this.heardOnCall());
+    this.stops.push(speakers, calling, session, () => this.heardOnCall());
+  }
+
+  /**
+   * The call moved on by itself: the SFU ended it or told it to go, or it gave up reconnecting.
+   * Left, this device is no longer on it, so it is hung up here too, the session kept, and why
+   * shown as `failure`: a join after it dials again. Failing to reconnect leaves it up for a
+   * leave, and shows why.
+   */
+  private callingChanged(
+    call: VoiceCall,
+    callingState: VoiceCallingState,
+  ): void {
+    if (
+      this.state.getLatestValue().call !== call ||
+      this.phase.kind === 'leaving'
+    ) {
+      return;
+    }
+    if (callingState === 'left') {
+      void this.hangUp(
+        'keep',
+        callFailure(new Error('the call ended without this device leaving it')),
+      ).catch(() => undefined);
+    } else if (callingState === 'reconnecting-failed') {
+      this.failed(new Error('the call could not reconnect'));
+    }
   }
 
   /**
@@ -505,7 +546,10 @@ export class VoiceSession {
       }),
     );
     try {
-      await call?.leave();
+      // A call that left by itself has nothing to leave, and would reject.
+      if (call && call.state.getLatestValue().callingState !== 'left') {
+        await call.leave();
+      }
     } finally {
       if (then === 'close') {
         await this.session.close();

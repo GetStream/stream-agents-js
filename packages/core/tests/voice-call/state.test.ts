@@ -132,7 +132,8 @@ describe('VoiceState on the audio-only call', () => {
     );
     assert.equal(value().phase.kind, 'ready');
     assert.equal(value().call, calls[0]);
-    assert.deepEqual(log, ['join {"create":true,"muted":false}']);
+    await until(() => log.includes('mic.on'), 'the microphone never turned on');
+    assert.deepEqual(log, ['join {"create":true,"muted":true}', 'mic.on']);
 
     voice.hangUp();
     assert.deepEqual(

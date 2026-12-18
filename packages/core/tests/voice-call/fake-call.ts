@@ -21,6 +21,8 @@ class Observed<T extends Record<string, unknown>> extends StateStore<T> {
 export type Script = {
   join?: unknown;
   held?: Promise<void> | undefined;
+  /** What turning the microphone on rejects with, such as a refused permission. */
+  microphone?: unknown;
 };
 
 /** Somebody on the call, from the fields a test names. */
@@ -99,6 +101,10 @@ export class FakeVoiceCall implements VoiceCall {
   }
 
   async setMuted(muted: boolean): Promise<void> {
+    if (!muted && this.script.microphone !== undefined) {
+      this.log.push('mic.failed');
+      throw this.script.microphone;
+    }
     this.log.push(muted ? 'mic.off' : 'mic.on');
     this.state.partialNext({ isMuted: muted });
   }
