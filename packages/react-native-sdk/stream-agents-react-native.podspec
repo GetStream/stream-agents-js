@@ -20,46 +20,60 @@ Pod::Spec.new do |s|
   # They import only Foundation.
   s.private_header_files = "ios/*.h"
 
+  # An opt-in of the app's, `name` (such as `enableDictation`), read from any of:
+  #   - `$StreamAgents<Name> = true` in the Podfile (before `use_native_modules!`), such as
+  #     `$StreamAgentsEnableDictation`
+  #   - `"stream-agents.<name>": "true"` in Podfile.properties.json (set by the Expo plugin)
+  #   - the `STREAM_AGENTS_<NAME>=1` environment variable during `pod install`, such as
+  #     `STREAM_AGENTS_ENABLE_DICTATION`
+  #   - `"stream-agents": { "<name>": true }` in the app's package.json, which Swift Package Manager
+  #     builds read as well (see Package.swift)
+  opted_in = lambda do |name|
+    global = "$StreamAgents#{name[0].upcase}#{name[1..]}"
+    variable = "STREAM_AGENTS_#{name.gsub(/([A-Z])/, '_\\1').upcase}"
+    podfile =
+      begin
+        if !eval("defined?(#{global})").nil? && !eval(global).nil?
+          eval(global).to_s == "true"
+        elsif ENV[variable]
+          ["1", "true"].include?(ENV[variable])
+        else
+          properties_path = File.join(Pod::Config.instance.installation_root.to_s, "Podfile.properties.json")
+          File.exist?(properties_path) &&
+            JSON.parse(File.read(properties_path))["stream-agents.#{name}"].to_s == "true"
+        end
+      rescue StandardError
+        false
+      end
+    # The app's package.json is the closest one above the Podfile that has a `stream-agents` section.
+    package_json =
+      begin
+        directory = Pathname.new(Pod::Config.instance.installation_root.to_s).expand_path
+        config = nil
+        until config || directory.root?
+          file = directory + "package.json"
+          config = JSON.parse(file.read)["stream-agents"] if file.file?
+          config = nil unless config.is_a?(Hash)
+          directory = directory.parent
+        end
+        config ? config[name] == true : false
+      rescue StandardError
+        false
+      end
+    podfile || package_json
+  end
+
   # Dictation (the composer's speech-to-text) references the Speech framework, and App Store Connect
   # requires a speech recognition usage description from every app whose binary does. It is therefore
-  # only compiled into apps that opt in, through any of:
-  #   - `$StreamAgentsEnableDictation = true` in the Podfile (before `use_native_modules!`)
-  #   - `"stream-agents.enableDictation": "true"` in Podfile.properties.json (set by the Expo plugin)
-  #   - the `STREAM_AGENTS_ENABLE_DICTATION=1` environment variable during `pod install`
-  #   - `"stream-agents": { "enableDictation": true }` in the app's package.json, which Swift Package
-  #     Manager builds read as well (see Package.swift)
-  podfile_dictation_enabled =
-    begin
-      if defined?($StreamAgentsEnableDictation) && !$StreamAgentsEnableDictation.nil?
-        $StreamAgentsEnableDictation.to_s == "true"
-      elsif ENV["STREAM_AGENTS_ENABLE_DICTATION"]
-        ["1", "true"].include?(ENV["STREAM_AGENTS_ENABLE_DICTATION"])
-      else
-        properties_path = File.join(Pod::Config.instance.installation_root.to_s, "Podfile.properties.json")
-        File.exist?(properties_path) &&
-          JSON.parse(File.read(properties_path))["stream-agents.enableDictation"].to_s == "true"
-      end
-    rescue StandardError
-      false
-    end
+  # only compiled into apps that opt in, with `enableDictation` (see `opted_in`).
+  dictation_enabled = opted_in.call("enableDictation")
 
-  # The app's package.json is the closest one above the Podfile that has a `stream-agents` section.
-  package_json_dictation_enabled =
-    begin
-      directory = Pathname.new(Pod::Config.instance.installation_root.to_s).expand_path
-      config = nil
-      until config || directory.root?
-        package_json = directory + "package.json"
-        config = JSON.parse(package_json.read)["stream-agents"] if package_json.file?
-        config = nil unless config.is_a?(Hash)
-        directory = directory.parent
-      end
-      config ? config["enableDictation"] == true : false
-    rescue StandardError
-      false
-    end
-
-  dictation_enabled = podfile_dictation_enabled || package_json_dictation_enabled
+  # The camera the agent looks through on a voice call (`StreamAgentsCamera`) reaches the camera, and
+  # App Store Connect asks every app whose binary does for a camera usage description, so it too is
+  # compiled only into apps that opt in, with `enableCamera` (the Expo plugin's `camera: true`). Its
+  # preview (`StreamAgentsCameraPreview*`) is always compiled: it only draws the module's session, and
+  # codegen names every component in the app's component provider, which a missing class fails.
+  camera_enabled = opted_in.call("enableCamera")
 
   # `StreamAgentsAgent` (the install id and tool-call sign-ins) opens sign-ins in
   # `ASWebAuthenticationSession`, which needs no usage description, so it is always compiled.
@@ -88,9 +102,9 @@ Pod::Spec.new do |s|
   else
     excluded += ["ios/StreamAgentsAudio*"]
   end
-  # The agent no longer looks through the call's camera (voice on React Native is audio only).
-  # TODO: delete with `ios/StreamAgentsCameraFrames.*`, which the iOS audio work removes.
-  excluded += ["ios/StreamAgentsCameraFrames.h", "ios/StreamAgentsCameraFrames.mm"]
+  unless camera_enabled
+    excluded += ["ios/StreamAgentsCamera.h", "ios/StreamAgentsCamera.mm", "ios/StreamAgentsCameraModule.swift"]
+  end
   s.exclude_files = excluded unless excluded.empty?
 
   install_modules_dependencies(s)

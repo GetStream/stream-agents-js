@@ -167,3 +167,122 @@ describe('the microphone entries', () => {
     expect(permissions(app)).toEqual([]);
   });
 });
+
+describe('the camera entries', () => {
+  type App = {
+    name: string;
+    slug: string;
+    infoPlist: Record<string, unknown>;
+    manifest: { 'uses-permission'?: { $: Record<string, string> }[] };
+    podfileProperties: Record<string, string>;
+  };
+
+  const configure = (
+    props?: object,
+    infoPlist: object = {},
+    podfileProperties: Record<string, string> = {},
+  ): App => {
+    let configured: App | undefined;
+    jest.isolateModules(() => {
+      jest.doMock('../plugin/configPlugins', () => ({
+        createRunOncePlugin: (plugin: unknown) => plugin,
+        withPlugins: (
+          config: App,
+          plugins: [(config: App, props: object) => App, object][],
+        ) => plugins.reduce((next, [plugin, p]) => plugin(next, p), config),
+        withInfoPlist: (
+          config: App,
+          mod: (c: { modResults: object }) => unknown,
+        ) => {
+          mod({ modResults: config.infoPlist });
+          return config;
+        },
+        withAndroidManifest: (
+          config: App,
+          mod: (c: { modResults: { manifest: object } }) => unknown,
+        ) => {
+          mod({ modResults: { manifest: config.manifest } });
+          return config;
+        },
+        withPodfileProperties: (
+          config: App,
+          mod: (c: { modResults: object }) => unknown,
+        ) => {
+          mod({ modResults: config.podfileProperties });
+          return config;
+        },
+      }));
+      const withStreamAgents = require('../plugin') as (
+        config: App,
+        props?: object,
+      ) => App;
+      configured = withStreamAgents(
+        {
+          name: 'app',
+          slug: 'app',
+          infoPlist: { ...infoPlist },
+          manifest: {},
+          podfileProperties: { ...podfileProperties },
+        },
+        props,
+      );
+    });
+    return configured!;
+  };
+
+  const permissions = (app: App) =>
+    (app.manifest['uses-permission'] ?? []).map(({ $ }) => $['android:name']);
+
+  it('declares no camera unless the app opts in', () => {
+    const app = configure({ enableVoice: true });
+    expect(app.infoPlist.NSCameraUsageDescription).toBeUndefined();
+    expect(permissions(app)).not.toContain('android.permission.CAMERA');
+    expect(app.podfileProperties['stream-agents.enableCamera']).toBeUndefined();
+  });
+
+  it('declares the camera, and compiles its iOS module in, with camera: true', () => {
+    const app = configure({ enableVoice: true, camera: true });
+    expect(app.infoPlist.NSCameraUsageDescription).toEqual(
+      expect.stringContaining('camera'),
+    );
+    expect(permissions(app)).toEqual([
+      'android.permission.RECORD_AUDIO',
+      'android.permission.CAMERA',
+    ]);
+    expect(app.podfileProperties['stream-agents.enableCamera']).toBe('true');
+  });
+
+  it('keeps the camera description the app has, unless it passes its own', () => {
+    expect(
+      configure({ camera: true }, { NSCameraUsageDescription: 'Ours' })
+        .infoPlist.NSCameraUsageDescription,
+    ).toBe('Ours');
+    expect(
+      configure(
+        { camera: true, cameraUsageDescription: 'To show it' },
+        { NSCameraUsageDescription: 'Ours' },
+      ).infoPlist.NSCameraUsageDescription,
+    ).toBe('To show it');
+  });
+
+  it('declares only the camera with neither dictation nor voice', () => {
+    const app = configure({
+      camera: true,
+      enableDictation: false,
+      enableVoice: false,
+    });
+    expect(app.infoPlist).toEqual({
+      NSCameraUsageDescription: expect.any(String),
+    });
+    expect(permissions(app)).toEqual(['android.permission.CAMERA']);
+  });
+
+  it('takes the iOS module out again once the app opts out', () => {
+    const app = configure(
+      { enableVoice: true },
+      {},
+      { 'stream-agents.enableCamera': 'true' },
+    );
+    expect(app.podfileProperties['stream-agents.enableCamera']).toBeUndefined();
+  });
+});

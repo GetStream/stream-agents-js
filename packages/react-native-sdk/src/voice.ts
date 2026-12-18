@@ -29,6 +29,10 @@ export {
 export { VoiceCaptions, type VoiceCaptionsProps } from './voice/VoiceCaptions';
 export { VoiceControls, type VoiceControlsProps } from './voice/VoiceControls';
 export {
+  VoiceCameraPreview,
+  type VoiceCameraPreviewProps,
+} from './voice/VoiceCameraPreview';
+export {
   VoiceToolApprovalCard,
   type VoiceToolApprovalCardProps,
 } from './voice/VoiceToolApprovalCard';

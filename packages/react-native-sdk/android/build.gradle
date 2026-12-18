@@ -132,6 +132,9 @@ dependencies {
   // The agent views' tool-call sign-ins: an Auth Tab where the app's build allows 1.9.0,
   // else a Custom Tab (see `agentSignInWithAuthTab`).
   implementation "androidx.browser:browser:${agentSignInWithAuthTab ? '1.9.0' : '1.8.0'}"
+  // The camera the agent looks through on a voice call goes off as the app goes to the
+  // background, which `ProcessLifecycleOwner` tells. React Native's AppCompat has it already.
+  implementation "androidx.lifecycle:lifecycle-process:2.6.2"
 }
 
 if (isNewArchitectureEnabled()) {

@@ -78,6 +78,8 @@ export type TranslationCatalog = {
   'toolCall.authorization.couldntOpen.error': "The sign-in couldn't be opened. Try again.";
   'toolCall.authorization.notNow.label': 'Not now';
   'toolCall.status.declined.label': 'Declined';
+  'voice.cameraOff.accessibilityLabel': 'Turn camera off';
+  'voice.cameraOn.accessibilityLabel': 'Turn camera on';
   'voice.hangUp.accessibilityLabel': 'Hang up';
   'voice.microphoneNeeded.error': 'Microphone permission is required to talk to the agent.';
   'voice.mute.accessibilityLabel': 'Mute microphone';

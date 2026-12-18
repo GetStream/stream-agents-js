@@ -50,6 +50,7 @@ In a React Native app without Expo, install with npm, use `react-native-image-pi
 - For dictation, put `$StreamAgentsEnableDictation = true` above `use_native_modules!` in the Podfile, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` to `Info.plist`, and add `RECORD_AUDIO` to the Android manifest. iOS stops the app if a usage text is missing.
 - For voice, add `NSMicrophoneUsageDescription` and the `audio` entry of `UIBackgroundModes` to `Info.plist`. On Android the package's own manifest declares the microphone foreground service and its permissions, merged only into apps with WebRTC (see [Voice](#voice)).
 - For the composer's camera, add `NSCameraUsageDescription` and `CAMERA`.
+- For the camera the agent looks through on a voice call, also put `$StreamAgentsEnableCamera = true` above `use_native_modules!` in the Podfile (see [The camera](#the-camera)).
 - An app that React Native 0.88+ builds with Swift Package Manager (`npx react-native spm`) links the package without CocoaPods. The Podfile switch doesn't apply there: turn dictation on with `"stream-agents": { "enableDictation": true }` in the app's `package.json` (CocoaPods reads it too), and reset Xcode's package caches after changing it.
 
 ## Quickstart
@@ -243,11 +244,13 @@ The other peer dependencies voice uses:
 
 In an Expo app the config plugin (`@stream-io/stream-agents-react-native` in `app.json`'s `plugins`) sets up iOS for voice when the app has either WebRTC package: it adds `NSMicrophoneUsageDescription`, unless the app has its own, and the `audio` entry of `UIBackgroundModes`, which keeps a call heard while the app is in the background. Its props:
 
-| Prop                         | Default                                   | What it does                                                   |
-| ---------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| `enableVoice`                | Whether the app has either WebRTC package | `false` leaves out the iOS entries for voice                   |
-| `microphoneUsageDescription` | A text that names voice and dictation     | The iOS microphone usage text                                  |
-| `enableDictation`            | `true`                                    | `false` leaves dictation out, with its speech recognition text |
+| Prop                         | Default                                   | What it does                                                                            |
+| ---------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `enableVoice`                | Whether the app has either WebRTC package | `false` leaves out the iOS entries for voice                                            |
+| `microphoneUsageDescription` | A text that names voice and dictation     | The iOS microphone usage text                                                           |
+| `enableDictation`            | `true`                                    | `false` leaves dictation out, with its speech recognition text                          |
+| `camera`                     | `false`                                   | `true` lets the agent look through the camera on a call (see [The camera](#the-camera)) |
+| `cameraUsageDescription`     | A text that names the call                | The iOS camera usage text, with `camera`                                                |
 
 ```json
 {
@@ -260,7 +263,7 @@ In an Expo app the config plugin (`@stream-io/stream-agents-react-native` in `ap
 }
 ```
 
-On Android the config plugin adds nothing for voice: it adds `RECORD_AUDIO` only for dictation. The package's own manifest declares what a call needs: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK` and the foreground service. Gradle merges it only into an app that links one of the WebRTC packages, so a chat-only app never declares a microphone foreground service. The person still grants the microphone at runtime, which `VoiceView` asks for.
+On Android the config plugin adds nothing for voice: it adds `RECORD_AUDIO` only for dictation, and `CAMERA` only with `camera`. The package's own manifest declares what a call needs: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK` and the foreground service. Gradle merges it only into an app that links one of the WebRTC packages, so a chat-only app never declares a microphone foreground service. The person still grants the microphone at runtime, which `VoiceView` asks for.
 
 A React Native app without Expo adds the iOS entries itself, as [Installation](#installation) says; Android needs nothing more.
 
@@ -274,6 +277,41 @@ While a call is live, `io.getstream.agents.reactnative.audio.StreamAgentsAudioSe
 | `@string/stream_agents_voice_notification_title`   | The notification's title; empty (the default) for the app name |
 | `@string/stream_agents_voice_notification_text`    | The notification's text                                        |
 | `@drawable/stream_agents_voice_notification_icon`  | The notification's small icon                                  |
+
+### The camera
+
+The agent can look through the phone's camera on a call, as on Android. The camera is never sent on the call, which stays audio only: the phone samples it twice a second, keeps the newest eight frames (upright, at most 1024 pixels on the longest side, JPEG quality 0.7), and sends frames only when the agent's vision skill asks for them, with `get_video_frames`. The app has no choice of lens: it's the back camera, or the front one on a device that has no back camera.
+
+The camera is opt-in, so an app that doesn't use it declares nothing. In an Expo app, set `camera: true` in the config plugin, then rebuild the app. It adds `NSCameraUsageDescription` (or keeps the app's own) and Android's `CAMERA` permission, and builds the iOS camera module into the app.
+
+```json
+{
+  "plugins": [["@stream-io/stream-agents-react-native", { "camera": true }]]
+}
+```
+
+A React Native app without Expo adds `NSCameraUsageDescription` to `Info.plist` and `CAMERA` to the Android manifest, and turns the iOS module on with `$StreamAgentsEnableCamera = true` above `use_native_modules!` in the Podfile, `"stream-agents": { "enableCamera": true }` in its `package.json` (which Swift Package Manager builds read too), or `STREAM_AGENTS_ENABLE_CAMERA=1` during `pod install`. Without the module, turning the camera on fails with a `ConfigurationError` that says how to opt in.
+
+Turn it on with the `camera` prop of `VoiceView`, which adds a camera button beside mute and shows what the camera sees while it is on. A call screen of its own uses the state and `VoiceCameraPreview`, which shows nothing while the camera is off:
+
+```tsx
+<VoiceView camera voice={voice} />;
+
+// Or on a screen of your own:
+voice.setCameraEnabled(true); // a VoiceState, or a VoiceSession
+const { isCameraEnabled } = useStateStore(
+  voice.state,
+  ({ isCameraEnabled }) => ({ isCameraEnabled }),
+);
+<VoiceCameraPreview voice={voice} style={{ width: 120, height: 160 }} />;
+```
+
+`VoiceSession.join({ camera: true })` turns it on as soon as the call is joined, without the join waiting for it (or for the person to answer the permission prompt): `isCameraEnabled` says when it's on. The rules match Android's `VoiceSession`:
+
+- It is on only while this device is on the call: turning it on before the call is joined does nothing.
+- `setCameraEnabled(true)` asks for the camera permission when the person hasn't answered yet. When the camera can't be had (it was refused, the app didn't opt in, or the device has none), it rejects and sets `state.failure`, and the call goes on.
+- It goes off by itself when this device leaves the call, when the call ends, when the app goes to the background, and when the camera fails or another app takes it. That only turns it off, as on Android: `state.failure` stays as it was, and the reason is logged. It stays off until it's turned on again.
+- Each time it goes off, the frames it kept are forgotten.
 
 ### When a call fails
 
@@ -300,7 +338,7 @@ While a call is live, dictation is off: the composer turns its microphone button
 
 ### Limitations
 
-- **Audio only.** No camera, no screen share and no video tracks: the agent can't look through the phone's camera on a call.
+- **Audio only.** No video on the call, and no screen share. The agent looks through the camera on the phone itself, as [The camera](#the-camera) says.
 - **One WebRTC package per app**, as [What to install](#what-to-install) says.
 - **A fast reconnect is a rejoin.** After a short network drop the call joins again on a new connection instead of resuming the one it had, so the audio pauses a little longer.
 - **Web is unchanged.** Web apps and `@stream-io/stream-agents-react` keep `@stream-io/stream-agents/video`, on the Stream Video JS SDK.
@@ -319,21 +357,17 @@ Earlier releases ran voice on `@stream-io/stream-agents/video` and the Stream Vi
      import { VoiceView } from '@stream-io/stream-agents-react-native/voice';
    ```
 
-3. **The camera.** The agent no longer looks through the phone's camera on a call. The package no longer samples camera frames as it loads (`registerCameraFrames`, which both entries ran), and its native module `StreamAgentsCameraFrames` is no longer built on iOS or Android. Remove calls to `setCameraEnabled` and reads of `isCameraEnabled`. Keep `NSCameraUsageDescription` and `CAMERA` only if the composer takes photos with the camera.
+3. **The camera.** The camera is no longer a video track on the call: the phone samples it itself, and the agent asks for frames as it needs them (see [The camera](#the-camera)). The package no longer samples a camera track as it loads (`registerCameraFrames`, which both entries ran), and its native module `StreamAgentsCameraFrames` is gone. `setCameraEnabled`, `isCameraEnabled` and `join({ camera })` work as before once the app opts in with the config plugin's `camera: true`; without it, keep `NSCameraUsageDescription` and `CAMERA` only if the composer takes photos with the camera.
 4. **The audio session.** `StreamAgentsAudio`, this package's own native module, takes the place of Stream Video's `callManager`. The call client starts it as it joins and stops it once it has left, and `VoiceView` no longer starts or stops call audio itself. Remove any `callManager.start()` or `callManager.stop()` the app made around a voice call. An audio session that can't start now fails the join, where the call used to go on without it (see [When a call fails](#when-a-call-fails)).
-5. **The state.** `VoiceState` and `VoiceSession` keep their methods and states, less the camera and the Stream Video client:
+5. **The state.** `VoiceState` and `VoiceSession` keep their methods and states, less the Stream Video client:
 
    | `/video`                                                      | `/voice`                                                                                                                           |
    | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-   | `voice.state` `isCameraEnabled`                               | Gone                                                                                                                               |
    | `voice.state` `call`: Stream Video's `Call`                   | `VoiceCall`: `cid`, `join`, `setMuted`, `leave`, and `state` with `callingState`, `participants`, `localParticipant` and `isMuted` |
    | `VoiceSession` `state.client`: the `StreamVideoClient`        | Gone                                                                                                                               |
-   | `VoiceSession` `state.isCameraEnabled`                        | Gone                                                                                                                               |
-   | `VoiceSession.join({ camera })`                               | `VoiceSession.join()`                                                                                                              |
-   | `setCameraEnabled` on `VoiceState` and `VoiceSession`         | Gone                                                                                                                               |
    | `failure`: a `CallFailedError` around what Stream Video threw | A `CallFailedError` around what WebRTC or the audio session threw, or a `ConfigurationError` when the app lacks a piece            |
 
-   `phase`, `status`, `isMuted`, `isCallJoined`, the captions, tool calls and approvals, `error`, and `VoiceState.create`, `forSession` and `preview` are the same.
+   `phase`, `status`, `isMuted`, `isCallJoined`, `isCameraEnabled`, `setCameraEnabled`, `join({ camera })`, the captions, tool calls and approvals, `error`, and `VoiceState.create`, `forSession` and `preview` are the same.
 
 ## Development
 
