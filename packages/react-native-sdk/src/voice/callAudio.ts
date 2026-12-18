@@ -51,8 +51,8 @@ export const audioSessionError = (error: unknown): Error | undefined => {
  * - `stop` hands the audio back to the app, and dictation with it.
  *
  * A session that can't be had, such as during a phone call, rejects `start` (see
- * `audioSessionError`): the call goes on without it, as it does with Stream Video's
- * `callManager`.
+ * `audioSessionError`), and the call fails its join with that error, unlike Stream Video's
+ * `callManager`, which goes on without it.
  */
 export const callAudioSession = {
   start: async (): Promise<void> => {
@@ -86,7 +86,7 @@ export const audioSessionStarted = async (): Promise<void> => {
   try {
     await starting;
   } catch {
-    // Started without the session: the call goes on, as `start` says.
+    // The session didn't start: `start` rejected, and that fails the join.
   }
 };
 

@@ -4654,13 +4654,13 @@ __metadata:
 
 "@stream-io/react-native-webrtc-audio-only@file:./vendor/stream-io-react-native-webrtc-audio-only-156.0.1.tgz::locator=%40stream-io%2Freact-native-assistant%40workspace%3Asample-apps%2Freact-native%2Freact-native-assistant":
   version: 156.0.1
-  resolution: "@stream-io/react-native-webrtc-audio-only@file:./vendor/stream-io-react-native-webrtc-audio-only-156.0.1.tgz#./vendor/stream-io-react-native-webrtc-audio-only-156.0.1.tgz::hash=897b16&locator=%40stream-io%2Freact-native-assistant%40workspace%3Asample-apps%2Freact-native%2Freact-native-assistant"
+  resolution: "@stream-io/react-native-webrtc-audio-only@file:./vendor/stream-io-react-native-webrtc-audio-only-156.0.1.tgz#./vendor/stream-io-react-native-webrtc-audio-only-156.0.1.tgz::hash=fe2c05&locator=%40stream-io%2Freact-native-assistant%40workspace%3Asample-apps%2Freact-native%2Freact-native-assistant"
   dependencies:
     base64-js: "npm:^1.5.1"
     debug: "npm:^4.4.3"
   peerDependencies:
     react-native: ">=0.73.0"
-  checksum: 10/fbea3a4ca4f46f9bdb958fc5cd3b77c867f81e5b39e5dfa8126bb337b35f878c3dad37ab3547de0d8b1b3b1c6b07980ffbf8497adb3ee2db3d2a7e26408aaf7a
+  checksum: 10/321bb9de13e9666695baf7a72f24ae0276b8e7ab8f6868dc2ee2c3899c8139c3474515a73a9826785b9ae82b4212c53297284dc3926665baa4f92a622dce2521
   languageName: node
   linkType: hard
 
