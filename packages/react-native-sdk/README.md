@@ -232,7 +232,7 @@ Voice needs one of the two WebRTC packages, both optional peer dependencies of t
 | `@stream-io/react-native-webrtc-audio-only` | An app that uses Stream only for agents. A smaller WebRTC build, without video.      |
 | `@stream-io/react-native-webrtc`            | An app that also uses the Stream Video React Native SDK, which needs the full build. |
 
-Install exactly one, at version 156.0.0 or later. Voice uses the audio-only package when the app has it, and the full one otherwise. Their native builds refuse an app that has both. Without either, a join fails with a `ConfigurationError` that says what to install.
+Install exactly one: the audio-only package at 156.0.2 or a later 156 release, its first on npm, or the full package at 156.0.0 or later. Voice uses the audio-only package when the app has it, and the full one otherwise. Their native builds refuse an app that has both. Without either, a join fails with a `ConfigurationError` that says what to install.
 
 The other peer dependencies voice uses:
 
