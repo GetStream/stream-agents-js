@@ -108,10 +108,10 @@ and
 
 ### Voice without Stream Video
 
-`@stream-io/stream-agents/voice` is for React Native apps that talk to an agent and use nothing
-else of Stream Video. Its `VoiceSession` and `VoiceState` are `/video`'s, with the same methods
-and the same states, less the camera: the call is this package's own audio-only client rather
-than Stream Video's `Call`, and it never loads `@stream-io/video-client`.
+`@stream-io/stream-agents/voice` is voice for React Native. Its `VoiceSession` and `VoiceState`
+are `/video`'s, with the same methods and the same states, less the camera: the call is this
+package's own audio-only client rather than Stream Video's `Call`, and it never loads
+`@stream-io/video-client`.
 
 ```ts
 import { VoiceSession } from '@stream-io/stream-agents/voice';
@@ -120,8 +120,13 @@ const voice = await VoiceSession.start(api.agent('support'));
 await voice.join();
 ```
 
-The call client is not in this release yet, so a join fails with a `ConfigurationError` that says
-so. Web apps, and React Native apps that already use Stream Video, stay on `/video`.
+Importing it plugs the call client in. What the call runs on, WebRTC, the microphone, the network
+and the audio session, comes from `@stream-io/stream-agents-react-native/voice`, which hands it
+over with `registerMediaPlatform` as it loads; without it a join fails with a `ConfigurationError`.
+The call is audio only, and a fast reconnect is done as a rejoin. Setup, errors and moving from
+`/video` are in the
+[React Native SDK's README](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-native-sdk/README.md#voice).
+Web apps stay on `/video`.
 
 `Message`, `User`, `Call` and `RequestOptions` share their names with types in `stream-chat` and
 `@stream-io/video-client`. If you import both, rename ours:
