@@ -1,10 +1,12 @@
 # React Native assistant
 
-The React Native half of [swift_assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/swift_assistant): Juno, the same agent, talked to
-from an Expo app on iOS and Android. The agent, its instructions, and the two Go programs that
-store it and sign the phone's Stream token are all swift_assistant's. Only the app is here. The
-other apps are [android_assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/android_assistant), [flutter_assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/flutter_assistant)
-and, in a browser, [react_assistant](../../react/react-assistant).
+The React Native app of [assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/assistant): Juno, a
+personal assistant, talked to from an Expo app on iOS and Android, in writing or by voice. The
+agent, its instructions, and the two Go programs that store it and sign the phone's Stream token
+are in GetStream/Agents. Only the app is here. The same agent is talked to from
+[Android](https://github.com/GetStream/stream-agents-android/tree/develop/stream-agents-android-sample),
+[Flutter](https://github.com/GetStream/stream-agents-flutter/tree/main/examples/flutter_assistant), and, in a browser,
+[react-assistant](../../react/react-assistant).
 
 ```
 app/          the screens, with expo-router
@@ -13,17 +15,32 @@ contexts/     AppContext: the open conversation, made when it is picked and left
 screens/      the chat and the drawer of conversations
 components/   voice mode, and the generated UI's own components
 tests/        Jest tests of agent/
+vendor/       the audio-only WebRTC package, until it is released
 ```
 
 ## Run it
 
-Start the router in proxy mode, as in the [Swift demo](https://github.com/GetStream/Agents/blob/main/examples/voice_agents/swift_demo/README.md#run-it), so it
-trusts the customer and user ids the phone sends. Then store the agent and leave its backend
-running, both from swift_assistant, as [its README](https://github.com/GetStream/Agents/blob/main/examples/voice_agents/swift_assistant/README.md#run-it) says:
+In a [GetStream/Agents](https://github.com/GetStream/Agents) checkout, start the router with
+Docker Compose from the repository root, with these two lines in its `.env`, for a router on
+your own machine only: the router then takes the user id in the phone's token without checking
+its signature.
+
+```dotenv
+ROUTER_AUTH_MODE=noauth
+DEVELOPMENT=true
+```
 
 ```bash
-# in a GetStream/Agents checkout
-cd examples/voice_agents/swift_assistant
+docker compose up --build
+```
+
+Then store the agent and leave its backend running, as
+[assistant's README](https://github.com/GetStream/Agents/blob/main/examples/voice_agents/assistant/README.md#run-it)
+says. The backend listens on `:8098`. The router's `.env` also needs the keys that README lists for
+the agent's model and for a call.
+
+```bash
+cd examples/voice_agents/assistant
 STREAM_ACCELERATION_URL=http://localhost:8080 \
 STREAM_ACCELERATION_CUSTOMER_ID=examples \
 go run ./configure
@@ -73,12 +90,26 @@ backend's to choose, and the router refuses a device that names one. The chat's 
 (`app.json`) come with it. The app uses no Stream Chat UI SDK: the SDK connects the chat client
 itself once `agents.setUser` has run.
 
-Until it is released, `@stream-io/react-native-webrtc-audio-only` comes from a tarball in
-`vendor/`, packed from GetStream/react-native-webrtc's `feat/audio-only` with
-`node tools/audio-only-package.mjs run -- npm pack`. Its Android WebRTC artifact isn't published
-yet, so an Android build needs the full package for now: point the dependency at
-`@stream-io/react-native-webrtc` (packed from the same source with `npm pack`) before
-`yarn install`. An app can't have both packages: the iOS pod and the Android Gradle build refuse it.
+### The WebRTC package
+
+Voice runs on `@stream-io/react-native-webrtc-audio-only`, Stream's WebRTC build without video,
+so the app has no Stream Video SDK. Until that package is released, it comes from a tarball in
+`vendor/` (`file:./vendor/…tgz` in `package.json`), packed from GetStream/react-native-webrtc's
+`feat/audio-only` branch with `node tools/audio-only-package.mjs run -- npm pack`. To try
+another build, pack it the same way, put the tarball in `vendor/`, point the dependency at it,
+and run `yarn install`.
+
+Its Android WebRTC artifact isn't published yet, so an Android build needs the full package for
+now. Pack `@stream-io/react-native-webrtc` from the same source with `npm pack`, put it in
+`vendor/`, and replace the dependency in `package.json`:
+
+```json
+"@stream-io/react-native-webrtc": "file:./vendor/stream-io-react-native-webrtc-156.0.1.tgz"
+```
+
+Then run `yarn install` and build again with `yarn expo run:android`. Nothing in the app's code
+changes: the SDK uses whichever WebRTC package is installed. Keep only one of the two: their
+native builds refuse an app that has both.
 
 On iOS, if the app crashes at launch in `dyld` with a missing symbol, reinstall the pods without
 Expo's precompiled modules: `cd ios && EXPO_USE_PRECOMPILED_MODULES=0 pod install`, then build
@@ -87,7 +118,7 @@ again.
 ## How it works
 
 The app talks to the router through
-[`@stream-io/stream-agents`](https://github.com/GetStream/Agents/tree/main/packages/core) (`agent/`).
+[`@stream-io/stream-agents`](../../../packages/core) (`agent/`).
 
 - Each conversation is a router session, kept in an `agent` channel. The drawer lists the user's
   `agent` channels. `+` starts a new session, and one that is never asked anything is deleted

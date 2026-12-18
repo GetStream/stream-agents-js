@@ -70,7 +70,10 @@ Peers: `react` 19, `react-native` 0.80 or newer, `@stream-io/stream-agents`, `st
 `@stream-io/stream-agents/react` reads stores with), `react-native-reanimated`,
 `react-native-gesture-handler`, `react-native-keyboard-controller`,
 `react-native-safe-area-context` and `react-native-svg`. Optional peers, each needed only for
-what it does: `@shopify/react-native-skia` for `/voice`, and with `victory-native` for charts
+what it does: `@stream-io/react-native-webrtc-audio-only` or the full `@stream-io/react-native-webrtc`
+for `/voice`'s call (one of them, never both; `src/voice/webrtc.ts` resolves whichever is installed);
+`@react-native-community/netinfo` for the network, which the sessions and the call follow;
+`@shopify/react-native-skia` for `/voice`, and with `victory-native` for charts
 (without them a chart shows as its code); `@a2ui/web_core` for `/a2ui`; `expo-image-picker` or
 `react-native-image-picker` for the composer's photos (without either it offers none);
 `expo-clipboard` or `@react-native-clipboard/clipboard` for copying a reply (without either it
