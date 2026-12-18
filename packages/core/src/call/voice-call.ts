@@ -239,40 +239,48 @@ export class VoiceCallClient implements VoiceCall {
   /**
    * Joins the call, starts the platform's audio session, then turns the microphone on unless
    * `muted` (or `setMuted(true)` before the join). An audio session or a microphone that fails
-   * leaves the call and rejects the join with its error.
+   * leaves the call and rejects the join with its error. A join asked for while another is
+   * under way gets that one's promise, as stream-video-js's `join` is a `singleFlight`.
    */
-  join = async (
-    options: { readonly create?: boolean; readonly muted?: boolean } = {},
-  ) => {
-    const { create, muted } = options;
-    await this.joinCall(create !== undefined ? { create } : {});
-    if (this.hasLeft()) return;
-    try {
-      await this.startAudioSession();
-    } catch (err) {
-      // a leave that superseded this join wins
+  join = singleFlight(
+    async (
+      options: { readonly create?: boolean; readonly muted?: boolean } = {},
+    ): Promise<void> => {
+      const { create, muted } = options;
+      await this.joinCall(create !== undefined ? { create } : {});
       if (this.hasLeft()) return;
-      this.logger.warn('Failed to start the audio session', err);
-      await this.leave({ reason: 'audio session failed' }).catch(
-        (e: unknown) => {
-          this.logger.warn('Failed to leave after the audio session failed', e);
-        },
-      );
-      throw err;
-    }
-    if (this.hasLeft()) return;
-    const turnOn = !(muted ?? this.mutedIntent ?? false);
-    if (!turnOn || !this.canPublish(TrackType.AUDIO)) return;
-    try {
-      await this.microphone.enable();
-    } catch (err) {
-      this.logger.warn('Mic init failed', err);
-      await this.leave({ reason: 'microphone failed' }).catch((e: unknown) => {
-        this.logger.warn('Failed to leave after the microphone failed', e);
-      });
-      throw err;
-    }
-  };
+      try {
+        await this.startAudioSession();
+      } catch (err) {
+        // a leave that superseded this join wins
+        if (this.hasLeft()) return;
+        this.logger.warn('Failed to start the audio session', err);
+        await this.leave({ reason: 'audio session failed' }).catch(
+          (e: unknown) => {
+            this.logger.warn(
+              'Failed to leave after the audio session failed',
+              e,
+            );
+          },
+        );
+        throw err;
+      }
+      if (this.hasLeft()) return;
+      const turnOn = !(muted ?? this.mutedIntent ?? false);
+      if (!turnOn || !this.canPublish(TrackType.AUDIO)) return;
+      try {
+        await this.microphone.enable();
+      } catch (err) {
+        this.logger.warn('Mic init failed', err);
+        await this.leave({ reason: 'microphone failed' }).catch(
+          (e: unknown) => {
+            this.logger.warn('Failed to leave after the microphone failed', e);
+          },
+        );
+        throw err;
+      }
+    },
+  );
 
   // TypeScript keeps a `callingState` check's narrowing across the awaits in `join()`
   private hasLeft = () => this.callState.callingState === CallingState.LEFT;
