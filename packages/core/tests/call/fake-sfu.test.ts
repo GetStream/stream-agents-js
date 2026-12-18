@@ -513,10 +513,7 @@ describe('fake Stream backend', () => {
 
       it(`answers SetPublisher in ${encoding} with an answer to its offer, and records it`, async () => {
         const client = signalClient(fake, 'sfu-1', sendJson);
-        const offer = subscriberOfferSdp(['t1']).replace(
-          'a=sendonly',
-          'a=sendonly',
-        );
+        const offer = subscriberOfferSdp(['t1']);
         const { response } = await client.setPublisher({
           sessionId: 's1',
           sdp: offer,
