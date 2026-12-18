@@ -327,7 +327,8 @@ export class AgentSessionState {
 
   /**
    * Stops following the conversation and closes the session, or with `closeOnDispose` false
-   * detaches it, leaving it running for whoever else follows it.
+   * detaches it, leaving it running for whoever else follows it. A conversation carried on by its
+   * id, as `sessionId` or `switchTo` names it, is always detached.
    */
   close(): Promise<void> {
     const voice = this.voiceSlot;

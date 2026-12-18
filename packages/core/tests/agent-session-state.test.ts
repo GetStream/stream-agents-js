@@ -2033,6 +2033,91 @@ describe('AgentSessionState', () => {
       }
     });
 
+    it('ends on close only a conversation it started, detaching one carried on by its id', async () => {
+      await channelOf([question('q0', 1)]);
+      router.serve('GET', `${SESSIONS}/sess_1`, { body: KEPT });
+      const carried = AgentSessionState.create(api.agent('support'), {
+        sessionId: 'sess_1',
+      });
+      const carriedValue = held(carried);
+      const first = await router.socket();
+      const firstFrames = framesOf(first);
+      await until(
+        () => carriedValue().connection.kind === 'ready',
+        'the conversation was never carried on',
+      );
+      const firstClosed = new Promise((resolve) =>
+        first.socket.once('close', resolve),
+      );
+
+      // A new one, then switched to sess_2: both started or carried on by the same state.
+      router.serve('POST', SESSIONS, {
+        status: 201,
+        body: { ...KEPT, id: 'sess_3', conversation_id: 'agent:support-3' },
+      });
+      router.serve(
+        'POST',
+        QUERY_PATH.replace('support-1', 'support-3'),
+        channelPage([]),
+      );
+      const resetting = carried.reset();
+      const started = await router.socket();
+      const startedFrames = framesOf(started);
+      await resetting;
+      await firstClosed;
+      assert.equal(
+        firstFrames.some((frame) => frame['type'] === 'close'),
+        false,
+        'a conversation carried on by its id was ended',
+      );
+
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([question('q5', 5)]));
+      const switching = carried.switchTo('sess_2');
+      const switched = await router.socket();
+      const switchedFrames = framesOf(switched);
+      await switching;
+      await until(
+        () => carriedValue().session?.id === 'sess_2',
+        'the other conversation never showed',
+      );
+      const switchedClosed = new Promise((resolve) =>
+        switched.socket.once('close', resolve),
+      );
+
+      await carried.close();
+
+      await switchedClosed;
+      assert.equal(
+        switchedFrames.some((frame) => frame['type'] === 'close'),
+        false,
+        'a conversation switched to was ended on close',
+      );
+      assert.equal(
+        startedFrames.some((frame) => frame['type'] === 'close'),
+        false,
+        'the empty conversation was ended rather than deleted',
+      );
+      assert.equal(router.requestsTo('DELETE', `${SESSIONS}/sess_3`).length, 1);
+    });
+
+    it('ends on close the new conversation a reset started', async () => {
+      const { conversation } = await opened([question('q0', 1)]);
+      router.serve('POST', SESSIONS, { status: 201, body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([question('q5', 5)]));
+      const resetting = conversation.reset();
+      const next = await router.socket();
+      const nextFrames = framesOf(next);
+      await resetting;
+
+      await conversation.close();
+
+      await until(
+        () => nextFrames.some((frame) => frame['type'] === 'close'),
+        'the conversation the reset started was never ended',
+      );
+    });
+
     it('refuses to start over once closed, or for a session it was handed', async () => {
       const { conversation } = await opened();
       await conversation.close();

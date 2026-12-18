@@ -8,7 +8,7 @@ export interface LiveSource {
   readonly open: OpenAgentSession;
   /** The conversation carried on, or undefined for a new one. */
   readonly sessionId: string | undefined;
-  /** Whether `close()` ends the session, rather than detaching it. */
+  /** Whether `close()` ends a session started here, or the one handed over, rather than detaching it. */
   readonly closeOnDispose: boolean;
   /**
    * Whether a session `open` makes without an id is one it created here, a new conversation that

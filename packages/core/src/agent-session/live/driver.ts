@@ -313,7 +313,11 @@ class LiveConversation {
           ? session.delete()
           : session.detach());
       } else if (done) {
-        await (source.closeOnDispose ? session.close() : session.detach());
+        // Only a conversation it started is ended: one carried on by its id, from the app or a
+        // `switchTo`, is somebody's to come back to. A session handed over goes as the app said.
+        await (source.closeOnDispose && (created || source.keepsSession)
+          ? session.close()
+          : session.detach());
       } else if (!source.keepsSession) {
         // A new conversation whose channel could not be read is deleted, so opening again
         // doesn't leave an empty one listed for each try.

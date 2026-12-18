@@ -318,8 +318,9 @@ export type AgentSessionStateOptions = {
   /** What a session made from an agent is created with beside `tools`, such as `{ incognito: true }`. */
   session?: Omit<CreateSessionOptions, 'tools'> | undefined;
   /**
-   * Whether `close()` ends the session. False detaches it instead, for a conversation the person
-   * comes back to. True by default, false for `fromSession`.
+   * Whether `close()` ends a session this state started. False detaches it instead, for a
+   * conversation the person comes back to. One carried on by its id, as `sessionId` or
+   * `switchTo` names it, is always detached. True by default, false for `fromSession`.
    */
   closeOnDispose?: boolean | undefined;
   /**
