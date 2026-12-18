@@ -15,7 +15,6 @@ contexts/     AppContext: the open conversation, made when it is picked and left
 screens/      the chat and the drawer of conversations
 components/   voice mode, and the generated UI's own components
 tests/        Jest tests of agent/
-vendor/       the audio-only WebRTC package, until it is released
 ```
 
 ## Run it
@@ -93,23 +92,11 @@ itself once `agents.setUser` has run.
 ### The WebRTC package
 
 Voice runs on `@stream-io/react-native-webrtc-audio-only`, Stream's WebRTC build without video,
-so the app has no Stream Video SDK. Until that package is released, it comes from a tarball in
-`vendor/` (`file:./vendor/…tgz` in `package.json`), packed from GetStream/react-native-webrtc's
-`feat/audio-only` branch with `node tools/audio-only-package.mjs run -- npm pack`. To try
-another build, pack it the same way, put the tarball in `vendor/`, point the dependency at it,
-and run `yarn install`.
-
-Its Android WebRTC artifact isn't published yet, so an Android build needs the full package for
-now. Pack `@stream-io/react-native-webrtc` from the same source with `npm pack`, put it in
-`vendor/`, and replace the dependency in `package.json`:
-
-```json
-"@stream-io/react-native-webrtc": "file:./vendor/stream-io-react-native-webrtc-156.0.1.tgz"
-```
-
-Then run `yarn install` and build again with `yarn expo run:android`. Nothing in the app's code
-changes: the SDK uses whichever WebRTC package is installed. Keep only one of the two: their
-native builds refuse an app that has both.
+so the app has no Stream Video SDK. To try the full build instead, as an app that also uses the
+Stream Video SDK has, replace it in `package.json` with `@stream-io/react-native-webrtc` at the
+same version, run `yarn install` and build again. Nothing in the app's code changes: the SDK uses
+whichever WebRTC package is installed. Keep only one of the two: their native builds refuse an
+app that has both.
 
 On iOS, if the app crashes at launch in `dyld` with a missing symbol, reinstall the pods without
 Expo's precompiled modules: `cd ios && EXPO_USE_PRECOMPILED_MODULES=0 pod install`, then build
