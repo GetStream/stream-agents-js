@@ -140,6 +140,22 @@ describe('useTool', () => {
     assert.deepEqual(failures, []);
   });
 
+  it('skips a queued offer withdrawn before a rename can change its declaration', async () => {
+    await open();
+    const latest = { current: cart(['socks']) };
+    const unmount = mount(latest);
+    latest.current = {
+      ...cart(['shoes']),
+      name: 'write_cart',
+      parameters: { type: 'object' },
+    };
+    unmount();
+    await queue.current;
+    assert.deepEqual([...offered], []);
+    assert.equal(router.requestsTo('POST', TOOLS).length, 0);
+    assert.deepEqual(failures, []);
+  });
+
   it('still withdraws a tool unmounted while its add was in flight', async () => {
     await open();
     let answer: (reply: { status: number }) => void = () => undefined;
@@ -171,7 +187,7 @@ describe('useTool', () => {
       router.received
         .filter(({ path }) => path.startsWith(TOOLS))
         .map(({ method }: Received) => method),
-      ['POST', 'DELETE', 'POST'],
+      ['POST'],
     );
     assert.equal(await call('call-1'), 'socks');
     assert.deepEqual(failures, []);

@@ -35,7 +35,9 @@ export const stopCallAudio = () => callManager?.stop();
  * Asks for the microphone, as iOS's and Android's `VoiceView` do before a call. Android asks here;
  * iOS asks as the call turns the microphone on. Resolves whether the call can hear the person.
  */
-export const requestMicrophone = async (): Promise<boolean> => {
+export const requestMicrophone = async (
+  stillWanted: () => boolean,
+): Promise<boolean> => {
   if (Platform.OS !== 'android') {
     return true;
   }
@@ -43,6 +45,7 @@ export const requestMicrophone = async (): Promise<boolean> => {
   if (await PermissionsAndroid.check(permission)) {
     return true;
   }
+  if (!stillWanted()) return false;
   return (
     (await PermissionsAndroid.request(permission)) ===
     PermissionsAndroid.RESULTS.GRANTED

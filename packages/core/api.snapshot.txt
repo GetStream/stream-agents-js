@@ -4330,6 +4330,7 @@ class MessageComposerState: typeof MessageComposerState
     cancelEditing: () => void
     clearAfterSending: () => void
     clearSent: (sent: Pick<MessageComposerStateValue<A>, 'text' | 'attachments'>) => void
+    draftBeforeEditing: any
     getSnapshot: () => MessageComposerStateValue<A>
     listeners: any
     removeAttachment: (id: string) => void
@@ -4345,6 +4346,7 @@ class MessageComposerState: typeof MessageComposerState
 type MessageComposerStateValue<A> = {…}
     attachments: ReadonlyArray<A>
     chatOptions: ReadonlyArray<ChatOption>
+    conversionFailureCount?: number | undefined
     editing: ComposerEditing | undefined
     pickerShown: boolean
     selectedChatOption: ChatOption | undefined

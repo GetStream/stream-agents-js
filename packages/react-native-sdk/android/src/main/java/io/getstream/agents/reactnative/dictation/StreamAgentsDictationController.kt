@@ -71,6 +71,7 @@ class StreamAgentsDictationController(
     private var speechRecognizer: SpeechRecognizer? = null
 
     private val isListening = AtomicBoolean(false)
+    private var attemptId: String? = null
     private var interimResultsEnabled: Boolean = true
     private var currentLocale: Locale = Locale.getDefault()
     private var silenceTimeoutMs: Long = DEFAULT_SILENCE_TIMEOUT_MS
@@ -111,8 +112,15 @@ class StreamAgentsDictationController(
      *   auto-stopping; falls back to [DEFAULT_SILENCE_TIMEOUT_MS] if missing or invalid
      */
     fun start(options: ReadableMap?) {
+        // Serialize admission with stop and cancel, including the interval before the
+        // main thread processes a start request.
+        mainHandler.post { begin(options) }
+    }
+
+    private fun begin(options: ReadableMap?) {
         if (isListening.get()) return
 
+        attemptId = options?.getStringSafe("attemptId")
         emitState(STATE_STARTING)
 
         interimResultsEnabled = options?.getBooleanSafe("interimResults") ?: true
@@ -149,36 +157,30 @@ class StreamAgentsDictationController(
             return
         }
 
-        mainHandler.post {
-            try {
-                setupRecognizerIfNeeded()
-
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(
-                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                    )
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLocale.toLanguageTag())
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Listening...")
-                }
-
-                lastSpeechTimeMs = System.currentTimeMillis()
-                isSpeechInProgress = false
-                isListening.set(true)
-                emitState(STATE_LISTENING)
-
-                speechRecognizer?.startListening(intent)
-                startSilenceMonitor()
-            } catch (t: Throwable) {
-                isListening.set(false)
-                emitState(STATE_IDLE)
-                emitError(
-                    ERROR_INTERNAL,
-                    "Failed to start recognition: ${t.message ?: t.javaClass.simpleName}",
+        try {
+            setupRecognizerIfNeeded()
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
                 )
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLocale.toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Listening...")
             }
+            lastSpeechTimeMs = System.currentTimeMillis()
+            isSpeechInProgress = false
+            isListening.set(true)
+            emitState(STATE_LISTENING)
+            speechRecognizer?.startListening(intent)
+            startSilenceMonitor()
+        } catch (t: Throwable) {
+            emitError(
+                ERROR_INTERNAL,
+                "Failed to start recognition: ${t.message ?: t.javaClass.simpleName}",
+            )
+            releaseRecognizer()
         }
     }
 
@@ -194,16 +196,14 @@ class StreamAgentsDictationController(
      * The recognizer will transition to [STATE_IDLE] via [onResults] or [onError].
      */
     fun stop() {
-        if (!isListening.get()) return
-
-        emitState(STATE_STOPPING)
-        stopSilenceMonitor()
-
         mainHandler.post {
+            if (!isListening.get()) return@post
+            emitState(STATE_STOPPING)
+            stopSilenceMonitor()
             try {
                 speechRecognizer?.stopListening()
             } catch (_: Throwable) {
-                // ignore
+                releaseRecognizer()
             }
         }
     }
@@ -218,19 +218,8 @@ class StreamAgentsDictationController(
      *   [STATE_IDLE] so JS knows dictation has fully stopped
      */
     fun cancel() {
-        if (!isListening.get()) return
-
-        stopSilenceMonitor()
-
         mainHandler.post {
-            try {
-                speechRecognizer?.cancel()
-            } catch (_: Throwable) {
-                // ignore
-            } finally {
-                isListening.set(false)
-                emitState(STATE_IDLE)
-            }
+            if (isListening.get()) releaseRecognizer()
         }
     }
 
@@ -271,9 +260,7 @@ class StreamAgentsDictationController(
      * aborted and not as a successfully completed transcription.
      */
     override fun onHostPause() {
-        if (isListening.get()) {
-            cancel()
-        }
+        cancel()
     }
 
     /**
@@ -331,27 +318,32 @@ class StreamAgentsDictationController(
     private fun setupRecognizerIfNeeded() {
         if (speechRecognizer != null) return
 
-        val ctx = reactContext.currentActivity ?: reactContext
-
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(reactContext).apply {
             setRecognitionListener(object : RecognitionListener {
+                // A recognizer can still post a result after cancel and restart.
+                private fun active() = speechRecognizer === this@apply && isListening.get()
+
                 override fun onReadyForSpeech(params: Bundle?) = Unit
                 override fun onBeginningOfSpeech() {
+                    if (!active()) return
                     isSpeechInProgress = true
                     lastSpeechTimeMs = System.currentTimeMillis()
                 }
 
                 override fun onRmsChanged(rmsdB: Float) {
+                    if (!active()) return
                     emitLevel(rmsdB)
                 }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
 
                 override fun onEndOfSpeech() {
+                    if (!active()) return
                     isSpeechInProgress = false
                     lastSpeechTimeMs = System.currentTimeMillis()
                 }
 
                 override fun onError(error: Int) {
+                    if (!active()) return
                     stopSilenceMonitor()
                     isListening.set(false)
                     emitAndroidError(error)
@@ -359,6 +351,7 @@ class StreamAgentsDictationController(
                 }
 
                 override fun onResults(results: Bundle?) {
+                    if (!active()) return
                     stopSilenceMonitor()
                     isListening.set(false)
 
@@ -374,6 +367,7 @@ class StreamAgentsDictationController(
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
+                    if (!active()) return
                     val text = partialResults
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()
@@ -400,19 +394,25 @@ class StreamAgentsDictationController(
      * no recognizer resources are left hanging around.
      */
     private fun cleanupRecognizer() {
+        mainHandler.post { releaseRecognizer() }
+    }
+
+    private fun releaseRecognizer() {
         stopSilenceMonitor()
-        mainHandler.post {
-            try {
-                speechRecognizer?.setRecognitionListener(null)
-                speechRecognizer?.destroy()
-            } catch (_: Throwable) {
-                // ignore
-            } finally {
-                speechRecognizer = null
-                isListening.set(false)
-                emitState(STATE_IDLE)
-            }
+        val previous = speechRecognizer
+        speechRecognizer = null
+        isListening.set(false)
+        try {
+            previous?.cancel()
+        } catch (_: Throwable) {
+            // Still release the recognizer if cancellation fails.
         }
+        try {
+            previous?.destroy()
+        } catch (_: Throwable) {
+            // Late callbacks no longer belong to the current recognizer.
+        }
+        emitState(STATE_IDLE)
     }
 
     /**
@@ -470,6 +470,7 @@ class StreamAgentsDictationController(
      */
     private fun emitResult(text: String, isFinal: Boolean) {
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putString("text", text)
             putBoolean("isFinal", isFinal)
         }
@@ -481,6 +482,7 @@ class StreamAgentsDictationController(
      */
     private fun emitState(state: String) {
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putString("state", state)
         }
         emitEvent(EVENT_ON_STATE, map)
@@ -496,6 +498,7 @@ class StreamAgentsDictationController(
         lastLevelAtMs = now
         val level = ((rmsdB - LEVEL_FLOOR_DB) / (LEVEL_CEILING_DB - LEVEL_FLOOR_DB)).coerceIn(0f, 1f)
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putDouble("level", level.toDouble())
         }
         emitEvent(EVENT_ON_LEVEL, map)
@@ -506,6 +509,7 @@ class StreamAgentsDictationController(
      */
     private fun emitError(code: String, message: String) {
         val map = Arguments.createMap().apply {
+            putString("attemptId", attemptId)
             putString("code", code)
             putString("message", message)
         }

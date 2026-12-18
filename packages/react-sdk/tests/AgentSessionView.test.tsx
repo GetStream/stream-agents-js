@@ -23,6 +23,19 @@ import {
 import { english } from './translate.js';
 
 describe('AgentSessionView', () => {
+  it('keeps a draft through rerenders but resets it when the conversation changes', () => {
+    const state = AgentSessionState.preview({ messages: [] });
+    const { container, rerender } = render(<AgentSessionView state={state} />);
+    const input = () => container.querySelector('textarea')!;
+    typeInto(input(), 'Only for A');
+    rerender(<AgentSessionView state={state} />);
+    expect(input().value).toBe('Only for A');
+    rerender(
+      <AgentSessionView state={AgentSessionState.preview({ messages: [] })} />,
+    );
+    expect(input().value).toBe('');
+  });
+
   it("shows the preview's conversation: the question, and the reply's markdown with its code", async () => {
     const { container } = render(
       <AgentSessionView state={AgentSessionState.preview({ reply: null })} />,

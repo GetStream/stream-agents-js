@@ -182,6 +182,17 @@ describe('useAgentConversation', () => {
     return connection;
   }
 
+  it('disposes the controller on a change of client even with the same agent and id', () => {
+    render(options());
+    const first = made!;
+    const next = renders.length;
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
+    render(options());
+    assert.equal(renders[next]?.made, undefined);
+    assert.equal(first.conversation.disposed, true);
+    assert.notEqual(first, made);
+  });
+
   it("opens a session of the agent with the app's tools once asked, and answers a call that asks first as the person chose", async () => {
     const tools = new Tools().register({
       name: 'share_location',

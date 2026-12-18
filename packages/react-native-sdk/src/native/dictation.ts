@@ -25,7 +25,19 @@ const getEventEmitter = () => {
   return eventEmitter;
 };
 
-const noop = () => {};
+// A cancelled recognizer can already have events in transit when its replacement starts.
+// Filter at the bridge so state, transcripts, errors and audio levels agree on the owner.
+let attempt = 0;
+function listen<T>(name: string, listener: (payload: T) => void) {
+  const sub = getEventEmitter()?.addListener(name, (event) => {
+    const { attemptId, ...payload } = event as { attemptId?: string };
+    // Older native binaries don't tag events.
+    if (attemptId === undefined || attemptId === String(attempt)) {
+      listener(payload as T);
+    }
+  });
+  return () => sub?.remove();
+}
 
 /**
  * Whether the native dictation module is part of this build. It is always compiled in on Android;
@@ -51,7 +63,10 @@ export const warnIfDictationUnavailable = () => {
 
 export const nativeDictation = {
   start(options?: DictationStartOptions) {
-    NativeStreamAgentsDictation?.start(options);
+    NativeStreamAgentsDictation?.start({
+      ...options,
+      attemptId: String(++attempt),
+    });
   },
   stop() {
     NativeStreamAgentsDictation?.stop();
@@ -63,28 +78,16 @@ export const nativeDictation = {
     return NativeStreamAgentsDictation?.isRecording() ?? false;
   },
   addResultListener(listener: (result: DictationResult) => void) {
-    const sub = getEventEmitter()?.addListener(ON_RESULT_EVENT, (event) =>
-      listener(event as DictationResult),
-    );
-    return sub ? () => sub.remove() : noop;
+    return listen(ON_RESULT_EVENT, listener);
   },
   addStateListener(listener: (payload: DictationState) => void) {
-    const sub = getEventEmitter()?.addListener(ON_STATE_EVENT, (event) =>
-      listener(event as DictationState),
-    );
-    return sub ? () => sub.remove() : noop;
+    return listen(ON_STATE_EVENT, listener);
   },
   addErrorListener(listener: (payload: DictationError) => void) {
-    const sub = getEventEmitter()?.addListener(ON_ERROR_EVENT, (event) =>
-      listener(event as DictationError),
-    );
-    return sub ? () => sub.remove() : noop;
+    return listen(ON_ERROR_EVENT, listener);
   },
   /** The microphone's level while dictation listens, about 10 to 30 times a second. */
   addLevelListener(listener: (payload: DictationLevel) => void) {
-    const sub = getEventEmitter()?.addListener(ON_LEVEL_EVENT, (event) =>
-      listener(event as DictationLevel),
-    );
-    return sub ? () => sub.remove() : noop;
+    return listen(ON_LEVEL_EVENT, listener);
   },
 };

@@ -51,6 +51,20 @@ const conversation: readonly AIMessage[] = [
 ];
 
 describe('AgentSessionView', () => {
+  it('resets the draft when the conversation changes in place', async () => {
+    const { rerender } = await show(
+      AgentSessionState.preview({ messages: [] }),
+    );
+    fireEvent.changeText(input()!, 'Only for A');
+    expect(input()?.props.value).toBe('Only for A');
+    await rerender(
+      <GestureHandlerRootView>
+        <AgentSessionView state={AgentSessionState.preview({ messages: [] })} />
+      </GestureHandlerRootView>,
+    );
+    expect(input()?.props.value).toBe('');
+  });
+
   it("shows the preview's conversation: the question, and the reply's markdown with its code", async () => {
     await show(AgentSessionState.preview({ reply: null }));
     // A view that dropped the messages, or the reply's markdown, fails here.

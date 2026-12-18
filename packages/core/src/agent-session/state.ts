@@ -61,7 +61,11 @@ export class AgentSessionState {
     agent: AgentHandle | CreateAgentSession,
     options: AgentSessionStateOptions = {},
   ): AgentSessionState {
-    const closeOnDispose = options.closeOnDispose ?? true;
+    // A resumed session may be open on another screen or device. Cleaning up
+    // this view (including a Strict Mode remount) must leave that session alive.
+    const closeOnDispose =
+      options.closeOnDispose ??
+      (typeof agent === 'function' || !options.sessionId);
     if (typeof agent === 'function') {
       return AgentSessionState.live(
         { open: (id) => agent(id), sessionId: undefined, closeOnDispose },
@@ -302,8 +306,8 @@ export class AgentSessionState {
   }
 
   /**
-   * Stops following the conversation and closes the session, or with `closeOnDispose` false
-   * detaches it, leaving it running for whoever else follows it.
+   * Stops following the conversation. By default this ends a new session and detaches from an
+   * existing one. Use `closeOnDispose` to override this. Calls started here still end.
    */
   close(): Promise<void> {
     const voice = this.voiceSlot;

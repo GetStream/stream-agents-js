@@ -193,6 +193,20 @@ describe("the composer's dictation", () => {
     expect(text()).toBe('');
   });
 
+  it('keeps dictated words and a loading photo together in the draft', async () => {
+    mockNativeModule = recognizer();
+    const { composer, asked, text } = renderComposer();
+    act(() =>
+      composer.addAttachments([{ uri: 'file:///one.jpg', status: 'loading' }]),
+    );
+    await press('Start dictation');
+    await dictating();
+    await press('Send');
+    expect(asked()).toEqual([]);
+    expect(text()).toBe('hello there world');
+    expect(composer.getSnapshot().attachments).toHaveLength(1);
+  });
+
   // Defect: cancelling keeps what was said, or loses what was typed.
   it('drops what was said on cancel, and keeps what was typed', async () => {
     mockNativeModule = recognizer();
@@ -312,6 +326,50 @@ describe("the composer's dictation", () => {
       source: 'voice-mode',
     });
   });
+});
+
+it('ignores queued native events after replacing a recording before its first event', async () => {
+  const attempts: string[] = [];
+  const cancel = jest.fn();
+  mockNativeModule = {
+    ...recognizer(),
+    start: (options?: DictationStartOptions & { attemptId?: string }) => {
+      attempts.push(options?.attemptId ?? '');
+    },
+    cancel,
+  };
+  const level = renderHook(() => useDictationAudioLevel());
+  const { result, rerender, unmount } = renderHook(
+    (source: string) => useDictation(undefined, { source }),
+    { initialProps: 'first' },
+  );
+  await act(() => result.current.start());
+  rerender('second');
+  await act(() => result.current.start());
+  expect(cancel).toHaveBeenCalledTimes(1);
+  const [first, second] = attempts;
+  act(() => {
+    for (const state of ['starting', 'listening', 'idle']) {
+      emit('State', { attemptId: first, state });
+    }
+    emit('State', { attemptId: second, state: 'starting' });
+    emit('State', { attemptId: second, state: 'listening' });
+    emit('Level', { attemptId: second, level: 0.4 });
+    emit('Level', { attemptId: first, level: 0.9 });
+    emit('Result', { attemptId: second, text: 'new', isFinal: false });
+    emit('Result', { attemptId: first, text: 'old', isFinal: true });
+    emit('Error', { attemptId: first, code: 'STALE', message: 'old error' });
+  });
+  expect(dictationStore.getLatestValue()).toMatchObject({
+    state: 'listening',
+    isRecording: true,
+    source: 'second',
+    transcript: 'new',
+    error: null,
+  });
+  expect(level.result.current.value).toBe(0.4);
+  unmount();
+  expect(cancel).toHaveBeenCalledTimes(2);
 });
 
 describe('useDictationAudioLevel', () => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { AgentSessionState } from '../../agent-session/state.js';
 import { type AgentSessionStateOptions } from '../../agent-session/types.js';
+import { useAgentOwner } from '../hooks/agent-owner.js';
 import type { AgentHandle } from '../../resources/handle.js';
 
 /**
@@ -16,30 +17,39 @@ import type { AgentHandle } from '../../resources/handle.js';
  * }
  * ```
  *
- * A new conversation starts when the agent's name or `options.sessionId` changes, the old one
- * closed: `client.agent()` makes a new handle on every call, so the handle itself doesn't count.
- * The other options are read when the conversation is made. To start over for something else,
- * such as another signed-in user, give the component a new React `key`.
+ * A new conversation starts when the client, signed-in user, agent name or `options.sessionId`
+ * changes. The other options are read when the conversation is made. Pass undefined while
+ * signed out, and supply a session id belonging to the current user when resuming.
  */
 export function useAgentSessionState(
   agent: AgentHandle | undefined,
   options: AgentSessionStateOptions = {},
 ): AgentSessionState | undefined {
-  const [state, setState] = useState<AgentSessionState>();
+  const owner = useAgentOwner(agent);
+  const [made, setMade] = useState<{
+    owner: object;
+    name: string;
+    sessionId: string | undefined;
+    state: AgentSessionState;
+  }>();
   const name = agent?.name;
   const { sessionId } = options;
   useEffect(() => {
-    if (!agent) return;
+    if (!agent || name === undefined) return;
     const created = AgentSessionState.create(agent, options);
-    setState(created);
+    setMade({ owner, name, sessionId, state: created });
     return () => {
-      // Shows nothing of a closed conversation while the next one is made.
-      setState((shown) => (shown === created ? undefined : shown));
+      setMade(undefined);
       void created.close();
     };
     // Only what names the conversation makes another: the handle and the options are new objects
     // on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, sessionId]);
-  return state;
+  }, [owner, name, sessionId]);
+  // The old effect still exists during the first render of the next conversation.
+  return made?.owner === owner &&
+    made.name === name &&
+    made.sessionId === sessionId
+    ? made.state
+    : undefined;
 }

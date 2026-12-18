@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 import { StrictMode } from 'react';
 
+import { StreamAgents } from '../src/index.js';
 import { AgentSessionState } from '../src/agent-session/state.js';
 import {
   type AgentSessionStateOptions,
@@ -1098,6 +1099,47 @@ describe('useAgentSessionState', () => {
     assert.deepEqual(open(), []);
   });
 
+  it('detaches a resumed session through Strict Mode remounts unless explicitly ended', async () => {
+    const methods: string[] = [];
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'token',
+      fetch: async (url, init) => {
+        methods.push(init?.method + ' ' + new URL(String(url)).pathname);
+        return Response.json({
+          id: 'one',
+          user_id: 'john',
+          agent_id: 'support',
+        });
+      },
+    });
+    function Resumed({ closeOnDispose }: { closeOnDispose?: boolean }) {
+      useAgentSessionState(api.agent('support'), {
+        sessionId: 'one',
+        session: { watch: false },
+        closeOnDispose,
+      });
+      return null;
+    }
+    const view = mounted(
+      <StrictMode>
+        <Resumed />
+      </StrictMode>,
+    );
+    await view.settle(() => methods.length >= 2);
+    await view.unmount();
+    assert.deepEqual(methods, [
+      'GET /v1/agents/sessions/one',
+      'GET /v1/agents/sessions/one',
+    ]);
+
+    const explicit = mounted(<Resumed closeOnDispose />);
+    await explicit.settle(() => methods.length >= 3);
+    await explicit.unmount();
+    assert.equal(methods.at(-1), 'POST /v1/agents/sessions/one/stop');
+  });
+
   it('keeps the conversation over renders that make a new handle for the same agent', async () => {
     const { made } = recording();
     const view = mounted(<Conversation name="support" options={{}} />);
@@ -1109,6 +1151,43 @@ describe('useAgentSessionState', () => {
 
     assert.equal(made.length, 1);
     assert.equal(shown, made[0]?.state);
+    await view.unmount();
+  });
+
+  it('never renders the previous state for a different id, client or sign-in', async () => {
+    recording();
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'a',
+    });
+    const other = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'a',
+    });
+    const view = hooked(
+      ({ client, id }: { client: StreamAgents; id: string }) =>
+        useAgentSessionState(client.agent('support'), { sessionId: id }),
+      { client: api, id: 'one' },
+    );
+    const first = view.current;
+    assert.ok(first);
+    const start = view.results.length;
+    view.rerender({ client: api, id: 'two' });
+    assert.equal(view.results[start], undefined);
+    const second = view.current;
+    assert.ok(second && second !== first);
+    const next = view.results.length;
+    view.rerender({ client: other, id: 'two' });
+    assert.equal(view.results[next], undefined);
+    const third = view.current;
+    assert.ok(third && third !== second);
+    await other.setUser('john', 'b');
+    view.rerender({ client: other, id: 'two' });
+    assert.equal(view.current, third);
+    await other.setUser('jane', 'c');
+    await view.settle((value) => !!value && value !== third);
     await view.unmount();
   });
 
