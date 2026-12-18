@@ -19,6 +19,8 @@ let swiftTargetName = "StreamAgentsReactNativeSwift"
 let interfacesTargetName = "StreamAgentsNativeInterfaces"
 let swiftSources = [
   "StreamAgentsAgentModule.swift",
+  "StreamAgentsCameraModule.swift",
+  "StreamAgentsCameraPreviewView.swift",
   "StreamAgentsDictationModule.swift",
   "StreamAgentsShimmerView.swift",
 ]
@@ -37,20 +39,21 @@ func json(at url: URL) -> [String: Any]? {
   return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
 }
 
-// Looks above this package for the app's opt-in: an ios/Podfile.properties.json that sets
-// `stream-agents.enableDictation`, or the closest package.json with a `stream-agents` section.
-func appEnablesDictation() -> Bool {
+// Looks above this package for the app's opt-in `name`, such as `enableDictation`: an
+// ios/Podfile.properties.json that sets `stream-agents.<name>`, or the closest package.json with a
+// `stream-agents` section.
+func appEnables(_ name: String) -> Bool {
   var directory = URL(fileURLWithPath: Context.packageDirectory).standardizedFileURL
   while directory.path != "/" {
     if let properties = json(at: directory.appendingPathComponent("ios/Podfile.properties.json")),
-      let value = properties["stream-agents.enableDictation"]
+      let value = properties["stream-agents.\(name)"]
     {
       return "\(value)" == "true"
     }
     if let config = json(at: directory.appendingPathComponent("package.json"))?["stream-agents"]
       as? [String: Any]
     {
-      return (config["enableDictation"] as? Bool) == true
+      return (config[name] as? Bool) == true
     }
     directory = directory.deletingLastPathComponent()
   }
@@ -59,21 +62,29 @@ func appEnablesDictation() -> Bool {
 
 let dictationEnabled =
   ["1", "true"].contains(Context.environment["STREAM_AGENTS_ENABLE_DICTATION"]?.lowercased() ?? "")
-  || appEnablesDictation()
+  || appEnables("enableDictation")
 let dictationSwiftSources = ["StreamAgentsDictationModule.swift"]
 let dictationObjCSources = ["StreamAgentsDictation.h", "StreamAgentsDictation.mm"]
 
+// The camera the agent looks through on a voice call (`StreamAgentsCamera`) reaches the camera, and
+// App Store Connect asks every app whose binary does for a camera usage description, so it is only
+// compiled into apps that opt in, as dictation is: `enableCamera` (the Expo plugin's `camera: true`),
+// or the `STREAM_AGENTS_ENABLE_CAMERA=1` environment variable. Its preview is always compiled: it
+// only draws the module's session, and the app's component provider names it.
+let cameraEnabled =
+  ["1", "true"].contains(Context.environment["STREAM_AGENTS_ENABLE_CAMERA"]?.lowercased() ?? "")
+  || appEnables("enableCamera")
+let cameraSwiftSources = ["StreamAgentsCameraModule.swift"]
+let cameraObjCSources = ["StreamAgentsCamera.h", "StreamAgentsCamera.mm"]
+
 // The voice call's audio session (`StreamAgentsAudio`) works through WebRTC's `RTCAudioSession`
 // and audio device module, from `@stream-io/react-native-webrtc(-audio-only)`, which has no Swift
-// package, so a SwiftPM build leaves it out, as it does the camera frames module (no longer used,
-// and to be deleted).
+// package, so a SwiftPM build leaves it out.
 let webrtcSources = [
   "StreamAgentsAudio.h",
   "StreamAgentsAudio.mm",
   "StreamAgentsAudioModule.swift",
   "StreamAgentsAudioSession.swift",
-  "StreamAgentsCameraFrames.h",
-  "StreamAgentsCameraFrames.mm",
 ]
 
 let package = Package(
@@ -96,7 +107,10 @@ let package = Package(
       name: swiftTargetName,
       dependencies: [.target(name: interfacesTargetName)],
       path: "ios",
-      sources: swiftSources.filter { dictationEnabled || !dictationSwiftSources.contains($0) },
+      sources: swiftSources.filter {
+        (dictationEnabled || !dictationSwiftSources.contains($0))
+          && (cameraEnabled || !cameraSwiftSources.contains($0))
+      },
       linkerSettings: [.linkedFramework("AuthenticationServices")]
         + (dictationEnabled ? [.linkedFramework("Speech")] : [])
     ),
@@ -112,7 +126,8 @@ let package = Package(
       ],
       path: "ios",
       exclude: ["interfaces"] + swiftSources + webrtcSources
-        + (dictationEnabled ? [] : dictationObjCSources),
+        + (dictationEnabled ? [] : dictationObjCSources)
+        + (cameraEnabled ? [] : cameraObjCSources),
       // Nothing imports this module (React Native looks the modules up by class name), but SwiftPM
       // requires the public headers directory to exist.
       publicHeadersPath: ".",

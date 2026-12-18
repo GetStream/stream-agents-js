@@ -1,6 +1,6 @@
 import { StateStore } from '@stream-io/state-store';
 
-import type { MediaPlatform } from '../call/media-platform.js';
+import type { MediaCamera, MediaPlatform } from '../call/media-platform.js';
 import type {
   VoiceCall,
   VoiceCallingState,
@@ -18,6 +18,7 @@ import type { CreateSessionOptions } from '../resources/sessions/types.js';
 import { isLive } from '../session/fold/is-live.js';
 import { Session } from '../session/session.js';
 import type { SessionState } from '../session/state-types.js';
+import { CameraFrames } from '../voice/camera-frames.js';
 import { dial } from './calls.js';
 import type { VoiceSessionState, VoiceStatus } from './types.js';
 
@@ -43,8 +44,10 @@ const VOICE_DETECTION_MS = 1_500;
  * opens its transcript.
  *
  * Playing the agent needs nothing of the app: WebRTC plays every remote audio track by itself
- * on React Native. It is `@stream-io/stream-agents/video`'s `VoiceSession` with the audio only:
- * there is no camera, and no Stream Video client.
+ * on React Native. It is `@stream-io/stream-agents/video`'s `VoiceSession` with the audio only,
+ * and no Stream Video client. The camera, when it is on, stays on this device: the agent asks
+ * for what it showed with `get_video_frames`, and `session` answers from frames the platform
+ * keeps, as on Android.
  *
  * `state` is the call as one value, to follow with `subscribeWithSelector`, or in React:
  *
@@ -58,20 +61,22 @@ export class VoiceSession {
   readonly session: Session;
   /**
    * The call as one value: the call, what the agent is doing, whether this device's microphone
-   * is on, and why something last failed.
+   * and camera are on, and why something last failed.
    *
    * `status` is connecting until joined, and while joining again; speaking while somebody else
    * on the call is heard, which is the agent; listening while this device is heard or the agent
    * is transcribing; thinking while it answers, its skills work, or its reply waits for its
    * voice; idle otherwise, once a join has failed, and once this device has left. `failure` is
-   * why joining or muting last failed: each of those still rejects, this is the same error kept
-   * for a screen to show, and the next of them that works clears it.
+   * why joining, muting or the camera last failed: each of those still rejects, this is the
+   * same error kept for a screen to show, and the next of them that works clears it. A camera
+   * that fails on its own, with nothing to reject, is shown here too.
    */
   readonly state = new StateStore<VoiceSessionState>(
     Object.freeze({
       call: undefined,
       status: 'connecting',
       isMuted: false,
+      isCameraEnabled: false,
       failure: undefined,
     }),
   );
@@ -110,8 +115,17 @@ export class VoiceSession {
    * join hangs up whatever it lands on.
    */
   private dialling: Promise<void> | undefined;
-  /** The platform the call this device is on runs on, for the microphone's level. */
+  /** The platform the call this device is on runs on, for the microphone's level and the camera. */
   private platform: MediaPlatform | undefined;
+  /** What the camera showed lately, while it is on, for the agent to look at. */
+  private readonly frames = new CameraFrames();
+  /** The camera while it is on, or being turned on. */
+  private looking: Looking | undefined;
+  /**
+   * The camera turned on last, on or off since: the next one turned on waits for it to settle,
+   * so a camera turned off while it was starting is stopped before another starts.
+   */
+  private lastLooked: Looking | undefined;
   private remoteSpeaking = false;
   private localSpeaking = false;
   /** Set while an utterance has started and the call has not heard it yet. */
@@ -194,7 +208,10 @@ export class VoiceSession {
 
   /**
    * Joins the call from this device, with the microphone on unless `setMuted(true)` said
-   * otherwise first, in which case it is never turned on.
+   * otherwise first, in which case it is never turned on. With `camera`, the camera is turned
+   * on once the call is joined, as `setCameraEnabled(true)` does: a camera that can't be had
+   * leaves this device on the call, and says why in `failure`. A join that fails opens no
+   * camera.
    *
    * Joining twice joins once: a second call while the first is under way waits for it. A failed
    * join rejects, and can be tried again. A join while leaving waits until the call is left, and
@@ -202,9 +219,10 @@ export class VoiceSession {
    * started dialling wins: that join resolves without dialling, as in the Swift and Kotlin SDKs,
    * so the state's `call` stays undefined and its `status` idle. So does a join a leave was
    * asked during, once it has hung up the call it landed on. Read those, not the promise, to
-   * tell whether this device is on the call.
+   * tell whether this device is on the call. A join while one is under way is that one, camera
+   * and all.
    */
-  join(): Promise<void> {
+  join(options: { readonly camera?: boolean } = {}): Promise<void> {
     const phase = this.phase;
     if (
       phase.kind !== 'leaving' &&
@@ -260,6 +278,12 @@ export class VoiceSession {
         }
       }
       this.moved(done, { kind: 'joined' });
+      // Only after joining: a join that fails opens no camera, nor one a leave overtook, which
+      // left no call to look from. One that can't be had is in `failure`, and this device
+      // stays on the call.
+      if (options.camera === true) {
+        await this.setCameraEnabled(true).catch(() => undefined);
+      }
     });
     this.phase = { kind: 'joining', done, left };
     return done;
@@ -293,6 +317,91 @@ export class VoiceSession {
       return;
     }
     this.change({ failure: undefined });
+  }
+
+  /**
+   * Turns this device's camera on or off, while the call is joined: before, and while leaving,
+   * turning it on does nothing. The platform picks the lens: the back one, or the front one on
+   * a device with no back camera. Turning it on asks for the camera permission first where it
+   * was not given yet, and rejects when it can't be had, keeping why in `failure`.
+   *
+   * While it is on, the agent can look through it: its vision skill asks for what the camera
+   * showed when a question was put, and `session` answers with those frames, sampled twice a
+   * second. They are kept on this device until asked for, and never sent on the call. Turned
+   * off, what it showed is forgotten. It goes off by itself when this device leaves the call,
+   * when the call ends, when the app goes to the background, and when the camera fails, which
+   * `failure` says; it stays off until turned on again.
+   */
+  async setCameraEnabled(enabled: boolean): Promise<void> {
+    if (!enabled) {
+      this.stopLooking();
+      return;
+    }
+    if (!this.state.getLatestValue().call || this.phase.kind === 'leaving') {
+      return;
+    }
+    if (this.looking) {
+      return this.looking.started;
+    }
+    const camera = this.platform?.camera;
+    if (!camera) {
+      const cause = new ConfigurationError(
+        'this device offers no camera to look through: with ' +
+          '@stream-io/stream-agents-react-native, set camera: true in its config plugin, or ' +
+          'opt in as its README says, and build the app again',
+      );
+      this.failed(cause);
+      throw cause;
+    }
+    const before = this.lastLooked?.started.catch(() => undefined);
+    const looking: Looking = {
+      camera,
+      started: Promise.resolve(),
+      unprovide: undefined,
+    };
+    this.looking = looking;
+    this.lastLooked = looking;
+    const current = () => this.looking === looking;
+    looking.started = (async () => {
+      await before;
+      if (!current()) {
+        return;
+      }
+      try {
+        await camera.start(
+          ({ id, capturedAt }) => {
+            if (current()) {
+              this.frames.record(() => camera.jpeg(id), capturedAt);
+            }
+          },
+          (failure) => {
+            if (!current()) {
+              return;
+            }
+            this.stopLooking();
+            // Gone to the background is not a failure: it comes back off, as on Android.
+            if (failure !== undefined) {
+              this.failed(failure);
+            }
+          },
+        );
+      } catch (cause) {
+        if (current()) {
+          this.looking = undefined;
+          camera.stop();
+          this.failed(cause);
+        }
+        throw cause;
+      }
+      if (!current()) {
+        // Turned off, or the call left, while it started: not left looking for nobody.
+        camera.stop();
+        return;
+      }
+      looking.unprovide = this.session.provideCameraFrames(this.frames);
+      this.change({ isCameraEnabled: true, failure: undefined });
+    })();
+    return looking.started;
   }
 
   /**
@@ -373,6 +482,19 @@ export class VoiceSession {
       // on without it.
       await this.setMuted(false).catch(() => undefined);
     }
+  }
+
+  /** Turns the camera off, if it is on or being turned on, and forgets what it showed. */
+  private stopLooking(): void {
+    const looking = this.looking;
+    if (!looking) {
+      return;
+    }
+    this.looking = undefined;
+    looking.unprovide?.();
+    looking.camera.stop();
+    this.frames.clear();
+    this.change({ isCameraEnabled: false });
   }
 
   /** Keeps what went wrong for the snapshot, as one of this package's errors whatever was thrown. */
@@ -534,6 +656,7 @@ export class VoiceSession {
     await before?.catch(() => undefined);
     const call = this.state.getLatestValue().call;
     this.generation++;
+    this.stopLooking();
     for (const stop of this.stops.splice(0)) {
       stop();
     }
@@ -545,6 +668,7 @@ export class VoiceSession {
         call: undefined,
         status: 'idle',
         isMuted: false,
+        isCameraEnabled: false,
         failure,
       }),
     );
@@ -609,6 +733,14 @@ export class VoiceSession {
     });
   }
 }
+
+/** The camera turned on for the call: started once `started` settles, until it is stopped. */
+type Looking = {
+  readonly camera: MediaCamera;
+  started: Promise<void>;
+  /** Stops `session` answering the agent from this camera's frames. */
+  unprovide: (() => void) | undefined;
+};
 
 /** What a voice session reads of its call: who speaks, and whether this device is muted. */
 const heard = ({

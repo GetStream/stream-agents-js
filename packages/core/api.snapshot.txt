@@ -2958,9 +2958,17 @@ type DeviceState = {…}
     isLowPowerMode: boolean
     thermalState: string | undefined
 const levelFromRms: (rms: number) => number
+interface MediaCamera
+    jpeg: (id: number) => Promise<string>
+    start: (onFrame: (frame: MediaCameraFrame) => void, onEnded: (failure?: unknown) => void) => Promise<void>
+    stop: () => void
+type MediaCameraFrame = {…}
+    capturedAt: number
+    id: number
 interface MediaPlatform
     attachRemoteAudio?: (stream: MediaStream, sessionId: string) => () => void
     audioSession?: { start(): Promise<void>; stop(): Promise<void>; }
+    camera?: MediaCamera
     clientDetails: () => Promise<PlatformDetails>
     createPeerConnection: (configuration: RTCConfiguration) => RTCPeerConnection
     deviceState?: () => DeviceState | undefined
@@ -3055,29 +3063,35 @@ class VoiceSession: typeof VoiceSession
     end: () => Promise<void>
     failed: any
     follow: any
+    frames: any
     generation: any
     hangUp: any
     heardOnCall: any
     holding: any
-    join: () => Promise<void>
+    join: (options?: { readonly camera?: boolean; }) => Promise<void>
+    lastLooked: any
     leave: () => Promise<void>
     leaveCall: any
     localSpeaking: any
+    looking: any
     moved: any
     phase: any
     platform: any
     remoteSpeaking: any
     session: Session
     sessionChanged: any
+    setCameraEnabled: (enabled: boolean) => Promise<void>
     setMuted: (muted: boolean) => Promise<void>
     starting: any
     state: StateStore<VoiceSessionState>
     status: any
+    stopLooking: any
     stops: any
     voiceStarting: any
 type VoiceSessionState = {…}
     call: VoiceCall | undefined
     failure: StreamAgentsError | undefined
+    isCameraEnabled: boolean
     isMuted: boolean
     status: VoiceStatus
 class VoiceState: typeof VoiceState
@@ -3105,6 +3119,7 @@ class VoiceState: typeof VoiceState
     meter: any
     metering: any
     mode: any
+    setCameraEnabled: (enabled: boolean) => void
     setMuted: (muted: boolean) => void
     start: () => void
     starting: any
@@ -3132,6 +3147,7 @@ type VoiceStateValue = {…}
     error: VoiceTrouble | undefined
     isActive: boolean
     isCallJoined: boolean
+    isCameraEnabled: boolean
     isMuted: boolean
     pendingApproval: VoiceToolApproval | undefined
     phase: VoicePhase

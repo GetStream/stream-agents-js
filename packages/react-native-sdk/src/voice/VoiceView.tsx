@@ -28,6 +28,7 @@ import {
   type ToolCallsPanelProps,
 } from '../tools/ToolCallsPanel';
 import { requestMicrophone } from './callAudio';
+import { VoiceCameraPreview } from './VoiceCameraPreview';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions';
 import { VoiceControls, type VoiceControlsProps } from './VoiceControls';
 import { VoiceIndicator, type VoiceIndicatorProps } from './VoiceIndicator';
@@ -70,6 +71,12 @@ export type VoiceViewProps = {
   readonly visual?: VoiceVisual | undefined;
   /** Starts the call as the view shows, asking for the microphone first. Off by default. */
   readonly autoStart?: boolean | undefined;
+  /**
+   * Shows a camera button beside mute, and what the camera shows while it is on, for the agent
+   * to look through. The app opts into the camera first: `camera: true` in the config plugin.
+   * Off by default.
+   */
+  readonly camera?: boolean | undefined;
   /** The visual's colors while the agent talks or works. The theme's by default. */
   readonly indicatorColors?: readonly string[] | undefined;
   /** The visual's colors while the person talks. */
@@ -125,6 +132,7 @@ const useVoiceAudioLevel = (
  */
 export const VoiceView = ({
   autoStart = false,
+  camera = false,
   indicatorColors,
   listeningColors,
   onHangUp,
@@ -147,6 +155,7 @@ export const VoiceView = ({
     phase,
     toolCalls,
   } = useStateStore(voice.state, shownOf);
+  const { isCameraEnabled } = useStateStore(voice.state, cameraShown);
   const audioLevel = useVoiceAudioLevel(voice, isActive);
   const [microphoneRefused, setMicrophoneRefused] = useState(false);
 
@@ -191,6 +200,9 @@ export const VoiceView = ({
           state={visualizationState(phase)}
           visual={visual}
         />
+        {camera ? (
+          <VoiceCameraPreview style={styles.camera} voice={voice} />
+        ) : null}
       </View>
       {reason ? (
         <Text
@@ -222,19 +234,37 @@ export const VoiceView = ({
         canStart={canStart}
         failed={phase.kind === 'failed'}
         isActive={isActive}
+        isCameraEnabled={isCameraEnabled}
         isMuted={isMuted}
         onHangUp={() => {
           voice.hangUp();
           onHangUp?.();
         }}
         onStart={() => void start()}
+        onToggleCamera={
+          camera ? () => voice.setCameraEnabled(!isCameraEnabled) : undefined
+        }
         onToggleMute={() => voice.toggleMute()}
       />
     </View>
   );
 };
 
+/** Whether the camera is on, for its button. */
+const cameraShown = ({ isCameraEnabled }: { isCameraEnabled: boolean }) => ({
+  isCameraEnabled,
+});
+
 const styles = StyleSheet.create({
+  camera: {
+    borderRadius: primitives.radiusLg,
+    bottom: primitives.spacingMd,
+    height: 160,
+    overflow: 'hidden',
+    position: 'absolute',
+    right: primitives.spacingMd,
+    width: 120,
+  },
   container: { flex: 1 },
   failure: {
     fontSize: primitives.typographyFontSizeSm,

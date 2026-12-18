@@ -186,6 +186,7 @@
         "StreamAgentsPhotos": "StreamAgentsPhotos"
       },
       "componentProvider": {
+        "StreamAgentsCameraPreview": "StreamAgentsCameraPreviewComponentView",
         "StreamAgentsShimmerView": "StreamAgentsShimmerViewComponentView"
       }
     }
