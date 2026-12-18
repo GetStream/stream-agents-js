@@ -14,6 +14,7 @@ import {
 } from '../src/index.js';
 import { TestRouter, type Connection } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 const QUICK: ReconnectOptions = {
   baseDelayMs: 10,
@@ -836,7 +837,8 @@ describe('session.state', () => {
       await session.close();
     });
 
-    it('shows what it has after a moment when the last of what it missed never comes', async () => {
+    it('shows what it has after a moment when the last of what it missed never comes', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const session = await dropped();
       const second = await router.socket();
       await until(

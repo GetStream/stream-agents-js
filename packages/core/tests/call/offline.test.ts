@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import { WebsocketReconnectStrategy } from '../helpers/fake-sfu.js';
-import { joinAndPublish, scenario, SVJS, useFakeClock } from './harness.js';
+import {
+  useRunningClock,
+  joinAndPublish,
+  scenario,
+  SVJS,
+  useFakeClock,
+} from './harness.js';
 
 /*
  * Going offline and back online, as MediaPlatform.onNetworkChange reports it (D12: it replaces
@@ -93,7 +99,8 @@ describe('offline', () => {
       `${SVJS} Call.ts:2558-2562 (reconnect awaits offlineState.networkAvailable)`,
       `${SVJS} rtc/__tests__/Call.reconnect.test.ts:2192, 2170 (offline instead of reconnecting; reconnect on online)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, platform } = world;
       await joinAndPublish(world);
       platform.setOnline(false);
@@ -120,7 +127,8 @@ describe('offline', () => {
       `${SVJS} Call.ts:901 (leave releases the offline state)`,
       `${SVJS} helpers/networkReachability.ts:186, 207-210 (no offline handling while leaving)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, platform, call } = world;
       await joinAndPublish(world);
       platform.setOnline(false);

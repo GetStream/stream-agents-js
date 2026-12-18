@@ -4836,6 +4836,7 @@ __metadata:
     "@protobuf-ts/runtime": "npm:^2.11.1"
     "@protobuf-ts/runtime-rpc": "npm:^2.11.1"
     "@protobuf-ts/twirp-transport": "npm:^2.11.1"
+    "@sinonjs/fake-timers": "npm:^15.4.0"
     "@stream-io/i18n": "npm:^1.1.0"
     "@stream-io/logger": "npm:^2.1.0"
     "@stream-io/node-sdk": "npm:^0.9.9"

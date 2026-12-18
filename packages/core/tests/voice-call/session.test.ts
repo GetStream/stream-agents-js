@@ -25,6 +25,7 @@ import {
   fakePlatform,
   participant,
 } from './fake-call.js';
+import { useFakeClock } from '../clock.js';
 
 /** Calls `told` each time the voice session's state changes from now on. */
 function changes(voice: VoiceSession, told: () => void): void {
@@ -754,7 +755,8 @@ describe('VoiceSession on the audio-only call', () => {
     await voice.end();
   });
 
-  it('leaves the call when its socket dropped and the router says the session has ended', async () => {
+  it('leaves the call when its socket dropped and the router says the session has ended', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/sessions/sess_1', {
       body: { id: 'sess_1', call_id: 'sess_1', state: 'ended' },
     });
@@ -782,7 +784,8 @@ describe('VoiceSession on the audio-only call', () => {
     await voice.leave();
   });
 
-  it("stays on the call when the session's socket drops, but says so", async () => {
+  it("stays on the call when the session's socket drops, but says so", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/sessions/sess_1', {
       status: 403,
       body: { error: { message: 'no' } },
@@ -989,7 +992,8 @@ describe('VoiceSession on the audio-only call', () => {
       await voice.end();
     });
 
-    it('stops thinking when the call never hears it', async () => {
+    it('stops thinking when the call never hears it', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const [voice, connection] = await started();
       await voice.join();
 

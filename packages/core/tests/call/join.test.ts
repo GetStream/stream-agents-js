@@ -8,6 +8,7 @@ import {
   WebsocketReconnectStrategy,
 } from '../helpers/fake-sfu.js';
 import {
+  useRunningClock,
   CALL_ID,
   CALL_TYPE,
   CID,
@@ -307,7 +308,8 @@ describe('join', () => {
       `${SVJS} errors/SfuJoinError.ts:18-25 (SFU_FULL, SFU_SHUTTING_DOWN, CALL_PARTICIPANT_LIMIT_REACHED)`,
       `${SVJS} Call.ts:1466-1478 (switchSfu sets migrating_from on the first failure)`,
     ],
-    async ({ fake, call }) => {
+    async ({ fake, call }, t) => {
+      useRunningClock(t);
       fake.joinBehaviour = (socket) =>
         socket.index === 1
           ? {
@@ -347,7 +349,8 @@ describe('join', () => {
     [
       `${SVJS} Call.ts:1440-1492 (any other error is retried, up to maxJoinRetries)`,
     ],
-    async ({ fake, call, states }) => {
+    async ({ fake, call, states }, t) => {
+      useRunningClock(t);
       fake.onJoin = (_join, calls) =>
         calls === 1
           ? { status: 500, body: { code: -1, message: 'boom' } }

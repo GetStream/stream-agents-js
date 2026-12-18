@@ -10,6 +10,7 @@ import {
   type FakeSfuSocket,
 } from '../helpers/fake-sfu.js';
 import {
+  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
@@ -348,7 +349,8 @@ describe('reconnect', () => {
       `${SVJS} Call.ts:2867-2871 (join error codes and UNSPECIFIED are not reconnected)`,
       `${SVJS} errors/SfuJoinError.ts:18-25`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       await joinAndPublish(world);
       fake.socket.send(sfuError(UNSPECIFIED));
@@ -410,7 +412,8 @@ describe('reconnect', () => {
       `${SVJS} Call.ts:2455-2461 (no reconnect while a leave is in progress)`,
       `${SVJS} rtc/__tests__/Call.reconnect.test.ts:1431`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, call } = world;
       await joinAndPublish(world);
       const first = fake.socket;

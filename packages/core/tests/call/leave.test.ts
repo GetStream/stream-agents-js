@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
-import { joinAndPublish, scenario, SVJS, useFakeClock } from './harness.js';
+import {
+  useRunningClock,
+  joinAndPublish,
+  scenario,
+  SVJS,
+  useFakeClock,
+} from './harness.js';
 
 /*
  * Leaving the call: one last stats report, the peer connections closed, the SFU told with
@@ -18,7 +24,8 @@ describe('leave', () => {
       `${SVJS} StreamSfuClient.ts:760-772 (notifyLeave: sessionId and reason)`,
       `${SVJS} __tests__/StreamSfuClient.test.ts:356 (notifies the SFU when the join had completed)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, call, states } = world;
       await joinAndPublish(world);
       const socket = fake.socket;
@@ -189,7 +196,8 @@ describe('leave', () => {
       `${SVJS} StreamSfuClient.ts:446-462 (notify only if the join completed in the grace period)`,
       `${SVJS} __tests__/StreamSfuClient.test.ts:224, 401 (bounded by the grace period; no notify without a join)`,
     ],
-    async ({ fake, call, now }) => {
+    async ({ fake, call, now }, t) => {
+      useRunningClock(t);
       fake.joinBehaviour = () => ({ kind: 'ignore' });
       const joining = call.join({ create: true }).catch(() => undefined);
       const socket = await fake.waitForSocket(1);
@@ -216,7 +224,8 @@ describe('leave', () => {
       `${SVJS} __tests__/StreamSfuClient.test.ts:375`,
       `${SVJS} StreamSfuClient.ts:774-783 (the leave's leaveCallRequest is a fire-and-forget ws.send)`,
     ],
-    async ({ fake, call }) => {
+    async ({ fake, call }, t) => {
+      useRunningClock(t);
       fake.joinBehaviour = () => ({ kind: 'accept', delayMs: 300 });
       const joining = call.join({ create: true }).catch(() => undefined);
       const socket = await fake.waitForSocket(1);

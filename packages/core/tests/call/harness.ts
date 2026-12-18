@@ -5,6 +5,7 @@ import type {
   VoiceCallingState,
   VoiceCallState,
 } from '../../src/call/types.js';
+import { useFakeClock as useSharedFakeClock } from '../clock.js';
 import { FakeStreamBackend, type FakeOptions } from '../helpers/fake-sfu.js';
 import { createVoiceCall } from './adapter.js';
 import { FakePlatform } from './platform.js';
@@ -167,6 +168,16 @@ export function useFakeClock(t: TestContext) {
     /** Lets pending I/O through without moving the clock. */
     settle,
   };
+}
+
+/**
+ * Puts the rest of the scenario on a fake clock that moves on its own (`tests/clock.ts`), for a
+ * scenario that waits on the client's timers rather than asserting when they fire: the waits
+ * pass many times faster than in wall time, with I/O let through between steps. A scenario that
+ * moves the clock itself takes {@link useFakeClock} instead.
+ */
+export function useRunningClock(t: TestContext) {
+  return useSharedFakeClock(t, { autoAdvance: true });
 }
 
 /** Lets pending socket and HTTP I/O through. */

@@ -20,6 +20,7 @@ import {
   update,
   type TestChat,
 } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 const SESSIONS = '/v1/agents/sessions';
 const RESPONSES = '/v1/agents/sessions/sess_1/responses';
@@ -771,7 +772,8 @@ describe('AgentSessionState', () => {
     );
   });
 
-  it('keeps a question the agent could not answer unanswered when its reply closes with nothing in it', async () => {
+  it('keeps a question the agent could not answer unanswered when its reply closes with nothing in it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { streamChat, conversation, connection, value } = await opened();
 
     conversation.createResponse('Plan it');

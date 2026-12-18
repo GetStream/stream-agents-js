@@ -24,6 +24,10 @@ import { ComponentFactoryProvider } from '../src/session/component-factory/conte
 import { englishT, question, reply } from './fixtures';
 import { givePhotoFiles } from './photoFiles';
 
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
+
 const asked = (state: AgentSessionState) =>
   state.state
     .getLatestValue()
