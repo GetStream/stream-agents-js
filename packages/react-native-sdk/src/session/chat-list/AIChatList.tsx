@@ -1,9 +1,10 @@
-import React, { type ReactNode, useMemo, useRef } from 'react';
+import React, { type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
+  useSharedValue,
 } from 'react-native-reanimated';
 
 import { KeyboardAwareLegendList } from '@legendapp/list/keyboard';
@@ -152,11 +153,15 @@ export const AIChatList = <T,>({
   const contentContainerStyle = useMemo(
     () =>
       StyleSheet.flatten([
-        { paddingBottom: primitives.spacingMd + bottomInset },
+        { paddingBottom: primitives.spacingMd },
         conversation?.content,
       ]),
-    [bottomInset, conversation?.content],
+    [conversation?.content],
   );
+  const composerInset = useSharedValue(bottomInset);
+  useLayoutEffect(() => {
+    composerInset.value = bottomInset;
+  }, [bottomInset, composerInset]);
 
   const bottomSafeArea = useBottomSafeArea();
   const offset = keyboardOffsetProp ?? bottomSafeArea;
@@ -194,6 +199,7 @@ export const AIChatList = <T,>({
         <KeyboardAwareLegendList
           {...listProps}
           contentContainerStyle={contentContainerStyle}
+          contentInsetEndAdjustment={composerInset}
           data={data}
           drawDistance={DRAW_DISTANCE}
           getItemType={getItemType}

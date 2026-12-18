@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { Image, Pressable, Text } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, Text } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
@@ -579,6 +579,117 @@ describe('the attach menu and the main button', () => {
       screen.getByRole('button', { name: 'Add attachments' }),
     ).toBeTruthy();
     expect(sendButton().props.accessibilityState.disabled).toBe(false);
+  });
+
+  describe('growing to two rows on focus', () => {
+    const twoRows = () => {
+      let node = input().parent;
+      while (
+        node &&
+        (node.props.scrollEnabled === undefined || 'multiline' in node.props)
+      )
+        node = node.parent;
+      return node?.props.scrollEnabled;
+    };
+    let keyboard: Record<string, () => void>;
+    let frames: FrameRequestCallback[];
+    const nextFrame = () =>
+      act(() => {
+        frames.splice(0).forEach((callback) => callback(0));
+      });
+
+    beforeEach(() => {
+      keyboard = {};
+      frames = [];
+      const addListener = Keyboard.addListener.bind(Keyboard);
+      jest
+        .spyOn(Keyboard, 'addListener')
+        .mockImplementation((event, listener, context) => {
+          keyboard[event] = () => act(() => listener({} as never));
+          return addListener(event, listener, context);
+        });
+      jest
+        .spyOn(globalThis, 'requestAnimationFrame')
+        .mockImplementation((callback) => frames.push(callback));
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    // Defect: on iOS, a render on focus lands as the keyboard starts and makes the list jump.
+    it('on iOS, grows only in the frame after the keyboard starts to open', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      nextFrame();
+      expect(twoRows()).toBe(false);
+
+      keyboard.keyboardWillShow?.();
+      expect(twoRows()).toBe(false);
+      nextFrame();
+      expect(twoRows()).toBe(true);
+    });
+
+    // Defect: on iOS, a render on blur lands as the keyboard starts to close and makes the list jump.
+    it('on iOS, collapses in the frame after the text loses its focus once the keyboard is closing', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      keyboard.keyboardWillShow?.();
+      nextFrame();
+
+      keyboard.keyboardWillHide?.();
+      nextFrame();
+      expect(twoRows()).toBe(true);
+
+      fireEvent(input(), 'blur');
+      expect(twoRows()).toBe(true);
+      nextFrame();
+      expect(twoRows()).toBe(false);
+    });
+
+    it('on iOS, collapses once the keyboard starts to close after the text loses its focus', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      keyboard.keyboardWillShow?.();
+      nextFrame();
+
+      fireEvent(input(), 'blur');
+      nextFrame();
+      expect(twoRows()).toBe(true);
+
+      keyboard.keyboardWillHide?.();
+      expect(twoRows()).toBe(true);
+      nextFrame();
+      expect(twoRows()).toBe(false);
+    });
+
+    it('grows in the next frame when the keyboard is already open', () => {
+      jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+      setUp();
+      fireEvent(input(), 'focus');
+      expect(twoRows()).toBe(false);
+      nextFrame();
+      expect(twoRows()).toBe(true);
+    });
+
+    it('stays on one line when the text loses its focus before the keyboard starts', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      fireEvent(input(), 'blur');
+      nextFrame();
+
+      keyboard.keyboardWillShow?.();
+      nextFrame();
+      expect(twoRows()).toBe(false);
+    });
+
+    it('grows and collapses at once on Android', () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      setUp();
+      fireEvent(input(), 'focus');
+      expect(twoRows()).toBe(true);
+
+      fireEvent(input(), 'blur');
+      expect(twoRows()).toBe(false);
+    });
   });
 });
 
