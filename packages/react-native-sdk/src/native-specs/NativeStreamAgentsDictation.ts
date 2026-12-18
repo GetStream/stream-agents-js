@@ -9,11 +9,17 @@ import { TurboModuleRegistry } from 'react-native';
  * React Native version the package supports.
  */
 
-export type DictationStartOptions = {
+export type NativeDictationStartOptions = {
+  attemptId?: string;
   language?: string;
   interimResults?: boolean;
   silenceTimeoutMs?: number;
 };
+
+export type DictationStartOptions = Omit<
+  NativeDictationStartOptions,
+  'attemptId'
+>;
 
 export type DictationResult = {
   text: string;
@@ -30,7 +36,7 @@ export type DictationError = {
 };
 
 export interface Spec extends TurboModule {
-  start(options?: DictationStartOptions): void;
+  start(options?: NativeDictationStartOptions): void;
   stop(): void;
   cancel(): void;
   isRecording(): boolean;

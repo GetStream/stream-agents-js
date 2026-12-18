@@ -319,7 +319,9 @@ export type AgentSessionStateOptions = {
   session?: Omit<CreateSessionOptions, 'tools'> | undefined;
   /**
    * Whether `close()` ends the session. False detaches it instead, for a conversation the person
-   * comes back to. True by default, false for `fromSession`.
+   * comes back to. Defaults to false for an attached `sessionId` or `fromSession`, true for
+   * newly created sessions and custom openers. A conversation `switchTo` carries on is always
+   * detached. Calls started here still end.
    */
   closeOnDispose?: boolean | undefined;
   /**
@@ -397,5 +399,7 @@ export interface Driver {
   switchBranch(message: AIMessage, to: 'previous' | 'next'): void;
   sessionOnCall(): Promise<Session>;
   callLeft(): Promise<void>;
+  /** Follows the conversation `sessionId` names, or a new one, in place of this one. */
+  reset(sessionId?: string): Promise<void>;
   close(): Promise<void>;
 }

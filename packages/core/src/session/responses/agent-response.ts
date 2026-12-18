@@ -50,7 +50,12 @@ export class AgentResponse {
     return this.created.status;
   }
 
-  /** Waits through tool calls. The result remains available after streaming. */
+  /**
+   * Waits through tool calls. The result remains available after streaming.
+   * When a reconnect cannot replay the rest of a finished answer, this resolves with
+   * `interrupted: true` and the text received so far. A question the session automatically
+   * asks again after a router restart is a separate turn. Follow it on the session.
+   */
   async wait(options: WaitOptions = {}): Promise<FinalResponse> {
     const result = await this.watched().wait(options.signal);
     return { ...result, items: this.items };

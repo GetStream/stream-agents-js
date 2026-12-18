@@ -23,6 +23,17 @@ describe('StreamAgents', () => {
     await router.stop();
   });
 
+  it('gives the same handle for a name each time, and another client another one', () => {
+    assert.equal(api.agent('support'), api.agent('support'));
+    assert.notEqual(api.agent('support'), api.agent('sales'));
+    assert.notEqual(
+      api.agent('support'),
+      new StreamAgents({ url: router.url, customerId: 'local' }).agent(
+        'support',
+      ),
+    );
+  });
+
   it('returns what the router answered with', async () => {
     router.serve('GET', '/v1/agents/configs', {
       body: [{ id: 'cfg_1', name: 'john', created_at: '2026-01-01T00:00:00Z' }],
@@ -328,13 +339,38 @@ describe('StreamAgents', () => {
       () => api.get('/v1/agents/calls'),
       (raised: unknown) => {
         assert.ok(raised instanceof RouterError);
-        assert.equal(raised.message, '{"error":"limit is too big"}');
+        assert.equal(raised.message, 'limit is too big');
         assert.equal(raised.type, undefined);
         assert.equal(raised.code, undefined);
         assert.equal(raised.requestId, undefined);
         return true;
       },
     );
+  });
+
+  it('presents a readable failure without exposing the JSON payload', async () => {
+    for (const [body, message] of [
+      [{ error: 'invalid', message: 'Try again' }, 'Try again'],
+      [{ message: 'Try again' }, 'Try again'],
+      [{ error: { message: 'Nested' }, message: 'Other' }, 'Nested'],
+      [
+        { error: { code: 'unknown' }, debug: 'internal' },
+        'the router answered 400',
+      ],
+      [['internal'], 'the router answered 400'],
+    ] as const) {
+      router.serve('GET', '/v1/agents/calls', {
+        status: 400,
+        headers: { 'X-Request-Id': 'req_test' },
+        body,
+      });
+      await assert.rejects(() => api.get('/v1/agents/calls'), {
+        name: 'RouterError',
+        message,
+        requestId: 'req_test',
+        status: 400,
+      });
+    }
   });
 
   it('says the status when the failure has no body at all', async () => {

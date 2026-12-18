@@ -1,16 +1,12 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 
-import { useStateStore } from '@stream-io/stream-agents/react';
 import { useStableCallback } from '@stream-io/stream-agents/react';
 
-import { dictationStore, type DictationStoreState } from './store';
+import { dictationStore } from './store';
 import { isVoiceLive, VOICE_ACTIVE } from '../internal/voiceActivity';
-import { nativeDictation } from '../native/dictation';
-import type {
-  DictationResult,
-  DictationStartOptions,
-} from '../native-specs/NativeStreamAgentsDictation';
+import { isDictationAvailable, nativeDictation } from '../native/dictation';
+import type { DictationStartOptions } from '../native-specs/NativeStreamAgentsDictation';
 
 // No `language`: the device's own language is used, as the person speaks it.
 const DEFAULT_OPTIONS = {
@@ -28,9 +24,69 @@ const ensureAndroidRecordingPermissions = async (): Promise<boolean> => {
   return granted === PermissionsAndroid.RESULTS.GRANTED;
 };
 
-const selector = ({ isRecording }: DictationStoreState) => ({
-  isRecording,
-});
+// There is one native recognizer for the whole app. A later request can replace an unanswered
+// permission prompt, but cannot claim a recording that another hook already started.
+type Owner = { source: string | undefined };
+type Attempt = { owner: Owner; phase: 'permission' | 'requested' | 'started' };
+let current: Attempt | undefined;
+
+const cancelFor = (owner: Owner) => {
+  if (current?.owner !== owner) return;
+  const { phase } = current;
+  current = undefined;
+  if (phase !== 'permission') {
+    nativeDictation.cancel();
+    dictationStore.partialNext({
+      isRecording: false,
+      source: null,
+      state: 'idle',
+      transcript: '',
+    });
+  }
+};
+
+// All hooks read the same store. Subscribe once and remove the listeners with the last hook.
+let subscribers = 0;
+let unsubscribe: (() => void) | undefined;
+const subscribe = () => {
+  if (++subscribers === 1) {
+    const offResult = nativeDictation.addResultListener((result) => {
+      if (current?.phase !== 'started') return;
+      if (result.isFinal) current = undefined;
+      dictationStore.partialNext({
+        transcript: result.text,
+        ...(result.isFinal ? { isRecording: false, state: 'idle' } : {}),
+      });
+    });
+    const offState = nativeDictation.addStateListener(({ state }) => {
+      if (!current || current.phase === 'permission') return;
+      // The cancelled recording's last idle event can still be crossing the bridge.
+      if (state === 'starting') current.phase = 'started';
+      if (current.phase !== 'started') return;
+      if (state === 'idle') current = undefined;
+      dictationStore.partialNext({
+        state,
+        isRecording: state === 'listening' || state === 'starting',
+      });
+    });
+    const offError = nativeDictation.addErrorListener((error) => {
+      if (!current || current.phase === 'permission') return;
+      current = undefined;
+      dictationStore.partialNext({ error, isRecording: false, state: 'idle' });
+    });
+    unsubscribe = () => {
+      offResult();
+      offState();
+      offError();
+    };
+  }
+  return () => {
+    if (--subscribers === 0) {
+      unsubscribe?.();
+      unsubscribe = undefined;
+    }
+  };
+};
 
 export type UseDictationOptions = {
   /**
@@ -46,46 +102,28 @@ export type UseDictationOptions = {
  * microphone where the platform needs it and listens (or, during a voice call, fails with the
  * error `voice-active`), `stop` ends it with what was heard, `cancel`
  * drops it, and `toggle` starts or stops. `defaultOptions` are the recognizer's, each start's own
- * over them.
+ * over them. Only the initiating hook controls its recording. Changing source or unmounting
+ * cancels it, including a start still waiting for permission.
  */
 export const useDictation = (
   defaultOptions: DictationStartOptions = DEFAULT_OPTIONS,
   { source }: UseDictationOptions = {},
 ) => {
-  const { isRecording } = useStateStore(dictationStore, selector);
-
-  useEffect(() => {
-    const unsubscribeResult = nativeDictation.addResultListener(
-      (result: DictationResult) => {
-        dictationStore.partialNext({
-          transcript: result.text,
-          ...(result.isFinal ? { isRecording: false, state: 'idle' } : {}),
-        });
-      },
-    );
-
-    const unsubscribeState = nativeDictation.addStateListener(
-      ({ state: next }) => {
-        dictationStore.partialNext({
-          state: next,
-          isRecording: next === 'listening' || next === 'starting',
-        });
-      },
-    );
-
-    const unsubscribeError = nativeDictation.addErrorListener((error) => {
-      dictationStore.partialNext({ error, isRecording: false, state: 'idle' });
-    });
-
+  const owner = useMemo(() => ({ source }), [source]);
+  const mounted = useRef<Owner | null>(null);
+  useLayoutEffect(subscribe, []);
+  useLayoutEffect(() => {
+    mounted.current = owner;
     return () => {
-      unsubscribeResult();
-      unsubscribeState();
-      unsubscribeError();
+      mounted.current = null;
+      cancelFor(owner);
     };
-  }, []);
+  }, [owner]);
 
   const start = useCallback(
     async (override?: DictationStartOptions) => {
+      if (mounted.current !== owner || !isDictationAvailable()) return;
+      if (current && current.phase !== 'permission') return;
       // A voice call holds the audio session: dictation would cut its microphone off. Refused as
       // the native module refuses it, with the same error.
       if (isVoiceLive()) {
@@ -95,62 +133,72 @@ export const useDictation = (
             message: 'Dictation is unavailable during a voice call',
           },
           isRecording: false,
-          source: source ?? null,
+          source: owner.source ?? null,
           state: 'idle',
         });
         return;
       }
-      const hasPermission = await ensureAndroidRecordingPermissions();
+      const attempt: Attempt = { owner, phase: 'permission' };
+      current = attempt;
+      const hasPermission = await ensureAndroidRecordingPermissions().catch(
+        () => false,
+      );
+      if (current !== attempt) return;
       if (!hasPermission) {
+        current = undefined;
         dictationStore.partialNext({
           error: {
             code: 'NO_PERMISSION',
             message: 'Microphone permission not granted',
           },
-          source: source ?? null,
+          source: owner.source ?? null,
         });
         return;
       }
 
       dictationStore.partialNext({
         error: null,
-        source: source ?? null,
+        source: owner.source ?? null,
         transcript: '',
       });
-
-      const opts: DictationStartOptions = {
-        ...defaultOptions,
-        ...override,
-      };
-
-      nativeDictation.start(opts);
+      if (current !== attempt) return;
+      attempt.phase = 'requested';
+      try {
+        nativeDictation.start({ ...defaultOptions, ...override });
+      } catch {
+        if (current !== attempt) return;
+        current = undefined;
+        dictationStore.partialNext({
+          state: 'idle',
+          isRecording: false,
+          error: {
+            code: 'INTERNAL_ERROR',
+            message: 'Could not start dictation',
+          },
+        });
+      }
     },
-    [defaultOptions, source],
+    [defaultOptions, owner],
   );
 
   const stop = useCallback(() => {
-    nativeDictation.stop();
-  }, []);
+    if (current?.owner !== owner) return;
+    if (current.phase === 'permission') {
+      current = undefined;
+    } else {
+      nativeDictation.stop();
+    }
+  }, [owner]);
 
-  const cancel = useCallback(() => {
-    nativeDictation.cancel();
-    // Idle at once: a hook cancelling as it unmounts has stopped listening for the native module's
-    // own word of it.
-    dictationStore.partialNext({ isRecording: false, state: 'idle' });
-  }, []);
+  const cancel = useCallback(() => cancelFor(owner), [owner]);
 
   const toggle = useStableCallback(() => {
-    if (isRecording) {
+    if (current?.owner === owner) {
       stop();
     } else {
       void start();
     }
   });
 
-  return {
-    start,
-    stop,
-    toggle,
-    cancel,
-  };
+  return { start, stop, toggle, cancel };
 };

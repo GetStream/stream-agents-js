@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useIsomorphicLayoutEffect } from '../internal/hooks.js';
 import type { Session } from '../../session/session.js';
 import { Tools } from '../../tools/tools.js';
 import type { Tool } from '../../tools/types.js';
@@ -16,22 +17,20 @@ export function useTool<In>(
   tool: Tool<In>,
 ): Error | undefined {
   const latest = useRef(tool);
-  latest.current = tool;
-  const queue = useRef(Promise.resolve());
   const given = useRef(session);
-  given.current = session;
+  const queue = useRef(Promise.resolve());
   const [failure, setFailure] = useState<Error>();
-  useEffect(() => {
-    if (!session) {
-      // What failed was on a session that is no longer the one given.
-      setFailure(undefined);
-      return undefined;
-    }
+  // Only committed renders can update the handler. A change of registration
+  // withdraws the previous one before this effect publishes the new callback.
+  useIsomorphicLayoutEffect(() => {
+    latest.current = tool;
+    given.current = session;
+  });
+  useIsomorphicLayoutEffect(() => {
+    setFailure(undefined);
+    if (!session) return;
     return offerTool(session, latest, queue, (reported) => {
-      // A removal that settles once no session is given is of a session that is gone.
-      if (given.current) {
-        setFailure(reported);
-      }
+      if (given.current === session) setFailure(reported);
     });
   }, [session, tool.name]);
   return failure;
@@ -49,30 +48,33 @@ export function offerTool<In>(
   queue: { current: Promise<void> },
   reported: (failure: Error | undefined) => void,
 ): () => void {
-  const { name } = latest.current;
+  const declaration = latest.current;
+  const { name } = declaration;
+  let withdrawn = false;
   const report = (cause: unknown): void =>
     reported(cause instanceof Error ? cause : new Error(String(cause)));
-  const added = queue.current
-    .then(() =>
-      session.addTools(
+  const added = queue.current.then(async () => {
+    if (withdrawn) return false;
+    try {
+      await session.addTools(
         new Tools().register<In>({
-          ...latest.current,
-          run: (input, context) => latest.current.run(input, context),
+          ...declaration,
+          run: (input, context) => {
+            if (withdrawn) throw new Error('Tool was withdrawn');
+            return latest.current.run(input, context);
+          },
         }),
-      ),
-    )
-    .then(
-      () => {
-        reported(undefined);
-        return true;
-      },
-      (cause: unknown) => {
-        report(cause);
-        return false;
-      },
-    );
+      );
+      reported(undefined);
+      return true;
+    } catch (cause) {
+      report(cause);
+      return false;
+    }
+  });
   queue.current = added.then(() => undefined);
   return () => {
+    withdrawn = true;
     queue.current = added
       .then(async (offered) => {
         if (offered) {

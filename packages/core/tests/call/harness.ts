@@ -46,6 +46,8 @@ export interface ScenarioOptions {
   readonly timeout?: number;
   /** Swaps the user token provider, e.g. for an expired token. */
   readonly token?: () => Promise<string>;
+  /** Lists the scenario as skipped, with this reason, instead of running it. */
+  readonly skip?: string;
 }
 
 const TODO =
@@ -65,6 +67,10 @@ export function scenario(
   const factory = createVoiceCall;
   if (!factory) {
     it(name, { todo: TODO }, () => {});
+    return;
+  }
+  if (options.skip) {
+    it(name, { skip: options.skip }, () => {});
     return;
   }
   it(name, { timeout: options.timeout ?? 15000 }, async (t) => {

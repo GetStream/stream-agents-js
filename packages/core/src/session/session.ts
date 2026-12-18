@@ -18,7 +18,7 @@ import {
 } from '../socket/reconnect.js';
 import { deviceNetwork, type Network } from '../socket/network.js';
 import { HEALTHCHECK_INTERVAL_MS } from '../socket/healthcheck.js';
-import { timeoutSignal } from '../internal/abort.js';
+import { throwIfAborted, timeoutSignal } from '../internal/abort.js';
 import { Responses } from './responses/responses.js';
 import { createResponse } from './responses/create.js';
 import { type CreateResponseOptions } from './responses/types.js';
@@ -98,8 +98,6 @@ const ON_CALL_SETTLE_MS = 3_000;
 
 /** What a socket that came back missed, while it is still arriving. */
 interface Replay {
-  /** The cursor of the last frame missed. */
-  readonly until: string;
   /** The events of what arrived so far, told once all of it is in the state. */
   readonly events: SessionEvent[];
   readonly timer: ReturnType<typeof setTimeout>;
@@ -145,6 +143,7 @@ export class Session {
   get network(): Network {
     return this.networkSource;
   }
+  /** @internal Replaces the network source in tests. */
   set network(source: Network) {
     this.networkSource = source;
     this.socket?.link.follow(source);
@@ -325,6 +324,10 @@ export class Session {
     options: SessionOptions,
   ) {
     const socket = watched?.socket;
+    if (client.userSignal.aborted) {
+      socket?.close();
+      throwIfAborted(client.userSignal);
+    }
     this.client = client;
     this.peers = new SessionPeers({
       client,
@@ -425,6 +428,7 @@ export class Session {
     request: Schemas['CreateSessionRequest'],
     options: SessionOptions = {},
   ): Promise<Session> {
+    client = client.forSession();
     const declared = options.tools?.declared() ?? [];
     const created = await client.post('/v1/agents/sessions', {
       body: declared.length > 0 ? { ...request, tools: declared } : request,
@@ -466,6 +470,8 @@ export class Session {
     created: Schemas['Session'],
     options: SessionOptions = {},
   ): Promise<Session> {
+    client = client.forSession();
+    throwIfAborted(client.userSignal);
     // A conversation nothing is watching. The turns are the whole of what a caller here
     // does with it, and asking for a socket first would mean a page could not have one:
     // the proxy refuses the only socket a browser is able to open.
@@ -475,26 +481,8 @@ export class Session {
 
     // Checked before dialling, so a mistake in them leaves no socket open.
     const how = dialling(created.id, options);
-    // Until the session takes over, cancel the first dial and its token retry on sign-out.
-    const user = client.backend.userId;
-    const opening = new AbortController();
-    const unfollow = client.backend.onUserChange(() => {
-      if (client.backend.userId !== user) {
-        opening.abort(
-          new SocketClosedError('the user signed out while the socket opened'),
-        );
-      }
-    });
-    try {
-      const socket = await dial(client, how, opening.signal);
-      if (opening.signal.aborted) {
-        socket.close();
-        opening.signal.throwIfAborted();
-      }
-      return new Session(client, created, { ...how, socket }, options);
-    } finally {
-      unfollow();
-    }
+    const socket = await dial(client, how, client.userSignal);
+    return new Session(client, created, { ...how, socket }, options);
   }
 
   /**
@@ -507,6 +495,7 @@ export class Session {
     options: SessionOptions = {},
     resume?: Schemas['ResumeSessionRequest'],
   ): Session {
+    client = client.forSession();
     if (options.watch === false) {
       return new Session(client, created, undefined, options);
     }
@@ -1250,10 +1239,7 @@ export class Session {
    * handed to whoever is signed in now.
    */
   private notTheirs(): boolean {
-    return (
-      this.letGo === 'signed_out' ||
-      (this.openedAs !== '' && this.client.backend.userId !== this.openedAs)
-    );
+    return this.letGo === 'signed_out' || this.client.userSignal.aborted;
   }
 
   private noLongerTheirs(): ConfigurationError {
@@ -1298,7 +1284,7 @@ export class Session {
   }
 
   private async shut(): Promise<void> {
-    if (this.letGo === 'closed') {
+    if (this.letGo === 'closed' || this.notTheirs()) {
       return;
     }
     // A question being asked again would otherwise reach the router after the stop, and carry
@@ -1307,6 +1293,7 @@ export class Session {
     // A resume under way carries the conversation on once it lands: a stop sent before it would
     // find nothing running, be taken as closed, and leave it going with nobody watching.
     await this.resuming?.catch(() => undefined);
+    if (this.notTheirs()) return;
     // A socket that went quiet may be gone without a word, and a close written into it would
     // never arrive: the router is told over HTTP instead.
     if (this.socket && this.writable(this.socket)) {
@@ -1693,6 +1680,20 @@ export class Session {
     socket: RouterConnection,
     resumed: boolean,
   ): Promise<void> {
+    // The UI can publish a partial batch on its timer. Only the cursor or a closed
+    // socket tells us the final answer or error can no longer arrive in this replay.
+    let replayUntil = '';
+    let terminalRequest = '';
+    const endReplay = () => {
+      this.replayed();
+      if (terminalRequest) {
+        for (const live of this.liveResponses) {
+          if (live.requestId === terminalRequest) live.finish(false, true);
+        }
+      }
+      terminalRequest = '';
+      replayUntil = '';
+    };
     try {
       for await (const message of socket.messages()) {
         if (message instanceof Uint8Array) {
@@ -1744,29 +1745,31 @@ export class Session {
           // everything that happened while the socket was away.
           const timer = setTimeout(() => this.replayed(), REPLAY_SETTLE_MS);
           (timer as { unref?: () => void }).unref?.();
-          this.replay = { until: cursor, events: [], timer };
+          replayUntil = cursor;
+          this.replay = { events: [], timer };
         }
-        if (!this.replay) {
-          this.publish();
-          if (event) {
-            this.deliver(event);
+        if (message.type === 'resumed' && message['complete'] === false) {
+          const command = nested(message, 'command');
+          if (command && SETTLED.has(text(command, 'state'))) {
+            terminalRequest = text(command, 'request_id');
           }
-          continue;
         }
-        if (event) {
-          this.replay.events.push(event);
+        if (this.replay) {
+          if (event) this.replay.events.push(event);
+        } else {
+          this.publish();
+          if (event) this.deliver(event);
         }
         if (
-          message.type !== 'resumed' &&
-          cursor &&
-          reached(cursor, this.replay.until)
+          message.type === 'resumed'
+            ? !replayUntil
+            : replayUntil && cursor && reached(cursor, replayUntil)
         ) {
-          this.replayed();
+          endReplay();
         }
       }
     } finally {
-      // A socket that closed part way through what it missed has no more of it to wait for.
-      this.replayed();
+      endReplay();
     }
   }
 
@@ -1899,6 +1902,7 @@ export class Session {
       SETTLED.has(text(said, 'state'))
     ) {
       this.awaiting = '';
+      this.question = undefined;
     }
   }
 
