@@ -1,5 +1,6 @@
 import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { AgentChat } from '../src/chat.js';
@@ -1231,12 +1232,69 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
+  for (const terminal of ['responded', 'error'] as const) {
+    for (const delayed of [false, true]) {
+      it(`delivers the replayed ${terminal} event on incomplete replay (after buffer flush: ${delayed})`, async () => {
+        router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
+          body: { id: 'resp_1' },
+        });
+        const [session, first] = await opened();
+        const response = await session.responses.create('Hello', {
+          requestId: 'ours',
+        });
+        first.send({
+          type: 'response_delta',
+          request_id: 'ours',
+          text: 'Hel',
+          cursor: 'c1',
+        });
+        const events = response.events();
+        assert.equal((await events.next()).value?.kind, 'response_delta');
+        first.socket.terminate();
+
+        const second = await router.socket();
+        second.send({
+          type: 'resumed',
+          cursor: 'c9',
+          complete: false,
+          command: {
+            request_id: 'ours',
+            state: terminal === 'error' ? 'failed' : 'completed',
+          },
+        });
+        if (delayed) {
+          // Wait until the UI publishes the partial batch, independent of timer precision.
+          assert.equal((await events.next()).value?.kind, 'resumed');
+        }
+        second.send({
+          type: terminal,
+          request_id: 'ours',
+          ...(terminal === 'error'
+            ? { error: 'Rejected' }
+            : { text: 'Hello!' }),
+          cursor: 'c9',
+        });
+        const result = response.wait({ signal: AbortSignal.timeout(1000) });
+        if (terminal === 'error') {
+          await assert.rejects(result, /Rejected/);
+        } else {
+          const answer = await result;
+          assert.equal(answer.text, 'Hello!');
+          assert.equal(answer.interrupted, false);
+        }
+        await session.close();
+      });
+    }
+  }
+
   it('asks a question the router lost in a restart once more, under a new request id and with what it went with', async () => {
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       body: { id: 'resp_1' },
     });
     const [session, first] = await opened();
-    await session.responses.create('Book the 9:40', { reasoningEffort: 'low' });
+    const original = await session.responses.create('Book the 9:40', {
+      reasoningEffort: 'low',
+    });
     const [asked] = router.requestsTo(
       'POST',
       '/v1/agents/sessions/sess_1/responses',
@@ -1278,6 +1336,11 @@ describe('Session reconnecting', () => {
       ['Book the 9:40'],
       'the question already shows',
     );
+
+    // The original handle cannot wait forever for the old id or take another turn's text.
+    const result = await original.wait({ signal: AbortSignal.timeout(1000) });
+    assert.equal(result.interrupted, true);
+    assert.equal(result.text, '');
 
     // The next socket asks after the question as asked again, and a second loss asks nothing more.
     second.socket.terminate();
@@ -1688,8 +1751,14 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('opens, and dials again, where the runtime has no AbortSignal.timeout or AbortSignal.any, as Hermes', async () => {
+  it('opens, and dials again, without AbortSignal.timeout, any or throwIfAborted', async () => {
     const { timeout, any } = AbortSignal;
+    const prototype = AbortSignal.prototype as unknown as Record<
+      string,
+      unknown
+    >;
+    const throwIfAborted = prototype['throwIfAborted'];
+    prototype['throwIfAborted'] = undefined;
     const statics = AbortSignal as unknown as Record<string, unknown>;
     statics['timeout'] = undefined;
     statics['any'] = undefined;
@@ -1702,6 +1771,7 @@ describe('Session reconnecting', () => {
       );
       await session.close();
     } finally {
+      prototype['throwIfAborted'] = throwIfAborted;
       statics['timeout'] = timeout;
       statics['any'] = any;
     }
@@ -1825,6 +1895,27 @@ describe('Session reconnecting', () => {
     assert.equal(await router.socketWithin(100), undefined);
   });
 
+  it('releases account listeners after successful and failed dials without AbortSignal.any', async () => {
+    const { any } = AbortSignal;
+    const statics = AbortSignal as unknown as Record<string, unknown>;
+    statics['any'] = undefined;
+    const listeners = () => getEventListeners(api.userSignal, 'abort').length;
+    const baseline = listeners();
+    try {
+      for (let i = 0; i < 3; i++) {
+        const [session] = await opened();
+        await session.detach();
+        assert.equal(listeners(), baseline);
+      }
+      api.backend.openSocket = () =>
+        refused() as ReturnType<typeof api.backend.openSocket>;
+      await assert.rejects(Session.open(api, {}), SocketClosedError);
+      assert.equal(listeners(), baseline);
+    } finally {
+      statics['any'] = any;
+    }
+  });
+
   function refuseFirstDial(page: StreamAgents) {
     let upgrades = 0;
     const open = page.backend.openSocket.bind(page.backend);
@@ -1847,7 +1938,7 @@ describe('Session reconnecting', () => {
 
     await assert.rejects(
       Session.open(page, {}, { reconnect: QUICK }),
-      SocketClosedError,
+      ConfigurationError,
     );
     assert.equal(page.backend.userId, 'jane');
     assert.equal(await router.socketWithin(100), undefined);

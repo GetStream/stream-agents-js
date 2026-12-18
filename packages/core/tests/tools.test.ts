@@ -274,6 +274,55 @@ describe('render', () => {
     );
   });
 
+  it('never starts a cancelled call and returns any granted places', async () => {
+    let writes = 0;
+    const tools = new Tools().register({
+      name: 'write',
+      description: 'Write once',
+      concurrency: 1,
+      run: () => String(++writes),
+    });
+    const cancel = new AbortController();
+    const call = tools.call('write', '{}', cancel.signal);
+    cancel.abort();
+    await assert.rejects(call, /write was cancelled/);
+    await assert.rejects(
+      tools.call('write', '{}', cancel.signal),
+      /write was cancelled/,
+    );
+    assert.equal(
+      await tools.call('write', '{}', new AbortController().signal),
+      '1',
+    );
+  });
+
+  it('bounds async validation by both the timeout and cancellation', async () => {
+    let writes = 0;
+    const tools = new Tools().register({
+      name: 'write',
+      description: 'Write once',
+      timeoutMs: 20,
+      parameters: {
+        '~standard': {
+          version: 1,
+          vendor: 'testing',
+          jsonSchema: { input: () => ({ type: 'object' }) },
+          validate: () => new Promise<never>(() => undefined),
+        },
+      },
+      run: () => String(++writes),
+    });
+    const cancel = new AbortController();
+    const call = tools.call('write', '{}', cancel.signal);
+    cancel.abort();
+    await assert.rejects(call, /write was cancelled/);
+    await assert.rejects(
+      tools.call('write', '{}', new AbortController().signal),
+      /took longer/,
+    );
+    assert.equal(writes, 0);
+  });
+
   it('fails a call that takes longer than its timeout', async () => {
     const tools = new Tools().register({
       name: 'stuck',

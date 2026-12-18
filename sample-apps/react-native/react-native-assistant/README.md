@@ -147,3 +147,10 @@ The app talks to the router through
   `VoiceView` asks for the microphone, plays the call on the speaker, and shows the glow, the
   captions, the tools the agent calls and a tool's question. ✕ hangs up and goes back to the
   chat, and so does the agent leaving the call. Dictation is off while a call is live.
+
+### Android composer smoke test
+
+Open a fresh debug build, type a draft and leave the software keyboard open.
+Run `node --test tests/android-composer.mjs` from this app with `adb` on the path.
+Set `ANDROID_SERIAL` if multiple devices are connected. The test reads the accessibility
+tree, startup logs and registered links without sending the draft.

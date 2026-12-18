@@ -1,3 +1,4 @@
+import { throwIfAborted, whileActive } from '../internal/abort.js';
 import type { Backend } from '../backend/backend.js';
 import type { WebSocketLike } from '../backend/options.js';
 import { SocketClosedError } from '../errors/index.js';
@@ -75,31 +76,46 @@ export class Socket {
     query: Record<string, string> = {},
     signal?: AbortSignal,
   ): Promise<Socket> {
-    signal?.throwIfAborted();
+    throwIfAborted(signal);
     // Read before the token is: a socket refused for one user is never dialled again as the next.
     const sentFor = backend.userId;
-    const url = await backend.socketURL(path, query);
-    const headers = await backend.socketHeaders();
-    const protocols = await backend.socketProtocols();
+    const user = backend.userSignal;
+    const credentials = () =>
+      whileActive(
+        user,
+        async (active) => {
+          const url = await backend.socketURL(path, query);
+          throwIfAborted(active);
+          const headers = await backend.socketHeaders();
+          throwIfAborted(active);
+          const protocols = await backend.socketProtocols();
+          return { url, headers, protocols };
+        },
+        signal,
+      );
+    const { url, headers, protocols } = await credentials();
+    throwIfAborted(user);
     try {
       return await Socket.open(backend, url, signal, headers, protocols);
     } catch (cause) {
-      signal?.throwIfAborted();
+      throwIfAborted(signal);
       const carried =
         headers?.['Authorization']?.replace(/^Bearer /, '') ??
         protocols
           .find((p) => p.startsWith('stream-auth.'))
           ?.slice('stream-auth.'.length) ??
         undefined;
-      if (!backend.expireToken(carried, sentFor)) {
+      if (user.aborted || !backend.expireToken(carried, sentFor)) {
         throw cause;
       }
+      const fresh = await credentials();
+      throwIfAborted(user);
       return Socket.open(
         backend,
-        await backend.socketURL(path, query),
+        fresh.url,
         signal,
-        await backend.socketHeaders(),
-        await backend.socketProtocols(),
+        fresh.headers,
+        fresh.protocols,
       );
     }
   }
@@ -115,7 +131,7 @@ export class Socket {
     headers?: Record<string, string>,
     protocols?: string[],
   ): Promise<Socket> {
-    signal?.throwIfAborted();
+    throwIfAborted(signal);
     const sent = headers ?? (await backend.socketHeaders());
     const sentProtocols = protocols ?? (await backend.socketProtocols());
     return new Promise((resolve, reject) => {

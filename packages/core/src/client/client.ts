@@ -218,6 +218,8 @@ export class StreamAgents {
    * kept alive by the client it was opened on.
    */
   private readonly followers = new Set<{ deref(): UserFollower | undefined }>();
+  /** The handle each name was given, so `agent(name)` is the same one every time. */
+  private readonly agents = new Map<string, AgentHandle>();
   /** How many followers there may be before the ones gone are swept out. */
   private sweepAt = 64;
 
@@ -424,9 +426,17 @@ export class StreamAgents {
    * No request is made: this is the name in a wrapper, and a name that matches nothing is
    * refused when a session is opened rather than here. Which means addressing an agent costs
    * nothing, and is the same line whether the config was written this morning or last year.
+   *
+   * The same name gives the same handle for as long as the client lives, so a handle can stand
+   * for its agent where identity counts, such as a React effect's dependencies.
    */
   agent(name: string): AgentHandle {
-    return new AgentHandle(this, name);
+    let handle = this.agents.get(name);
+    if (!handle) {
+      handle = new AgentHandle(this, name);
+      this.agents.set(name, handle);
+    }
+    return handle;
   }
 
   /**
@@ -533,11 +543,35 @@ export class StreamAgents {
     return this.send('delete', path, options[0]);
   }
 
+  private owner?: AbortSignal;
+
+  /** @internal A session keeps the identity in effect before its first request, even after detach. */
+  forSession(): StreamAgents {
+    if (this.owner) return this;
+    // Share the backend, application peers and user followers. Only the HTTP and socket
+    // lifetime differs. Reusing this view for forks prevents rebinding a stale handle.
+    const scoped = Object.create(this) as StreamAgents;
+    scoped.owner = this.backend.userSignal;
+    scoped.onUser = this.onUser.bind(this);
+    return scoped;
+  }
+
+  /** @internal */
+  get userSignal(): AbortSignal {
+    return this.owner ?? this.backend.userSignal;
+  }
+
   private send<T>(
     method: Method,
     template: string,
     options: unknown,
   ): Promise<T> {
-    return sendRequest<T>(this.backend, method, template, options);
+    return sendRequest<T>(
+      this.backend,
+      method,
+      template,
+      options,
+      this.userSignal,
+    );
   }
 }

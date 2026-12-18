@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { StateStore } from '@stream-io/state-store';
 import { StrictMode } from 'react';
 
+import { StreamAgents } from '../src/index.js';
 import { AgentSessionState } from '../src/agent-session/state.js';
 import {
   type AgentSessionStateOptions,
@@ -1012,25 +1013,48 @@ describe("the session's footer", () => {
 });
 
 describe('useAgentSessionState', () => {
-  /** A handle for the agent `name`, new on each call, as `client.agent(name)` makes one. */
-  const agent = (name: string) => ({ name }) as unknown as AgentHandle;
+  /** The handles each client gave, by name: the same one each time, as `client.agent(name)`. */
+  const clients = new Map<string, Map<string, AgentHandle>>();
+  const agent = (name: string, client = 'first') => {
+    const handles = clients.get(client) ?? new Map<string, AgentHandle>();
+    clients.set(client, handles);
+    const handle = handles.get(name) ?? ({ name } as unknown as AgentHandle);
+    handles.set(name, handle);
+    return handle;
+  };
 
-  /** Records each conversation the hook makes, what it was made with, and whether it was closed. */
+  /**
+   * Records each conversation the hook makes, what it was made with, whether it was closed, and
+   * each conversation it was moved to: an id for `switchTo`, undefined for `reset`.
+   */
   function recording() {
     const made: {
       state: AgentSessionState;
       agent: string;
       options: AgentSessionStateOptions;
       closed: boolean;
+      moves: (string | undefined)[];
     }[] = [];
     mock.method(
       AgentSessionState,
       'create',
       (handle: AgentHandle, options: AgentSessionStateOptions = {}) => {
         const state = AgentSessionState.preview();
-        const entry = { state, agent: handle.name, options, closed: false };
+        const entry = {
+          state,
+          agent: handle.name,
+          options,
+          closed: false,
+          moves: [] as (string | undefined)[],
+        };
         mock.method(state, 'close', async () => {
           entry.closed = true;
+        });
+        mock.method(state, 'switchTo', async (id: string) => {
+          entry.moves.push(id);
+        });
+        mock.method(state, 'reset', async () => {
+          entry.moves.push(undefined);
         });
         made.push(entry);
         return state;
@@ -1044,13 +1068,15 @@ describe('useAgentSessionState', () => {
   let shown: AgentSessionState | undefined;
   function Conversation({
     name,
+    client,
     options,
   }: {
     name: string | undefined;
+    client?: string;
     options?: AgentSessionStateOptions;
   }) {
     shown = useAgentSessionState(
-      name === undefined ? undefined : agent(name),
+      name === undefined ? undefined : agent(name, client),
       options,
     );
     return null;
@@ -1058,6 +1084,7 @@ describe('useAgentSessionState', () => {
 
   afterEach(() => {
     mock.restoreAll();
+    clients.clear();
     shown = undefined;
   });
 
@@ -1098,21 +1125,135 @@ describe('useAgentSessionState', () => {
     assert.deepEqual(open(), []);
   });
 
-  it('keeps the conversation over renders that make a new handle for the same agent', async () => {
-    const { made } = recording();
-    const view = mounted(<Conversation name="support" options={{}} />);
+  it('detaches a resumed session through Strict Mode remounts unless explicitly ended', async () => {
+    const methods: string[] = [];
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'token',
+      fetch: async (url, init) => {
+        methods.push(init?.method + ' ' + new URL(String(url)).pathname);
+        return Response.json({
+          id: 'one',
+          user_id: 'john',
+          agent_id: 'support',
+        });
+      },
+    });
+    function Resumed({ closeOnDispose }: { closeOnDispose?: boolean }) {
+      useAgentSessionState(api.agent('support'), {
+        sessionId: 'one',
+        session: { watch: false },
+        closeOnDispose,
+      });
+      return null;
+    }
+    const view = mounted(
+      <StrictMode>
+        <Resumed />
+      </StrictMode>,
+    );
+    await view.settle(() => methods.length >= 2);
+    await view.unmount();
+    assert.deepEqual(methods, [
+      'GET /v1/agents/sessions/one',
+      'GET /v1/agents/sessions/one',
+    ]);
 
-    view.render(<Conversation name="support" options={{}} />);
+    const explicit = mounted(<Resumed closeOnDispose />);
+    await explicit.settle(() => methods.length >= 3);
+    await explicit.unmount();
+    assert.equal(methods.at(-1), 'POST /v1/agents/sessions/one/stop');
+  });
+
+  it('keeps the conversation over renders, whatever options they pass', async () => {
+    const { made } = recording();
+    const view = mounted(
+      <Conversation name="support" options={{ sessionId: 'sess_1' }} />,
+    );
+
     view.render(
-      <Conversation name="support" options={{ closeOnDispose: false }} />,
+      <Conversation
+        name="support"
+        options={{ sessionId: 'sess_1', closeOnDispose: false }}
+      />,
     );
 
     assert.equal(made.length, 1);
+    assert.deepEqual(made[0]?.options, { sessionId: 'sess_1' });
+    assert.deepEqual(made[0]?.moves, []);
     assert.equal(shown, made[0]?.state);
     await view.unmount();
   });
 
-  it('starts another conversation, closing the one before, for another agent or session', async () => {
+  it('moves the same state to another session id, and to a new conversation once there is none', async () => {
+    const { made } = recording();
+    const view = mounted(
+      <Conversation name="support" options={{ sessionId: 'sess_1' }} />,
+    );
+
+    view.render(
+      <Conversation name="support" options={{ sessionId: 'sess_2' }} />,
+    );
+    view.render(<Conversation name="support" options={{}} />);
+    view.render(<Conversation name="support" options={{}} />);
+
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0]?.moves, ['sess_2', undefined]);
+    assert.equal(shown, made[0]?.state);
+    await view.unmount();
+  });
+
+  it('moves nothing under Strict Mode, which runs its effects twice', async () => {
+    const { made } = recording();
+    const view = mounted(
+      <StrictMode>
+        <Conversation name="support" options={{ sessionId: 'sess_1' }} />
+      </StrictMode>,
+    );
+
+    assert.deepEqual(
+      made.map(({ moves }) => moves),
+      [[], []],
+    );
+    await view.unmount();
+  });
+
+  it('never renders the previous state for another client or sign-in, and keeps it over ids', async () => {
+    recording();
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'a',
+    });
+    const other = new StreamAgents({
+      apiKey: 'test',
+      userId: 'john',
+      token: 'a',
+    });
+    const view = hooked(
+      ({ client, id }: { client: StreamAgents; id: string }) =>
+        useAgentSessionState(client.agent('support'), { sessionId: id }),
+      { client: api, id: 'one' },
+    );
+    const first = view.current;
+    assert.ok(first);
+    view.rerender({ client: api, id: 'two' });
+    assert.equal(view.current, first);
+    const next = view.results.length;
+    view.rerender({ client: other, id: 'two' });
+    assert.equal(view.results[next], undefined);
+    const second = view.current;
+    assert.ok(second && second !== first);
+    await other.setUser('john', 'b');
+    view.rerender({ client: other, id: 'two' });
+    assert.equal(view.current, second);
+    await other.setUser('jane', 'c');
+    await view.settle((value) => !!value && value !== second);
+    await view.unmount();
+  });
+
+  it('starts another conversation, closing the one before, for another agent or client', async () => {
     const { made, open } = recording();
     const view = mounted(<Conversation name="support" />);
 
@@ -1126,15 +1267,30 @@ describe('useAgentSessionState', () => {
     );
     assert.equal(shown, made[1]?.state);
 
-    view.render(
-      <Conversation name="sales" options={{ sessionId: 'sess_2' }} />,
-    );
+    // Another client, as for another person, gives another handle for the same name.
+    view.render(<Conversation name="sales" client="second" />);
     assert.equal(made.length, 3);
     assert.deepEqual(
-      open().map(({ options }) => options.sessionId),
-      ['sess_2'],
+      open().map(({ state }) => state),
+      [made[2]?.state],
     );
     assert.equal(shown, made[2]?.state);
+    await view.unmount();
+  });
+
+  it('keeps the same state over a reset or a switch to another conversation', async () => {
+    const { made } = recording();
+    const view = mounted(<Conversation name="support" />);
+    const state = shown;
+    assert.ok(state);
+
+    await state.reset();
+    view.render(<Conversation name="support" />);
+
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0]?.moves, [undefined]);
+    assert.equal(shown, state);
+    assert.equal(made[0]?.closed, false);
     await view.unmount();
   });
 

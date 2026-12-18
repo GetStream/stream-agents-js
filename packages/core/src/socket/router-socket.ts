@@ -11,6 +11,7 @@ import {
 import type { Backend } from '../backend/backend.js';
 import type { WebSocketLike } from '../backend/options.js';
 import { SocketClosedError, SocketSilentError } from '../errors/index.js';
+import { throwIfAborted } from '../internal/abort.js';
 import { agentsLoggerSystem } from '../logger.js';
 import { HEALTHCHECKS_MISSED } from './healthcheck.js';
 import { deviceNetwork, type Network } from './network.js';
@@ -363,7 +364,7 @@ export class RouterSocket {
     how: RouterDialling,
     signal?: AbortSignal,
   ): Promise<RouterConnection> {
-    signal?.throwIfAborted();
+    throwIfAborted(signal);
     const link = new RouterSocket(backend, how);
     const aborted = () => link.close();
     signal?.addEventListener('abort', aborted, { once: true });
@@ -372,7 +373,7 @@ export class RouterSocket {
       await link.managed.connect(Infinity);
     } catch (cause) {
       link.close();
-      signal?.throwIfAborted();
+      throwIfAborted(signal);
       throw link.openFailure(cause);
     } finally {
       signal?.removeEventListener('abort', aborted);

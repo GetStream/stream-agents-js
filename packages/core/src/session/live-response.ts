@@ -19,7 +19,7 @@ export interface WaitOptions {
 
 /** Starts before the POST, since a reply can reach the socket before its handle arrives. */
 export class LiveResponse {
-  private readonly requestId: string;
+  readonly requestId: string;
   private readonly limit: number;
   private unsubscribe: (() => void) | undefined;
   private readonly buffer: SessionEvent[] = [];
@@ -42,6 +42,7 @@ export class LiveResponse {
   }
 
   push(event: SessionEvent): void {
+    if (this.result) return;
     const command = nested(event.frame, 'command');
     const requestId = text(
       command ?? nested(event.frame, 'message') ?? event.frame,

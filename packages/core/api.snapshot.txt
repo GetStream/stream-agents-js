@@ -130,6 +130,7 @@ class Backend: typeof Backend
     forgetToken: any
     identity: StreamUser | undefined
     isPage: any
+    lifetime: any
     maxRetries: number
     mint: any
     minted: any
@@ -450,6 +451,7 @@ const DEFAULT_URL: 'https://accelerate.gcp.stream-io-api.com'
 class Dispatch: typeof Dispatch
     new(options?: DispatchOptions): Dispatch
     answer: (message: InboundMessage) => Promise<AgentResponse>
+    answerHosted: any
     answering: any
     capacity: number
     change: any
@@ -1831,7 +1833,6 @@ class Session: typeof Session
     log: any
     lookUp: any
     lookingUp: any
-    network: Network
     networkSource: any
     noLongerTheirs: any
     notTheirs: any
@@ -2163,6 +2164,7 @@ interface StandardToolSchema<Input, Output>
 class StreamAgents: typeof StreamAgents
     new(options?: Backend | StreamAgentsOptions): StreamAgents
     agent: (name: string) => AgentHandle
+    agents: any
     backend: Backend
     claimGuestUser: (guest: Guest | string, real: StreamUser | string) => Promise<Schemas['ClaimGuestResult']>
     clearUser: () => void
@@ -2176,6 +2178,7 @@ class StreamAgents: typeof StreamAgents
     get: <P extends PathsWith<'get'>>(path: P, ...options: Record<string, never> extends RequestOptions<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never> ? [options?: RequestOptions<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never>] : [options: RequestOptions<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never>]) => Promise<Result<'get' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'get']> : never>>
     guestUser: (options?: GuestUserOptions, store?: GuestStore) => Promise<Guest>
     memories: Memories
+    owner?: any
     patch: <P extends PathsWith<'patch'>>(path: P, ...options: Record<string, never> extends RequestOptions<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never> ? [options?: RequestOptions<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never>] : [options: RequestOptions<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never>]) => Promise<Result<'patch' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'patch']> : never>>
     post: <P extends PathsWith<'post'>>(path: P, ...options: Record<string, never> extends RequestOptions<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never> ? [options?: RequestOptions<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never>] : [options: RequestOptions<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never>]) => Promise<Result<'post' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'post']> : never>>
     put: <P extends PathsWith<'put'>>(path: P, ...options: Record<string, never> extends RequestOptions<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never> ? [options?: RequestOptions<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never>] : [options: RequestOptions<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never>]) => Promise<Result<'put' extends keyof paths[P] ? NonNullable<paths[P][keyof paths[P] & 'put']> : never>>
@@ -2524,7 +2527,7 @@ class AgentBranchError: typeof AgentBranchError
     retryable: boolean
     stack?: string
 class AgentChat: typeof AgentChat
-    new<M extends AgentChatMessage = AgentChatMessage>({ sessionId, open, pageSize, release, }: AgentChatOptions): AgentChat<M>
+    new<M extends AgentChatMessage = AgentChatMessage>(options: AgentChatOptions): AgentChat<M>
     accepted: any
     asked: any
     change: any
@@ -2623,15 +2626,18 @@ class AgentSessionState: typeof AgentSessionState
     declineToolAuthorization: (toolCallId: string) => void
     driver: any
     edit: (message: AIMessage, text: string, options?: Pick<AgentSessionResponseOptions, 'reasoningEffort'>) => void
+    follow: any
     interrupt: () => void
     loadOlderMessages: () => Promise<boolean>
     open: () => void
     rate: (reply: AIMessage, rating: MessageRating | null) => void
     regenerate: (reply: AIMessage, options?: Pick<AgentSessionResponseOptions, 'reasoningEffort'>) => void
+    reset: () => Promise<void>
     retry: () => void
     retryToolAuthorization: (call: AIToolCall) => void
     state: StateStore<AgentSessionStateValue>
     switchBranch: (message: AIMessage, to: 'previous' | 'next') => void
+    switchTo: (sessionId: string) => Promise<void>
 type AgentSessionStateOptions = {…}
     closeOnDispose?: boolean | undefined
     pageSize?: number | undefined
@@ -4518,6 +4524,7 @@ class MessageComposerState: typeof MessageComposerState
     cancelEditing: () => void
     clearAfterSending: () => void
     clearSent: (sent: Pick<MessageComposerStateValue<A>, 'text' | 'attachments'>) => void
+    draftBeforeEditing: any
     getSnapshot: () => MessageComposerStateValue<A>
     listeners: any
     removeAttachment: (id: string) => void
@@ -4533,6 +4540,7 @@ class MessageComposerState: typeof MessageComposerState
 type MessageComposerStateValue<A> = {…}
     attachments: ReadonlyArray<A>
     chatOptions: ReadonlyArray<ChatOption>
+    conversionFailureCount?: number | undefined
     editing: ComposerEditing | undefined
     pickerShown: boolean
     selectedChatOption: ChatOption | undefined

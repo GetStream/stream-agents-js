@@ -158,6 +158,7 @@ export class VoiceSession {
     sessionId: string,
     options: { readonly interim?: boolean } = {},
   ): Promise<VoiceSession> {
+    client = client.forSession();
     const created = await client.get('/v1/agents/sessions/{id}', {
       path: { id: sessionId },
     });

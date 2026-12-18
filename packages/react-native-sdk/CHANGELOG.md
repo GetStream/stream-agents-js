@@ -1,5 +1,69 @@
 # @stream-io/stream-agents-react-native
 
+## 0.9.6 ([compare](https://github.com/GetStream/stream-agents-js/compare/%40stream-io%2Fstream-agents-react-native%400.9.5...%40stream-io%2Fstream-agents-react-native%400.9.6)) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+- The chat socket now runs on the coordinator socket of `@stream-io/ws`, the connection Stream's JS SDKs share. It goes quiet for 35 s before it is dialled again, where it took 62 s. It waits at most 5 s between dials, where it waited up to 15 s. It counts as connected only once Stream Chat says `connection.ok`. It stops dialling after a token was refused three times in a row. ([#23](https://github.com/GetStream/stream-agents-js/pull/23)) ([0750325](https://github.com/GetStream/stream-agents-js/commit/07503250b4483b82d403d794961019152dcae79e))
+
+  Breaking changes:
+
+  | Before                                                                   | Now                                                                     |
+  | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+  | `setNetworkSource(source)`, `NetworkSource`                              | `network.setStatusReporter(reporter)`, `network.setStatus(isOnline)`    |
+  | `NetworkSource.subscribeForeground`                                      | `network.setForegroundReporter(reporter)`, `network.notifyForeground()` |
+  | `setNetworkSource(undefined)` in React Native                            | `network.setStatusReporter(undefined)`                                  |
+  | `connection.kind === 'disconnected'`                                     | `connection.kind === 'closed'`                                          |
+  | `{ kind: 'disconnected', reason: 'closed' }`                             | `{ kind: 'closed', reason: 'user' }`                                    |
+  | `reconnect: { windowMs }`                                                | `reconnect: { giveUpAfterMs }`                                          |
+  | `reconnect: { dialTimeoutMs }`                                           | `reconnect: { connectTimeoutMs }`                                       |
+  | `reconnect: { baseDelayMs, maxDelayMs, steadyMs }`, `RECONNECT_DEFAULTS` | Removed. Waits double from a quarter of a second up to 30 s.            |
+  | A chat client's `connectUser(user, token)` with a token as a string      | A token provider: `connectUser(user, async () => token)`                |
+
+  `network` is one object for the device's network, read by every session and conversation. Its state is in `network.state`.
+
+  The `webSocket` option now applies to the sockets to the router only. The socket to Stream Chat is always opened with the global `WebSocket`, which Node has from version 22.
+
+### Features
+
+- Translate the views with `@stream-io/i18n`, the translation runtime Stream's Chat and Video SDKs use. ([#36](https://github.com/GetStream/stream-agents-js/pull/36)) ([01ffe71](https://github.com/GetStream/stream-agents-js/commit/01ffe71c07a2e6c65033c3aca14ac95aeb98db07))
+
+  - **Breaking.** `AgentStringsProvider`, `useAgentStrings`, `defaultAgentStrings` and `AgentStrings` are gone from both view SDKs, and `coreAgentStrings` and `CoreAgentStrings` from `@stream-io/stream-agents/react`. Each word is now a key such as `composer.send.accessibilityLabel`, with its English given where it is shown. Every key, with its English, is in the package's `src/i18n/keys.ts`.
+  - **`AgentTranslationProvider`.** Put one around the app with `language` and `translations` (dictionaries by language code), or with a `Streami18n` you set up as `i18nInstance`. A dictionary is plain JSON. Copy that took arguments now has `{{ name }}` placeholders, and a count is a plural key (`_one`, `_other`, and whatever else the language needs). A dictionary may leave keys out: those show their English. `language` can change at any time. Without a provider the views show English.
+  - **Your own views.** `useAgentTranslation()` gives them the same `t` and `language`. Type a dictionary with `TranslationDictionary` to catch a mistyped key, or with `LooseTranslationDictionary` to add keys of your own (`asDynamicKey`).
+  - **Helpers take `t`.** The shared helpers take the views' `t` in place of a strings object: `phaseLabel`, `voiceStateLabel`, `troubleText`, `troubleOf`, `toolCallDetail`, `toolAuthorizationOutcome`, `sessionFailureText`, `reasoningTitle`, `useReasoningState`, `attachmentDisplayName` and `thinkHarderChatOption`.
+  - **Formatting follows the language.** Durations are formatted in the provider's `language`, and so are lists of skills and chart series (`formatList`). On React Native, without a provider they stay in the device's locale.
+  - **Translation services.** `yarn i18n:export` in either view package writes every key with its English as `en.json`.
+- Refresh the web composer and starters to the new designs, with the same API as React Native. ([#32](https://github.com/GetStream/stream-agents-js/pull/32)) ([fc26ed6](https://github.com/GetStream/stream-agents-js/commit/fc26ed66a588c10a70bf61407e272a1b6e56917f))
+
+  - **Starters.** `SuggestionsView` is now `SuggestionCardDeck` (`SuggestionCardDeckProps`; the factory slot keeps its name). Its stack opens into a list on a press, with Up/Down to move and Escape to stack them again. `isExpanded` and `onExpandedChange` open and close it from outside, `isExpanded` winning once given. A `Suggestion` can carry a `shortTitle`, shown in the list, and its `actionTitle` button asks it at once through the new `onSuggestionSend`. The inside of each card is the new `SuggestionContent` slot (`SuggestionCardContent`, `SuggestionContentProps`). The front card's hint is `showAllSuggestions`, now a plain string as on React Native.
+  - **Picking a starter.** In `AgentSessionView` a pick now puts it in the composer with focus, to send as it is or change first. Its card alone stays above the composer until the text is changed, and the starters step aside while the composer has other text, a photo, or dictation. `useStarters(composer, suggestions)` packs that behaviour for a composer of your own, and `MessageComposerState` gains `focus()` and `onFocus()`, as on React Native. `sendSuggestion(state, composerState, prompt)`, from the core's React entry, asks a starter with the composer's reasoning effort, for both SDKs.
+  - **More of React Native's API.** `Suggestion`, `SuggestionItem` and `suggestionCard` are exported from the React SDK too. The `ComposerInputView` slot is given the plus as `leading`, to render first; an input view of your own that leaves it out has no plus. `SelectedChatOptionChip` takes `disabled`, and the composer disables it with itself. `DictationView` is given the microphone's `level`, and `VoiceWaveform`'s `getLevel` is now `level`. `MessageList` takes a `suggestionsView`, shown under `EmptyView` while the conversation is empty.
+  - **Dictation, links and code, as on React Native.** `useSpeechToText` is now `useDictation` (`UseDictationOptions`), its `lang` option `language`, and it returns `cancel` (was `abort`), `isRecording` (was `isListening`) and `toggle`; `isDictationAvailable()` says whether the browser can dictate. `isPublicWebURL`, `isWebOrEmailLink`, `AIUIMediaURL` and `AIUIHost`'s `open` take each link as a string, not a `URL`. `aiCodePlugin` takes `languages`, grammars from `refractor/<language>`, in place of `prism`.
+  - **Top bar.** The `TopBar` slot's props are now `TopBarProps`: `{ hasMessages, suggestionsOpen, closeSuggestions }`, for its leading button to become a close X while the starters are open as a list.
+  - **Breaking.** `useAgentSessionView(state)` no longer takes the composer's state or returns `askSuggestion`, and `MessageComposer`'s `dictationLang` is now `dictationLanguage`.
+  - **Photos.** Photos can be pasted into the composer or dropped on it. `MessageComposer` takes `maxAttachments`: once it is reached, the + menu offers no more photos and the composer says to remove one (`attachmentLimitReached`), and photos left out of a paste, drop or pick are reported. A photo that can't be read is marked `status: 'failed'` (`ComposerAttachmentStatus`), shown on its thumbnail and in a notice (`photosFailed`), and holds the question until it is removed. A screen reader hears how many photos are attached (`photosAttached`).
+  - **Thumbnails.** They scroll in one row, their edges fading where more are beyond, show their remove button on hover and focus, and move with Left/Right.
+  - **Motion and focus.** `MessageList` fades the edge above the composer while the conversation goes on under it, as an open starters list does where it scrolls. The composer shows a stronger edge on hover and a focus ring, and Escape lets go of an empty one or cancels dictation. The + menu moves with the arrow keys and grows and shrinks with the button. The starters, thumbnails, dictation and the thinking sparkle take the new motion, each a plain fade under reduced motion.
+- A question just sent rises from the composer to the top of the conversation, the first one included, and the agent's thinking shows once it has landed. Under Reduce Motion it shows in place as before. ([#38](https://github.com/GetStream/stream-agents-js/pull/38)) ([e57a278](https://github.com/GetStream/stream-agents-js/commit/e57a278bf154da2bd5003880d81c8a7e156a9084))
+- Add `reset()` and `switchTo(sessionId)` to `AgentSessionState`, so an app can start a new conversation (a "New chat" button) or carry on another one from a history list in place: the state and its store stay the same, so the composer and what was typed are kept, and the conversation before is detached rather than ended, or deleted when nothing happened in it. `client.agent(name)` now returns the same handle for a name each time. `useStateStore` is re-exported from `@stream-io/stream-agents-react` and `@stream-io/stream-agents-react-native`. ([#56](https://github.com/GetStream/stream-agents-js/pull/56)) ([c844c10](https://github.com/GetStream/stream-agents-js/commit/c844c10b84f8ab1ca874db9dd403763acf92b5ac))
+
+  Breaking: `useAgentSessionState` now keeps one state for as long as the agent handle is the same. A changed `sessionId` moves that state to the conversation it names (and undefined to a new one), detaching the one before instead of making a new state and closing the old conversation. A conversation `switchTo` carries on, or a changed `sessionId` moves to, is always detached on `close()`, whatever `closeOnDispose` says.
+
+### Bug Fixes
+
+- Breaking change: sending now keeps the entire draft if a photo is still loading or cannot be converted. React Native image converters must return one image per attachment. Retry sending or remove the failed photo. Leaving the screen cancels a pending send. ([#39](https://github.com/GetStream/stream-agents-js/pull/39)) ([2baa5d1](https://github.com/GetStream/stream-agents-js/commit/2baa5d1b1e4e707664528069b5d1b08581b30415))
+- Keep the composer's accessibility bounds aligned with its controls while the Android keyboard is open. ([#39](https://github.com/GetStream/stream-agents-js/pull/39)) ([2baa5d1](https://github.com/GetStream/stream-agents-js/commit/2baa5d1b1e4e707664528069b5d1b08581b30415))
+- Prevent a late microphone permission response from starting dictation or a voice call after you leave or switch conversations. Rebuild the native app to keep queued speech events from a cancelled recording out of the next recording. ([#39](https://github.com/GetStream/stream-agents-js/pull/39)) ([2baa5d1](https://github.com/GetStream/stream-agents-js/commit/2baa5d1b1e4e707664528069b5d1b08581b30415))
+
+  **Breaking.** Only the hook that started dictation can stop or cancel it, and unmounting it releases the microphone.
+- Reset conversation hooks on client or account changes and hide the previous state immediately when switching sessions. Switching conversations in AgentSessionView now resets the local draft and picked photos on web and native. ([#39](https://github.com/GetStream/stream-agents-js/pull/39)) ([2baa5d1](https://github.com/GetStream/stream-agents-js/commit/2baa5d1b1e4e707664528069b5d1b08581b30415))
+- Restore the unsent draft when leaving a message edit. Retrying a failed photo now sends the original caption with it. ([#39](https://github.com/GetStream/stream-agents-js/pull/39)) ([2baa5d1](https://github.com/GetStream/stream-agents-js/commit/2baa5d1b1e4e707664528069b5d1b08581b30415))
+
+### Dependencies
+
+- **@stream-io/stream-agents** upgraded to 0.9.6 ([#23](https://github.com/GetStream/stream-agents-js/pull/23)) ([#32](https://github.com/GetStream/stream-agents-js/pull/32)) ([#36](https://github.com/GetStream/stream-agents-js/pull/36)) ([#37](https://github.com/GetStream/stream-agents-js/pull/37)) ([#39](https://github.com/GetStream/stream-agents-js/pull/39)) ([#40](https://github.com/GetStream/stream-agents-js/pull/40)) ([#41](https://github.com/GetStream/stream-agents-js/pull/41)) ([#56](https://github.com/GetStream/stream-agents-js/pull/56))
+
 ## 0.9.5 ([compare](https://github.com/GetStream/stream-agents-js/compare/%40stream-io%2Fstream-agents-react-native%400.9.4...%40stream-io%2Fstream-agents-react-native%400.9.5)) (2026-12-15)
 
 ### Features

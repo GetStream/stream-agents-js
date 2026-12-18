@@ -13,6 +13,7 @@ import React, {
   type ComponentType,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -148,36 +149,45 @@ export const VoiceView = ({
     toolCalls,
   } = useStateStore(voice.state, shownOf);
   const audioLevel = useVoiceAudioLevel(voice, isActive);
-  const [microphoneRefused, setMicrophoneRefused] = useState(false);
-
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
+  const [refused, setRefused] = useState<VoiceState>();
+  const mounted = useRef<VoiceState | null>(null);
+  const pending = useRef<{ voice: VoiceState } | null>(null);
+  useLayoutEffect(() => {
+    mounted.current = voice;
+    // Preserve auto-start through Strict Mode's effect replay for this same voice only.
+    if (pending.current?.voice !== voice) pending.current = null;
     return () => {
-      mounted.current = false;
+      mounted.current = null;
     };
-  }, []);
+  }, [voice]);
   const start = useCallback(async () => {
-    setMicrophoneRefused(false);
-    const allowed = await requestMicrophone();
-    if (!mounted.current) {
-      return;
-    }
+    if (mounted.current !== voice || pending.current) return;
+    const attempt = { voice };
+    pending.current = attempt;
+    setRefused(undefined);
+    const stillWanted = () =>
+      mounted.current === voice && pending.current === attempt;
+    const allowed = await requestMicrophone(stillWanted).catch(() => false);
+    if (!stillWanted()) return;
+    pending.current = null;
     if (!allowed) {
-      setMicrophoneRefused(true);
+      setRefused(voice);
       return;
     }
-    voice.start();
+    const { canStart: startable, isActive: active } =
+      voice.state.getLatestValue();
+    if (startable && !active) voice.start();
   }, [voice]);
 
   useAutoStartOnce({ start }, autoStart);
 
-  const reason = microphoneRefused
-    ? t(
-        'voice.microphoneNeeded.error',
-        'Microphone permission is required to talk to the agent.',
-      )
-    : troubleOf(error, t);
+  const reason =
+    refused === voice
+      ? t(
+          'voice.microphoneNeeded.error',
+          'Microphone permission is required to talk to the agent.',
+        )
+      : troubleOf(error, t);
 
   return (
     <View style={[styles.container, style]}>
@@ -224,6 +234,7 @@ export const VoiceView = ({
         isActive={isActive}
         isMuted={isMuted}
         onHangUp={() => {
+          pending.current = null;
           voice.hangUp();
           onHangUp?.();
         }}

@@ -55,7 +55,7 @@ const PREVIEW_THINKING_MS = 350;
 
 const PREVIEW_WORD_MS = 28;
 
-/** An `AgentSessionState` with no session behind it: what the person asks shows, and `reply` answers it. */
+/** @internal An `AgentSessionState` with no session behind it: what the person asks shows, and `reply` answers it. */
 export class PreviewDriver implements Driver {
   private replying: AbortController | undefined;
   private lastQuestion: string | undefined;
@@ -151,6 +151,29 @@ export class PreviewDriver implements Driver {
 
   callLeft(): Promise<void> {
     // A preview has no call.
+    return Promise.resolve();
+  }
+
+  /** Starts over with no messages. A preview has no other conversation to switch to. */
+  reset(sessionId?: string): Promise<void> {
+    if (sessionId !== undefined) {
+      return Promise.reject(
+        new ConfigurationError(
+          'a preview has no session behind it, so it cannot switch to another conversation',
+        ),
+      );
+    }
+    this.replying?.abort();
+    this.replying = undefined;
+    this.lastQuestion = undefined;
+    this.state.partialNext({
+      messages: Object.freeze([]),
+      hasMessages: false,
+      status: IDLE,
+      activeToolCalls: Object.freeze([]),
+      isSwitchingBranch: false,
+      ratings: Object.freeze({}),
+    });
     return Promise.resolve();
   }
 

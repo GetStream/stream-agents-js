@@ -30,7 +30,8 @@ import { Agent, StreamAgents } from '@stream-io/stream-agents';
 const api = new StreamAgents();
 
 const agent = new Agent({
-  name: 'John',
+  client: api,
+  name: 'support',
   instructions: 'You are a friendly assistant. Keep replies short.',
   pipeline: { llm: 'llm-fast', stt: 'en-low-latency', tts: 'sonic_36' },
 });
@@ -56,25 +57,48 @@ for await (const event of session.events()) {
 
 ### In a browser
 
-A browser never holds the secret. It passes the API key and a token your backend minted for the
-user. The SDK calls the token function again before the token expires.
+Sign in before opening a conversation. Use the ID of the signed-in user, here `jlahey`.
+Your backend authenticates that user and returns a plain-text token for the same ID from
+`/api/token`. Keep the secret on the server. The SDK calls the token provider again on
+refresh.
 
 ```ts
 import { StreamAgents } from '@stream-io/stream-agents';
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
 
-const api = new StreamAgents({
-  apiKey: 'your_api_key',
-  token: () => fetch('/api/token').then((r) => r.text()),
+const api = new StreamAgents({ apiKey: 'your_api_key' });
+await api.setUser('jlahey', async () => {
+  const response = await fetch('/api/token');
+  if (!response.ok)
+    throw new Error(`Token request failed (${response.status})`);
+  const token = (await response.text()).trim();
+  if (!token) throw new Error('Empty user token');
+  return token;
 });
 
 const conversation = AgentSessionState.create(api.agent('support'));
-conversation.state.subscribeWithSelector(
-  ({ messages }) => ({ messages }),
-  ({ messages }) => render(messages),
+const output = document.createElement('pre');
+document.body.append(output);
+const unsubscribe = conversation.state.subscribe(
+  ({ messages, connection, status }) => {
+    const failed = connection.kind === 'failed' || status.kind === 'error';
+    output.textContent = failed
+      ? 'Could not send your message. Please try again.'
+      : messages.map((message) => message.text).join('\n');
+  },
 );
 conversation.createResponse('Where is my order?');
+
+// Call when this screen closes.
+async function dispose() {
+  unsubscribe();
+  output.remove();
+  await conversation.close();
+}
 ```
+
+Call `conversation.retry()` from your retry button. When the user signs out, call
+`api.clearUser()` to disconnect the Chat and Video clients the SDK opened for them.
 
 For voice, `VoiceSession` from `@stream-io/stream-agents/video` puts the agent and the page on
 the same call:

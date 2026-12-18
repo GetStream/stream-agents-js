@@ -87,6 +87,7 @@ export class Backend {
    * against a URL and a key, and the token arrives once the app knows who is looking at it.
    */
   private userIdValue: string;
+  private lifetime = new AbortController();
   private token: TokenSource | undefined;
   /**
    * Whether the token is a guest's that renews through their store, whose renewal goes with the
@@ -191,6 +192,11 @@ export class Backend {
     }
   }
 
+  /** @internal Ends on sign-out or a change of identity, including a switch away and back. */
+  get userSignal(): AbortSignal {
+    return this.lifetime.signal;
+  }
+
   /** Who this is acting for, which is empty until a token or a user id says. */
   get userId(): string {
     return this.userIdValue;
@@ -232,6 +238,7 @@ export class Backend {
     if (this.carriesCategories) {
       throw new ConfigurationError(CATEGORIES_BESIDE_TOKEN);
     }
+    const changed = this.userIdValue !== named.id;
     this.user = named;
     this.userIdValue = named.id;
     this.token = token;
@@ -246,7 +253,7 @@ export class Backend {
     if (!this.declaredSecret) {
       this.apiSecret = '';
     }
-    this.userChanged();
+    this.userChanged(changed);
   }
 
   /**
@@ -254,12 +261,13 @@ export class Backend {
    * is. Requests that need a user are refused until `setUser` names another.
    */
   clearUser(): void {
+    const changed = Boolean(this.userIdValue || this.token);
     this.user = undefined;
     this.userIdValue = '';
     this.token = undefined;
     this.renewsGuest = false;
     this.forgetToken();
-    this.userChanged();
+    this.userChanged(changed);
   }
 
   /**
@@ -274,7 +282,16 @@ export class Backend {
     };
   }
 
-  private userChanged(): void {
+  private userChanged(changed: boolean): void {
+    if (changed) {
+      const previous = this.lifetime;
+      this.lifetime = new AbortController();
+      previous.abort(
+        new ConfigurationError(
+          'the user changed during this operation or has signed out',
+        ),
+      );
+    }
     for (const listener of [...this.userListeners]) {
       listener();
     }
@@ -839,6 +856,7 @@ export function speakingFor(backend: Backend, userId: string): Backend {
   acting['user'] = undefined;
   // Nobody following the original is told of this one, which names no user of its own.
   acting['userListeners'] = new Set();
+  acting['lifetime'] = new AbortController();
   // A cache of its own: a fetch the original started settles into the original's fields,
   // so a copied one would be held here forever.
   acting['fetched'] = undefined;

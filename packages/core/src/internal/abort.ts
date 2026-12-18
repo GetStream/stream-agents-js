@@ -81,3 +81,47 @@ export function pause(
 export function isAbortError(error: unknown): boolean {
   return (error as { name?: unknown } | undefined)?.name === 'AbortError';
 }
+
+/** Some native runtimes expose only the aborted flag. */
+function abortReason(signal: AbortSignal): unknown {
+  return (
+    signal.reason ??
+    Object.assign(new Error('The operation was aborted'), {
+      name: 'AbortError',
+    })
+  );
+}
+
+export function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw abortReason(signal);
+}
+
+/**
+ * Wait for work scoped to a long-lived signal. A token provider or custom fetch may ignore
+ * cancellation. Stop waiting either way, and detach listeners once the operation settles.
+ */
+export async function whileActive<T>(
+  owner: AbortSignal,
+  run: (signal: AbortSignal) => Promise<T>,
+  caller?: AbortSignal,
+): Promise<T> {
+  throwIfAborted(owner);
+  throwIfAborted(caller);
+  const local = new AbortController();
+  let stop!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    stop = () => {
+      const reason = abortReason(owner.aborted ? owner : (caller ?? owner));
+      local.abort(reason);
+      reject(reason);
+    };
+  });
+  owner.addEventListener('abort', stop, { once: true });
+  caller?.addEventListener('abort', stop, { once: true });
+  try {
+    return await Promise.race([cancelled, run(local.signal)]);
+  } finally {
+    owner.removeEventListener('abort', stop);
+    caller?.removeEventListener('abort', stop);
+  }
+}

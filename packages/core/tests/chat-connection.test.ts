@@ -114,6 +114,47 @@ describe('ChatConnection', () => {
     assert.equal(connection.userId, 'john');
   });
 
+  it('ignores a token returned after another user signed in', async () => {
+    const connection = new ChatConnection('key', {
+      request: send,
+      baseURL: router.url,
+    });
+    open.push(connection);
+    let release: ((token: string) => void) | undefined;
+    const first = assert.rejects(
+      connection.connectUser(
+        { id: 'john' },
+        () =>
+          new Promise<string>((resolve) => {
+            release = resolve;
+          }),
+      ),
+      /closed|disconnect/i,
+    );
+    await until(() => !!release);
+    const previous = connection.channel('agent', 'kept');
+    const second = connection.connectUser({ id: 'jane' }, () =>
+      tokenFor('jane'),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_2',
+      me: { id: 'jane' },
+    });
+    await second;
+
+    release!(tokenFor('john'));
+    await first;
+    assert.notEqual(connection.channel('agent', 'kept'), previous);
+    router.serve('POST', QUERY, page([]));
+    await connection.post(QUERY, {});
+    const [request] = router.requestsTo('POST', QUERY);
+    assert.equal(request?.query.get('user_id'), 'jane');
+    assert.equal(request?.headers['authorization'], tokenFor('jane'));
+  });
+
   it('rejects when Stream Chat refuses the socket, and dials nothing more', async () => {
     const connection = new ChatConnection('key', {
       request: send,

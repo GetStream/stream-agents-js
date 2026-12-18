@@ -140,6 +140,7 @@ export const MessageComposer = ({
   const {
     attachments,
     chatOptions: offered,
+    conversionFailureCount,
     pickerShown,
     text,
   } = useMessageComposerState(composer);
@@ -275,9 +276,9 @@ export const MessageComposer = ({
   if (leftOut && !full) {
     setLeftOut(false);
   }
-  const failedCount = attachments.filter(
-    (attachment) => attachment.status === 'failed',
-  ).length;
+  const failedCount =
+    conversionFailureCount ??
+    attachments.filter((attachment) => attachment.status === 'failed').length;
   const addPhotos = (files: Iterable<File>) => {
     const room =
       maxAttachments === undefined
