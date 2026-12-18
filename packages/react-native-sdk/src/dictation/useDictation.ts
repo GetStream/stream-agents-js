@@ -4,6 +4,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { useStableCallback } from '@stream-io/stream-agents/react';
 
 import { dictationStore } from './store';
+import { isVoiceLive, VOICE_ACTIVE } from '../internal/voiceActivity';
 import { isDictationAvailable, nativeDictation } from '../native/dictation';
 import type { DictationStartOptions } from '../native-specs/NativeStreamAgentsDictation';
 
@@ -98,7 +99,8 @@ export type UseDictationOptions = {
 
 /**
  * Dictation with the platform's speech recognizer, kept in `dictationStore`: `start` asks for the
- * microphone where the platform needs it and listens, `stop` ends it with what was heard, `cancel`
+ * microphone where the platform needs it and listens (or, during a voice call, fails with the
+ * error `voice-active`), `stop` ends it with what was heard, `cancel`
  * drops it, and `toggle` starts or stops. `defaultOptions` are the recognizer's, each start's own
  * over them. Only the initiating hook controls its recording. Changing source or unmounting
  * cancels it, including a start still waiting for permission.
@@ -122,6 +124,20 @@ export const useDictation = (
     async (override?: DictationStartOptions) => {
       if (mounted.current !== owner || !isDictationAvailable()) return;
       if (current && current.phase !== 'permission') return;
+      // A voice call holds the audio session: dictation would cut its microphone off. Refused as
+      // the native module refuses it, with the same error.
+      if (isVoiceLive()) {
+        dictationStore.partialNext({
+          error: {
+            code: VOICE_ACTIVE,
+            message: 'Dictation is unavailable during a voice call',
+          },
+          isRecording: false,
+          source: owner.source ?? null,
+          state: 'idle',
+        });
+        return;
+      }
       const attempt: Attempt = { owner, phase: 'permission' };
       current = attempt;
       const hasPermission = await ensureAndroidRecordingPermissions().catch(

@@ -52,3 +52,118 @@ describe('the config plugin', () => {
     ]);
   });
 });
+
+describe('the microphone entries', () => {
+  type App = {
+    name: string;
+    slug: string;
+    infoPlist: Record<string, unknown>;
+    manifest: {
+      'uses-permission'?: { $: Record<string, string> }[];
+      application: { service?: { $: Record<string, string> }[] }[];
+    };
+    podfileProperties: Record<string, string>;
+  };
+
+  // Expo's helpers, running each mod on the app's files as they are.
+  const configure = (props?: object, infoPlist: object = {}): App => {
+    let configured: App | undefined;
+    jest.isolateModules(() => {
+      jest.doMock('../plugin/configPlugins', () => ({
+        createRunOncePlugin: (plugin: unknown) => plugin,
+        withPlugins: (
+          config: App,
+          plugins: [(config: App, props: object) => App, object][],
+        ) => plugins.reduce((next, [plugin, p]) => plugin(next, p), config),
+        withInfoPlist: (
+          config: App,
+          mod: (c: { modResults: object }) => unknown,
+        ) => {
+          mod({ modResults: config.infoPlist });
+          return config;
+        },
+        withAndroidManifest: (
+          config: App,
+          mod: (c: { modResults: { manifest: object } }) => unknown,
+        ) => {
+          mod({ modResults: { manifest: config.manifest } });
+          return config;
+        },
+        withPodfileProperties: (
+          config: App,
+          mod: (c: { modResults: object }) => unknown,
+        ) => {
+          mod({ modResults: config.podfileProperties });
+          return config;
+        },
+      }));
+      const withStreamAgents = require('../plugin') as (
+        config: App,
+        props?: object,
+      ) => App;
+      configured = withStreamAgents(
+        {
+          name: 'app',
+          slug: 'app',
+          infoPlist: { ...infoPlist },
+          manifest: { application: [{}] },
+          podfileProperties: {},
+        },
+        props,
+      );
+    });
+    return configured!;
+  };
+
+  const permissions = (app: App) =>
+    (app.manifest['uses-permission'] ?? []).map(({ $ }) => $['android:name']);
+
+  it('adds the background audio mode for voice, and nothing on Android, whose manifest the package declares', () => {
+    const app = configure(
+      { enableVoice: true },
+      { UIBackgroundModes: ['fetch'] },
+    );
+    expect(app.infoPlist).toMatchObject({
+      NSMicrophoneUsageDescription: expect.stringContaining('talk with'),
+      NSSpeechRecognitionUsageDescription: expect.any(String),
+      UIBackgroundModes: ['fetch', 'audio'],
+    });
+    // Dictation's: voice's service and permissions come from the package's own manifest.
+    expect(permissions(app)).toEqual(['android.permission.RECORD_AUDIO']);
+    expect(app.manifest.application[0]!.service).toBeUndefined();
+  });
+
+  it('leaves the voice entries out without voice, and keeps what the app set', () => {
+    const app = configure(
+      { enableVoice: false },
+      { NSMicrophoneUsageDescription: 'Ours' },
+    );
+    expect(app.infoPlist).toEqual({
+      NSMicrophoneUsageDescription: 'Ours',
+      NSSpeechRecognitionUsageDescription: expect.any(String),
+    });
+    expect(permissions(app)).toEqual(['android.permission.RECORD_AUDIO']);
+  });
+
+  it('sets up the microphone for voice without dictation', () => {
+    const app = configure({
+      enableDictation: false,
+      enableVoice: true,
+      microphoneUsageDescription: 'To talk',
+    });
+    expect(app.infoPlist).toEqual({
+      NSMicrophoneUsageDescription: 'To talk',
+      UIBackgroundModes: ['audio'],
+    });
+    expect(app.podfileProperties).toEqual({
+      'stream-agents.enableDictation': 'false',
+    });
+    expect(permissions(app)).toEqual([]);
+  });
+
+  it('sets up neither without dictation or voice', () => {
+    const app = configure({ enableDictation: false, enableVoice: false });
+    expect(app.infoPlist).toEqual({});
+    expect(permissions(app)).toEqual([]);
+  });
+});

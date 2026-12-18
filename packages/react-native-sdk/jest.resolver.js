@@ -12,7 +12,7 @@ const coreEntries = {
   '@stream-io/stream-agents/chat': 'chat.ts',
   '@stream-io/stream-agents/react': 'react.ts',
   '@stream-io/stream-agents/react/a2ui': 'react/a2ui.ts',
-  '@stream-io/stream-agents/video': 'video.ts',
+  '@stream-io/stream-agents/voice': 'voice.ts',
 };
 
 // What the core's source and the hoisted packages it reads import (react, the state store) is

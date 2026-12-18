@@ -30,6 +30,8 @@ export default [
       '**/android/**',
       '.yarn/**',
       '.changeset/**',
+      // Copied from stream-video-js by packages/core/scripts/sync-sfu-protocol.mts
+      'packages/core/src/generated/sfu/**',
     ],
   },
   { languageOptions: { globals: globals.node } },

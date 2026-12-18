@@ -619,6 +619,11 @@ export class Session {
     return this.fold.state.session.id;
   }
 
+  /** @internal The client the session was opened on, whose Stream identity its voice call joins as. */
+  get openedOn(): StreamAgents {
+    return this.client;
+  }
+
   /** Where this session's lines are logged: the `agents:session` scope, tagged with its id. */
   private get log(): ScopedLogger {
     return sessionLogger.withExtraTags(this.id);

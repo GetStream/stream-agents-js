@@ -17,6 +17,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableMap
+import io.getstream.agents.reactnative.audio.StreamAgentsAudioOwnership
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -63,6 +64,9 @@ class StreamAgentsDictationController(
         private const val ERROR_NOT_AVAILABLE = "NOT_AVAILABLE"
         private const val ERROR_INTERNAL = "INTERNAL_ERROR"
         private const val ERROR_ANDROID = "ANDROID_ERROR"
+        // Refused because a voice call holds the audio (D9). Lowercase, as the audio spec
+        // (`NativeStreamAgentsAudio.ts`) names it.
+        private const val ERROR_VOICE_ACTIVE = "voice-active"
 
         private const val DEFAULT_SILENCE_TIMEOUT_MS = 2500L
     }
@@ -82,15 +86,45 @@ class StreamAgentsDictationController(
 
     private var silenceRunnable: Runnable? = null
 
+    // Runs on the main thread when a voice call starts taking the audio (see `cancelForVoiceCall()`).
+    private val voiceWillStartListener = Runnable { cancelForVoiceCall() }
+
     /** Called from the owning module's `initialize()`. */
     fun initialize() {
         reactContext.addLifecycleEventListener(this)
+        StreamAgentsAudioOwnership.addVoiceWillStartListener(voiceWillStartListener)
     }
 
     /** Called from the owning module's `invalidate()`. */
     fun invalidate() {
         reactContext.removeLifecycleEventListener(this)
+        StreamAgentsAudioOwnership.removeVoiceWillStartListener(voiceWillStartListener)
         cleanupRecognizer()
+    }
+
+    // ---------------------------------------------------------------------------
+    // Voice calls (D9)
+    // ---------------------------------------------------------------------------
+
+    /**
+     * A live voice call holds the audio alone: the recognizer's microphone would compete with the
+     * call's. Dictation is refused while one is live, with the code `voice-active`. Returns `true`
+     * if it was.
+     */
+    private fun refuseIfVoiceCallActive(): Boolean {
+        if (!StreamAgentsAudioOwnership.isVoiceActive) return false
+        emitError(ERROR_VOICE_ACTIVE, "Dictation is not available while a voice call is live.")
+        emitState(STATE_IDLE)
+        return true
+    }
+
+    /**
+     * Stops dictation at once, on the main thread, because a voice call is taking the audio. The
+     * recognizer is released before this returns, which stops its recording, and its late
+     * callbacks are dropped; a start still queued for the main thread is refused when it runs.
+     */
+    private fun cancelForVoiceCall() {
+        if (isListening.get()) releaseRecognizer()
     }
 
     // ---------------------------------------------------------------------------
@@ -138,6 +172,8 @@ class StreamAgentsDictationController(
         } else {
             DEFAULT_SILENCE_TIMEOUT_MS
         }
+
+        if (refuseIfVoiceCallActive()) return
 
         if (!hasAudioPermission()) {
             emitError(

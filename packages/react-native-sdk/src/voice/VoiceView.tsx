@@ -8,7 +8,7 @@ import {
   visualizationState,
   type VoiceVisual,
 } from '@stream-io/stream-agents/react';
-import type { VoiceState } from '@stream-io/stream-agents/video';
+import type { VoiceState } from '@stream-io/stream-agents/voice';
 import React, {
   type ComponentType,
   useCallback,
@@ -28,7 +28,7 @@ import {
   ToolCallsPanel,
   type ToolCallsPanelProps,
 } from '../tools/ToolCallsPanel';
-import { requestMicrophone, startCallAudio, stopCallAudio } from './callAudio';
+import { requestMicrophone } from './callAudio';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions';
 import { VoiceControls, type VoiceControlsProps } from './VoiceControls';
 import { VoiceIndicator, type VoiceIndicatorProps } from './VoiceIndicator';
@@ -111,33 +111,14 @@ const useVoiceAudioLevel = (
 };
 
 /**
- * Plays `voice`'s next call on the speaker, and hands the audio back once that call is over, even
- * when the view has gone by then, such as to a minimized call.
- */
-const routeCallAudio = (voice: VoiceState) => {
-  startCallAudio();
-  let joined = false;
-  const unsubscribe = voice.state.subscribeWithSelector(
-    ({ isActive }) => ({ isActive }),
-    ({ isActive }) => {
-      if (isActive) {
-        joined = true;
-      } else if (joined) {
-        unsubscribe();
-        stopCallAudio();
-      }
-    },
-  );
-};
-
-/**
  * A spoken conversation with an agent: its glow or wave, moving with whoever talks, what it is
  * doing, the tools it calls, the captions, a tool's question, and the buttons to start, mute and
  * hang up. It asks for the microphone before the call, and plays the call on the speaker. The
  * counterpart of iOS's `VoiceView`.
  *
- * The call needs Stream's React Native video SDK, `@stream-io/video-react-native-sdk`, whose
- * `StreamVideoClient` the app gives the agents client.
+ * The call runs on `@stream-io/stream-agents/voice`, on `@stream-io/react-native-webrtc-audio-only`
+ * (or the full `@stream-io/react-native-webrtc` in an app that also has Stream Video), and this
+ * package's `StreamAgentsAudio`, which plays it on the speaker and hands the audio back after.
  *
  * ```tsx
  * <VoiceView voice={VoiceState.forSession(state)} autoStart onHangUp={() => setVoiceShown(false)} />
@@ -195,10 +176,7 @@ export const VoiceView = ({
     }
     const { canStart: startable, isActive: active } =
       voice.state.getLatestValue();
-    if (startable && !active) {
-      routeCallAudio(voice);
-      voice.start();
-    }
+    if (startable && !active) voice.start();
   }, [voice]);
 
   useAutoStartOnce({ start }, autoStart);
