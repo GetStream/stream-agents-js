@@ -21,13 +21,19 @@ const source = async (file: File): Promise<ImageSource | undefined> => {
   const bitmap = await createImageBitmap(file, {
     imageOrientation: 'from-image',
   });
-  const size = fitWithin(bitmap.width, bitmap.height, LONGEST_PHOTO_SIDE);
-  const canvas = document.createElement('canvas');
-  canvas.width = size.width;
-  canvas.height = size.height;
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, size.width, size.height);
-  bitmap.close();
-  return { url: canvas.toDataURL('image/jpeg', PHOTO_QUALITY) };
+  try {
+    const size = fitWithin(bitmap.width, bitmap.height, LONGEST_PHOTO_SIDE);
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext('2d');
+    if (!context) return undefined;
+    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    const url = canvas.toDataURL('image/jpeg', PHOTO_QUALITY);
+    return url.startsWith('data:image/') ? { url } : undefined;
+  } finally {
+    bitmap.close();
+  }
 };
 
 /** Each file that reads as a picture, ready to ask with. One that does not is left out. */

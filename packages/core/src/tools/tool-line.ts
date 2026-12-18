@@ -6,7 +6,10 @@ import { objectOf } from '../internal/guards.js';
 
 /** The calls that asked to be held, waiting on the router's `tool_held` or `tool_cancel`. */
 export class Holds {
-  private readonly waiting = new Map<string, (held: boolean) => void>();
+  private readonly waiting = new Map<
+    string,
+    { answer: Promise<boolean>; settle(held: boolean): void }
+  >();
   private readonly holding = new Set<string>();
 
   /** Sends the hold and waits for the router to say whether the call was. */
@@ -18,27 +21,32 @@ export class Holds {
     if (signal?.aborted) {
       return false;
     }
-    const answer = new Promise<boolean>((resolve) =>
-      this.waiting.set(id, resolve),
-    );
+    if (this.held(id)) return true;
+    const pending = this.waiting.get(id);
+    if (pending) return pending.answer;
+    let settle!: (held: boolean) => void;
+    const answer = new Promise<boolean>((resolve) => {
+      settle = resolve;
+    });
+    this.waiting.set(id, { answer, settle });
     const aborted = () => this.answer(id, false);
     signal?.addEventListener('abort', aborted, { once: true });
     try {
       send();
-      const held = await answer;
-      if (held) {
-        this.holding.add(id);
-      }
-      return held;
+      return await answer;
     } finally {
       signal?.removeEventListener('abort', aborted);
-      this.waiting.delete(id);
+      if (this.waiting.get(id)?.answer === answer) this.answer(id, false);
     }
   }
 
-  /** Hands the router's answer to the call waiting on it, if one is. */
+  /** Record a hold before the next frame can cancel the call. */
   answer(id: string, held: boolean): void {
-    this.waiting.get(id)?.(held);
+    const pending = this.waiting.get(id);
+    if (!pending) return;
+    this.waiting.delete(id);
+    if (held) this.holding.add(id);
+    pending.settle(held);
   }
 
   /** Whether the router keeps this call going when the caller talks over the agent. */
@@ -49,13 +57,13 @@ export class Holds {
   /** Drops what is known about a call once it has finished. */
   forget(id: string): void {
     this.holding.delete(id);
-    this.waiting.get(id)?.(false);
+    this.answer(id, false);
   }
 
   /** Ends waits whose acknowledgement can no longer arrive on this connection. */
   clear(): void {
-    for (const answer of this.waiting.values()) {
-      answer(false);
+    for (const pending of this.waiting.values()) {
+      pending.settle(false);
     }
     this.waiting.clear();
     this.holding.clear();
@@ -66,11 +74,12 @@ export class Holds {
 export function socketLine(
   send: (frame: Record<string, unknown>) => void,
   holds: Holds,
+  holdKey?: string,
 ): ToolLine {
   return {
     hold: (id, signal) =>
       holds.ask(
-        id,
+        holdKey ?? id,
         () => send({ type: 'tool_hold', tool_call_id: id }),
         signal,
       ),

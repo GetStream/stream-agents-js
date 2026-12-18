@@ -27,7 +27,7 @@ export class Items {
     responseId = '',
     turn = false,
   ) {
-    this.client = client;
+    this.client = client.forSession();
     this.sessionId = sessionId;
     this.responseId = responseId;
     this.turn = turn;

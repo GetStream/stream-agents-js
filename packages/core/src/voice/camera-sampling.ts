@@ -31,14 +31,16 @@ class TrackSampler {
   private stopped = false;
 
   constructor(call: Call, frames: CameraFrames, sample: CameraTrackSampler) {
+    let generation = 0;
     this.stream = call.camera.state.mediaStream$.subscribe((stream) => {
+      const current = ++generation;
       this.stopTrack?.();
       this.stopTrack = undefined;
       const track = stream?.getVideoTracks()[0];
       if (track && !this.stopped) {
         this.stopTrack = sample(track, (capturedAt, jpeg) => {
           // A camera turned off as this frame arrived showed nothing the agent should see.
-          if (!this.stopped) {
+          if (!this.stopped && current === generation) {
             frames.record(jpeg, capturedAt);
           }
         });
@@ -64,6 +66,7 @@ class FrameSampler {
   private readonly video: HTMLVideoElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly stream: { unsubscribe(): void };
+  private generation = 0;
   private busy = false;
   private stopped = false;
 
@@ -76,6 +79,7 @@ class FrameSampler {
     this.video.playsInline = true;
     this.canvas = document.createElement('canvas');
     this.stream = call.camera.state.mediaStream$.subscribe((stream) => {
+      this.generation++;
       this.video.srcObject = stream ?? null;
       if (stream) {
         this.video.play().catch(() => undefined);
@@ -94,9 +98,16 @@ class FrameSampler {
 
   private async capture(): Promise<void> {
     const { videoWidth: width, videoHeight: height } = this.video;
-    if (this.busy || width === 0 || height === 0) {
+    if (
+      this.stopped ||
+      this.busy ||
+      !this.video.srcObject ||
+      width === 0 ||
+      height === 0
+    ) {
       return;
     }
+    const generation = this.generation;
     this.busy = true;
     const capturedAt = Date.now();
     try {
@@ -106,19 +117,26 @@ class FrameSampler {
       );
       this.canvas.width = Math.round(width * scale);
       this.canvas.height = Math.round(height * scale);
-      this.canvas
-        .getContext('2d')
-        ?.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+      const context = this.canvas.getContext('2d');
+      if (!context) return;
+      context.drawImage(
+        this.video,
+        0,
+        0,
+        this.canvas.width,
+        this.canvas.height,
+      );
       const blob = await new Promise<Blob | null>((resolve) =>
         this.canvas.toBlob(resolve, 'image/jpeg', CameraFrames.quality),
       );
-      // A camera turned off while this was encoding showed nothing the agent should see.
-      if (blob && !this.stopped) {
-        this.frames.record(
-          base64(new Uint8Array(await blob.arrayBuffer())),
-          capturedAt,
-        );
+      if (!blob || this.stopped || generation !== this.generation) return;
+      const bytes = await blob.arrayBuffer();
+      // The camera may have been turned off or switched during either encoding step.
+      if (!this.stopped && generation === this.generation) {
+        this.frames.record(base64(new Uint8Array(bytes)), capturedAt);
       }
+    } catch {
+      // A track can disappear during drawing or encoding. Try the next sample.
     } finally {
       this.busy = false;
     }

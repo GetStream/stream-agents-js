@@ -158,13 +158,129 @@ describe('a token function', () => {
         api.post('/v1/agents/sessions', {
           body: { agent: 'john', title: "Ada's" },
         }),
-      (raised: RouterError) => raised.status === 401,
+      ConfigurationError,
     );
     assert.deepEqual(
       router.received.map((r) => r.headers['authorization']),
       ['Bearer ada-token'],
       "Ada's body is never sent as Bob",
     );
+  });
+
+  it('never retries an old prompt after switching accounts and switching back', async () => {
+    let sent = 0;
+    const api = new StreamAgents({
+      apiKey: 'test',
+      userId: 'ada',
+      token: 'first',
+      fetch: async () => {
+        sent++;
+        await api.setUser('bob', 'second');
+        await api.setUser('ada', 'third');
+        return new Response('retry', {
+          status: 503,
+          headers: { 'Retry-After': '0' },
+        });
+      },
+    });
+    await assert.rejects(
+      api.agent('demo').sessions.responses('one').create('private'),
+      ConfigurationError,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(sent, 1);
+  });
+
+  it('never binds a late create, attach or fork to another user or stops it as them', async () => {
+    for (const operation of ['create', 'attach', 'fork']) {
+      let requests = 0;
+      const api = new StreamAgents({
+        apiKey: 'test',
+        userId: 'ada',
+        token: 'first',
+        fetch: async () => {
+          requests++;
+          await api.setUser('bob', 'second');
+          return Response.json({ id: 'one', user_id: 'ada', agent_id: 'demo' });
+        },
+      });
+      const sessions = api.agent('demo').sessions;
+      const opening =
+        operation === 'create'
+          ? sessions.create({ watch: false })
+          : operation === 'attach'
+            ? sessions.attach('one', { start: false })
+            : sessions.fork('one', { watch: false });
+      await assert.rejects(opening, ConfigurationError);
+      assert.equal(requests, 1);
+    }
+  });
+
+  it('does not clean up an opening session with the next user’s credentials', async () => {
+    let requests = 0;
+    const api = new StreamAgents({
+      apiKey: 'test',
+      token: 'first',
+      userId: 'ada',
+      fetch: async () => {
+        requests++;
+        // Refreshing the same identity is allowed. The socket then needs a new token.
+        await api.setUser('ada', async () => {
+          await api.setUser('bob', 'second');
+          return 'stale';
+        });
+        return Response.json({ id: 'one', user_id: 'ada', agent_id: 'demo' });
+      },
+    });
+    await assert.rejects(
+      api.agent('demo').sessions.create(),
+      ConfigurationError,
+    );
+    assert.equal(api.backend.userId, 'bob');
+    assert.equal(requests, 1, 'no compensating stop after switching accounts');
+  });
+
+  it('refuses stale handles even after detach and a new sign-in as the original user', async () => {
+    const api = new StreamAgents({ url: router.url, apiKey: 'test' });
+    await api.setUser('ada', 'first');
+    router.serve('GET', '/v1/agents/sessions/one', {
+      body: { id: 'one', user_id: 'ada', agent_id: 'demo' },
+    });
+    const sessions = api.agent('demo').sessions;
+    const history = sessions.responses('one');
+    const session = await sessions.attach('one', { watch: false });
+    await session.detach();
+    api.clearUser();
+    await api.setUser('ada', 'second');
+    await assert.rejects(history.list(), ConfigurationError);
+    await assert.rejects(
+      session.responses.create('private'),
+      ConfigurationError,
+    );
+    await assert.rejects(session.delete(), ConfigurationError);
+    await assert.rejects(session.fork(), ConfigurationError);
+    await session.close();
+    assert.equal(router.received.length, 1);
+  });
+
+  it('cancels requests and dials waiting on credentials without sending anything', async () => {
+    const api = new StreamAgents({ url: router.url, apiKey: 'test' });
+    const token = new Promise<string>(() => undefined);
+    await api.setUser('ada', () => token);
+    const request = api.get('/health');
+    const opening = api.agent('demo').sessions.create();
+    const dial = Socket.dial(api.backend, '/events');
+    const stop = new AbortController();
+    const otherDial = Socket.dial(api.backend, '/events', {}, stop.signal);
+    stop.abort();
+    await assert.rejects(otherDial, { name: 'AbortError' });
+    api.clearUser();
+    await Promise.all(
+      [request, opening, dial].map((pending) =>
+        assert.rejects(pending, ConfigurationError),
+      ),
+    );
+    assert.equal(router.received.length, 0);
   });
 
   it('is sent again when the same user is set again with a new token while it is refused', async () => {

@@ -1446,7 +1446,7 @@ describe('Session', () => {
     await session.close();
   });
 
-  it('reports a handler that throws without ending the process or the handlers after it', async () => {
+  it('reports throwing and rejecting handlers without interrupting event delivery', async () => {
     const [session, connection] = await opened();
     const logged = captureLogs();
     const reported: unknown[] = [];
@@ -1459,6 +1459,9 @@ describe('Session', () => {
     session.on('heard', () => {
       throw new Error("the page's mistake");
     });
+    session.on('heard', async () => {
+      throw new Error('async handler failed');
+    });
     session.on('heard', (event) => heard.push(event.kind));
     try {
       connection.send({ type: 'heard', text: 'hello' });
@@ -1466,6 +1469,10 @@ describe('Session', () => {
       for await (const event of session.events()) {
         if (event.kind === 'say') break;
       }
+      await until(
+        () => reported.length === 2,
+        'the rejected handler was not reported',
+      );
     } finally {
       quiet();
       if (before) {
@@ -1477,8 +1484,10 @@ describe('Session', () => {
 
     assert.deepEqual(heard, ['heard']);
     assert.match(String(reported[0]), /the page's mistake/);
+    assert.match(String(reported[1]), /async handler failed/);
     const errors = logged.filter(({ level }) => level === 'error');
     assert.deepEqual(messages(errors), [
+      `[agents:session](${session.id}): a handler of heard events threw, and goes on hearing them`,
       `[agents:session](${session.id}): a handler of heard events threw, and goes on hearing them`,
     ]);
     assert.equal(

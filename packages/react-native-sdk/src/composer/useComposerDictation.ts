@@ -1,5 +1,5 @@
 import { type DictationFlow, randomUUID } from '@stream-io/stream-agents/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 import { dictationStore, type DictationStoreState } from '../dictation/store';
 import { useDictation } from '../dictation/useDictation';
@@ -50,7 +50,7 @@ export const useComposerDictation = <A extends { id: string }>(
     }
   }, [enabled]);
 
-  useEffect(
+  useLayoutEffect(
     () =>
       dictationStore.subscribeWithSelector(selector, (next, previous) => {
         if (!previous || next.source !== source) return;
@@ -71,13 +71,13 @@ export const useComposerDictation = <A extends { id: string }>(
     [flow, source],
   );
 
-  useEffect(
-    () => () => {
-      const { isRecording, source: current } = dictationStore.getLatestValue();
-      if (isRecording && current === source) cancel();
-    },
-    [cancel, source],
-  );
+  useLayoutEffect(() => {
+    if (!available) return;
+    return () => {
+      if (dictationStore.getLatestValue().source === source) flow.cancel();
+      cancel();
+    };
+  }, [available, cancel, flow, source]);
 
   return useMemo(
     () =>

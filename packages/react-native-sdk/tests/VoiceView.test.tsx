@@ -122,6 +122,32 @@ describe('VoiceView', () => {
     expect(voice.state.getLatestValue().isActive).toBe(false);
   });
 
+  it.each([true, false])(
+    'discards a delayed microphone check (%s) after switching calls in the same view',
+    async (allowed) => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      const ask = jest
+        .spyOn(PermissionsAndroid, 'request')
+        .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+      let answer = () => {};
+      jest.spyOn(PermissionsAndroid, 'check').mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = () => resolve(allowed);
+        }),
+      );
+      const onStart = jest.fn();
+      const first = VoiceState.preview({ phase: { kind: 'idle' }, onStart });
+      const second = VoiceState.preview({ phase: { kind: 'idle' }, onStart });
+      const { rerender } = render(<VoiceView autoStart voice={first} />);
+      expect(PermissionsAndroid.check).toHaveBeenCalledTimes(1);
+      rerender(<VoiceView voice={second} />);
+      await act(async () => answer());
+      expect(ask).not.toHaveBeenCalled();
+      expect(onStart).not.toHaveBeenCalled();
+      expect(mockCallManager.start).not.toHaveBeenCalled();
+    },
+  );
+
   it("shows what the agent is doing, the caption and a tool's question, and answers it", () => {
     const onDecideTool = jest.fn();
     const voice = VoiceState.preview({

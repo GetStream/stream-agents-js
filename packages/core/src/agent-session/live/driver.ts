@@ -112,9 +112,13 @@ export class LiveDriver implements Driver {
     const lettingGo = previous.close(true);
     this.lettingGo.add(lettingGo);
     this.state.next(EMPTY);
+    // One carried on by its id is somebody's to come back to, so `close()` lets go of it whatever
+    // the state was made with; a new one ends as a new conversation would.
+    const closeOnDispose =
+      sessionId === undefined ? (this.options.closeOnDispose ?? true) : false;
     this.current = new LiveConversation(
       this.state,
-      { ...this.source, sessionId },
+      { ...this.source, sessionId, closeOnDispose },
       this.options,
       previous.isNetworkGone,
     );
@@ -313,11 +317,7 @@ class LiveConversation {
           ? session.delete()
           : session.detach());
       } else if (done) {
-        // Only a conversation it started is ended: one carried on by its id, from the app or a
-        // `switchTo`, is somebody's to come back to. A session handed over goes as the app said.
-        await (source.closeOnDispose && (created || source.keepsSession)
-          ? session.close()
-          : session.detach());
+        await (source.closeOnDispose ? session.close() : session.detach());
       } else if (!source.keepsSession) {
         // A new conversation whose channel could not be read is deleted, so opening again
         // doesn't leave an empty one listed for each try.

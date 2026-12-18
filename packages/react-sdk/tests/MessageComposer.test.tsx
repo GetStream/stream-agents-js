@@ -25,7 +25,6 @@ import {
   queryByLabel,
   render,
   typeInto,
-  waitFor,
 } from './render.js';
 import { english } from './translate.js';
 
@@ -432,7 +431,7 @@ describe('MessageComposer', () => {
     expect(composer.getSnapshot().selectedChatOption).toBeUndefined();
   });
 
-  it("keeps the draft when its photo can't be read, and asks the text once more is written, leaving the photo out", async () => {
+  it('keeps the entire draft when conversion fails until the person removes the photo', async () => {
     const composer = new MessageComposerState();
     const { container, input, state } = setUp(undefined, composer);
     // A file that says it is a picture but holds none.
@@ -442,14 +441,18 @@ describe('MessageComposer', () => {
       ]),
     );
 
-    click(byLabel(container, 'Send'));
-    // Written while the photo is read: a draft cleared for nothing would lose it.
     typeInto(input, 'Never mind');
-    await waitFor(() => {
+    await act(async () => {
       click(byLabel(container, 'Send'));
-      expect(asked(state)).toEqual(['Never mind']);
     });
-
+    expect(asked(state)).toEqual([]);
+    expect(input.value).toBe('Never mind');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'One photo could not be added.',
+    );
+    click(byLabel(container, 'Remove broken.png'));
+    click(byLabel(container, 'Send'));
+    expect(asked(state)).toEqual(['Never mind']);
     expect(
       state.state.getLatestValue().messages.at(-1)?.attachments ?? [],
     ).toEqual([]);

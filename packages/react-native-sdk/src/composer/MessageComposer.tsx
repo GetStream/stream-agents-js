@@ -30,7 +30,12 @@ import { useDictationAudioLevel } from '../dictation/useDictationAudioLevel';
 import { useBottomSafeArea } from '../internal/hooks/useBottomSafeArea';
 import { XmarkIcon } from '../internal/icons/ComposerIcons';
 import { KeyboardStickyView } from '../internal/keyboard';
-import { FADE_IN, FADE_OUT, SETTLE } from '../internal/motion';
+import {
+  FADE_IN,
+  FADE_OUT,
+  SETTLE,
+  SETTLE_FROM_BOTTOM,
+} from '../internal/motion';
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
@@ -133,8 +138,8 @@ export type MessageComposerProps = {
   /**
    * The pictures a question is asked with, from the photos picked. By default each is sent
    * inline, as a data URI of a JPEG of at most 1280 pixels a side at a quality of 0.7, made once
-   * it was picked; pass your own to shrink them further or to upload them. The draft
-   * stays until it settles.
+   * it was picked. Pass your own to shrink or upload them, returning one image per attachment.
+   * If conversion fails or returns fewer images, the entire draft stays for retry.
    */
   readonly images?:
     | ((attachments: readonly ComposerAttachment[]) => Promise<ImageSource[]>)
@@ -196,6 +201,7 @@ export const MessageComposer = ({
   const {
     attachments,
     chatOptions: offered,
+    conversionFailureCount,
     editing,
     pickerShown,
   } = useMessageComposerState(composer);
@@ -248,13 +254,23 @@ export const MessageComposer = ({
       attach((await mediaPicker?.pickPhotos(room)) ?? []);
     }
   };
-  const retry = () =>
-    loadPhotos(
-      composer,
-      composer
-        .getSnapshot()
-        .attachments.filter((attachment) => attachment.status === 'failed'),
+  // A photo added while an upload is in flight can fail to load before that upload fails.
+  // Read it first. A queued retry must never submit an edit.
+  const retry = () => {
+    const draft = composer.getSnapshot();
+    const failed = draft.attachments.filter(
+      (photo) => photo.status === 'failed',
     );
+    if (failed.length) {
+      loadPhotos(composer, failed);
+    } else if (!draft.editing && draft.conversionFailureCount) {
+      send();
+    }
+  };
+  const retryUpload =
+    !editing &&
+    (photosNotice === undefined || photosNotice === 'full') &&
+    conversionFailureCount;
   const chooseAgain = () => {
     composer
       .getSnapshot()
@@ -273,12 +289,14 @@ export const MessageComposer = ({
     TrailingComposerView !== DefaultMessageComposerFactory.TrailingComposerView;
 
   return (
-    <Animated.View layout={SETTLE} pointerEvents="box-none">
-      <KeyboardStickyView
-        offset={offset}
-        pointerEvents="box-none"
-        testID="ai-composer-sticky"
-      >
+    // Android clips accessibility bounds to the parent. Move the layout wrapper
+    // with the keyboard so Send stays reachable when the keyboard is open.
+    <KeyboardStickyView
+      offset={offset}
+      pointerEvents="box-none"
+      testID="ai-composer-sticky"
+    >
+      <Animated.View layout={SETTLE_FROM_BOTTOM} pointerEvents="box-none">
         <LayoutAnimationConfig skipEntering>
           {/* Edge to edge, as the room around the composer is its own. */}
           {header ? (
@@ -305,7 +323,7 @@ export const MessageComposer = ({
                   'Photo access expired.',
                 )}
               />
-            ) : photosNotice === 'failed' ? (
+            ) : photosNotice === 'failed' || retryUpload ? (
               <ComposerNotice
                 action={{
                   label: t('common.retry.label', 'Retry'),
@@ -314,9 +332,11 @@ export const MessageComposer = ({
                 kind="error"
                 testID="ai-composer-photos-failed"
                 text={t('composer.photos.failed.error', {
-                  count: attachments.filter(
-                    (attachment) => attachment.status === 'failed',
-                  ).length,
+                  count:
+                    retryUpload ||
+                    attachments.filter(
+                      (attachment) => attachment.status === 'failed',
+                    ).length,
                   defaultValue_one: 'One photo could not be added.',
                   defaultValue_other: '{{ count }} photos could not be added.',
                 })}
@@ -491,8 +511,8 @@ export const MessageComposer = ({
             </Animated.View>
           </Animated.View>
         </LayoutAnimationConfig>
-      </KeyboardStickyView>
-    </Animated.View>
+      </Animated.View>
+    </KeyboardStickyView>
   );
 };
 

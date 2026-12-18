@@ -3,7 +3,9 @@ import {
   FadeIn,
   FadeOut,
   Keyframe,
+  type LayoutAnimationFunction,
   LinearTransition,
+  withSpring,
 } from 'react-native-reanimated';
 
 /** How a fold opens and closes, and what turns with it. */
@@ -14,6 +16,26 @@ export const SETTLE = LinearTransition.springify()
   .damping(FOLD_SPRING.damping)
   .mass(FOLD_SPRING.mass)
   .stiffness(FOLD_SPRING.stiffness);
+
+/** `SETTLE` for a part whose parent grows or shrinks with it from the bottom: its bottom edge stays put. */
+export const SETTLE_FROM_BOTTOM: LayoutAnimationFunction = (values) => {
+  'worklet';
+  return {
+    initialValues: {
+      originX: values.currentOriginX,
+      originY:
+        values.currentOriginY + values.targetHeight - values.currentHeight,
+      width: values.currentWidth,
+      height: values.currentHeight,
+    },
+    animations: {
+      originX: withSpring(values.targetOriginX, FOLD_SPRING),
+      originY: withSpring(values.targetOriginY, FOLD_SPRING),
+      width: withSpring(values.targetWidth, FOLD_SPRING),
+      height: withSpring(values.targetHeight, FOLD_SPRING),
+    },
+  };
+};
 
 /** A button, or something as small, grows in from a little smaller as it shows. */
 export const POP_IN = new Keyframe({

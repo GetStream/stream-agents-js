@@ -2033,11 +2033,12 @@ describe('AgentSessionState', () => {
       }
     });
 
-    it('ends on close only a conversation it started, detaching one carried on by its id', async () => {
+    it('detaches on close a conversation it switched to, even when told to end its own', async () => {
       await channelOf([question('q0', 1)]);
       router.serve('GET', `${SESSIONS}/sess_1`, { body: KEPT });
       const carried = AgentSessionState.create(api.agent('support'), {
         sessionId: 'sess_1',
+        closeOnDispose: true,
       });
       const carriedValue = held(carried);
       const first = await router.socket();

@@ -27,6 +27,11 @@ export class AgentHandle {
 
   private readonly client: StreamAgents;
 
+  /** @internal The stable client store behind fresh handles, for conversation hooks. */
+  get clientState() {
+    return this.client.state;
+  }
+
   constructor(client: StreamAgents, name: string) {
     this.client = client;
     this.name = name;

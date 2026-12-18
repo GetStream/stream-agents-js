@@ -202,25 +202,6 @@ export class Tools {
     }
     const { tool, parse, slots, shared } = registered;
 
-    let input: unknown = {};
-    if (args.trim()) {
-      try {
-        input = JSON.parse(args);
-      } catch (cause) {
-        throw new ConfigurationError(
-          `${name} was asked for with arguments it cannot take: ${String(cause)}`,
-        );
-      }
-    }
-    if (parse) {
-      const parsed = await parse(input);
-      if (parsed.issues) {
-        throw new ConfigurationError(
-          `${name} was asked for with arguments it cannot take: ${describeIssues(parsed.issues)}`,
-        );
-      }
-      input = parsed.value;
-    }
     // The function stops only if it reads its context's signal, so a cancelled call stops being
     // waited on either way.
     let stop = (): void => undefined;
@@ -228,10 +209,8 @@ export class Tools {
       stop = () => reject(new Error(`${name} was cancelled`));
     });
     cancelled.catch(() => undefined);
+    if (signal.aborted) throw new Error(`${name} was cancelled`);
     signal.addEventListener('abort', stop, { once: true });
-    if (signal.aborted) {
-      stop();
-    }
 
     const timeout = tool.timeoutMs;
     const late = new AbortController();
@@ -254,12 +233,34 @@ export class Tools {
     const held: Slots[] = [];
     let running: Promise<unknown> | undefined;
     try {
+      let input: unknown = {};
+      if (args.trim()) {
+        try {
+          input = JSON.parse(args);
+        } catch (cause) {
+          throw new ConfigurationError(
+            `${name} was asked for with arguments it cannot take: ${String(cause)}`,
+          );
+        }
+      }
+      if (parse) {
+        const parsed = await Promise.race([parse(input), stopped]);
+        if (signal.aborted || late.signal.aborted) return await stopped;
+        if (parsed.issues) {
+          throw new ConfigurationError(
+            `${name} was asked for with arguments it cannot take: ${describeIssues(parsed.issues)}`,
+          );
+        }
+        input = parsed.value;
+      }
       // The function's own place first, so its calls waiting their turn hold none of the
       // places every other function needs.
       for (const places of [slots, shared]) {
         if (places) {
           await places.take(stopped);
           held.unshift(places);
+          // A free slot may have been granted in the same turn as a cancellation.
+          if (signal.aborted || late.signal.aborted) return await stopped;
         }
       }
       const call = (
