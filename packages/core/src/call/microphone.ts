@@ -108,8 +108,23 @@ export class Microphone {
     const { mediaStream } = this;
     if (!this.enabled || !mediaStream) return;
     if (this.call.isPublishing(TrackType.AUDIO)) return;
-    if (!this.call.canPublish(TrackType.AUDIO)) return;
-    await this.publishStream(mediaStream);
+    // Deviation: stream-video-js keeps a stream it can't publish. Here a microphone is never left
+    // capturing unheard: one the call may not publish, or whose publish failed, is turned off.
+    if (!this.call.canPublish(TrackType.AUDIO)) {
+      this.logger.warn(
+        'No permission to publish AUDIO: turning the microphone off',
+      );
+      await this.disable(true);
+      return;
+    }
+    try {
+      await this.publishStream(mediaStream);
+    } catch (err) {
+      await this.disable(true).catch((e: unknown) => {
+        this.logger.warn('Failed to turn the unpublished microphone off', e);
+      });
+      throw err;
+    }
   };
 
   private publishStream = (stream: MediaStream) => {

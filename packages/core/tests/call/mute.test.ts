@@ -303,4 +303,71 @@ describe('mute state', () => {
       assert.equal(now().isMuted, false);
     },
   );
+
+  scenario(
+    'never opens the microphone of a participant that may only listen',
+    [
+      `${SVJS} devices/MicrophoneManager.ts:494-512 (apply: the microphone only where canPublish)`,
+      `${SVJS} Call.ts:3002 (publish refuses without the capability)`,
+      'deviation: unmuting is refused before the device is opened, not after',
+    ],
+    async ({ fake, platform, call, now }) => {
+      await call.join({ create: true });
+      await assert.rejects(call.setMuted(false), /No permission to publish/);
+      assert.equal(now().callingState, 'joined');
+      assert.equal(now().isMuted, true);
+      assert.equal(
+        platform.operations.filter((o) => o.op === 'getMicrophone').length,
+        0,
+        'the microphone was never opened',
+      );
+      assert.equal(fake.calls('SetPublisher').length, 0);
+    },
+    { fake: { ownCapabilities: ['join-call'] } },
+  );
+
+  scenario(
+    'turns off a microphone unmuted while rejoining when its publish fails',
+    [
+      `${SVJS} devices/DeviceManager.ts:620 (syncPublishedStream)`,
+      'deviation: a microphone that could not be published is not left capturing',
+    ],
+    async (world, t) => {
+      const { fake, platform, call, now } = world;
+      await call.join({ create: true, muted: true });
+      fake.handle('SetPublisher', () => ({
+        twirpError: { status: 503, code: 'unavailable', msg: 'down' },
+      }));
+      fake.joinBehaviour = (socket) =>
+        socket.index === 2
+          ? { kind: 'accept', delayMs: 500 }
+          : { kind: 'accept' };
+      fake.socket.send(
+        sfuEvents.error(
+          ErrorCode.INTERNAL_SERVER_ERROR,
+          'sfu hiccup',
+          WebsocketReconnectStrategy.REJOIN,
+        ),
+      );
+      const second = await fake.waitForSocket(2);
+      await second.waitForRequest('joinRequest');
+      await call.setMuted(false);
+      // the clock only from here: the rejoin itself runs on real time
+      const clock = useFakeClock(t);
+      await clock.advance(1000);
+      await fake.waitForRpc('SetPublisher', 1);
+      await clock.advance(20_000);
+      assert.equal(fake.calls('SetPublisher').length, 3);
+      await clock.advance(1000);
+
+      assert.equal(now().callingState, 'joined');
+      assert.equal(now().isMuted, true, 'shown as muted, as it is');
+      const tracks = platform.microphones.flatMap((m) => m.getTracks());
+      assert.ok(tracks.length > 0);
+      assert.ok(
+        tracks.every((track) => track.readyState === 'ended'),
+        'the microphone is no longer capturing',
+      );
+    },
+  );
 });

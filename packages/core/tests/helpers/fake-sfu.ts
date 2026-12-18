@@ -224,6 +224,8 @@ export interface FakeOptions {
   readonly publishOptions?: readonly PartialMessage<PublishOption>[];
   /** `call.settings.audio` in the join response; read for a track's `dtx`/`red`/`stereo`. */
   readonly audioSettings?: Record<string, unknown>;
+  /** The join response's `own_capabilities`; `send-audio` and `join-call` unless told otherwise. */
+  readonly ownCapabilities?: string[];
 }
 
 export const DEFAULT_PUBLISH_OPTIONS: readonly PartialMessage<PublishOption>[] =
@@ -469,7 +471,10 @@ export class FakeStreamBackend {
         },
       },
       members: [],
-      own_capabilities: ['send-audio', 'join-call'],
+      own_capabilities: this.options.ownCapabilities ?? [
+        'send-audio',
+        'join-call',
+      ],
       credentials: {
         server: {
           url: this.sfuUrl(edge),

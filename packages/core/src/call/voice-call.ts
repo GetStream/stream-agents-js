@@ -326,8 +326,17 @@ export class VoiceCallClient implements VoiceCall {
     ) {
       return;
     }
-    if (muted) await this.microphone.disable();
-    else await this.microphone.enable();
+    if (muted) {
+      await this.microphone.disable();
+      return;
+    }
+    // Not even captured where the call's capabilities, once known, don't allow sending audio:
+    // `publish` would refuse it anyway, after the device had been opened.
+    const { ownCapabilities } = this.callState;
+    if (ownCapabilities.length > 0 && !this.canPublish(TrackType.AUDIO)) {
+      throw new Error(`No permission to publish ${TrackType[TrackType.AUDIO]}`);
+    }
+    await this.microphone.enable();
   };
 
   /**
