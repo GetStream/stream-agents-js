@@ -99,11 +99,34 @@ and
 | `@stream-io/stream-agents/node`              | Node-only helpers that need a filesystem, such as `loadFolder` for an agent kept as a directory.         |
 | `@stream-io/stream-agents/chat`              | `AgentChat`, and `AgentSessionState` for a conversation as a screen shows it.                            |
 | `@stream-io/stream-agents/video`             | Stream Video for `session.video()`, and `VoiceSession` for a page on the agent's call.                   |
+| `@stream-io/stream-agents/voice`             | `VoiceSession` and `VoiceState` on an audio-only call of this package's own, without Stream Video.       |
 | `@stream-io/stream-agents/react`             | React hooks over a session: `useStateStore`, `useTool`, `useToolCall`.                                   |
 | `@stream-io/stream-agents/react/a2ui`        | The A2UI runtime the React views share. Needs `@a2ui/web_core`.                                          |
 | `@stream-io/stream-agents/react/a2ui-engine` | The A2UI engine without `@a2ui/web_core`, for loading the A2UI core later.                               |
 
 `/video` loads `@stream-io/video-client`, so import it only where you use it.
+
+### Voice without Stream Video
+
+`@stream-io/stream-agents/voice` is voice for React Native. Its `VoiceSession` and `VoiceState`
+are `/video`'s, with the same methods and the same states, less the camera: the call is this
+package's own audio-only client rather than Stream Video's `Call`, and it never loads
+`@stream-io/video-client`.
+
+```ts
+import { VoiceSession } from '@stream-io/stream-agents/voice';
+
+const voice = await VoiceSession.start(api.agent('support'));
+await voice.join();
+```
+
+Importing it plugs the call client in. What the call runs on, WebRTC, the microphone, the network
+and the audio session, comes from `@stream-io/stream-agents-react-native/voice`, which hands it
+over with `registerMediaPlatform` as it loads; without it a join fails with a `ConfigurationError`.
+The call is audio only, and a fast reconnect is done as a rejoin. Setup, errors and moving from
+`/video` are in the
+[React Native SDK's README](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-native-sdk/README.md#voice).
+Web apps stay on `/video`.
 
 `Message`, `User`, `Call` and `RequestOptions` share their names with types in `stream-chat` and
 `@stream-io/video-client`. If you import both, rename ours:

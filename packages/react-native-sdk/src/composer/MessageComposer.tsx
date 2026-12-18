@@ -32,6 +32,7 @@ import { XmarkIcon } from '../internal/icons/ComposerIcons';
 import { KeyboardStickyView } from '../internal/keyboard';
 import { FADE_IN, FADE_OUT, SETTLE } from '../internal/motion';
 import { primitives } from '../internal/tokens';
+import { voiceActivity } from '../internal/voiceActivity';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
 import { ComposerButton } from './ComposerButton';
@@ -48,6 +49,10 @@ import { DICTATION_DENIED, useComposerDictation } from './useComposerDictation';
 import { attachmentNotice, MAX_ATTACHMENTS } from './attachments';
 import { DefaultMessageComposerFactory } from './composer-factory/defaults';
 import type { MessageComposerFactory } from './composer-factory/types';
+
+const voiceLiveOf = ({ isLive }: { readonly isLive: boolean }) => ({
+  isLive,
+});
 
 /**
  * The content behind the composer fading into `color`, from its top edge to halfway down, and
@@ -220,6 +225,8 @@ export const MessageComposer = ({
     lang: dictationLanguage,
   });
   const level = useDictationAudioLevel();
+  // A voice call holds the microphone while it lasts: dictation is off meanwhile.
+  const { isLive: voiceLive } = useStateStore(voiceActivity, voiceLiveOf);
   const denied = dictation.error === DICTATION_DENIED;
 
   const offersPhotos = enableAttachments && mediaPicker !== undefined;
@@ -457,7 +464,7 @@ export const MessageComposer = ({
                           enableVoiceDictation ? (
                             <ComposerInputTrailingView
                               composer={composer}
-                              disabled={disabled}
+                              disabled={disabled || voiceLive}
                               onStartDictation={speech?.start}
                             />
                           ) : null

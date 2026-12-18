@@ -2973,6 +2973,7 @@ type PlatformDetails = {…}
     os: { readonly name: string; readonly version: string; readonly architecture: string; }
     webrtcAudioOnly: boolean
     webrtcVersion: string
+function registerMediaPlatform: (platform: MediaPlatform) => void
 const rootMeanSquare: (samples: Uint8Array) => number
 function samePhase: (a: VoicePhase, b: VoicePhase) => boolean
 function sentenceIn: (text: string, count: number) => string
@@ -3041,11 +3042,88 @@ class VoicePresence: typeof VoicePresence
     wantedSince: any
     writtenAt: any
     writtenTurn: any
+class VoiceSession: typeof VoiceSession
+    new(): VoiceSession
+    static attach: (client: StreamAgents, sessionId: string, options?: { readonly interim?: boolean; }) => Promise<VoiceSession>
+    static of: (session: Session) => VoiceSession
+    static resume: (client: StreamAgents, sessionId: string, options?: { readonly interim?: boolean; }) => Promise<VoiceSession>
+    static start: (agent: AgentHandle, options?: CreateSessionOptions) => Promise<VoiceSession>
+    change: any
+    connect: any
+    dialling: any
+    end: () => Promise<void>
+    failed: any
+    follow: any
+    generation: any
+    hangUp: any
+    heardOnCall: any
+    holding: any
+    join: () => Promise<void>
+    leave: () => Promise<void>
+    leaveCall: any
+    localSpeaking: any
+    moved: any
+    phase: any
+    platform: any
+    remoteSpeaking: any
+    session: Session
+    sessionChanged: any
+    setMuted: (muted: boolean) => Promise<void>
+    starting: any
+    state: StateStore<VoiceSessionState>
+    status: any
+    stops: any
+    voiceStarting: any
 type VoiceSessionState = {…}
     call: VoiceCall | undefined
     failure: StreamAgentsError | undefined
     isMuted: boolean
     status: VoiceStatus
+class VoiceState: typeof VoiceState
+    new(): VoiceState
+    static create: (createVoiceSession: () => Promise<VoiceSession>) => VoiceState
+    static forSession: (state: AgentSessionState) => VoiceState
+    static preview: (options?: VoiceStatePreviewOptions) => VoiceState
+    agentTrouble: any
+    asked: any
+    attempt: any
+    audioLevel: () => number | undefined
+    callTrouble: any
+    change: any
+    close: () => Promise<void>
+    decideTool: (toolCallId: string, allowed: boolean) => void
+    end: () => void
+    follow: any
+    following: any
+    hangUp: () => void
+    later: any
+    leave: any
+    leaving: any
+    level: any
+    marked: any
+    meter: any
+    metering: any
+    mode: any
+    setMuted: (muted: boolean) => void
+    start: () => void
+    starting: any
+    state: StateStore<VoiceStateValue>
+    toggleMute: () => void
+    unfollow: any
+    voice: any
+type VoiceStatePreviewOptions = {…}
+    audioLevel?: number | undefined
+    canStart?: boolean | undefined
+    caption?: VoiceCaption | undefined
+    error?: VoiceTrouble | undefined
+    isCallJoined?: boolean | undefined
+    isMuted?: boolean | undefined
+    onDecideTool?: ((toolCallId: string, allowed: boolean) => void) | undefined
+    onHangUp?: (() => void) | undefined
+    onStart?: (() => void) | undefined
+    pendingApproval?: VoiceToolApproval | undefined
+    phase?: VoicePhase | undefined
+    toolCalls?: ReadonlyArray<AIToolCall> | undefined
 type VoiceStateValue = {…}
     call: VoiceCall | undefined
     canStart: boolean

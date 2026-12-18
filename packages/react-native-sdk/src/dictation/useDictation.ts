@@ -5,6 +5,7 @@ import { useStateStore } from '@stream-io/stream-agents/react';
 import { useStableCallback } from '@stream-io/stream-agents/react';
 
 import { dictationStore, type DictationStoreState } from './store';
+import { isVoiceLive, VOICE_ACTIVE } from '../internal/voiceActivity';
 import { nativeDictation } from '../native/dictation';
 import type {
   DictationResult,
@@ -42,7 +43,8 @@ export type UseDictationOptions = {
 
 /**
  * Dictation with the platform's speech recognizer, kept in `dictationStore`: `start` asks for the
- * microphone where the platform needs it and listens, `stop` ends it with what was heard, `cancel`
+ * microphone where the platform needs it and listens (or, during a voice call, fails with the
+ * error `voice-active`), `stop` ends it with what was heard, `cancel`
  * drops it, and `toggle` starts or stops. `defaultOptions` are the recognizer's, each start's own
  * over them.
  */
@@ -84,6 +86,20 @@ export const useDictation = (
 
   const start = useCallback(
     async (override?: DictationStartOptions) => {
+      // A voice call holds the audio session: dictation would cut its microphone off. Refused as
+      // the native module refuses it, with the same error.
+      if (isVoiceLive()) {
+        dictationStore.partialNext({
+          error: {
+            code: VOICE_ACTIVE,
+            message: 'Dictation is unavailable during a voice call',
+          },
+          isRecording: false,
+          source: source ?? null,
+          state: 'idle',
+        });
+        return;
+      }
       const hasPermission = await ensureAndroidRecordingPermissions();
       if (!hasPermission) {
         dictationStore.partialNext({

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification of a voice call's foreground service (StreamAgentsAudioService). An app
+     overrides any of these by defining a resource of the same name. An empty title shows the app's
+     name. -->
+<resources>
+  <string name="stream_agents_voice_notification_channel">Voice calls</string>
+  <string name="stream_agents_voice_notification_title" translatable="false" />
+  <string name="stream_agents_voice_notification_text">Voice call in progress</string>
+</resources>

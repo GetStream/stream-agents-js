@@ -1,11 +1,17 @@
 // Reads the device's network from `@react-native-community/netinfo` when the app has it, as the
 // main entry does, for an app that imports only this one.
 import './internal/network';
-import { registerCameraFrames } from './native/cameraFrames';
+import { registerMediaPlatform } from '@stream-io/stream-agents/voice';
 
-// The agent can look through the call's camera wherever this package is loaded, with nothing for
-// the app to set up.
-registerCameraFrames();
+import { reactNativeMediaPlatform } from './voice/platform';
+import { resolveWebRTC } from './voice/webrtc';
+
+// WebRTC's globals, from whichever package the app has, before the call client reads them.
+resolveWebRTC();
+
+// The calls of `@stream-io/stream-agents/voice` run on React Native wherever this entry is
+// loaded, with nothing for the app to set up.
+registerMediaPlatform(reactNativeMediaPlatform);
 
 export { VoiceGlow, type VoiceGlowProps } from './voice/VoiceGlow';
 export { VoiceWave, type VoiceWaveProps } from './voice/VoiceWave';

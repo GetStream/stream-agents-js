@@ -1,7 +1,7 @@
 /**
  * @jest-environment ./tests/skiaEnvironment.js
  */
-import { VoiceState } from '@stream-io/stream-agents/video';
+import { VoiceState } from '@stream-io/stream-agents/voice';
 import { PermissionsAndroid, Platform, Text } from 'react-native';
 
 import {
@@ -20,15 +20,17 @@ jest.mock('@shopify/react-native-skia', () =>
   ),
 );
 
-jest.mock('@stream-io/video-react-native-sdk', () => ({
-  callManager: { start: jest.fn(), stop: jest.fn() },
+jest.mock('../src/native-specs/NativeStreamAgentsAudio', () => ({
+  __esModule: true,
+  default: { start: jest.fn(), stop: jest.fn() },
 }));
 
-const mockCallManager = (
-  jest.requireMock('@stream-io/video-react-native-sdk') as {
-    callManager: { start: jest.Mock; stop: jest.Mock };
+// The call client, not the view, holds the audio session: the view only asks for the microphone.
+const mockAudio = (
+  jest.requireMock('../src/native-specs/NativeStreamAgentsAudio') as {
+    default: { start: jest.Mock; stop: jest.Mock };
   }
-).callManager;
+).default;
 
 afterEach(() => {
   jest.clearAllMocks();
@@ -36,22 +38,14 @@ afterEach(() => {
 });
 
 describe('VoiceView', () => {
-  it('routes the call to the speaker before starting it, and hands the audio back on hang-up', async () => {
-    const order: string[] = [];
-    mockCallManager.start.mockImplementation(() => order.push('speaker'));
+  it('starts the call, mutes it and hangs up, leaving the audio session to the call', async () => {
     const onHangUp = jest.fn();
-    const voice = VoiceState.preview({
-      phase: { kind: 'idle' },
-      onStart: () => order.push('start'),
-    });
+    const onStart = jest.fn();
+    const voice = VoiceState.preview({ phase: { kind: 'idle' }, onStart });
     render(<VoiceView onHangUp={onHangUp} voice={voice} />);
 
     fireEvent.press(screen.getByLabelText('Start voice call'));
-    await waitFor(() => expect(order).toEqual(['speaker', 'start']));
-    expect(mockCallManager.start).toHaveBeenCalledWith({
-      audioRole: 'communicator',
-      deviceEndpointType: 'speaker',
-    });
+    await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
     expect(screen.getByText('Listening')).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText('Mute microphone'));
@@ -60,8 +54,9 @@ describe('VoiceView', () => {
 
     fireEvent.press(screen.getByLabelText('Hang up'));
     expect(onHangUp).toHaveBeenCalled();
-    await waitFor(() => expect(mockCallManager.stop).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText('Start voice call')).toBeTruthy();
+    expect(mockAudio.start).not.toHaveBeenCalled();
+    expect(mockAudio.stop).not.toHaveBeenCalled();
   });
 
   it('starts by itself with autoStart', async () => {
@@ -98,7 +93,6 @@ describe('VoiceView', () => {
       PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
     );
     expect(onStart).not.toHaveBeenCalled();
-    expect(mockCallManager.start).not.toHaveBeenCalled();
   });
 
   it('does not start the call when it goes while the microphone is being asked for', async () => {
@@ -118,7 +112,6 @@ describe('VoiceView', () => {
     act(() => unmount());
     await act(async () => answer(PermissionsAndroid.RESULTS.GRANTED));
     expect(onStart).not.toHaveBeenCalled();
-    expect(mockCallManager.start).not.toHaveBeenCalled();
     expect(voice.state.getLatestValue().isActive).toBe(false);
   });
 
@@ -175,24 +168,30 @@ describe('VoiceView', () => {
     expect(screen.getByText('Back to chat')).toBeTruthy();
     expect(screen.getByLabelText('Hang up')).toBeTruthy();
   });
+});
 
-  it("keeps the call's audio when it goes while the call is up, and hands it back once the call is over", async () => {
-    const voice = VoiceState.preview({ phase: { kind: 'idle' } });
-    const { unmount } = render(<VoiceView voice={voice} />);
-    fireEvent.press(screen.getByLabelText('Start voice call'));
-    await waitFor(() => expect(mockCallManager.start).toHaveBeenCalled());
-    act(() => unmount());
-    expect(mockCallManager.stop).not.toHaveBeenCalled();
-
-    act(() => voice.hangUp());
-    expect(mockCallManager.stop).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not route the audio again for a call that is already up', async () => {
-    const voice = VoiceState.preview({ phase: { kind: 'idle' } });
-    act(() => voice.start());
-    render(<VoiceView autoStart voice={voice} />);
-    await waitFor(() => expect(screen.getByText('Listening')).toBeTruthy());
-    expect(mockCallManager.start).not.toHaveBeenCalled();
+describe('the ./voice entry', () => {
+  it('hands the platform to @stream-io/stream-agents/voice as it loads', () => {
+    const registerMediaPlatform = jest.fn();
+    jest.isolateModules(() => {
+      jest.doMock('@shopify/react-native-skia', () =>
+        require('@shopify/react-native-skia/lib/module/mock').Mock(
+          (globalThis as { CanvasKit?: unknown }).CanvasKit,
+        ),
+      );
+      jest.doMock('@stream-io/stream-agents/voice', () => ({
+        ...jest.requireActual('@stream-io/stream-agents/voice'),
+        registerMediaPlatform,
+      }));
+      jest.doMock('../src/voice/webrtc', () => ({
+        resolveWebRTC: jest.fn(),
+      }));
+      require('../src/voice');
+      const { reactNativeMediaPlatform } = require('../src/voice/platform');
+      expect(registerMediaPlatform).toHaveBeenCalledWith(
+        reactNativeMediaPlatform,
+      );
+      expect(require('../src/voice/webrtc').resolveWebRTC).toHaveBeenCalled();
+    });
   });
 });

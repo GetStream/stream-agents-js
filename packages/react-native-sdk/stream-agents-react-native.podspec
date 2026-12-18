@@ -63,12 +63,14 @@ Pod::Spec.new do |s|
 
   # `StreamAgentsAgent` (the install id and tool-call sign-ins) opens sign-ins in
   # `ASWebAuthenticationSession`, which needs no usage description, so it is always compiled.
-  # `StreamAgentsCameraFrames` (what the agent sees through the call's camera) reads the camera
-  # track that Stream Video's WebRTC holds, so it is compiled only into apps that have it.
-  camera_frames_enabled =
+  # `StreamAgentsAudio` (the audio session of a voice call on `./voice`) works through WebRTC's
+  # `RTCAudioSession` and audio device module, so it is compiled only into apps that have WebRTC:
+  # `@stream-io/react-native-webrtc-audio-only` or the full `@stream-io/react-native-webrtc`. Both
+  # are the same pod, `stream-react-native-webrtc`.
+  webrtc_installed =
     begin
       root = Pod::Config.instance.installation_root.to_s
-      script = "try { process.stdout.write(require.resolve('@stream-io/react-native-webrtc/package.json', { paths: [process.argv[1]] })) } catch (e) {}"
+      script = "for (const name of ['@stream-io/react-native-webrtc-audio-only', '@stream-io/react-native-webrtc']) { try { process.stdout.write(require.resolve(name + '/package.json', { paths: [process.argv[1]] })); break } catch (e) {} }"
       !IO.popen(["node", "-e", script, root], err: File::NULL, &:read).to_s.strip.empty?
     rescue StandardError
       false
@@ -81,11 +83,14 @@ Pod::Spec.new do |s|
     s.frameworks = ["AuthenticationServices", "ImageIO"]
     excluded += ["ios/StreamAgentsDictation.h", "ios/StreamAgentsDictation.mm", "ios/StreamAgentsDictationModule.swift"]
   end
-  if camera_frames_enabled
+  if webrtc_installed
     s.dependency "stream-react-native-webrtc"
   else
-    excluded += ["ios/StreamAgentsCameraFrames.h", "ios/StreamAgentsCameraFrames.mm"]
+    excluded += ["ios/StreamAgentsAudio*"]
   end
+  # The agent no longer looks through the call's camera (voice on React Native is audio only).
+  # TODO: delete with `ios/StreamAgentsCameraFrames.*`, which the iOS audio work removes.
+  excluded += ["ios/StreamAgentsCameraFrames.h", "ios/StreamAgentsCameraFrames.mm"]
   s.exclude_files = excluded unless excluded.empty?
 
   install_modules_dependencies(s)

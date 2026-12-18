@@ -14,8 +14,8 @@ const config = getDefaultConfig(__dirname);
 //   TypeScript source. Its own node_modules count too, so a package only it depends on, such as
 //   @legendapp/list, imports the app's React and React Native. Its peer dependencies come from
 //   the app alone, as they would for the published package: an optional one the app leaves out,
-//   such as @stream-io/video-react-native-sdk, stays out instead of coming from the SDK's own
-//   dev dependencies.
+//   such as @stream-io/react-native-webrtc-audio-only, stays out instead of coming from the SDK's
+//   own dev dependencies.
 // - STREAM_CHAT_RN_DIR, when set, is a checkout of the chat SDK, read from its source:
 //   `STREAM_CHAT_RN_DIR=~/Projects/stream-chat-react-native yarn expo start`.
 const foreignRoots = [

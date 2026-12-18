@@ -61,3 +61,22 @@ network.setPlatformReporters({
   statusReporter: netInfoStatus,
   foregroundReporter: appForeground,
 });
+
+/**
+ * Calls `listener` with whether the device is online, as `network` has it (NetInfo, or what the
+ * app reports instead), each time that changes, until the returned function is called: the
+ * voice call's `MediaPlatform.onNetworkChange`. A network that cannot be told about counts as
+ * online, as for the sessions.
+ */
+export const onNetworkChange = (
+  listener: (online: boolean) => void,
+): (() => void) => {
+  let last: boolean | undefined;
+  return network.subscribe((isOnline) => {
+    const online = isOnline !== false;
+    if (online !== last) {
+      last = online;
+      listener(online);
+    }
+  });
+};
