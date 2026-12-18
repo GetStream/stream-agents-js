@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AgentSessionState } from '../../agent-session/state.js';
 import { type AgentSessionStateOptions } from '../../agent-session/types.js';
@@ -17,9 +17,18 @@ import type { AgentHandle } from '../../resources/handle.js';
  * }
  * ```
  *
- * A new conversation starts when the client, signed-in user, agent name or `options.sessionId`
- * changes. The other options are read when the conversation is made. Pass undefined while
- * signed out, and supply a session id belonging to the current user when resuming.
+ * The state is the same one for as long as `agent` and its signed-in user are:
+ * `client.agent(name)` gives the same handle each time, and another client or another user
+ * signed in with `setUser` makes another state. Pass undefined while signed out. The options are
+ * read when it is made, but for `sessionId`, which it follows: another id moves the same state to
+ * that conversation, as `switchTo` does, and undefined to a new one, as `reset` does. A
+ * "New chat" button or a history list can call `reset()` or `switchTo(sessionId)` on the state
+ * itself. Either way it keeps whatever watches it, such as the composer and what was typed:
+ *
+ * ```tsx
+ * const state = useAgentSessionState(agent, { startsImmediately: false });
+ * <button onClick={() => state?.reset()}>New chat</button>
+ * ```
  */
 export function useAgentSessionState(
   agent: AgentHandle | undefined,
@@ -28,28 +37,36 @@ export function useAgentSessionState(
   const owner = useAgentOwner(agent);
   const [made, setMade] = useState<{
     owner: object;
-    name: string;
-    sessionId: string | undefined;
+    agent: AgentHandle;
     state: AgentSessionState;
   }>();
-  const name = agent?.name;
-  const { sessionId } = options;
+  // Read when the state is made, not followed: a new options object each render changes nothing.
+  const latestOptions = useRef(options);
+  latestOptions.current = options;
+  /** The `sessionId` the state shown follows: the one it was made with, then each one moved to. */
+  const followed = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!agent || name === undefined) return;
-    const created = AgentSessionState.create(agent, options);
-    setMade({ owner, name, sessionId, state: created });
+    if (!agent) return;
+    const created = AgentSessionState.create(agent, latestOptions.current);
+    followed.current = latestOptions.current.sessionId;
+    setMade({ owner, agent, state: created });
     return () => {
-      setMade(undefined);
+      // Shows nothing of a closed conversation while the next one is made.
+      setMade((shown) => (shown?.state === created ? undefined : shown));
       void created.close();
     };
-    // Only what names the conversation makes another: the handle and the options are new objects
-    // on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner, name, sessionId]);
-  // The old effect still exists during the first render of the next conversation.
-  return made?.owner === owner &&
-    made.name === name &&
-    made.sessionId === sessionId
-    ? made.state
-    : undefined;
+  }, [agent, owner]);
+  // The state made for the agent or user before is still held for one render after either changes.
+  const state =
+    made?.owner === owner && made.agent === agent ? made.state : undefined;
+  const { sessionId } = options;
+  useEffect(() => {
+    if (!state || sessionId === followed.current) return;
+    followed.current = sessionId;
+    // A failure shows in the state's `connection`; one closed meanwhile has nothing to move.
+    void (
+      sessionId === undefined ? state.reset() : state.switchTo(sessionId)
+    ).catch(() => undefined);
+  }, [state, sessionId]);
+  return state;
 }

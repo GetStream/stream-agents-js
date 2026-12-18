@@ -13,4 +13,5 @@ export {
   type ToolAuthorizationParams,
   useAgentSessionState,
   type UserMessageParams,
+  useStateStore,
 } from '@stream-io/stream-agents/react';

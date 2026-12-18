@@ -2161,6 +2161,7 @@ type UserMessageParams = {…}
     text: string
 const userQuestionViews: (questions: UserQuestions, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
 const useStarters: (composer: MessageComposerState, suggestions: readonly SuggestionItem[]) => Starters
+function useStateStore: { <T extends Record<string, unknown>>(store: StateStore<T>): T; <T extends Record<string, unknown>>(store: StateStore<T> | undefined): T | undefined; <T extends Record<string, unknown>, O extends Readonly<Record<string, unknown> | readonly unknown[]>>(store: StateStore<T>, selector: (v: T) => O): O; <T extends Record<string, unknown>, O extends Readonly<Record<string, unknown> | readonly unknown[]>>(store: StateStore<T> | undefined, selector: (v: T) => O): O | undefined; }
 type UseStreami18nParams = {…}
     i18nInstance?: Streami18n | undefined
     language?: string | undefined

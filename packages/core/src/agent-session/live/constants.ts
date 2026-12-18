@@ -1,4 +1,5 @@
 import type {
+  AgentSessionStateValue,
   AIToolCall,
   SessionConnectionState,
   ThinkingStatus,
@@ -31,3 +32,17 @@ export const CONNECTING: SessionConnectionState = Object.freeze({
 export const READY: SessionConnectionState = Object.freeze({ kind: 'ready' });
 
 export const NO_CALLS: readonly AIToolCall[] = Object.freeze([]);
+
+/** What a live conversation shows before its session is opened: nothing yet. */
+export const EMPTY: AgentSessionStateValue = Object.freeze({
+  connection: Object.freeze({ kind: 'idle' }),
+  messages: Object.freeze([]),
+  hasMessages: false,
+  status: IDLE,
+  hasOlderMessages: false,
+  isOffline: false,
+  activeToolCalls: NO_CALLS,
+  session: undefined,
+  isSwitchingBranch: false,
+  ratings: Object.freeze({}),
+});
