@@ -65,6 +65,9 @@ type APIErrorResponse = {
 // Ported from stream-video-js@87866c1d9 packages/client/src/coordinator/connection/utils.ts (KnownCodes)
 const TOKEN_EXPIRED = 40;
 
+/** How many times one request loads a new token after the coordinator said it expired. */
+const MAX_TOKEN_REFRESHES = 3;
+
 /**
  * The coordinator's HTTP API, as far as a call joins through it: stream-video-js's
  * `StreamClient.doAxiosRequest` and `TokenManager`, over `fetch`, for the one request the call
@@ -123,6 +126,7 @@ export class CoordinatorClient {
     method: 'GET' | 'POST',
     path: string,
     body?: unknown,
+    tokenRefreshes = 0,
   ): Promise<T> => {
     const token = await (this.tokenTask ?? this.loadToken());
     const clientRequestId = generateUUIDv4();
@@ -164,14 +168,25 @@ export class CoordinatorClient {
 
     this.consecutiveFailures += 1;
     const responseData = (data ?? {}) as APIErrorResponse;
-    if (responseData.code === TOKEN_EXPIRED) {
+    // Deviation: stream-video-js refreshes without limit unless the token is static. Tokens here
+    // always come from a provider, which may hand back the same expired one: bounded, and
+    // given up on as soon as the provider does.
+    if (
+      responseData.code === TOKEN_EXPIRED &&
+      tokenRefreshes < MAX_TOKEN_REFRESHES
+    ) {
       this.logger.warn(`client:${method}: url: ${path}`, responseData);
       if (this.consecutiveFailures > 1) {
         await sleep(retryInterval(this.consecutiveFailures));
       }
       // refresh and retry the request
-      await this.loadToken();
-      return this.doRequest<T>(method, path, body);
+      const refreshed = await this.loadToken();
+      if (refreshed !== token) {
+        return this.doRequest<T>(method, path, body, tokenRefreshes + 1);
+      }
+      this.logger.warn(
+        `client:${method}: the token provider returned the expired token again`,
+      );
     }
     this.logger.error(`client:${method} url: ${path}`, responseData);
     throw new ErrorFromResponse({

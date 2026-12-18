@@ -375,4 +375,49 @@ describe('join', () => {
       assert.ok(tokenRequests() >= 2, 'the token was asked for again');
     },
   );
+
+  scenario(
+    'gives up on an expired token the provider hands back again, rather than asking forever',
+    [
+      `${SVJS} coordinator/connection/client.ts:554 (no refresh for a static token)`,
+      'deviation: the token always comes from a provider here; the same one back is given up on',
+    ],
+    async ({ fake, call, now }, t) => {
+      const clock = useFakeClock(t);
+      fake.onJoin = () => ({
+        status: 401,
+        body: { code: 40, message: 'token expired' },
+      });
+      const failure = assert.rejects(call.join({ create: true }));
+      await clock.advance(60_000, 250);
+      await failure;
+      assert.ok(
+        fake.joins.length <= 3,
+        `one request per join attempt, got ${fake.joins.length}`,
+      );
+      assert.notEqual(now().callingState, 'joined');
+    },
+    { token: async () => USER_TOKEN },
+  );
+
+  scenario(
+    'loads a new token at most 3 times per request when the coordinator keeps saying it expired',
+    [
+      `${SVJS} coordinator/connection/client.ts:552-564 (TOKEN_EXPIRED: load the token again, repeat)`,
+      'deviation: bounded, as a provider may keep minting tokens the coordinator refuses',
+    ],
+    async ({ fake, call, tokenRequests }, t) => {
+      const clock = useFakeClock(t);
+      fake.onJoin = () => ({
+        status: 401,
+        body: { code: 40, message: 'token expired' },
+      });
+      const failure = assert.rejects(call.join({ create: true }));
+      await clock.advance(120_000, 250);
+      await failure;
+      // each of at most 3 join attempts: the request, then 3 more with a new token
+      assert.ok(fake.joins.length <= 12, `got ${fake.joins.length}`);
+      assert.ok(tokenRequests() >= 4, 'new tokens were asked for');
+    },
+  );
 });

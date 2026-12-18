@@ -85,7 +85,8 @@ export function scenario(
             options.token ??
             (async () => {
               tokens++;
-              return USER_TOKEN;
+              // a fresh token each time it is asked again, as a provider would
+              return tokens === 1 ? USER_TOKEN : `user-token-${tokens}`;
             }),
         },
       },

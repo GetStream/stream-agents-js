@@ -422,9 +422,9 @@ export class VoiceSession {
 
   /**
    * The call moved on by itself: the SFU ended it or told it to go, or it gave up reconnecting.
-   * Left, this device is no longer on it, so it is hung up here too, the session kept, and why
-   * shown as `failure`: a join after it dials again. Failing to reconnect leaves it up for a
-   * leave, and shows why.
+   * Either way it is hung up here too, the session kept, and why shown as `failure`: a join
+   * after it dials again. A call that could not reconnect still holds the microphone and the
+   * audio session, so it is left: stream-video-js leaves that to the app.
    */
   private callingChanged(
     call: VoiceCall,
@@ -442,7 +442,10 @@ export class VoiceSession {
         callFailure(new Error('the call ended without this device leaving it')),
       ).catch(() => undefined);
     } else if (callingState === 'reconnecting-failed') {
-      this.failed(new Error('the call could not reconnect'));
+      void this.hangUp(
+        'keep',
+        callFailure(new Error('the call could not reconnect')),
+      ).catch(() => undefined);
     }
   }
 

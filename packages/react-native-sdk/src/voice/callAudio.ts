@@ -5,6 +5,8 @@ import { setVoiceLive } from '../internal/voiceActivity';
 import NativeStreamAgentsAudio from '../native-specs/NativeStreamAgentsAudio';
 
 let starting: Promise<void> | undefined;
+/** Counts starts, so a start that failed, or a stop that finished late, leaves a newer call be. */
+let generation = 0;
 
 /**
  * What `StreamAgentsAudio.start` rejected with, as the voice call's errors: the codes both
@@ -56,6 +58,7 @@ export const audioSessionError = (error: unknown): Error | undefined => {
  */
 export const callAudioSession = {
   start: async (): Promise<void> => {
+    const mine = ++generation;
     setVoiceLive(true);
     const native = NativeStreamAgentsAudio;
     if (!native) {
@@ -63,17 +66,23 @@ export const callAudioSession = {
     }
     const started = native.start({ route: 'speaker' }).catch((error) => {
       const failure = audioSessionError(error);
-      if (failure) throw failure;
+      if (!failure) return;
+      // The session didn't start, so no stop follows: dictation is given back here. Native has
+      // already released what it took.
+      if (generation === mine) setVoiceLive(false);
+      throw failure;
     });
     starting = started;
     await started;
   },
   stop: async (): Promise<void> => {
+    const mine = generation;
     starting = undefined;
     try {
       await NativeStreamAgentsAudio?.stop();
     } finally {
-      setVoiceLive(false);
+      // A call started while this stopped holds the session now.
+      if (generation === mine) setVoiceLive(false);
     }
   },
 };

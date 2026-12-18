@@ -333,14 +333,19 @@ describe('VoiceSession on the audio-only call', () => {
     await voice.leave();
   });
 
-  it('shows a call that could not reconnect as failed, and still leaves it', async () => {
+  it('leaves a call that could not reconnect, shows why, and dials a fresh one on the next join', async () => {
     const [voice] = await started();
     await voice.join();
     calls[0]!.going('reconnecting-failed');
-    assert.ok(voice.state.getLatestValue().failure);
-    assert.equal(voice.state.getLatestValue().call, calls[0]);
+    await until(() => voice.state.getLatestValue().call === undefined);
+    assert.equal(log.at(-1), 'leave', 'the microphone and audio are let go');
+    assert.match(
+      String(voice.state.getLatestValue().failure?.cause),
+      /could not reconnect/,
+    );
+    await voice.join();
+    assert.equal(voice.state.getLatestValue().call, calls[1]);
     await voice.leave();
-    assert.equal(log.at(-1), 'leave');
   });
 
   it('joins muted when muted before joining, so the microphone is never published', async () => {

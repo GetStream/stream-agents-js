@@ -236,6 +236,41 @@ describe('the React Native media platform', () => {
     expect(voiceActivity.isVoiceLive()).toBe(false);
   });
 
+  it('gives voice back when the audio session could not be had', async () => {
+    const audio = nativeAudio();
+    audio.start.mockRejectedValue(
+      Object.assign(new Error('native audio-session'), {
+        code: 'audio-session',
+      }),
+    );
+    const { platform, voiceActivity } = load({
+      audioOnly: webrtcPackage(),
+      audio,
+    });
+    await expect(platform.audioSession!.start()).rejects.toThrow(/phone call/);
+    expect(voiceActivity.isVoiceLive()).toBe(false);
+  });
+
+  it('keeps voice live for a call started while the last one still stopped', async () => {
+    const audio = nativeAudio();
+    let stopped: () => void = () => undefined;
+    audio.stop.mockReturnValue(
+      new Promise<void>((resolve) => {
+        stopped = resolve;
+      }),
+    );
+    const { platform, voiceActivity } = load({
+      audioOnly: webrtcPackage(),
+      audio,
+    });
+    await platform.audioSession!.start();
+    const stopping = platform.audioSession!.stop();
+    await platform.audioSession!.start();
+    stopped();
+    await stopping;
+    expect(voiceActivity.isVoiceLive()).toBe(true);
+  });
+
   it('says who is calling, from StreamAgentsAudio and the WebRTC found', async () => {
     const { platform } = load({
       audioOnly: webrtcPackage({ isAudioOnly: true, webrtcVersion: '156.0.8' }),
