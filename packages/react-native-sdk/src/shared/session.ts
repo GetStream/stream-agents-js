@@ -12,5 +12,7 @@ export {
   type SessionFailure,
   type ToolAuthorizationParams,
   useAgentSessionState,
+  type UseAgentSessionStateOptions,
   type UserMessageParams,
+  useStateStore,
 } from '@stream-io/stream-agents/react';

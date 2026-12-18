@@ -48,7 +48,10 @@ export type {
   ToolAuthorizationParams,
   UserMessageParams,
 } from './slots.js';
-export { useAgentSessionState } from './useAgentSessionState.js';
+export {
+  useAgentSessionState,
+  type UseAgentSessionStateOptions,
+} from './useAgentSessionState.js';
 export {
   type AgentSessionView,
   sendSuggestion,

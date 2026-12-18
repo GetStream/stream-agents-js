@@ -27,6 +27,7 @@ import {
   turnsOf,
   type TurnThinkingClock,
   useAgentSessionState,
+  type UseAgentSessionStateOptions,
   useAgentSessionView,
   useLoadOlderScheduler,
   useMessageListRows,
@@ -1047,7 +1048,7 @@ describe('useAgentSessionState', () => {
     options,
   }: {
     name: string | undefined;
-    options?: AgentSessionStateOptions;
+    options?: UseAgentSessionStateOptions;
   }) {
     shown = useAgentSessionState(
       name === undefined ? undefined : agent(name),
@@ -1148,6 +1149,44 @@ describe('useAgentSessionState', () => {
 
     view.render(<Conversation name={undefined} />);
     assert.deepEqual([open().length, shown], [0, undefined]);
+    await view.unmount();
+  });
+
+  it('starts a fresh conversation in place when resetKey changes, without forwarding resetKey', async () => {
+    const { made, open } = recording();
+    const view = mounted(
+      <Conversation
+        name="support"
+        options={{ session: { incognito: true }, resetKey: 0 }}
+      />,
+    );
+    assert.equal(made.length, 1);
+    assert.deepEqual(made[0]?.options, { session: { incognito: true } });
+
+    // Same resetKey keeps the current conversation.
+    view.render(
+      <Conversation
+        name="support"
+        options={{ session: { incognito: true }, resetKey: 0 }}
+      />,
+    );
+    assert.equal(made.length, 1);
+
+    // A new resetKey closes the previous conversation and creates a new one in place.
+    view.render(
+      <Conversation
+        name="support"
+        options={{ session: { incognito: true }, resetKey: 1 }}
+      />,
+    );
+    assert.equal(made.length, 2);
+    assert.equal(made[0]?.closed, true);
+    assert.deepEqual(
+      open().map(({ state }) => state),
+      [made[1]?.state],
+    );
+    assert.equal(shown, made[1]?.state);
+    assert.deepEqual(made[1]?.options, { session: { incognito: true } });
     await view.unmount();
   });
 });

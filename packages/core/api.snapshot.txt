@@ -5471,7 +5471,8 @@ type TurnThinkingClock = {…}
 const uiPartOf: (message: AIMessage) => UIPart | undefined
 function useAgentChatSessionState: <M extends AgentChatMessage, O extends Readonly<Record<string, unknown>> | ReadonlyArray<unknown>>(chat: AgentChat<M>, selector: (state: SessionState) => O) => O | undefined
 function useAgentConversation: <M extends AgentChatMessage, Message, Conversation extends { dispose(): void; }>(agent: AgentHandle, options: AgentConversationOptions<M, Message, Conversation>) => AgentConversation<M, Conversation> | undefined
-function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
+function useAgentSessionState: (agent: AgentHandle | undefined, options?: UseAgentSessionStateOptions) => AgentSessionState | undefined
+type UseAgentSessionStateOptions = AgentSessionStateOptions & { readonly resetKey?: unknown; }
 function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
 const useAIThinkingTurn: () => AIThinkingTurn | undefined
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
