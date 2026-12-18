@@ -17,6 +17,13 @@ import {
 import type { Spec } from '../native-specs/NativeStreamAgentsCamera';
 
 /** What a camera the app did not opt into fails with, saying how to. */
+/**
+ * How many frames past `CameraFrames.keep` the device keeps. JS picks frames by id and loads each
+ * one after, while the device goes on sampling: these cover two seconds of that, so a frame JS
+ * picked is still there to load.
+ */
+export const SPARE_FRAMES = 4;
+
 const notOptedIn = (): ConfigurationError =>
   new ConfigurationError(
     'the camera was not opted into: set camera: true in the config plugin of ' +
@@ -78,8 +85,8 @@ const permitted = async (native: Spec): Promise<void> => {
  * such as an iOS app that did not opt into the camera; turning the camera on then says how to.
  *
  * It samples as `CameraFrames` says: a frame every half second, at most 1024 pixels on its
- * longest side, JPEG quality 0.7, the newest eight kept natively and handed over as the agent
- * asks for each.
+ * longest side, JPEG quality 0.7, the newest eight kept natively (with a few spare) and handed
+ * over as the agent asks for each.
  */
 export const nativeCamera = (
   native: Spec | null | undefined,
@@ -120,7 +127,7 @@ export const nativeCamera = (
           CameraFrames.every,
           CameraFrames.longestSide,
           CameraFrames.quality,
-          CameraFrames.keep,
+          CameraFrames.keep + SPARE_FRAMES,
         );
       } catch (error) {
         unlisten();

@@ -11,6 +11,7 @@ import android.util.Base64
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.WritableMap
+import kotlin.math.roundToInt
 
 /**
  * This device's camera for the agent, behind the `StreamAgentsCamera` TurboModule
@@ -77,14 +78,18 @@ internal object StreamAgentsCamera {
       }
     }
 
-  /** Sends events to the JS of the module wired to it, until [detach]. */
+  /** Sends events to the JS of the module wired to it, until it is detached. */
   fun attach(emitEvent: (String, WritableMap) -> Unit) {
     synchronized(lock) { emit = emitEvent }
   }
 
-  /** Lets go of the JS that went away, turning the camera off. */
-  fun detach() {
-    synchronized(lock) { emit = null }
+  /**
+   * Lets go of the JS that went away, turning off the camera it left on. Events keep going to a
+   * newer module attached since, as on a reload whose new module comes up before the old one is
+   * let go of.
+   */
+  fun detach(emitEvent: (String, WritableMap) -> Unit) {
+    synchronized(lock) { if (emit === emitEvent) emit = null }
     stop()
   }
 
@@ -120,7 +125,7 @@ internal object StreamAgentsCamera {
       Sampling(
         everyMs = everyMs.toLong().coerceAtLeast(1),
         longestSide = longestSide.toInt().coerceAtLeast(1),
-        quality = (quality * 100).toInt().coerceIn(1, 100),
+        quality = (quality * 100).roundToInt().coerceIn(1, 100),
         keep = keep.toInt().coerceAtLeast(1),
       )
     val camera: Camera2Vision

@@ -13,6 +13,7 @@ import {
   type StreamAgentsError,
 } from '../errors/index.js';
 import { publishChanged } from '../internal/state.js';
+import { agentsLoggerSystem } from '../logger.js';
 import type { AgentHandle } from '../resources/handle.js';
 import type { CreateSessionOptions } from '../resources/sessions/types.js';
 import { isLive } from '../session/fold/is-live.js';
@@ -28,6 +29,8 @@ import type { VoiceSessionState, VoiceStatus } from './types.js';
  * milliseconds after the audio starts, and not at all for audio too quiet to count.
  */
 const VOICE_DETECTION_MS = 1_500;
+
+const logger = agentsLoggerSystem.getLogger('agents:session');
 
 /**
  * A spoken conversation: the agent on a call, and this device on the same call, over this
@@ -67,9 +70,9 @@ export class VoiceSession {
    * on the call is heard, which is the agent; listening while this device is heard or the agent
    * is transcribing; thinking while it answers, its skills work, or its reply waits for its
    * voice; idle otherwise, once a join has failed, and once this device has left. `failure` is
-   * why joining, muting or the camera last failed: each of those still rejects, this is the
-   * same error kept for a screen to show, and the next of them that works clears it. A camera
-   * that fails on its own, with nothing to reject, is shown here too.
+   * why joining, muting or turning the camera on last failed: each of those still rejects,
+   * this is the same error kept for a screen to show, and the next of them that works clears
+   * it. A camera that fails once on, as on Android, only goes off: `isCameraEnabled` says so.
    */
   readonly state = new StateStore<VoiceSessionState>(
     Object.freeze({
@@ -209,9 +212,10 @@ export class VoiceSession {
   /**
    * Joins the call from this device, with the microphone on unless `setMuted(true)` said
    * otherwise first, in which case it is never turned on. With `camera`, the camera is turned
-   * on once the call is joined, as `setCameraEnabled(true)` does: a camera that can't be had
-   * leaves this device on the call, and says why in `failure`. A join that fails opens no
-   * camera.
+   * on once the call is joined, as `setCameraEnabled(true)` does, and as on Android the join
+   * does not wait for it, nor for the person to answer the camera permission: `isCameraEnabled`
+   * says when it is on. A camera that can't be had leaves this device on the call, and says why
+   * in `failure`. A join that fails opens no camera.
    *
    * Joining twice joins once: a second call while the first is under way waits for it. A failed
    * join rejects, and can be tried again. A join while leaving waits until the call is left, and
@@ -219,8 +223,7 @@ export class VoiceSession {
    * started dialling wins: that join resolves without dialling, as in the Swift and Kotlin SDKs,
    * so the state's `call` stays undefined and its `status` idle. So does a join a leave was
    * asked during, once it has hung up the call it landed on. Read those, not the promise, to
-   * tell whether this device is on the call. A join while one is under way is that one, camera
-   * and all.
+   * tell whether this device is on the call. A join while one is under way is that one.
    */
   join(options: { readonly camera?: boolean } = {}): Promise<void> {
     const phase = this.phase;
@@ -279,10 +282,10 @@ export class VoiceSession {
       }
       this.moved(done, { kind: 'joined' });
       // Only after joining: a join that fails opens no camera, nor one a leave overtook, which
-      // left no call to look from. One that can't be had is in `failure`, and this device
-      // stays on the call.
+      // left no call to look from. Not waited for: one that can't be had is in `failure`, and
+      // this device stays on the call.
       if (options.camera === true) {
-        await this.setCameraEnabled(true).catch(() => undefined);
+        void this.setCameraEnabled(true).catch(() => undefined);
       }
     });
     this.phase = { kind: 'joining', done, left };
@@ -329,8 +332,8 @@ export class VoiceSession {
    * showed when a question was put, and `session` answers with those frames, sampled twice a
    * second. They are kept on this device until asked for, and never sent on the call. Turned
    * off, what it showed is forgotten. It goes off by itself when this device leaves the call,
-   * when the call ends, when the app goes to the background, and when the camera fails, which
-   * `failure` says; it stays off until turned on again.
+   * when the call ends, when the app goes to the background, and when the camera fails or
+   * another app takes it, which is logged; it stays off until turned on again.
    */
   async setCameraEnabled(enabled: boolean): Promise<void> {
     if (!enabled) {
@@ -379,9 +382,10 @@ export class VoiceSession {
               return;
             }
             this.stopLooking();
-            // Gone to the background is not a failure: it comes back off, as on Android.
+            // As on Android, it only goes off: nothing asked for it to fail. Gone to the
+            // background is not a failure at all.
             if (failure !== undefined) {
-              this.failed(failure);
+              logger.warn('The camera went off', failure);
             }
           },
         );

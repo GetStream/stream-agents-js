@@ -306,11 +306,11 @@ const { isCameraEnabled } = useStateStore(
 <VoiceCameraPreview voice={voice} style={{ width: 120, height: 160 }} />;
 ```
 
-`VoiceSession.join({ camera: true })` turns it on as soon as the call is joined. The rules match Android's `VoiceSession`:
+`VoiceSession.join({ camera: true })` turns it on as soon as the call is joined, without the join waiting for it (or for the person to answer the permission prompt): `isCameraEnabled` says when it's on. The rules match Android's `VoiceSession`:
 
 - It is on only while this device is on the call: turning it on before the call is joined does nothing.
 - `setCameraEnabled(true)` asks for the camera permission when the person hasn't answered yet. When the camera can't be had (it was refused, the app didn't opt in, or the device has none), it rejects and sets `state.failure`, and the call goes on.
-- It goes off by itself when this device leaves the call, when the call ends, when the app goes to the background, and when the camera fails or another app takes it. A failure sets `state.failure`; going to the background doesn't. It stays off until it's turned on again.
+- It goes off by itself when this device leaves the call, when the call ends, when the app goes to the background, and when the camera fails or another app takes it. That only turns it off, as on Android: `state.failure` stays as it was, and the reason is logged. It stays off until it's turned on again.
 - Each time it goes off, the frames it kept are forgotten.
 
 ### When a call fails

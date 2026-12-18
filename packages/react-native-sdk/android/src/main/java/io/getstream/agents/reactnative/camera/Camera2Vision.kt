@@ -105,18 +105,31 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
   private val capturing = AtomicBoolean(false)
   private var ticking = false
 
-  /** Turns the camera on, unless it is on or opening, sampling it into [into]. Any thread. */
+  /** Turns the camera on, or keeps it on, sampling it into [into]. Any thread. */
   fun start(how: Sampling, into: KeptFrames) = post {
-    // Opening or on already: a start changes nothing, so the camera is not looked up again.
-    if (machine.active) return@post
+    // Frames go to this start's store, whatever the camera was doing.
     sampling = how
     frames = into
+    val opened = spec
+    if (machine.active && opened != null) {
+      // Opening or on already, so the camera is not looked up again. Still opening after a stop,
+      // this start takes the stop back, as `CameraMachine` does; on already, it is told so again,
+      // since nothing else will be.
+      dispatch(Event.Start(opened.id, opened.lens))
+      (state as? CameraState.On)?.let(listener::onState)
+      return@post
+    }
     when (val found = find(how.longestSide)) {
       is Found.Camera -> {
         spec = found.spec
         dispatch(Event.Start(found.spec.id, found.spec.lens))
       }
-      is Found.Refused -> dispatch(Event.OpenRefused(found.failure))
+      is Found.Refused -> {
+        dispatch(Event.OpenRefused(found.failure))
+        // Refused while the last camera closes, the machine reports nothing: this start is told.
+        val refused = CameraState.Failed(found.failure)
+        if (state != refused) listener.onState(refused)
+      }
     }
   }
 

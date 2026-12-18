@@ -6,7 +6,7 @@ import {
 import type { MediaPlatform } from '@stream-io/stream-agents/voice';
 import { DeviceEventEmitter, PermissionsAndroid, Platform } from 'react-native';
 
-import { nativeCamera } from '../src/voice/camera';
+import { nativeCamera, SPARE_FRAMES } from '../src/voice/camera';
 
 type Native = {
   requestPermission: jest.Mock;
@@ -47,7 +47,7 @@ describe('the camera of the React Native platform', () => {
       CameraFrames.every,
       CameraFrames.longestSide,
       CameraFrames.quality,
-      CameraFrames.keep,
+      CameraFrames.keep + SPARE_FRAMES,
     );
     DeviceEventEmitter.emit('cameraFrame', { id: 3, capturedAt: 1_000 });
     expect(onFrame).toHaveBeenCalledWith({ id: 3, capturedAt: 1_000 });

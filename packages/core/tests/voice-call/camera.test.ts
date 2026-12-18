@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import {
-  CallFailedError,
-  ConfigurationError,
-  NoFrames,
-  StreamAgents,
-} from '../../src/index.js';
+import { ConfigurationError, NoFrames, StreamAgents } from '../../src/index.js';
 import { VoiceSession, VoiceState } from '../../src/voice.js';
 import { TestRouter, type Connection } from '../router.js';
 import { until } from '../stream-chat.js';
@@ -88,9 +83,15 @@ describe('VoiceSession camera on the audio-only call', () => {
   const enabled = (voice: VoiceSession) =>
     voice.state.getLatestValue().isCameraEnabled;
 
+  /** Joins with the camera, which comes on after the join, as on Android. */
+  const joinLooking = async (voice: VoiceSession) => {
+    await voice.join({ camera: true });
+    await until(() => enabled(voice));
+  };
+
   it('turns the camera on once the call is joined, when the join asks for it', async () => {
     const [voice] = await started();
-    await voice.join({ camera: true });
+    await joinLooking(voice);
 
     assert.deepEqual(log, [
       'join {"create":true,"muted":true}',
@@ -177,7 +178,7 @@ describe('VoiceSession camera on the audio-only call', () => {
 
   it('turns the camera off when this device leaves the call', async () => {
     const [voice] = await started();
-    await voice.join({ camera: true });
+    await joinLooking(voice);
     await voice.leave();
 
     assert.equal(camera.isOn, false);
@@ -187,7 +188,7 @@ describe('VoiceSession camera on the audio-only call', () => {
 
   it('turns the camera off when the call ends by itself', async () => {
     const [voice] = await started();
-    await voice.join({ camera: true });
+    await joinLooking(voice);
     calls[0]!.going('left');
 
     await until(() => !camera.isOn, 'the camera stayed on');
@@ -195,16 +196,16 @@ describe('VoiceSession camera on the audio-only call', () => {
     await voice.end();
   });
 
-  it('turns the camera off when it fails, forgets its frames and says why', async () => {
+  it('turns the camera off when it fails, forgets its frames, and keeps the call as it was', async () => {
     const [voice, connection] = await started();
-    await voice.join({ camera: true });
+    await joinLooking(voice);
     camera.shows(1, 'AAAA');
     camera.ends(new Error('another app took the camera'));
 
     assert.equal(enabled(voice), false);
     const { failure, call } = voice.state.getLatestValue();
-    assert.ok(failure instanceof CallFailedError);
-    assert.match(failure.message, /another app took the camera/);
+    // As on Android: it only goes off, nothing asked for it to fail.
+    assert.equal(failure, undefined);
     assert.ok(call, 'still on the call');
     // On again, what it showed before it failed is gone.
     await voice.setCameraEnabled(true);
@@ -215,7 +216,7 @@ describe('VoiceSession camera on the audio-only call', () => {
 
   it('turns the camera off when the app goes to the background, which is no failure', async () => {
     const [voice] = await started();
-    await voice.join({ camera: true });
+    await joinLooking(voice);
     camera.ends();
 
     assert.equal(enabled(voice), false);
@@ -248,6 +249,7 @@ describe('VoiceSession camera on the audio-only call', () => {
     camera.refuse = new Error('the person refused the camera');
     const [voice] = await started();
     await voice.join({ camera: true });
+    await until(() => voice.state.getLatestValue().failure !== undefined);
 
     assert.ok(voice.state.getLatestValue().call);
     assert.equal(enabled(voice), false);
@@ -336,15 +338,14 @@ describe('VoiceSession camera on the audio-only call', () => {
     assert.equal(camera.isOn, false);
   });
 
-  it('shows a camera failure on a voice state as the call trouble', async () => {
+  it('shows a camera that could not be turned on on a voice state as the call trouble', async () => {
     const voice = VoiceState.create(() => VoiceSession.start(api.agent(AGENT)));
     voice.start();
     await router.socket();
     await until(() => voice.state.getLatestValue().isCallJoined);
+    camera.refuse = new Error('the camera broke');
     voice.setCameraEnabled(true);
-    await until(() => voice.state.getLatestValue().isCameraEnabled);
-
-    camera.ends(new Error('the camera broke'));
+    await until(() => voice.state.getLatestValue().error !== undefined);
 
     const { error, isCameraEnabled, isCallJoined } =
       voice.state.getLatestValue();

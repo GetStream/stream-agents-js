@@ -2,6 +2,7 @@ package io.getstream.agents.reactnative
 
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import io.getstream.agents.reactnative.camera.StreamAgentsCamera
 
@@ -14,21 +15,24 @@ class StreamAgentsCameraModule(
 ) : NativeStreamAgentsCameraSpec(reactContext) {
   override fun getName(): String = NAME
 
+  /** Sends the camera's events to this module's JS. */
+  private val emit: (String, WritableMap) -> Unit = { eventName, payload ->
+    if (reactApplicationContext.hasActiveReactInstance()) {
+      reactApplicationContext
+        .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit(eventName, payload)
+    }
+  }
+
   override fun initialize() {
     super.initialize()
-    StreamAgentsCamera.attach { eventName, payload ->
-      if (reactApplicationContext.hasActiveReactInstance()) {
-        reactApplicationContext
-          .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-          .emit(eventName, payload)
-      }
-    }
+    StreamAgentsCamera.attach(emit)
   }
 
   override fun invalidate() {
     super.invalidate()
     // JS went away, such as on a reload: nobody is left to turn the camera off.
-    StreamAgentsCamera.detach()
+    StreamAgentsCamera.detach(emit)
   }
 
   override fun requestPermission(promise: Promise) {
