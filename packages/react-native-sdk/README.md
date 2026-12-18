@@ -289,6 +289,13 @@ Joining includes the audio session: the call client starts it once it is on the 
 
 The native error, with its `code`, is the `cause` of a `CallFailedError`'s `cause`.
 
+A token that keeps coming back expired fails the join too: the call asks for a new token at most 3 times, and stops at once when the token provider returns the same one.
+
+Once on the call, these leave it up, or end it, without a `join()` to reject. Each sets `state.failure`, which `VoiceState` shows as it does a failed join:
+
+- **The microphone can't be had.** The person refused it, the call doesn't let this user send audio (no `send-audio` capability), or publishing it failed. The call stays joined and muted, and the agent is still heard: `isMuted` stays `true`, and nothing keeps capturing. Unmuting without `send-audio` is refused before the microphone opens.
+- **The call ended without this device leaving it.** It was ended, this device was removed from it, or it couldn't reconnect. The voice session lets go of it: the microphone and the audio session are released, `state.call` clears, and the next `join()` dials a new call.
+
 While a call is live, dictation is off: the composer turns its microphone button off, and `useDictation`'s `start` doesn't listen and sets the dictation `error` to the code `voice-active` instead. The native dictation module refuses with the same code. Dictation that is running when a call starts is stopped first.
 
 ### Limitations
