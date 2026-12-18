@@ -13,9 +13,8 @@ import type { DeviceState, MediaPlatform } from './media-platform.js';
  * The `SdkType` this client tells the SFU it is, in `ClientDetails`, the stats and the
  * `X-Stream-Client` header.
  *
- * TODO(E3): the SFU team has not decided the value for the agents React Native SDK yet.
- * `REACT_NATIVE` is what stream-video-js's React Native SDK sends; change it here, once, when
- * the SFU names the agents SDK's own.
+ * `REACT_NATIVE`, as stream-video-js's React Native SDK sends: the agents SDK has no value of
+ * its own, by decision.
  */
 export const SDK_TYPE: SdkType = SdkType.REACT_NATIVE;
 
@@ -101,9 +100,8 @@ export const getSdkVersion = (sdk: Sdk | undefined): string =>
 // Ported from stream-video-js@87866c1d9 packages/client/src/coordinator/connection/client.ts (getUserAgent)
 /**
  * What the coordinator receives in `X-Stream-Client`. stream-video-js's React Native SDK sets no
- * `clientAppIdentifier`, so it sends the default `sdkName` (`js`) and the bundle it runs.
- *
- * TODO(E3): decided along with `SDK_TYPE`.
+ * `clientAppIdentifier`, so it sends the default `sdkName` (`js`) and the bundle it runs. Kept
+ * as it is, as `SDK_TYPE` is.
  */
 export const coordinatorUserAgent = (): string =>
   [
