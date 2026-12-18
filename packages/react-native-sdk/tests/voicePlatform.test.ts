@@ -77,7 +77,9 @@ const load = ({
     );
     jest.doMock(
       '@stream-io/react-native-webrtc-audio-only/package.json',
-      () => ({ version: '156.0.8' }),
+      audioOnly
+        ? () => ({ version: '156.0.8' })
+        : missing('@stream-io/react-native-webrtc-audio-only/package.json'),
       { virtual: true },
     );
     jest.doMock(
@@ -87,7 +89,9 @@ const load = ({
     );
     jest.doMock(
       '@stream-io/react-native-webrtc/package.json',
-      () => ({ version: '156.0.0' }),
+      full
+        ? () => ({ version: '156.0.0' })
+        : missing('@stream-io/react-native-webrtc/package.json'),
       { virtual: true },
     );
     jest.doMock('../src/native-specs/NativeStreamAgentsAudio', () => ({
@@ -114,8 +118,7 @@ describe('the WebRTC voice runs on', () => {
       isAudioOnly: true,
       webrtcVersion: '156.0.8',
     });
-    const full = webrtcPackage();
-    const { webrtc } = load({ audioOnly, full });
+    const { webrtc } = load({ audioOnly });
     const resolved = webrtc.resolveWebRTC();
     webrtc.resolveWebRTC();
     expect(resolved).toMatchObject({
@@ -124,7 +127,36 @@ describe('the WebRTC voice runs on', () => {
       webrtcVersion: '156.0.8',
     });
     expect(audioOnly.registerGlobals).toHaveBeenCalledTimes(1);
+  });
+
+  it('is the full package where the app has only that one, as with Stream Video', () => {
+    const full = webrtcPackage({
+      isAudioOnly: false,
+      webrtcVersion: '156.0.7',
+    });
+    const { webrtc } = load({ full });
+    expect(webrtc.resolveWebRTC()).toMatchObject({
+      name: '@stream-io/react-native-webrtc',
+      isAudioOnly: false,
+      webrtcVersion: '156.0.7',
+    });
+    expect(full.registerGlobals).toHaveBeenCalledTimes(1);
+  });
+
+  it('is neither where the app has both, and a call says to keep one', async () => {
+    const audioOnly = webrtcPackage({ isAudioOnly: true });
+    const full = webrtcPackage();
+    const { webrtc, platform } = load({ audioOnly, full });
+    expect(webrtc.resolveWebRTC()).toBeUndefined();
+    expect(audioOnly.registerGlobals).not.toHaveBeenCalled();
     expect(full.registerGlobals).not.toHaveBeenCalled();
+    const both =
+      /both @stream-io\/react-native-webrtc and @stream-io\/react-native-webrtc-audio-only.*keep one/;
+    expect(() => platform.createPeerConnection({})).toThrow(both);
+    await expect(platform.getMicrophone({})).rejects.toThrow(both);
+    await expect(platform.clientDetails!()).rejects.toThrow(both);
+    expect(audioOnly.RTCPeerConnection).not.toHaveBeenCalled();
+    expect(full.RTCPeerConnection).not.toHaveBeenCalled();
   });
 
   it('falls back to the full package, reading its version from the package where it has no constant', () => {
