@@ -258,18 +258,25 @@ describe('negotiation', () => {
     [
       `${SVJS} StreamSfuClient.ts:484-495 (setPublisher: retryable with 3 max attempts)`,
       `${SVJS} rpc/retryable.ts:35-66 (retry with retryInterval between attempts)`,
+      `${SVJS} Call.ts:1817-1826, rtc/Publisher.ts:208 (the join waits for the publish: not awaited here, as the clock must move)`,
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
       fake.handle('SetPublisher', () => ({
         twirpError: { status: 503, code: 'unavailable', msg: 'down' },
       }));
-      await call.join({ create: true });
+      const joining = call
+        .join({ create: true })
+        .catch((error: unknown) => error);
       await fake.waitForRpc('SetPublisher', 1);
       await clock.advance(10_000);
       await fake.waitForRpc('SetPublisher', 3);
       await clock.advance(10_000);
       assert.equal(fake.calls('SetPublisher').length, 3);
+      assert.ok(
+        (await joining) instanceof Error,
+        'the microphone failed, so the join fails (src/call/types.ts)',
+      );
     },
   );
 
@@ -329,8 +336,9 @@ describe('negotiation', () => {
     [
       `${SVJS} rtc/Publisher.ts:653-654 (response.error throws a NegotiationError)`,
       `${SVJS} rtc/Publisher.ts:662-667 (rollback from have-local-offer)`,
+      'joined muted and then unmuted: a failed publish at join fails the join, which closes the publisher (src/call/types.ts)',
     ],
-    async ({ fake, platform, call }) => {
+    async ({ fake, platform, call, now }) => {
       fake.handle('SetPublisher', () => ({
         response: {
           error: {
@@ -340,7 +348,8 @@ describe('negotiation', () => {
           },
         },
       }));
-      await call.join({ create: true }).catch(() => undefined);
+      await call.join({ create: true, muted: true });
+      await assert.rejects(call.setMuted(false));
       await fake.waitForRpc('SetPublisher');
       const [publisher] = platform.publishers;
       assert.ok(publisher);
@@ -355,6 +364,7 @@ describe('negotiation', () => {
       assert.ok(
         !publisher.operations.some((o) => o.op === 'setRemoteDescription'),
       );
+      assert.equal(now().callingState, 'joined', 'the call stays up');
     },
   );
 

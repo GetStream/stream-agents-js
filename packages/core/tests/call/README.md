@@ -18,21 +18,28 @@ the scenario says so (see [Deviations](#deviations)).
 | `protocol.test.ts`       | Protobuf round-trips of every message the fake speaks, against `@stream-io/video-client`'s own encoders, to the byte (real, passing tests).                                                                                                                            |
 | `*.test.ts` (the rest)   | The scenarios below.                                                                                                                                                                                                                                                   |
 
-## Running them against a client
+## Running them
 
-Until `createVoiceCall` in `adapter.ts` is set, every scenario is listed as `todo` and skipped.
-To run them, set it to a factory that builds the client from `VoiceCallOptions`, sending the
-location hint to `endpoints.locationHintUrl` (the coordinator URL is already in
-`options.credentials.baseUrl`):
+`adapter.ts` builds the client under test, `VoiceCallClient` (`src/call/voice-call.ts`), with
+the location hint pointed at the fake. Every scenario runs against it in
+`yarn workspace @stream-io/stream-agents run test`. Set `createVoiceCall` to `undefined` and
+every scenario is listed as `todo` instead.
 
-```ts
-export const createVoiceCall: CreateVoiceCall | undefined = (
-  options,
-  endpoints,
-) => createCall(options, { locationHintUrl: endpoints.locationHintUrl });
-```
+Some things stream-video-js does that the scenarios account for:
 
-Then `yarn workspace @stream-io/stream-agents run test`.
+- **The publish's own mute state.** Publishing the microphone ends with
+  `UpdateMuteStates(muted: false)` (`Call.ts:3039, 3118-3135`), the join's first publish
+  included. Mute scenarios count from it.
+- **Fire-and-forget leave.** The `leaveCallRequest` (`StreamSfuClient.ts:774-783`) and the last
+  stats report (`stats/SfuStatsReporter.ts:273-284`) are not awaited by `leave()`. Scenarios
+  wait for the socket to close before counting.
+- **A join waits for the microphone** (`Call.ts:1817-1826`, `rtc/Publisher.ts:208`). A scenario
+  that moves the fake clock while the publish retries starts the join without awaiting it.
+- **Protobuf floats.** Audio levels are `float`: scenarios use values exact in float32.
+- **One message per task.** Browsers and React Native dispatch each WebSocket message as a task
+  of its own; Node's WebSocket dispatches frames that arrive in one read in one task, which a
+  busy CI runner makes likely. The fake sends each follow-up message only once the client has
+  answered a ping sent after the one before it, so each lands in a later read.
 
 ## Deviations
 
@@ -107,8 +114,8 @@ this client, and what was decided (all by the user, 2026-12-17).
   rtc/codecs.ts:12-32 (getGenericSdp: transceivers, createOffer, stop, close); Call.ts:1641-1644 (recvonly for the subscriber, sendonly for the publisher); deviation: no video transceiver
 - goes idle → joining → joined, and lists the local participant from the call state  
   Call.ts:1535, 1734-1736 (JOINING, then JOINED); Call.ts:1704-1710, store/CallState.ts:1255-1283 (participants from callState)
-- refuses a second join while joining or joined  
-  Call.ts:1356-1358 (Illegal State: call.join() shall be called only once)
+- gives a join asked for while joining the one under way, and refuses one once joined  
+  Call.ts:1334 (join = singleFlight(...)); helpers/concurrency.ts:55-69 (singleFlight returns the pending promise); Call.ts:1356-1358 (Illegal State: call.join() shall be called only once)
 - gives up on an SFU that never answers joinRequest after 5 s, closing the socket with 4101, and retries  
   StreamSfuClient.ts:255, 680-685 (joinResponseTimeout 5000 ms); Call.ts:1711-1723 (close with JOIN_FAILED, restore the state); StreamSfuClient.ts:238 (JOIN_FAILED = 4101); Call.ts:1440-1492 (retry, sleeping retryInterval(attempt)); Call.ts:1544-1551 (the retry reuses the credentials: no second coordinator join)
 - retries a failing join 3 times, asking the coordinator to avoid an SFU that failed twice  
@@ -165,13 +172,13 @@ this client, and what was decided (all by the user, 2026-12-17).
 - keeps stereo in the answer for an offer with stereo=1  
   rtc/Subscriber.ts:274-276 (enableStereo on the answer); rtc/helpers/sdp.ts:96-130 (stereo=1 added to opus fmtp of the offered mids)
 - gives SetPublisher at most 3 attempts  
-  StreamSfuClient.ts:484-495 (setPublisher: retryable with 3 max attempts); rpc/retryable.ts:35-66 (retry with retryInterval between attempts)
+  StreamSfuClient.ts:484-495 (setPublisher: retryable with 3 max attempts); rpc/retryable.ts:35-66 (retry with retryInterval between attempts); Call.ts:1817-1826, rtc/Publisher.ts:208 (the join waits for the publish: not awaited here, as the clock must move)
 - retries SendAnswer until the SFU takes it  
   StreamSfuClient.ts:497-507 (sendAnswer: retryable, no attempt limit); rpc/retryable.ts:41, 45-63
 - repeats a call whose response error says shouldRetry  
   rpc/retryable.ts:63 (loop while response.error?.shouldRetry)
 - rolls the offer back when SetPublisher answers with an error  
-  rtc/Publisher.ts:653-654 (response.error throws a NegotiationError); rtc/Publisher.ts:662-667 (rollback from have-local-offer)
+  rtc/Publisher.ts:653-654 (response.error throws a NegotiationError); rtc/Publisher.ts:662-667 (rollback from have-local-offer); joined muted and then unmuted: a failed publish at join fails the join, which closes the publisher (src/call/types.ts)
 - restarts the publisher’s ICE when the SFU asks: an iceRestart offer through SetPublisher  
   rtc/Publisher.ts:60-63 (iceRestart event for the publisher); rtc/Publisher.ts:591-599 (negotiate with iceRestart: true)
 - ignores an iceRestart event for the subscriber on the publisher  
@@ -198,6 +205,8 @@ this client, and what was decided (all by the user, 2026-12-17).
 
 ### `mute.test.ts`
 
+- tells the SFU the microphone is unmuted once it is published at join  
+  Call.ts:3039 (publish ends with updateLocalStreamState); Call.ts:3118-3135 (notifyTrackMuteState(!mediaStream, AUDIO)); helpers/MuteStateSync.ts:45-63 (sent at once while joined)
 - tells the SFU when the microphone is muted  
   Call.ts:3080-3084, 3123-3135 (stopPublish → notifyTrackMuteState(true, AUDIO)); helpers/MuteStateSync.ts:45-63, 116-128 (sent at once while joined); StreamSfuClient.ts:533-543 (UpdateMuteStates with the session id)
 - tells the SFU when the microphone is unmuted, after publishing again  
@@ -251,7 +260,7 @@ this client, and what was decided (all by the user, 2026-12-17).
 - migrates when the SFU sends an error with MIGRATE  
   Call.ts:2877-2891 (any other strategy is passed to reconnect)
 - leaves when the SFU sends an error with DISCONNECT  
-  Call.ts:2872-2876 (DISCONNECT: leave the call)
+  Call.ts:2872-2876 (DISCONNECT: leave the call); StreamSfuClient.ts:774-783 (the leaveCallRequest is a fire-and-forget ws.send)
 - ignores errors with no strategy, and join errors once joined  
   Call.ts:2867-2871 (join error codes and UNSPECIFIED are not reconnected); errors/SfuJoinError.ts:18-25
 - leaves when the SFU ends the call  
@@ -283,7 +292,7 @@ this client, and what was decided (all by the user, 2026-12-17).
 - closes the peer connections before telling the SFU, and lets the device go  
   Call.ts:915-930 (subscriber and publisher disposed, then leaveAndClose); src/call/media-platform.ts (audioSession stopped once the call is left; microphone released)
 - stops pinging and reporting once left  
-  StreamSfuClient.ts:405-418 (dispose clears the keep-alive and the connection check); Call.ts:909-911 (the stats reporter is stopped)
+  StreamSfuClient.ts:405-418 (dispose clears the keep-alive and the connection check); Call.ts:909-911 (the stats reporter is stopped); stats/SfuStatsReporter.ts:273-284 (the last report is not awaited); StreamSfuClient.ts:774-783 (the leave's leaveCallRequest is a fire-and-forget ws.send)
 - a leave asked for while another is under way waits for it; one asked for once left rejects  
   Call.ts:828-850 (a leave once LEFT throws; leaves run one at a time, one that finds LEFT returns); src/call/types.ts (VoiceCall.leave); decision 7 in tests/call/README.md
 - cuts a long reason so the close frame fits in 123 bytes, and sends it whole in leaveCallRequest  
@@ -291,7 +300,7 @@ this client, and what was decided (all by the user, 2026-12-17).
 - leaving during the join waits up to 1 s for the join response before telling the SFU  
   StreamSfuClient.ts:244 (LEAVE_NOTIFY_GRACE_MS = 1000); StreamSfuClient.ts:446-462 (notify only if the join completed in the grace period); **tests**/StreamSfuClient.test.ts:224, 401 (bounded by the grace period; no notify without a join)
 - leaving during the join tells the SFU when the join response lands in the grace period  
-  StreamSfuClient.ts:446-458; **tests**/StreamSfuClient.test.ts:375
+  StreamSfuClient.ts:446-458; **tests**/StreamSfuClient.test.ts:375; StreamSfuClient.ts:774-783 (the leave's leaveCallRequest is a fire-and-forget ws.send)
 
 ### `events.test.ts`
 

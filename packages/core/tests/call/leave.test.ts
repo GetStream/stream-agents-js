@@ -97,12 +97,18 @@ describe('leave', () => {
     [
       `${SVJS} StreamSfuClient.ts:405-418 (dispose clears the keep-alive and the connection check)`,
       `${SVJS} Call.ts:909-911 (the stats reporter is stopped)`,
+      `${SVJS} stats/SfuStatsReporter.ts:273-284 (the last report is not awaited)`,
+      `${SVJS} StreamSfuClient.ts:774-783 (the leave's leaveCallRequest is a fire-and-forget ws.send)`,
     ],
     async (world, t) => {
       const { fake, call } = world;
       const clock = useFakeClock(t);
       await joinAndPublish(world);
+      const socket = fake.socket;
       await call.leave();
+      // the leave's own messages are not awaited: let them land before counting
+      await socket.closed;
+      await clock.settle();
       const recorded = fake.recorded.length;
       await clock.advance(30_000);
       assert.equal(
@@ -123,6 +129,7 @@ describe('leave', () => {
     async (world) => {
       const { fake, call } = world;
       await joinAndPublish(world);
+      const socket = fake.socket;
       const settled: string[] = [];
       const first = call.leave().then(() => settled.push('first'));
       const second = call.leave().then(() => {
@@ -135,8 +142,10 @@ describe('leave', () => {
       });
       await Promise.all([first, second]);
       assert.deepEqual(settled, ['first', 'second']);
+      // fire-and-forget (StreamSfuClient.ts:774-783): it lands once the socket closes
+      await socket.closed;
       assert.equal(
-        fake.socket.requests('leaveCallRequest').length,
+        socket.requests('leaveCallRequest').length,
         1,
         'one leave reaches the SFU',
       );
@@ -144,7 +153,7 @@ describe('leave', () => {
       await assert.rejects(call.leave(), {
         message: 'Cannot leave call that has already been left.',
       });
-      assert.equal(fake.socket.requests('leaveCallRequest').length, 1);
+      assert.equal(socket.requests('leaveCallRequest').length, 1);
     },
   );
 
@@ -205,6 +214,7 @@ describe('leave', () => {
     [
       `${SVJS} StreamSfuClient.ts:446-458`,
       `${SVJS} __tests__/StreamSfuClient.test.ts:375`,
+      `${SVJS} StreamSfuClient.ts:774-783 (the leave's leaveCallRequest is a fire-and-forget ws.send)`,
     ],
     async ({ fake, call }) => {
       fake.joinBehaviour = () => ({ kind: 'accept', delayMs: 300 });
@@ -213,6 +223,7 @@ describe('leave', () => {
       await socket.waitForRequest('joinRequest');
       await call.leave();
       await joining;
+      await socket.closed;
       assert.equal(socket.requests('leaveCallRequest').length, 1);
     },
   );

@@ -66,8 +66,26 @@ import type { ICETrickle } from '../../src/generated/sfu/video/sfu/models/models
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 const realClearTimeout = globalThis.clearTimeout.bind(globalThis);
 
+/** A scripted delay: unref'd, so a long one left running after `close()` holds nothing open. */
 const sleep = (ms: number) =>
-  new Promise<void>((resolve) => realSetTimeout(resolve, ms));
+  new Promise<void>((resolve) => realSetTimeout(resolve, ms).unref());
+
+/**
+ * Resolves once the client has read everything sent on `ws` so far: a ping it answers with a
+ * pong. A message sent after that reaches the client in a later read, so in a later task, even
+ * on Node's WebSocket, which dispatches frames that arrive in one read in one task.
+ */
+const clientHasRead = (ws: WebSocket) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      ws.off('pong', done);
+      ws.off('close', done);
+      resolve();
+    };
+    ws.on('pong', done);
+    ws.on('close', done);
+    ws.ping();
+  });
 
 /** The Twirp methods of `SignalServer`, and what each takes and gives. */
 export interface RpcTypes {
@@ -172,8 +190,10 @@ export type RpcHandler<K extends RpcMethod> = (
 /** How an SFU answers a `joinRequest`. */
 export type JoinBehaviour =
   /**
-   * A `joinResponse`, built by `sfuJoinResponse`, and then `followUp` at once, as an SFU sends
-   * the subscriber offer right behind it.
+   * A `joinResponse`, built by `sfuJoinResponse`, and then `followUp` right behind it, as an
+   * SFU sends the subscriber offer. Each message goes out once the client has read the one
+   * before it: browsers and React Native dispatch each WebSocket message as a task of its own,
+   * while Node's WebSocket dispatches frames that arrive in one read in one task.
    */
   | {
       readonly kind: 'accept';
@@ -837,7 +857,12 @@ export class FakeSfuSocket {
             payload.joinRequest,
           ) as JoinResponse,
         });
-        for (const event of behaviour.followUp ?? []) this.send(event);
+        for (const event of behaviour.followUp ?? []) {
+          if (!this.isOpen) return;
+          await clientHasRead(this.ws);
+          if (!this.isOpen) return;
+          this.send(event);
+        }
         return;
       }
       case 'healthCheckRequest':
