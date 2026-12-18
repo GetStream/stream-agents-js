@@ -5,6 +5,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AgentSessionView, network } from '../src';
 import { renderList } from './list';
 
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
+
 type MockNetInfoState = { isConnected: boolean | null };
 type MockListener = (state: MockNetInfoState) => void;
 

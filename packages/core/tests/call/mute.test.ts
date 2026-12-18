@@ -8,6 +8,7 @@ import {
   WebsocketReconnectStrategy,
 } from '../helpers/fake-sfu.js';
 import {
+  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
@@ -107,7 +108,8 @@ describe('mute state', () => {
       `${SVJS} Call.ts:1817-1826 (device settings decide what is published at join)`,
       `${SVJS} rtc/Publisher.ts:158-209 (a transceiver only once a track is published)`,
     ],
-    async ({ fake, platform, call, now }) => {
+    async ({ fake, platform, call, now }, t) => {
+      useRunningClock(t);
       await call.join({ create: true, muted: true });
       await new Promise((r) => setTimeout(r, 200));
       assert.equal(now().isMuted, true);
@@ -137,7 +139,8 @@ describe('mute state', () => {
       `${SVJS} helpers/MuteStateSync.ts:116-145 (one request at a time, under one lock)`,
       `${SVJS} helpers/__tests__/MuteStateSync.test.ts:133 (overlapping states sent in order)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, call } = world;
       await joinAndPublish(world);
       const before = await publishedUnmuted(world);
@@ -195,7 +198,8 @@ describe('mute state', () => {
       `${SVJS} Call.ts:1733-1741 (flushed once JOINED)`,
       `${SVJS} helpers/__tests__/MuteStateSync.test.ts:52 (kept, then sent on flush)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, call } = world;
       await joinAndPublish(world);
       const before = await publishedUnmuted(world);
@@ -234,7 +238,8 @@ describe('mute state', () => {
       `${SVJS} Call.ts:1817-1826 (applyDeviceConfig({ publish: true }) after the join publishes an enabled microphone)`,
       `${SVJS} devices/DeviceManager.ts:846-859 (enabled before JOINED: the publish is deferred)`,
     ],
-    async ({ fake, call, now }) => {
+    async ({ fake, call, now }, t) => {
+      useRunningClock(t);
       fake.joinBehaviour = () => ({ kind: 'accept', delayMs: 300 });
       const joining = call.join({ create: true, muted: true });
       const socket = await fake.waitForSocket(1);
@@ -254,7 +259,8 @@ describe('mute state', () => {
   scenario(
     'keeps a microphone muted while joining off once joined',
     [`${SVJS} Call.ts:1817-1826 (only an enabled microphone is published)`],
-    async ({ fake, platform, call, now }) => {
+    async ({ fake, platform, call, now }, t) => {
+      useRunningClock(t);
       fake.joinBehaviour = () => ({ kind: 'accept', delayMs: 300 });
       const joining = call.join({ create: true });
       const socket = await fake.waitForSocket(1);
@@ -278,7 +284,8 @@ describe('mute state', () => {
       `${SVJS} Call.ts:2739-2761 (reconnectRejoin restores the published tracks)`,
       'a microphone never published before is not among them: synced as after a MIGRATE',
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, call, now } = world;
       await call.join({ create: true, muted: true });
       const first = fake.socket;

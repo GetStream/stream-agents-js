@@ -13,6 +13,7 @@ import {
 } from '../src/index.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { TestRouter, claimsOf, wsTokenOf } from './router.js';
+import { useFakeClock } from './clock.js';
 
 describe('Dispatch', () => {
   let router: TestRouter;
@@ -126,7 +127,8 @@ describe('Dispatch', () => {
   });
 
   describe('a connection that drops', () => {
-    it('is dialled again, and the work arriving on the new one is answered', async () => {
+    it('is dialled again, and the work arriving on the new one is answered', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const answered: InboundCall[] = [];
       const dispatch = new Dispatch({ client: api }).onCall((call) => {
         answered.push(call);
@@ -156,7 +158,8 @@ describe('Dispatch', () => {
       await running;
     });
 
-    it('tells the router again what it hosts, on the new connection', async () => {
+    it('tells the router again what it hosts, on the new connection', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       api.tools.register({
         name: 'lookup',
         description: 'Look up',
@@ -177,7 +180,8 @@ describe('Dispatch', () => {
       await running;
     });
 
-    it('ends run with the error that dropped it once the reconnects run out', async () => {
+    it('ends run with the error that dropped it once the reconnects run out', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const dispatch = new Dispatch({ client: api, maxReconnects: 1 }).onCall(
         () => undefined,
       );

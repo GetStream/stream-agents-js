@@ -18,6 +18,7 @@ import {
   type SupportBranch,
 } from '../src/index.js';
 import { messageField } from '../src/chat/message-field.js';
+import { useFakeClock } from './clock.js';
 import { TestRouter } from './router.js';
 import {
   QUERY_PATH,
@@ -639,7 +640,8 @@ describe('agentChatTransport, branching', () => {
     assert.deepEqual(feed.ids, ['q0', 'r0']);
   });
 
-  it("keeps an edit's question that arrived before the channel.rewound event", async () => {
+  it("keeps an edit's question that arrived before the channel.rewound event", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { streamChat, transport, feed } = await connected();
     router.serve(
       'POST',
@@ -891,7 +893,8 @@ describe('agentChatTransport, branching', () => {
     );
   });
 
-  it("keeps showing a version over the channel's newer messages", async () => {
+  it("keeps showing a version over the channel's newer messages", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { streamChat, transport, feed } = await connected();
     await transport.switchBranch(feed.find('r2'), 'previous');
 
@@ -907,7 +910,8 @@ describe('agentChatTransport, branching', () => {
     assert.deepEqual(feed.ids, ['q0', 'r0', 'q1', 'r1']);
   });
 
-  it('brings the version shown back before asking anything on it', async () => {
+  it('brings the version shown back before asking anything on it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { streamChat, transport, feed } = await connected();
     activating(streamChat as TestChat, 0);
     router.serve('POST', responsesPath, answering(undefined));
@@ -973,7 +977,8 @@ describe('agentChatTransport, branching', () => {
     );
   });
 
-  it('has the copies an activation sent again in the feed before what is asked resolves', async () => {
+  it('has the copies an activation sent again in the feed before what is asked resolves', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { streamChat, transport, feed } = await connected();
     // Chat's socket brings the copies a while after the router answered.
     activating(streamChat as TestChat, 100);
@@ -989,14 +994,20 @@ describe('agentChatTransport, branching', () => {
     );
   });
 
-  it('reads the channel again when the copies an activation sent again never come', async () => {
+  it('reads the channel again when the copies an activation sent again never come', async (t) => {
+    const clock = useFakeClock(t, { autoAdvance: true });
     const { streamChat, transport, feed } = await connected();
     const copies = activating(streamChat as TestChat, undefined);
     router.serve('POST', responsesPath, answering(undefined));
     await transport.switchBranch(feed.find('r2'), 'previous');
     router.serve('POST', QUERY_PATH, channelPage([q0, r0, ...copies]));
 
+    const from = clock.elapsed();
     await transport.send(request({ text: 'And Porto?', messageId: 'ctl_ask' }));
+    assert.ok(
+      clock.elapsed() - from >= 3000,
+      'asked only once the wait for the copies ran out',
+    );
 
     assert.equal(
       router.requestsTo('POST', QUERY_PATH).length,
@@ -1013,7 +1024,8 @@ describe('agentChatTransport, branching', () => {
     ]);
   });
 
-  it('asks anyway when reading the channel again for the copies hangs', async () => {
+  it('asks anyway when reading the channel again for the copies hangs', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { streamChat, chat, transport, feed } = await connected();
     activating(streamChat as TestChat, undefined);
     router.serve('POST', responsesPath, answering(undefined));
@@ -1242,7 +1254,8 @@ describe('agentChatTransport, branching', () => {
   const switched = (error: unknown) =>
     error instanceof AgentBranchError && error.code === 'branch_switched';
 
-  it('refuses a question asked on a version the person switched away from while it was brought back', async () => {
+  it('refuses a question asked on a version the person switched away from while it was brought back', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const shown = await connected();
     const { transport, feed } = shown;
     const release = await bringingBackHeld(shown);
@@ -1349,7 +1362,8 @@ describe('agentChatTransport, branching', () => {
   ];
 
   for (const [what, happening] of meanwhile) {
-    it(`asks on the version brought back when ${what} meanwhile, as the channel's own then shows it`, async () => {
+    it(`asks on the version brought back when ${what} meanwhile, as the channel's own then shows it`, async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const shown = await connected();
       const { transport, feed } = shown;
       const release = await bringingBackHeld(shown);
@@ -1371,7 +1385,8 @@ describe('agentChatTransport, branching', () => {
   }
 
   for (const what of ['question', 'regenerate']) {
-    it(`shows nothing of a switch still reading when a ${what} on the version brought back goes out`, async () => {
+    it(`shows nothing of a switch still reading when a ${what} on the version brought back goes out`, async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const shown = await connected();
       const { transport, feed } = shown;
       const release = await bringingBackHeld(shown);
@@ -1450,7 +1465,8 @@ describe('agentChatTransport, branching', () => {
     assert.deepEqual(feed.ids, ['q0', 'r0', 'q1', 'r4']);
   });
 
-  it('refuses a question once a switch started before the version was brought back lands while it is', async () => {
+  it('refuses a question once a switch started before the version was brought back lands while it is', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const shown = await connected();
     const { transport, feed } = shown;
     const release = await bringingBackHeld(shown);
@@ -1525,7 +1541,8 @@ describe('agentChatTransport, branching', () => {
     assert.deepEqual(feed.ids, ['q0', 'r0', 'q1', 'r3']);
   });
 
-  it('refuses a regenerate of a version the person switched away from while it was brought back, and its retry', async () => {
+  it('refuses a regenerate of a version the person switched away from while it was brought back, and its retry', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const shown = await connected();
     const { transport, feed } = shown;
     const release = await bringingBackHeld(shown);

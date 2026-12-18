@@ -30,6 +30,7 @@ import { captureLogs, messages, quiet } from './logs.js';
 import { mounted } from './mounted.js';
 import { TestRouter, type Connection } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 /** Fast enough for a test, slow enough that a wait is still a wait. */
 const QUICK: ReconnectOptions = {
@@ -373,7 +374,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('keeps the cursor it asked with when a resumed names the newest frame, so a second drop loses nothing', async () => {
+  it('keeps the cursor it asked with when a resumed names the newest frame, so a second drop loses nothing', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened();
     let heard = 0;
     void (async () => {
@@ -415,7 +417,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('dials again after a router restart or a relay ending, and not after a normal close', async () => {
+  it('dials again after a router restart or a relay ending, and not after a normal close', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     for (const code of [1012, 1011]) {
       const [session, first] = await opened();
       first.socket.close(code, 'going away');
@@ -672,7 +675,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('gives up on a link that takes the socket and drops it at once, counting the window from the first drop', async () => {
+  it('gives up on a link that takes the socket and drops it at once, counting the window from the first drop', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened({
       reconnect: { ...QUICK, giveUpAfterMs: 300 },
     });
@@ -724,7 +728,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('stops dialling at once when closed while it waits, and stops the conversation over HTTP', async () => {
+  it('stops dialling at once when closed while it waits, and stops the conversation over HTTP', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened({
       reconnect: { ...QUICK, baseDelayMs: 60_000, maxDelayMs: 60_000 },
     });
@@ -899,7 +904,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('leaves a call the router ended on its way down ended, rather than reopen it in writing without the agent', async () => {
+  it('leaves a call the router ended on its way down ended, rather than reopen it in writing without the agent', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const onCall = { ...LIVE, call_id: 'demo' };
     router.serve('POST', '/v1/agents/sessions', { status: 201, body: onCall });
     router.serve('GET', '/v1/agents/sessions/sess_1', { body: onCall });
@@ -1175,7 +1181,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('forgets what moved the stores when it came back without all it missed, and asks again what still waits', async () => {
+  it('forgets what moved the stores when it came back without all it missed, and asks again what still waits', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const tools = new Tools().register({
       name: 'refund',
       description: 'Refunds an order.',
@@ -1234,7 +1241,8 @@ describe('Session reconnecting', () => {
 
   for (const terminal of ['responded', 'error'] as const) {
     for (const delayed of [false, true]) {
-      it(`delivers the replayed ${terminal} event on incomplete replay (after buffer flush: ${delayed})`, async () => {
+      it(`delivers the replayed ${terminal} event on incomplete replay (after buffer flush: ${delayed})`, async (t) => {
+        useFakeClock(t, { autoAdvance: true });
         router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
           body: { id: 'resp_1' },
         });
@@ -1287,7 +1295,8 @@ describe('Session reconnecting', () => {
     }
   }
 
-  it('asks a question the router lost in a restart once more, under a new request id and with what it went with', async () => {
+  it('asks a question the router lost in a restart once more, under a new request id and with what it went with', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       body: { id: 'resp_1' },
     });
@@ -1363,7 +1372,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it("asks nothing again when the socket missed nothing, or the question lost was not this one's", async () => {
+  it("asks nothing again when the socket missed nothing, or the question lost was not this one's", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       body: { id: 'resp_1' },
     });
@@ -1439,7 +1449,8 @@ describe('Session reconnecting', () => {
     await closing;
   });
 
-  it('closes without waiting out a question asked again that the router never answers', async () => {
+  it('closes without waiting out a question asked again that the router never answers', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', (_, calls) =>
       calls === 0 ? { body: { id: 'resp_1' } } : new Promise(() => undefined),
     );
@@ -1475,7 +1486,8 @@ describe('Session reconnecting', () => {
     assert.deepEqual(await told, { type: 'close' });
   });
 
-  it('waits for the network rather than dialling without one, and dials as soon as it is back', async () => {
+  it('waits for the network rather than dialling without one, and dials as soon as it is back', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetwork();
     const [session, first] = await opened({
       reconnect: { ...QUICK, baseDelayMs: 60_000, maxDelayMs: 60_000 },
@@ -1503,7 +1515,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('holds a reconnect while the network source the app set says there is none, and dials once it is back', async () => {
+  it('holds a reconnect while the network source the app set says there is none, and dials once it is back', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     try {
@@ -1535,7 +1548,8 @@ describe('Session reconnecting', () => {
     }
   });
 
-  it('keeps to its waits when the network source calls with nothing changed, as NetInfo does all the time', async () => {
+  it('keeps to its waits when the network source calls with nothing changed, as NetInfo does all the time', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     try {
@@ -1560,7 +1574,8 @@ describe('Session reconnecting', () => {
     }
   });
 
-  it('reads a network source named while it waits to dial again', async () => {
+  it('reads a network source named while it waits to dial again', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     network.set(true);
     try {
@@ -1587,7 +1602,8 @@ describe('Session reconnecting', () => {
     }
   });
 
-  it('ends with the socket, as before, when told not to reconnect', async () => {
+  it('ends with the socket, as before, when told not to reconnect', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened({ reconnect: false });
     assert.equal(first.query.get('resumable'), null);
     first.socket.terminate();
@@ -1596,7 +1612,8 @@ describe('Session reconnecting', () => {
     assert.equal(await router.socketWithin(100), undefined);
   });
 
-  it("takes a socket that went quiet past the router's healthchecks for dropped, and resumes it", async () => {
+  it("takes a socket that went quiet past the router's healthchecks for dropped, and resumes it", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened();
     assert.equal(
       first.query.get('healthcheck'),
@@ -1643,7 +1660,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('keeps a socket that carries anything, healthchecks or not', async () => {
+  it('keeps a socket that carries anything, healthchecks or not', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened();
     first.send({ type: 'healthcheck', interval_ms: 40 });
     // Four intervals of words alone.
@@ -1660,7 +1678,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('watches each socket from its own first healthcheck, so a node without them keeps its quiet sockets', async () => {
+  it('watches each socket from its own first healthcheck, so a node without them keeps its quiet sockets', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened();
     first.send({ type: 'healthcheck', interval_ms: 40 });
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -1683,7 +1702,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it("takes the router's interval only within reason", async () => {
+  it("takes the router's interval only within reason", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened();
     session.healthcheckFloorMs = HEALTHCHECK_INTERVAL_MS.min;
     // A router that says it checks every millisecond, and then says nothing.
@@ -1697,7 +1717,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('tells the router over HTTP when closed on a socket that went quiet', async () => {
+  it('tells the router over HTTP when closed on a socket that went quiet', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened();
     first.send({ type: 'healthcheck', interval_ms: 200 });
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -1723,7 +1744,8 @@ describe('Session reconnecting', () => {
     );
   });
 
-  it('interrupts and speaks over HTTP on a socket that went quiet, where a frame would be lost', async () => {
+  it('interrupts and speaks over HTTP on a socket that went quiet, where a frame would be lost', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', '/v1/agents/sessions/sess_1/interrupt', {
       status: 204,
     });
@@ -1808,16 +1830,18 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('does not wait on a look-up nothing answers before dialling again', async () => {
+  it('does not wait on a look-up nothing answers before dialling again', async (t) => {
+    // On the fake clock, so the timeout can be long enough for the dials the router does answer.
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened({
-      reconnect: { ...QUICK, connectTimeoutMs: 50 },
+      reconnect: { ...QUICK, connectTimeoutMs: 5_000, giveUpAfterMs: 60_000 },
     });
     router.serve(
       'GET',
       '/v1/agents/sessions/sess_1',
       () =>
         new Promise((answer) =>
-          setTimeout(() => answer({ body: LIVE }), 2_000),
+          setTimeout(() => answer({ body: LIVE }), 120_000),
         ),
     );
     const backend = api.backend;
@@ -1830,13 +1854,14 @@ describe('Session reconnecting', () => {
     first.socket.terminate();
 
     assert.ok(
-      await router.socketWithin(1_000),
+      await router.socketWithin(30_000),
       'dialled again without waiting out the look-up',
     );
     await session.close();
   });
 
-  it('stops watching when closed while away, even when the router could not be told', async () => {
+  it('stops watching when closed while away, even when the router could not be told', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', '/v1/agents/sessions/sess_1/stop', (_, calls) =>
       calls === 0 ? { status: 503 } : { status: 204 },
     );
@@ -1881,7 +1906,8 @@ describe('Session reconnecting', () => {
     });
   });
 
-  it("ends a quiet socket's session, rather than hang, when told not to reconnect", async () => {
+  it("ends a quiet socket's session, rather than hang, when told not to reconnect", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened({ reconnect: false });
     assert.equal(first.query.get('healthcheck'), 'true');
     first.send({ type: 'healthcheck', interval_ms: 40 });
@@ -1924,7 +1950,8 @@ describe('Session reconnecting', () => {
     return () => upgrades;
   }
 
-  it('cancels a refused first dial if another user signs in during backoff', async () => {
+  it('cancels a refused first dial if another user signs in during backoff', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const page = new StreamAgents({ url: router.url, apiKey: 'key' });
     await page.setUser('john', () => tokenFor('john'));
     const upgrades = refuseFirstDial(page);
@@ -2044,7 +2071,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('decides on a restart with what arrived with it, not yet read when the socket closed', async () => {
+  it('decides on a restart with what arrived with it, not yet read when the socket closed', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const onCall = { ...LIVE, call_id: 'demo' };
     router.serve('POST', '/v1/agents/sessions', { status: 201, body: onCall });
     router.serve('GET', '/v1/agents/sessions/sess_1', { body: onCall });
@@ -2105,7 +2133,8 @@ describe('Session reconnecting', () => {
     );
   });
 
-  it('says why a dial failed before it looks the session up', async () => {
+  it('says why a dial failed before it looks the session up', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session, first] = await opened({
       reconnect: { ...QUICK, connectTimeoutMs: 1_000 },
     });
@@ -2137,7 +2166,8 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
-  it('takes reconnect options through sessions.create, attach and fork, and sends them nowhere', async () => {
+  it('takes reconnect options through sessions.create, attach and fork, and sends them nowhere', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', '/v1/agents/sessions/sess_1/fork', {
       status: 201,
       body: LIVE,
@@ -2210,7 +2240,8 @@ describe('AgentChat reconnecting', () => {
     await router.stop();
   });
 
-  it('replaces the channel after coordinator refusal while keeping the router session', async () => {
+  it('replaces the channel after coordinator refusal while keeping the router session', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const query = '/api/v2/chat/channels/agent/kept/query';
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
@@ -2433,7 +2464,8 @@ describe('Dispatch reconnecting', () => {
     await router.stop();
   });
 
-  it('says it is connecting, connected, reconnecting and connected again, and why it stopped', async () => {
+  it('says it is connecting, connected, reconnecting and connected again, and why it stopped', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const dispatch = new Dispatch({ client: api, maxReconnects: 1 }).onCall(
       () => undefined,
     );

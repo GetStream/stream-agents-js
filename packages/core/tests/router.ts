@@ -2,6 +2,10 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 
+// Taken when this module loads, before a test can put the timers on a fake clock.
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+
 /** One request the SDK made, as the router saw it. */
 export interface Received {
   method: string;
@@ -243,8 +247,34 @@ export class TestRouter {
    * forgot to close a session should read as a forgotten session, not as a timeout.
    */
   async stop(): Promise<void> {
+    const closed: Promise<void>[] = [];
     for (const connection of [...this.connected, ...this.handed]) {
-      connection.socket.close();
+      const { socket } = connection;
+      if (socket.readyState !== socket.CLOSED) {
+        closed.push(
+          new Promise<void>((resolve) => socket.once('close', () => resolve())),
+        );
+      }
+      socket.close();
+    }
+    // Until each socket has closed for good, so none finishes closing in the next test: ws
+    // clears its close timer then, and on a fake clock the next test took over, that clear would
+    // miss the real timer, which would hold the process open for 30 s. A socket whose other end
+    // never answers the close, as a forgotten session's, is cut after a second instead.
+    const all = Promise.all(closed);
+    let cut: ReturnType<typeof setTimeout> | undefined;
+    const answered = await Promise.race([
+      all.then(() => true),
+      new Promise<boolean>((resolve) => {
+        cut = realSetTimeout(() => resolve(false), 1000);
+      }),
+    ]);
+    realClearTimeout(cut);
+    if (!answered) {
+      for (const connection of [...this.connected, ...this.handed]) {
+        connection.socket.terminate();
+      }
+      await all;
     }
     this.sockets.close();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
