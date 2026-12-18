@@ -326,13 +326,17 @@ describe('reconnect', () => {
 
   scenario(
     'leaves when the SFU sends an error with DISCONNECT',
-    [`${SVJS} Call.ts:2872-2876 (DISCONNECT: leave the call)`],
+    [
+      `${SVJS} Call.ts:2872-2876 (DISCONNECT: leave the call)`,
+      `${SVJS} StreamSfuClient.ts:774-783 (the leaveCallRequest is a fire-and-forget ws.send)`,
+    ],
     async (world) => {
       const { fake } = world;
       await joinAndPublish(world);
       const first = fake.socket;
       first.send(sfuError(DISCONNECT));
       await world.waitForState('left');
+      await first.closed;
       assert.equal(fake.joins.length, 1);
       assert.equal(first.requests('leaveCallRequest').length, 1);
     },

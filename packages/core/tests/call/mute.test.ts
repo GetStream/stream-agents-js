@@ -7,14 +7,50 @@ import {
   TrackType,
   WebsocketReconnectStrategy,
 } from '../helpers/fake-sfu.js';
-import { joinAndPublish, scenario, SVJS, useFakeClock } from './harness.js';
+import {
+  joinAndPublish,
+  scenario,
+  SVJS,
+  useFakeClock,
+  type World,
+} from './harness.js';
 
 /*
  * The microphone's mute state, as the SFU is told of it through UpdateMuteStates.
  * Paths below are under stream-video-js@87866c1d9 packages/client/src/.
  */
 
+/**
+ * Waits for the UpdateMuteStates(muted: false) that follows the microphone's first publish
+ * (Call.ts:3039, 3118-3135), and returns how many there were before the test's own.
+ */
+const publishedUnmuted = async ({ fake }: World): Promise<number> => {
+  const update = await fake.waitForRpc('UpdateMuteStates', 1);
+  assert.deepEqual(update.request.muteStates, [
+    { trackType: TrackType.AUDIO, muted: false },
+  ]);
+  return 1;
+};
+
 describe('mute state', () => {
+  scenario(
+    'tells the SFU the microphone is unmuted once it is published at join',
+    [
+      `${SVJS} Call.ts:3039 (publish ends with updateLocalStreamState)`,
+      `${SVJS} Call.ts:3118-3135 (notifyTrackMuteState(!mediaStream, AUDIO))`,
+      `${SVJS} helpers/MuteStateSync.ts:45-63 (sent at once while joined)`,
+    ],
+    async (world) => {
+      const { fake } = world;
+      await joinAndPublish(world);
+      await publishedUnmuted(world);
+      const [update] = fake.calls('UpdateMuteStates');
+      assert.equal(update?.request.sessionId, fake.socket.sessionId);
+      const [setPublisher] = fake.calls('SetPublisher');
+      assert.ok(setPublisher && update && setPublisher.seq < update.seq);
+    },
+  );
+
   scenario(
     'tells the SFU when the microphone is muted',
     [
@@ -25,8 +61,9 @@ describe('mute state', () => {
     async (world) => {
       const { fake, call, now } = world;
       await joinAndPublish(world);
+      const before = await publishedUnmuted(world);
       await call.setMuted(true);
-      const update = await fake.waitForRpc('UpdateMuteStates');
+      const update = await fake.waitForRpc('UpdateMuteStates', before + 1);
       assert.deepEqual(update.request.muteStates, [
         { trackType: TrackType.AUDIO, muted: true },
       ]);
@@ -45,10 +82,11 @@ describe('mute state', () => {
     async (world) => {
       const { fake, call, now } = world;
       await joinAndPublish(world);
+      const before = await publishedUnmuted(world);
       await call.setMuted(true);
-      await fake.waitForRpc('UpdateMuteStates', 1);
+      await fake.waitForRpc('UpdateMuteStates', before + 1);
       await call.setMuted(false);
-      const update = await fake.waitForRpc('UpdateMuteStates', 2);
+      const update = await fake.waitForRpc('UpdateMuteStates', before + 2);
       assert.deepEqual(update.request.muteStates, [
         { trackType: TrackType.AUDIO, muted: false },
       ]);
@@ -102,15 +140,16 @@ describe('mute state', () => {
     async (world) => {
       const { fake, call } = world;
       await joinAndPublish(world);
+      const before = await publishedUnmuted(world);
       fake.handle('UpdateMuteStates', (_c, calls) =>
-        calls === 1 ? { delayMs: 300 } : undefined,
+        calls === before + 1 ? { delayMs: 300 } : undefined,
       );
       const muted = call.setMuted(true);
-      await fake.waitForRpc('UpdateMuteStates', 1);
+      await fake.waitForRpc('UpdateMuteStates', before + 1);
       const unmuted = call.setMuted(false);
       await Promise.all([muted, unmuted]);
-      await fake.waitForRpc('UpdateMuteStates', 2);
-      const calls = fake.calls('UpdateMuteStates');
+      await fake.waitForRpc('UpdateMuteStates', before + 2);
+      const calls = fake.calls('UpdateMuteStates').slice(before);
       assert.deepEqual(
         calls.map((c) => c.request.muteStates[0]?.muted),
         [true, false],
@@ -129,19 +168,21 @@ describe('mute state', () => {
       const clock = useFakeClock(t);
       await call.join({ create: true });
       await fake.waitForRpc('SetPublisher');
+      const before = await publishedUnmuted(world);
       fake.handle('UpdateMuteStates', (_c, calls) =>
-        calls <= 2
+        calls <= before + 2
           ? { twirpError: { status: 503, code: 'unavailable', msg: 'down' } }
           : undefined,
       );
       const muted = call.setMuted(true);
-      await fake.waitForRpc('UpdateMuteStates', 1);
+      await fake.waitForRpc('UpdateMuteStates', before + 1);
       await clock.advance(10_000);
-      await fake.waitForRpc('UpdateMuteStates', 3);
+      await fake.waitForRpc('UpdateMuteStates', before + 3);
       await muted;
       assert.ok(
         fake
           .calls('UpdateMuteStates')
+          .slice(before)
           .every((c) => c.request.muteStates[0]?.muted === true),
       );
     },
@@ -157,6 +198,7 @@ describe('mute state', () => {
     async (world) => {
       const { fake, call } = world;
       await joinAndPublish(world);
+      const before = await publishedUnmuted(world);
       const first = fake.socket;
       fake.joinBehaviour = (socket) =>
         socket.index === 2
@@ -174,12 +216,12 @@ describe('mute state', () => {
       await call.setMuted(true);
       assert.equal(
         fake.calls('UpdateMuteStates').length,
-        0,
+        before,
         'not sent while reconnecting',
       );
 
       await world.waitForState('joined');
-      const update = await fake.waitForRpc('UpdateMuteStates');
+      const update = await fake.waitForRpc('UpdateMuteStates', before + 1);
       assert.equal(update.request.sessionId, second.sessionId);
       assert.deepEqual(update.request.muteStates, [
         { trackType: TrackType.AUDIO, muted: true },

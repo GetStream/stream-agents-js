@@ -208,14 +208,23 @@ describe('join', () => {
   );
 
   scenario(
-    'refuses a second join while joining or joined',
+    'gives a join asked for while joining the one under way, and refuses one once joined',
     [
+      `${SVJS} Call.ts:1334 (join = singleFlight(...))`,
+      `${SVJS} helpers/concurrency.ts:55-69 (singleFlight returns the pending promise)`,
       `${SVJS} Call.ts:1356-1358 (Illegal State: call.join() shall be called only once)`,
     ],
-    async ({ fake, call }) => {
+    async ({ fake, platform, call }) => {
       const first = call.join({ create: true });
-      await assert.rejects(call.join({ create: true }), /only once/);
-      await first;
+      const second = call.join({ create: true });
+      await Promise.all([first, second]);
+      assert.equal(fake.joins.length, 1);
+      assert.equal(fake.sockets.length, 1);
+      assert.equal(
+        platform.operations.filter((o) => o.op === 'getMicrophone').length,
+        1,
+        'the microphone opened once',
+      );
       await assert.rejects(call.join({ create: true }), /only once/);
       assert.equal(fake.joins.length, 1);
     },

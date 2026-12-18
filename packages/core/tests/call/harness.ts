@@ -124,11 +124,14 @@ export function scenario(
       await fn(world, t);
     } finally {
       unsubscribe();
-      t.mock.timers.reset();
+      // Leave and close before the clock is given back: a handle the client clears after the
+      // reset would be taken out of the next test's mocked timer queue.
       if (call.state.getLatestValue().callingState !== 'left') {
         await call.leave().catch(() => undefined);
       }
       await fake.close();
+      await settle();
+      t.mock.timers.reset();
     }
   });
 }

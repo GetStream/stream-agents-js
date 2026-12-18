@@ -97,13 +97,13 @@ describe('SFU events', () => {
           {
             userId: 'bob',
             sessionId: bob.sessionId,
-            level: 0.8,
+            level: 0.75,
             isSpeaking: true,
           },
           {
             userId: 'carol',
             sessionId: carol.sessionId,
-            level: 0.05,
+            level: 0.0625,
             isSpeaking: false,
           },
         ]),
@@ -112,9 +112,10 @@ describe('SFU events', () => {
         () => remote(world, bob.sessionId)?.isSpeaking,
         'Bob speaking',
       );
-      assert.equal(remote(world, bob.sessionId)?.audioLevel, 0.8);
+      // levels are protobuf floats: 0.75 and 0.0625 survive float32 as they are
+      assert.equal(remote(world, bob.sessionId)?.audioLevel, 0.75);
       assert.equal(remote(world, carol.sessionId)?.isSpeaking, false);
-      assert.equal(remote(world, carol.sessionId)?.audioLevel, 0.05);
+      assert.equal(remote(world, carol.sessionId)?.audioLevel, 0.0625);
     },
   );
 

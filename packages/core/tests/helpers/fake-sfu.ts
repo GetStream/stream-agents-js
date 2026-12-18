@@ -65,9 +65,15 @@ import type { ICETrickle } from '../../src/generated/sfu/video/sfu/models/models
 
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 const realClearTimeout = globalThis.clearTimeout.bind(globalThis);
+const realSetImmediate = globalThis.setImmediate.bind(globalThis);
 
+/** A scripted delay: unref'd, so a long one left running after `close()` holds nothing open. */
 const sleep = (ms: number) =>
-  new Promise<void>((resolve) => realSetTimeout(resolve, ms));
+  new Promise<void>((resolve) => realSetTimeout(resolve, ms).unref());
+
+/** The next macrotask: where the next WebSocket message lands in a browser or React Native. */
+const nextTask = () =>
+  new Promise<void>((resolve) => realSetImmediate(resolve));
 
 /** The Twirp methods of `SignalServer`, and what each takes and gives. */
 export interface RpcTypes {
@@ -172,8 +178,10 @@ export type RpcHandler<K extends RpcMethod> = (
 /** How an SFU answers a `joinRequest`. */
 export type JoinBehaviour =
   /**
-   * A `joinResponse`, built by `sfuJoinResponse`, and then `followUp` at once, as an SFU sends
-   * the subscriber offer right behind it.
+   * A `joinResponse`, built by `sfuJoinResponse`, and then `followUp` right behind it, as an
+   * SFU sends the subscriber offer. Each message goes out in its own task: browsers and React
+   * Native dispatch each WebSocket message as a task of its own, while Node's WebSocket would
+   * dispatch frames that arrive together in one.
    */
   | {
       readonly kind: 'accept';
@@ -837,7 +845,11 @@ export class FakeSfuSocket {
             payload.joinRequest,
           ) as JoinResponse,
         });
-        for (const event of behaviour.followUp ?? []) this.send(event);
+        for (const event of behaviour.followUp ?? []) {
+          await nextTask();
+          if (!this.isOpen) return;
+          this.send(event);
+        }
         return;
       }
       case 'healthCheckRequest':

@@ -1,4 +1,5 @@
 import type { VoiceCall, VoiceCallOptions } from '../../src/call/types.js';
+import { VoiceCallClient } from '../../src/call/voice-call.js';
 
 /**
  * Where the fake backend is, beyond what `VoiceCallOptions` carries (the coordinator is
@@ -16,13 +17,11 @@ export type CreateVoiceCall = (
 ) => VoiceCall;
 
 /**
- * The call client under test: the one seam between the scenarios and S4's code. Until it is
- * filled in, every scenario that needs a real client is listed as `todo` and not run.
- *
- * Fill it in like this, with whatever S4's factory and its option for the hint URL are named:
- *
- *     import { createVoiceCall as create } from '../../src/call/voice-call.js';
- *     export const createVoiceCall: CreateVoiceCall | undefined = (options, endpoints) =>
- *       create({ ...options, locationHintUrl: endpoints.locationHintUrl });
+ * The call client under test: the one seam between the scenarios and the call client. Left
+ * undefined, every scenario that needs a real client is listed as `todo` and not run.
  */
-export const createVoiceCall: CreateVoiceCall | undefined = undefined;
+export const createVoiceCall: CreateVoiceCall | undefined = (
+  options,
+  endpoints,
+) =>
+  new VoiceCallClient(options, { locationHintUrl: endpoints.locationHintUrl });
