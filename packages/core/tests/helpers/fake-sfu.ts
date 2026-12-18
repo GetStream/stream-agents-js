@@ -65,15 +65,27 @@ import type { ICETrickle } from '../../src/generated/sfu/video/sfu/models/models
 
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 const realClearTimeout = globalThis.clearTimeout.bind(globalThis);
-const realSetImmediate = globalThis.setImmediate.bind(globalThis);
 
 /** A scripted delay: unref'd, so a long one left running after `close()` holds nothing open. */
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => realSetTimeout(resolve, ms).unref());
 
-/** The next macrotask: where the next WebSocket message lands in a browser or React Native. */
-const nextTask = () =>
-  new Promise<void>((resolve) => realSetImmediate(resolve));
+/**
+ * Resolves once the client has read everything sent on `ws` so far: a ping it answers with a
+ * pong. A message sent after that reaches the client in a later read, so in a later task, even
+ * on Node's WebSocket, which dispatches frames that arrive in one read in one task.
+ */
+const clientHasRead = (ws: WebSocket) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      ws.off('pong', done);
+      ws.off('close', done);
+      resolve();
+    };
+    ws.on('pong', done);
+    ws.on('close', done);
+    ws.ping();
+  });
 
 /** The Twirp methods of `SignalServer`, and what each takes and gives. */
 export interface RpcTypes {
@@ -179,9 +191,9 @@ export type RpcHandler<K extends RpcMethod> = (
 export type JoinBehaviour =
   /**
    * A `joinResponse`, built by `sfuJoinResponse`, and then `followUp` right behind it, as an
-   * SFU sends the subscriber offer. Each message goes out in its own task: browsers and React
-   * Native dispatch each WebSocket message as a task of its own, while Node's WebSocket would
-   * dispatch frames that arrive together in one.
+   * SFU sends the subscriber offer. Each message goes out once the client has read the one
+   * before it: browsers and React Native dispatch each WebSocket message as a task of its own,
+   * while Node's WebSocket dispatches frames that arrive in one read in one task.
    */
   | {
       readonly kind: 'accept';
@@ -846,7 +858,8 @@ export class FakeSfuSocket {
           ) as JoinResponse,
         });
         for (const event of behaviour.followUp ?? []) {
-          await nextTask();
+          if (!this.isOpen) return;
+          await clientHasRead(this.ws);
           if (!this.isOpen) return;
           this.send(event);
         }

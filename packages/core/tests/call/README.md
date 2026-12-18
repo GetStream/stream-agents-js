@@ -37,8 +37,9 @@ Some things stream-video-js does that the scenarios account for:
   that moves the fake clock while the publish retries starts the join without awaiting it.
 - **Protobuf floats.** Audio levels are `float`: scenarios use values exact in float32.
 - **One message per task.** Browsers and React Native dispatch each WebSocket message as a task
-  of its own; Node's WebSocket can dispatch frames that arrive together in one. The fake sends
-  each follow-up message in a task of its own.
+  of its own; Node's WebSocket dispatches frames that arrive in one read in one task, which a
+  busy CI runner makes likely. The fake sends each follow-up message only once the client has
+  answered a ping sent after the one before it, so each lands in a later read.
 
 ## Deviations
 
