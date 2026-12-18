@@ -23,6 +23,17 @@ describe('StreamAgents', () => {
     await router.stop();
   });
 
+  it('gives the same handle for a name each time, and another client another one', () => {
+    assert.equal(api.agent('support'), api.agent('support'));
+    assert.notEqual(api.agent('support'), api.agent('sales'));
+    assert.notEqual(
+      api.agent('support'),
+      new StreamAgents({ url: router.url, customerId: 'local' }).agent(
+        'support',
+      ),
+    );
+  });
+
   it('returns what the router answered with', async () => {
     router.serve('GET', '/v1/agents/configs', {
       body: [{ id: 'cfg_1', name: 'john', created_at: '2026-01-01T00:00:00Z' }],

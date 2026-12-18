@@ -1838,6 +1838,230 @@ describe('AgentSessionState', () => {
     });
   });
 
+  describe('starting over', () => {
+    /** The conversation `reset` or `switchTo` moves to: sess_2, kept in `agent:support-2`. */
+    const NEXT = {
+      ...KEPT,
+      id: 'sess_2',
+      conversation_id: 'agent:support-2',
+    };
+    /** Where Stream Chat reads sess_2's channel. */
+    const NEXT_QUERY = QUERY_PATH.replace('support-1', 'support-2');
+
+    it('starts a new conversation in the same store, detaching the one before', async () => {
+      const { conversation, connection, frames, value } = await opened([
+        question('q0', 1),
+      ]);
+      const store = conversation.state;
+      const before = value().session;
+      router.serve('POST', SESSIONS, { status: 201, body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+      const firstClosed = new Promise((resolve) =>
+        connection.socket.once('close', resolve),
+      );
+
+      const resetting = conversation.reset();
+      await router.socket();
+      await resetting;
+      await firstClosed;
+
+      assert.equal(conversation.state, store);
+      await until(
+        () =>
+          value().connection.kind === 'ready' &&
+          value().session?.id === 'sess_2',
+        'the new conversation never opened',
+      );
+      assert.deepEqual(value().messages, []);
+      assert.notEqual(value().session, before);
+      assert.equal(router.requestsTo('POST', SESSIONS).length, 2);
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'close'),
+        false,
+        'the conversation before was ended, not detached',
+      );
+    });
+
+    it('empties the store at once and opens nothing until the first question without startsImmediately', async () => {
+      await channelOf([question('q0', 1)]);
+      const conversation = AgentSessionState.create(api.agent('support'), {
+        startsImmediately: false,
+      });
+      const value = held(conversation);
+      conversation.open();
+      await router.socket();
+      await until(
+        () => value().messages.length === 1,
+        'the channel never loaded',
+      );
+
+      await conversation.reset();
+
+      assert.deepEqual(
+        [value().connection.kind, value().messages, value().session],
+        ['idle', [], undefined],
+      );
+      assert.equal(router.requestsTo('POST', SESSIONS).length, 1);
+    });
+
+    it('carries on another conversation by its id, detaching the one before', async () => {
+      const { conversation, frames, value } = await opened([question('q0', 1)]);
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([question('q5', 5)]));
+
+      const switching = conversation.switchTo('sess_2');
+      await router.socket();
+      await switching;
+
+      await until(
+        () =>
+          value().session?.id === 'sess_2' &&
+          value()
+            .messages.map((message) => message.id)
+            .join() === 'q5',
+        'the other conversation never showed',
+      );
+      assert.equal(router.requestsTo('POST', SESSIONS).length, 1);
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'close'),
+        false,
+        'the conversation before was ended, not detached',
+      );
+    });
+
+    it('follows the conversation asked for last when one move follows another at once', async () => {
+      const { conversation, value } = await opened();
+      router.serve('POST', SESSIONS, {
+        status: 201,
+        body: { ...KEPT, id: 'sess_3', conversation_id: 'agent:support-3' },
+      });
+      router.serve(
+        'POST',
+        QUERY_PATH.replace('support-1', 'support-3'),
+        channelPage([]),
+      );
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+
+      await Promise.all([
+        conversation.reset(),
+        conversation.switchTo('sess_2'),
+      ]);
+
+      await until(
+        () =>
+          value().connection.kind === 'ready' &&
+          value().session?.id === 'sess_2',
+        'the last conversation asked for never showed',
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(value().session?.id, 'sess_2');
+    });
+
+    it('sends what is asked right after a reset to the new conversation', async () => {
+      const { conversation, value } = await opened([question('q0', 1)]);
+      router.serve('POST', SESSIONS, { status: 201, body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+      router.serve('POST', `${SESSIONS}/sess_2/responses`, {
+        ...ANSWERING,
+        body: { ...ANSWERING.body, session_id: 'sess_2' },
+      });
+
+      const resetting = conversation.reset();
+      conversation.createResponse('Hi');
+      assert.deepEqual(
+        value().messages.map((message) => [message.id, message.text]),
+        [[PENDING, 'Hi']],
+      );
+      await router.socket();
+      await resetting;
+
+      await until(
+        () =>
+          router.requestsTo('POST', `${SESSIONS}/sess_2/responses`).length ===
+          1,
+        'the question never reached the new conversation',
+      );
+      assert.equal(asked().length, 0, 'the question went to the one before');
+    });
+
+    it('deletes a new conversation nothing happened in when it is reset, rather than keeping it listed', async () => {
+      const { conversation } = await opened();
+      router.serve('POST', SESSIONS, { status: 201, body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+
+      const resetting = conversation.reset();
+      await router.socket();
+      await resetting;
+
+      assert.equal(router.requestsTo('DELETE', `${SESSIONS}/sess_1`).length, 1);
+    });
+
+    it('keeps a conversation something was asked in when it is reset', async () => {
+      const { conversation } = await opened();
+      conversation.createResponse('Hello');
+      await until(() => asked().length === 1, 'the question was never asked');
+      router.serve('POST', SESSIONS, { status: 201, body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+
+      const resetting = conversation.reset();
+      await router.socket();
+      await resetting;
+
+      assert.equal(router.requestsTo('DELETE', `${SESSIONS}/sess_1`).length, 0);
+    });
+
+    it('still shows the device offline after a reset while its network is gone', async () => {
+      const events = new EventTarget();
+      let onLine = true;
+      const restore = browserNetwork(events, () => onLine);
+      try {
+        const { conversation, value } = await opened();
+        onLine = false;
+        events.dispatchEvent(new Event('offline'));
+        assert.equal(value().isOffline, true);
+
+        await conversation.reset();
+
+        await until(
+          () => value().connection.kind !== 'idle',
+          'the new conversation never tried to open',
+        );
+        assert.equal(value().isOffline, true);
+      } finally {
+        restore();
+      }
+    });
+
+    it('refuses to start over once closed, or for a session it was handed', async () => {
+      const { conversation } = await opened();
+      await conversation.close();
+      await assert.rejects(conversation.reset(), /closed/);
+
+      const session = await api.agent('support').sessions.create();
+      await router.socket();
+      const handed = AgentSessionState.fromSession(session, {
+        startsImmediately: false,
+      });
+      held(handed);
+      await assert.rejects(handed.reset(), /follows only that session/);
+      await assert.rejects(
+        handed.switchTo('sess_2'),
+        /follows only that session/,
+      );
+    });
+
+    it('clears a preview, which has no other conversation to switch to', async () => {
+      const preview = AgentSessionState.preview();
+      assert.ok(preview.state.getLatestValue().messages.length > 0);
+
+      await preview.reset();
+
+      assert.deepEqual(preview.state.getLatestValue().messages, []);
+      await assert.rejects(preview.switchTo('sess_2'), /preview/);
+    });
+  });
+
   describe('its branches', () => {
     // Two turns; the second reply was regenerated twice, and r2, the second of three, shows.
     const q0 = question('q0', 1, 'q0', mark('resp_0', 'question', 1, 1));

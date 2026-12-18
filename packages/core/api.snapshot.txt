@@ -2163,6 +2163,7 @@ interface StandardToolSchema<Input, Output>
 class StreamAgents: typeof StreamAgents
     new(options?: Backend | StreamAgentsOptions): StreamAgents
     agent: (name: string) => AgentHandle
+    agents: any
     backend: Backend
     claimGuestUser: (guest: Guest | string, real: StreamUser | string) => Promise<Schemas['ClaimGuestResult']>
     clearUser: () => void
@@ -2623,15 +2624,18 @@ class AgentSessionState: typeof AgentSessionState
     declineToolAuthorization: (toolCallId: string) => void
     driver: any
     edit: (message: AIMessage, text: string, options?: Pick<AgentSessionResponseOptions, 'reasoningEffort'>) => void
+    follow: any
     interrupt: () => void
     loadOlderMessages: () => Promise<boolean>
     open: () => void
     rate: (reply: AIMessage, rating: MessageRating | null) => void
     regenerate: (reply: AIMessage, options?: Pick<AgentSessionResponseOptions, 'reasoningEffort'>) => void
+    reset: () => Promise<void>
     retry: () => void
     retryToolAuthorization: (call: AIToolCall) => void
     state: StateStore<AgentSessionStateValue>
     switchBranch: (message: AIMessage, to: 'previous' | 'next') => void
+    switchTo: (sessionId: string) => Promise<void>
 type AgentSessionStateOptions = {…}
     closeOnDispose?: boolean | undefined
     pageSize?: number | undefined

@@ -42,6 +42,7 @@ import {
   CHECKING_SOURCES,
   CONNECTING,
   COULD_NOT_ANSWER,
+  EMPTY,
   IDLE,
   NO_CALLS,
   OFFLINE_MESSAGE,
@@ -71,12 +72,143 @@ import {
 import type { LiveSource, Request } from './types.js';
 
 /**
- * @internal An `AgentSessionState` following a session: its conversation through a private
- * `AgentChat` and the transport Stream's AI components read (`agentChatTransport`), the question
- * on its way and what the agent is doing as the kit's `AIConversationController` keeps them, and
- * the connection, the network and the answers to tool calls as Swift's `LiveChat` does.
+ * @internal An `AgentSessionState` following a session, one conversation after another: `reset`
+ * lets go of the one it follows, detached so it can be carried on later, and starts following
+ * another in the same store, so whatever watches the state keeps watching it.
  */
 export class LiveDriver implements Driver {
+  private current: LiveConversation;
+  private closed = false;
+  /** The conversations `reset` let go of, until they are detached, which `close()` waits for. */
+  private readonly lettingGo = new Set<Promise<void>>();
+
+  constructor(
+    private readonly state: StateStore<AgentSessionStateValue>,
+    private readonly source: LiveSource,
+    private readonly options: AgentSessionStateOptions,
+  ) {
+    this.current = new LiveConversation(state, source, options);
+  }
+
+  /**
+   * Follows the conversation `sessionId` names, or a new one without, in place of the one followed
+   * now, which is detached. The store starts over empty and fills in from the next one, which opens
+   * at once unless `startsImmediately` is false. Resolves once the one before is detached.
+   */
+  async reset(sessionId?: string): Promise<void> {
+    if (this.closed) {
+      throw new ConfigurationError(
+        'this conversation was closed, so it cannot start another',
+      );
+    }
+    if (this.source.keepsSession) {
+      throw new ConfigurationError(
+        'a conversation made from a session follows only that session: make it with AgentSessionState.create(agent) to start or switch conversations',
+      );
+    }
+    // The next one takes over at once, so what the person asks from here on goes to it, and the
+    // one before stops showing before it lets go of its session.
+    const previous = this.current;
+    const lettingGo = previous.close(true);
+    this.lettingGo.add(lettingGo);
+    this.state.next(EMPTY);
+    this.current = new LiveConversation(
+      this.state,
+      { ...this.source, sessionId },
+      this.options,
+      previous.isNetworkGone,
+    );
+    try {
+      await lettingGo;
+    } finally {
+      this.lettingGo.delete(lettingGo);
+    }
+  }
+
+  send(question: string, options: AgentSessionResponseOptions): void {
+    this.current.send(question, options);
+  }
+
+  open(): void {
+    this.current.open();
+  }
+
+  interrupt(): void {
+    this.current.interrupt();
+  }
+
+  retry(): void {
+    this.current.retry();
+  }
+
+  clearError(): void {
+    this.current.clearError();
+  }
+
+  loadOlderMessages(): Promise<boolean> {
+    return this.current.loadOlderMessages();
+  }
+
+  decideTool(toolCallId: string, allowed: boolean): void {
+    this.current.decideTool(toolCallId, allowed);
+  }
+
+  connectTool(toolCallId: string): void {
+    this.current.connectTool(toolCallId);
+  }
+
+  declineToolAuthorization(toolCallId: string): void {
+    this.current.declineToolAuthorization(toolCallId);
+  }
+
+  canRegenerate(reply: AIMessage): boolean {
+    return this.current.canRegenerate(reply);
+  }
+
+  canEdit(message: AIMessage): boolean {
+    return this.current.canEdit(message);
+  }
+
+  regenerate(
+    reply: AIMessage,
+    options: Pick<AgentSessionResponseOptions, 'reasoningEffort'>,
+  ): void {
+    this.current.regenerate(reply, options);
+  }
+
+  edit(
+    message: AIMessage,
+    question: string,
+    options: Pick<AgentSessionResponseOptions, 'reasoningEffort'>,
+  ): void {
+    this.current.edit(message, question, options);
+  }
+
+  switchBranch(message: AIMessage, to: 'previous' | 'next'): void {
+    this.current.switchBranch(message, to);
+  }
+
+  sessionOnCall(): Promise<Session> {
+    return this.current.sessionOnCall();
+  }
+
+  callLeft(): Promise<void> {
+    return this.current.callLeft();
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    await Promise.all([this.current.close(), ...this.lettingGo]);
+  }
+}
+
+/**
+ * One conversation an `AgentSessionState` follows: its session through a private `AgentChat` and
+ * the transport Stream's AI components read (`agentChatTransport`), the question on its way and
+ * what the agent is doing as the kit's `AIConversationController` keeps them, and the connection,
+ * the network and the answers to tool calls as Swift's `LiveChat` does.
+ */
+class LiveConversation {
   private readonly chat: AgentChat;
   private readonly transport: Required<AgentTransport<AIMessage>>;
   private readonly signIn: ((url: string) => Promise<boolean>) | undefined;
@@ -85,6 +217,8 @@ export class LiveDriver implements Driver {
   /** The session the chat was last given, which reading its messages takes who is who from. */
   private opened: Session | undefined;
   private closed = false;
+  /** Whether `reset` let go of it for another: detached, and leaving the store to the next one. */
+  private replaced = false;
   private closing: Promise<void> | undefined;
   /** Lets go of a session handed over (`fromSession`) that `close()` finds never opened. */
   private releaseUnopened: (() => Promise<void>) | undefined;
@@ -132,7 +266,9 @@ export class LiveDriver implements Driver {
   /** The opening the connection shows: the chat's, then the session's socket, when it was handed over unstarted. */
   private connecting: Promise<Session> | undefined;
   /** Whether the device's network went, as only a change to none says. */
-  private networkGone = false;
+  private networkGone: boolean;
+  /** Whether the agent was put on the session's call from here, which makes it a used conversation. */
+  private spoken = false;
 
   /** When each tool call began, on this device's clock, by its id. */
   private readonly startedAt = new Map<string, number>();
@@ -150,11 +286,17 @@ export class LiveDriver implements Driver {
   private pendingShown:
     { readonly exchange: Exchange; readonly message: AIMessage } | undefined;
 
+  /**
+   * @param networkGone Whether the network was known to be gone, as the conversation this one
+   * takes over from knew: following the network reports only a change.
+   */
   constructor(
     private readonly state: StateStore<AgentSessionStateValue>,
     source: LiveSource,
     options: AgentSessionStateOptions,
+    networkGone = false,
   ) {
+    this.networkGone = networkGone;
     this.signIn = options.signIn;
     this.replyTimeoutMs =
       options.replyTimeoutMs === undefined
@@ -165,7 +307,12 @@ export class LiveDriver implements Driver {
       done: boolean,
       created: boolean,
     ) => {
-      if (done) {
+      if (done && this.replaced) {
+        // Let go of for another conversation: kept to come back to, unless nothing happened in it.
+        await (created && source.createsSession && this.isUnused
+          ? session.delete()
+          : session.detach());
+      } else if (done) {
         await (source.closeOnDispose ? session.close() : session.detach());
       } else if (!source.keepsSession) {
         // A new conversation whose channel could not be read is deleted, so opening again
@@ -584,17 +731,26 @@ export class LiveDriver implements Driver {
     })();
   }
 
-  close(): Promise<void> {
+  /**
+   * Stops following the session and closes it, or detaches it as `closeOnDispose` false says. One
+   * `replaced` by another is detached, and leaves the store, which the next one fills, alone.
+   */
+  close(replaced = false): Promise<void> {
     if (this.closing) {
       return this.closing;
     }
     this.closed = true;
+    this.replaced = replaced;
     this.clearReplyTimer();
     this.switching?.controller.abort();
     this.switching = undefined;
     this.closing = (async () => {
       for (const stop of this.stops.splice(0)) {
         stop();
+      }
+      if (replaced) {
+        // Off the call first, so the session is let go of as a conversation, not ended as a call.
+        await this.callLeft().catch(() => undefined);
       }
       // A session whose channel could not be read was handed to the chat but never opened by
       // it, so the chat's close lets go of nothing.
@@ -603,6 +759,9 @@ export class LiveDriver implements Driver {
       await this.chat.close();
       if (!chatOpened) {
         await this.releaseUnopened?.().catch(() => undefined);
+      }
+      if (this.replaced) {
+        return;
       }
       publishChanged(this.state, {
         ...this.state.getLatestValue(),
@@ -620,10 +779,25 @@ export class LiveDriver implements Driver {
       );
     }
     const session = await this.connect();
+    this.spoken = true;
     if (!session.state.getLatestValue().isOnCall) {
       await session.voice.start();
     }
     return session;
+  }
+
+  /** Whether the network was known to be gone, which a conversation taking over from it starts from. */
+  get isNetworkGone(): boolean {
+    return this.networkGone;
+  }
+
+  /** Whether nothing happened in the conversation: nothing asked or said from here, and nothing in its channel. */
+  private get isUnused(): boolean {
+    return (
+      !this.spoken &&
+      !this.chat.state.getLatestValue().isUsed &&
+      this.received.length === 0
+    );
   }
 
   async callLeft(): Promise<void> {

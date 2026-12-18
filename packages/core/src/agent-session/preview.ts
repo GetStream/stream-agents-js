@@ -154,6 +154,29 @@ export class PreviewDriver implements Driver {
     return Promise.resolve();
   }
 
+  /** Starts over with no messages. A preview has no other conversation to switch to. */
+  reset(sessionId?: string): Promise<void> {
+    if (sessionId !== undefined) {
+      return Promise.reject(
+        new ConfigurationError(
+          'a preview has no session behind it, so it cannot switch to another conversation',
+        ),
+      );
+    }
+    this.replying?.abort();
+    this.replying = undefined;
+    this.lastQuestion = undefined;
+    this.state.partialNext({
+      messages: Object.freeze([]),
+      hasMessages: false,
+      status: IDLE,
+      activeToolCalls: Object.freeze([]),
+      isSwitchingBranch: false,
+      ratings: Object.freeze({}),
+    });
+    return Promise.resolve();
+  }
+
   close(): Promise<void> {
     this.replying?.abort();
     this.replying = undefined;

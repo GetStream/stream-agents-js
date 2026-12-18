@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AgentSessionState } from '../../agent-session/state.js';
 import { type AgentSessionStateOptions } from '../../agent-session/types.js';
@@ -16,30 +16,50 @@ import type { AgentHandle } from '../../resources/handle.js';
  * }
  * ```
  *
- * A new conversation starts when the agent's name or `options.sessionId` changes, the old one
- * closed: `client.agent()` makes a new handle on every call, so the handle itself doesn't count.
- * The other options are read when the conversation is made. To start over for something else,
- * such as another signed-in user, give the component a new React `key`.
+ * The state is the same one for as long as `agent` is: `client.agent(name)` gives the same
+ * handle each time, so another client, as for another person, makes another state. The options
+ * are read when it is made, but for `sessionId`, which it follows: another id moves the same
+ * state to that conversation, as `switchTo` does, and undefined to a new one, as `reset` does.
+ * A "New chat" button or a history list can call `reset()` or `switchTo(sessionId)` on the state
+ * itself. Either way it keeps whatever watches it, such as the composer and what was typed:
+ *
+ * ```tsx
+ * const state = useAgentSessionState(agent, { startsImmediately: false });
+ * <button onClick={() => state?.reset()}>New chat</button>
+ * ```
+ *
+ * The same client signed in as somebody else with `setUser` lets go of the conversation, whose
+ * `connection` is then `closed` with `signed_out`: `reset()` starts one as them.
  */
 export function useAgentSessionState(
   agent: AgentHandle | undefined,
   options: AgentSessionStateOptions = {},
 ): AgentSessionState | undefined {
   const [state, setState] = useState<AgentSessionState>();
-  const name = agent?.name;
-  const { sessionId } = options;
+  // Read when the state is made, not followed: a new options object each render changes nothing.
+  const latestOptions = useRef(options);
+  latestOptions.current = options;
+  /** The `sessionId` the state shown follows: the one it was made with, then each one moved to. */
+  const followed = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!agent) return;
-    const created = AgentSessionState.create(agent, options);
+    const created = AgentSessionState.create(agent, latestOptions.current);
+    followed.current = latestOptions.current.sessionId;
     setState(created);
     return () => {
       // Shows nothing of a closed conversation while the next one is made.
       setState((shown) => (shown === created ? undefined : shown));
       void created.close();
     };
-    // Only what names the conversation makes another: the handle and the options are new objects
-    // on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, sessionId]);
+  }, [agent]);
+  const { sessionId } = options;
+  useEffect(() => {
+    if (!state || sessionId === followed.current) return;
+    followed.current = sessionId;
+    // A failure shows in the state's `connection`; one closed meanwhile has nothing to move.
+    void (
+      sessionId === undefined ? state.reset() : state.switchTo(sessionId)
+    ).catch(() => undefined);
+  }, [state, sessionId]);
   return state;
 }

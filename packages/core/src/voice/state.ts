@@ -158,7 +158,11 @@ export class VoiceState {
           onLeave: () => state.callLeft(),
           oneSession: true,
         });
-    state.voiceSlot = { voice, close: () => voice.close() };
+    state.voiceSlot = {
+      voice,
+      hangUp: () => voice.leaveCall(),
+      close: () => voice.close(),
+    };
     return voice;
   }
 
@@ -332,6 +336,15 @@ export class VoiceState {
         : undefined;
     }
     return this.level;
+  }
+
+  /**
+   * @internal Leaves the call, as `hangUp()` does, and resolves once it is left: the state it is
+   * the voice of moving to another conversation. It can start again, on that one.
+   */
+  async leaveCall(): Promise<void> {
+    this.leave(false);
+    await this.leaving;
   }
 
   /** Leaves the call, as `hangUp()` does, and resolves once it is left. */

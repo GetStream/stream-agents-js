@@ -188,7 +188,7 @@ export function Chat() {
 }
 ```
 
-Render it once `signIn()` has resolved. To carry on an earlier conversation, pass its id: `useAgentSessionState(agent, { sessionId })`. In React Native the same code imports from `@stream-io/stream-agents-react-native`, with no stylesheet, and the app's root needs `GestureHandlerRootView` and `KeyboardProvider`: see [its quickstart](packages/react-native-sdk/README.md#2-show-a-chat).
+Render it once `signIn()` has resolved. To carry on an earlier conversation, pass its id: `useAgentSessionState(agent, { sessionId })`. To start a new one in place, as a New chat button does, call `state.reset()`; to move to another, `state.switchTo(sessionId)`. Both keep the same state, so the composer and what was typed stay. In React Native the same code imports from `@stream-io/stream-agents-react-native`, with no stylesheet, and the app's root needs `GestureHandlerRootView` and `KeyboardProvider`: see [its quickstart](packages/react-native-sdk/README.md#2-show-a-chat).
 
 ### 3. Add real-time voice
 

@@ -397,5 +397,7 @@ export interface Driver {
   switchBranch(message: AIMessage, to: 'previous' | 'next'): void;
   sessionOnCall(): Promise<Session>;
   callLeft(): Promise<void>;
+  /** Follows the conversation `sessionId` names, or a new one, in place of this one. */
+  reset(sessionId?: string): Promise<void>;
   close(): Promise<void>;
 }

@@ -1,5 +1,6 @@
 import { StateStore } from '@stream-io/state-store';
 
+import { EMPTY } from './live/constants.js';
 import { LiveDriver } from './live/driver.js';
 import { type LiveSource } from './live/types.js';
 import type { AgentHandle } from '../resources/handle.js';
@@ -40,9 +41,17 @@ export class AgentSessionState {
   /** Everything it shows, as one value. */
   readonly state: StateStore<AgentSessionStateValue>;
   private readonly driver: Driver;
-  /** @internal The voice that carries this conversation on over a call, closed with it. */
+  /**
+   * @internal The voice that carries this conversation on over a call: hung up when it moves to
+   * another conversation, and closed with it.
+   */
   voiceSlot:
-    { readonly voice: object; readonly close: () => Promise<void> } | undefined;
+    | {
+        readonly voice: object;
+        readonly hangUp: () => Promise<void>;
+        readonly close: () => Promise<void>;
+      }
+    | undefined;
 
   private constructor(
     state: StateStore<AgentSessionStateValue>,
@@ -113,20 +122,7 @@ export class AgentSessionState {
     source: LiveSource,
     options: AgentSessionStateOptions,
   ): AgentSessionState {
-    const store = new StateStore<AgentSessionStateValue>(
-      Object.freeze({
-        connection: Object.freeze({ kind: 'idle' }),
-        messages: Object.freeze([]),
-        hasMessages: false,
-        status: IDLE,
-        hasOlderMessages: false,
-        isOffline: false,
-        activeToolCalls: Object.freeze([]),
-        session: undefined,
-        isSwitchingBranch: false,
-        ratings: Object.freeze({}),
-      }),
-    );
+    const store = new StateStore<AgentSessionStateValue>(EMPTY);
     return new AgentSessionState(
       store,
       (state) => new LiveDriver(state, source, options),
@@ -302,6 +298,34 @@ export class AgentSessionState {
   }
 
   /**
+   * Starts a new conversation in place of this one, as a "New chat" button does. The one before
+   * is detached, not ended, so `switchTo` can carry it on later, and a call on it is hung up.
+   * `state` starts over empty and is the same store, so whatever watches it keeps watching, and
+   * the session opens at once unless the state was made with `startsImmediately` false, when the
+   * next question opens it. Resolves once the one before is detached.
+   *
+   * Rejects for a state made with `fromSession`, which follows only the session it was handed.
+   * A preview starts over with no messages.
+   */
+  reset(): Promise<void> {
+    return this.follow(undefined);
+  }
+
+  /**
+   * Carries on the conversation `sessionId` names in place of this one, as picking one from a
+   * history list does. The one before is detached, not ended, and a call on it is hung up.
+   * `state` starts over empty, is the same store, and fills in from the session once it opens,
+   * which is at once unless the state was made with `startsImmediately` false. Resolves once the
+   * one before is detached.
+   *
+   * Rejects for a state made with `fromSession` and for a preview, which have no other
+   * conversation to carry on.
+   */
+  switchTo(sessionId: string): Promise<void> {
+    return this.follow(sessionId);
+  }
+
+  /**
    * Stops following the conversation and closes the session, or with `closeOnDispose` false
    * detaches it, leaving it running for whoever else follows it.
    */
@@ -313,6 +337,18 @@ export class AgentSessionState {
           .catch(() => undefined)
           .then(() => this.driver.close())
       : this.driver.close();
+  }
+
+  /**
+   * Follows `sessionId`'s conversation, or a new one, from now on: what is asked next goes to it.
+   * The call on the one before is hung up meanwhile, and the agent taken off it as it is let go of.
+   */
+  private async follow(sessionId: string | undefined): Promise<void> {
+    const following = this.driver.reset(sessionId);
+    await Promise.all([
+      this.voiceSlot?.hangUp().catch(() => undefined),
+      following,
+    ]);
   }
 
   /**
