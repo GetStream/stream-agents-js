@@ -55,7 +55,7 @@ const PREVIEW_THINKING_MS = 350;
 
 const PREVIEW_WORD_MS = 28;
 
-/** An `AgentSessionState` with no session behind it: what the person asks shows, and `reply` answers it. */
+/** @internal An `AgentSessionState` with no session behind it: what the person asks shows, and `reply` answers it. */
 export class PreviewDriver implements Driver {
   private replying: AbortController | undefined;
   private lastQuestion: string | undefined;

@@ -9,7 +9,12 @@ import {
 } from '../errors/index.js';
 import { ANONYMOUS_GUEST_REFUSED } from '../resources/guests/guests.js';
 import { ON_ARRIVAL, ON_RETRY } from '../internal/request-hooks.js';
-import { anySignal, pause } from '../internal/abort.js';
+import {
+  throwIfAborted,
+  anySignal,
+  pause,
+  whileActive,
+} from '../internal/abort.js';
 import type { Method } from './client.js';
 
 /**
@@ -124,12 +129,28 @@ export async function sendRequest<T>(
   method: Method,
   template: string,
   options: unknown,
+  owner: AbortSignal,
+): Promise<T> {
+  const caller = (options as { signal?: AbortSignal } | undefined)?.signal;
+  return whileActive(
+    owner,
+    (signal) => send<T>(backend, method, template, options, signal),
+    caller,
+  );
+}
+
+async function send<T>(
+  backend: Backend,
+  method: Method,
+  template: string,
+  options: unknown,
+  signal: AbortSignal,
 ): Promise<T> {
   const {
     path,
     query,
     body,
-    signal,
+    signal: caller,
     headers,
     idempotent,
     [ON_RETRY]: resending,
@@ -163,13 +184,12 @@ export async function sendRequest<T>(
     }
   }
 
-  // The token the last attempt carried, so a 401 forgets that one and not a newer one, and
-  // the user it was sent for, read before the token, so a 401 is retried only as them.
+  const sentFor = backend.userId;
   let sent: string | undefined;
-  let sentFor = '';
   const attempt = async (): Promise<Response> => {
-    sentFor = backend.userId;
+    throwIfAborted(signal);
     const credentials = await backend.headers(anonymously);
+    throwIfAborted(signal);
     sent = credentials['Authorization']?.replace(/^Bearer /, '');
     const request: RequestInit = {
       method: method.toUpperCase(),
@@ -187,18 +207,14 @@ export async function sendRequest<T>(
     const { timeoutMs } = backend;
     const late = timeoutMs > 0 ? new AbortController() : undefined;
     const timer = late ? setTimeout(() => late.abort(), timeoutMs) : undefined;
-    const stops = [signal, late?.signal].filter(
-      (each): each is AbortSignal => each !== undefined,
-    );
-    if (stops.length > 0) {
-      request.signal = anySignal(stops);
-    }
+    request.signal = late ? anySignal([signal, late.signal]) : signal;
     // Read before the request goes: a network that drops while it is on its way may have
     // carried it, and saying offline by the time it fails proves nothing.
     const offline =
       (globalThis as { navigator?: { onLine?: boolean } }).navigator?.onLine ===
       false;
     try {
+      throwIfAborted(signal);
       const response = await backend.request(url.toString(), request);
       // A refusal is the router not acting on it, whatever it was refused for.
       if (response.status < 400 || response.status >= 500) {
@@ -255,6 +271,7 @@ export async function sendRequest<T>(
     // region kept for every later request and socket once it takes one. Only from the nearest
     // region, and only to a region's URL, since the request carries the app's token.
     const refused = await wrongRegion(response, operation);
+    throwIfAborted(signal);
     if (movedTo !== undefined) {
       if (!refused) {
         backend.keepRegion(movedTo);
@@ -332,7 +349,13 @@ export async function sendRequest<T>(
           'the router returned no event stream',
         );
       }
-      return response.body as T;
+      // The request scope ends at headers for a stream. Keep cancellation attached
+      // to the body until it closes, including when the consumer cancels its reader.
+      return (
+        caller
+          ? response.body.pipeThrough(new TransformStream(), { signal: caller })
+          : response.body
+      ) as T;
     }
     let content: string;
     try {

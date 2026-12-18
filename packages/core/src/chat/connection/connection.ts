@@ -297,6 +297,12 @@ export class ChatConnection {
     const socket = this.socket;
     // Taken now: by the time the socket has closed, a sign-in may have put its own here.
     const stopSocket = this.stopSocket;
+    if (this.user) {
+      this.user = undefined;
+      for (const channel of this.channels.values()) channel.dispose();
+      this.channels.clear();
+      this.listeners.clear();
+    }
     this.socket = undefined;
     this.tokens = undefined;
     this.stopSocket = undefined;

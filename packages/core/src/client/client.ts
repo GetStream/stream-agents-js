@@ -533,11 +533,35 @@ export class StreamAgents {
     return this.send('delete', path, options[0]);
   }
 
+  private owner?: AbortSignal;
+
+  /** @internal A session keeps the identity in effect before its first request, even after detach. */
+  forSession(): StreamAgents {
+    if (this.owner) return this;
+    // Share the backend, application peers and user followers. Only the HTTP and socket
+    // lifetime differs. Reusing this view for forks prevents rebinding a stale handle.
+    const scoped = Object.create(this) as StreamAgents;
+    scoped.owner = this.backend.userSignal;
+    scoped.onUser = this.onUser.bind(this);
+    return scoped;
+  }
+
+  /** @internal */
+  get userSignal(): AbortSignal {
+    return this.owner ?? this.backend.userSignal;
+  }
+
   private send<T>(
     method: Method,
     template: string,
     options: unknown,
   ): Promise<T> {
-    return sendRequest<T>(this.backend, method, template, options);
+    return sendRequest<T>(
+      this.backend,
+      method,
+      template,
+      options,
+      this.userSignal,
+    );
   }
 }
