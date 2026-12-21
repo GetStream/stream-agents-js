@@ -8,6 +8,16 @@ import type {
   Tools,
 } from '@stream-io/stream-agents';
 
+import type {
+  MediaPlatform,
+  VoiceCall,
+  VoiceCallState,
+  VoiceParticipant,
+} from '@stream-io/stream-agents/voice';
+
+// The core's own seam for what a voice call dials, as its tests plug fakes into it: these tests
+// run against the core's source (vitest.config.ts), where it is.
+import { plugVoiceCalls } from '../../../../packages/core/src/voice-call/calls';
 import type { ChatScreenDeps } from '../src/chatScreen';
 
 export type Message = {
@@ -144,10 +154,11 @@ export class FakeSession {
   async chat() {
     return { client: {}, channel: this.channel };
   }
-  /** The session's call, which voice mode joins. */
-  async video() {
-    return { client: {}, call: voiceCall };
-  }
+  /** This device's camera, which the fakes never turn on. */
+  readonly camera = {
+    state: new StateStore({ isCameraEnabled: false, failure: undefined }),
+    setCameraEnabled: async () => undefined,
+  };
   on() {
     return () => undefined;
   }
@@ -171,69 +182,127 @@ export class FakeSession {
   }
 }
 
-/** Who else is on a call, as the Video SDK's call state says: told at once, then of each change. */
-export class Participants {
-  private readonly listeners = new Set<(value: { userId: string }[]) => void>();
-  constructor(private value: { userId: string }[] = []) {}
-  subscribe(listener: (value: { userId: string }[]) => void) {
-    this.listeners.add(listener);
-    listener(this.value);
-    return { unsubscribe: () => void this.listeners.delete(listener) };
-  }
-  next(value: { userId: string }[]) {
-    this.value = value;
-    for (const listener of [...this.listeners]) listener(value);
-  }
-}
-
 /** The agent on the call, as the session's `user_id` names it. */
 export const AGENT_ON_CALL = { userId: 'vision-agent' };
 /** Somebody else on the call. */
 export const GUEST = { userId: 'guest' };
 
-/** A value of the call's state that says nothing yet, as the Video SDK's does before it knows. */
-class Unknown {
-  subscribe(listener: (value: undefined) => void) {
-    listener(undefined);
-    return { unsubscribe: () => undefined };
-  }
+/** Somebody on the call, as the call's state lists them. */
+function onCall(userId: string, isLocal = false): VoiceParticipant {
+  return Object.freeze({
+    sessionId: `${userId}-session`,
+    userId,
+    name: userId,
+    image: '',
+    isLocal,
+    publishesAudio: true,
+    audioStream: undefined,
+    isSpeaking: false,
+    isDominantSpeaker: false,
+    audioLevel: 0,
+    joinedAt: undefined,
+  });
 }
 
-/** A device of the call, which the fakes never turn on. */
-function device() {
-  return {
-    enable: async () => undefined,
-    disable: async () => undefined,
-    selectDirection: async () => undefined,
-    state: { status$: new Unknown(), mediaStream$: new Unknown() },
-  };
-}
+const NOBODY: VoiceCallState = Object.freeze({
+  callingState: 'idle',
+  participants: Object.freeze([]),
+  localParticipant: undefined,
+  isMuted: true,
+  isAudioBlocked: false,
+  audioOutput: undefined,
+});
 
 /**
- * The call voice mode joins, whose other participants are the agent and whoever else came. Joining
- * and leaving it are counted.
+ * The call voice mode joins, whose other participants are the agent and whoever else came
+ * (`others`). Every join dials this same call; joining and leaving it are counted.
  */
-export const voiceCall = {
-  type: 'agent',
-  id: 'call',
-  joins: 0,
-  leaves: 0,
+class FakeVoiceCall implements VoiceCall {
+  readonly type = 'agent';
+  readonly id = 'call';
+  readonly cid = 'agent:call';
+  joins = 0;
+  leaves = 0;
   /** What a join waits for before it is on the call, when a test holds it. */
-  held: undefined as Promise<void> | undefined,
-  camera: device(),
-  microphone: device(),
-  async join() {
+  held: Promise<void> | undefined;
+  readonly state = new StateStore<VoiceCallState>(NOBODY);
+  private remote: VoiceParticipant[] = [];
+
+  /** Who else is on the call: `users`, beside this device once it has joined. */
+  others(users: { userId: string }[]): void {
+    this.remote = users.map(({ userId }) => onCall(userId));
+    const { localParticipant } = this.state.getLatestValue();
+    this.state.partialNext({
+      participants: Object.freeze(
+        localParticipant ? [localParticipant, ...this.remote] : this.remote,
+      ),
+    });
+  }
+
+  /** Starts the next test with nobody on the call, never joined. */
+  reset(): void {
+    this.joins = 0;
+    this.leaves = 0;
+    this.held = undefined;
+    this.remote = [];
+    this.state.next(NOBODY);
+  }
+
+  async join(): Promise<void> {
+    this.state.partialNext({ callingState: 'joining' });
     await this.held;
     this.joins += 1;
-  },
-  async leave() {
+    const me = onCall('me', true);
+    this.state.partialNext({
+      callingState: 'joined',
+      localParticipant: me,
+      participants: Object.freeze([me, ...this.remote]),
+    });
+  }
+
+  async setMuted(muted: boolean): Promise<void> {
+    this.state.partialNext({ isMuted: muted });
+  }
+
+  async leave(): Promise<void> {
     this.leaves += 1;
+    this.state.partialNext({
+      callingState: 'left',
+      localParticipant: undefined,
+      participants: Object.freeze([]),
+    });
+  }
+
+  async resumeAudio(): Promise<void> {}
+  async setAudioOutput(): Promise<void> {}
+  remoteAudioLevel(): number | null {
+    return null;
+  }
+  keepAudioUnlocked(): void {}
+}
+
+export const voiceCall = new FakeVoiceCall();
+
+/** The page this call runs on, which none of the fakes reach. */
+const nowhere = {
+  createPeerConnection: () => {
+    throw new Error('the fake call makes no peer connection');
   },
-  state: {
-    remoteParticipants$: new Participants(),
-    localParticipant$: new Unknown(),
-  },
-};
+  getMicrophone: () => Promise.reject(new Error('no microphone here')),
+  onNetworkChange: () => () => undefined,
+  clientDetails: () => Promise.resolve({}),
+} as unknown as MediaPlatform;
+
+// Voice mode dials `voiceCall`, as `session` (the router's fake) says who joins it.
+plugVoiceCalls({
+  factory: () => voiceCall,
+  platform: nowhere,
+  credentials: async () => ({
+    apiKey: 'key',
+    userId: 'juno-owner',
+    token: async () => 'token',
+  }),
+});
 
 /**
  * A router whose sessions open when the test says (`open()`): a new one is created then, and a

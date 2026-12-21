@@ -70,8 +70,18 @@ export class AudioLevel {
       context.resume?.().catch(() => undefined);
   }
 
+  /**
+   * The level now, or null where it is unknown: without Web Audio, and while the context is not
+   * running. A context made outside a gesture starts suspended, and iOS interrupts one on a call;
+   * either hears nothing, and that is not silence. Each such read asks it to resume, which a
+   * browser allows once the page has had a tap.
+   */
   read(): number | null {
-    if (!this.analyser || !this.samples) return null;
+    if (!this.analyser || !this.samples || !this.context) return null;
+    if (this.context.state !== 'running') {
+      this.context.resume?.().catch(() => undefined);
+      return null;
+    }
     this.analyser.getByteTimeDomainData(this.samples);
     return levelFromRms(rootMeanSquare(this.samples));
   }

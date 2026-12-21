@@ -51,7 +51,7 @@ export default defineConfig({
         id.startsWith('node:') ||
         peers.some((peer) => id === peer || id.startsWith(`${peer}/`)),
       // A module per source file, laid out as tsc lays them out, so the subpaths share one copy
-      // of each and `sideEffects` still names chat.js and video.js.
+      // of each and `sideEffects` still names chat.js and voice.js.
       output: {
         preserveModules: true,
         preserveModulesRoot: 'src',

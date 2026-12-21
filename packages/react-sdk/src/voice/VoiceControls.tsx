@@ -1,6 +1,12 @@
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
-import { IconHangUp, IconMicrophone, IconMicrophoneOff } from './icons.js';
+import {
+  IconCamera,
+  IconCameraOff,
+  IconHangUp,
+  IconMicrophone,
+  IconMicrophoneOff,
+} from './icons.js';
 
 export type VoiceControlsProps = {
   /** Whether this device is on the call, or joining it. */
@@ -15,6 +21,13 @@ export type VoiceControlsProps = {
   /** Joins the call. */
   readonly onStart: () => void;
   readonly onToggleMute: () => void;
+  /** Whether this device's camera is on, for the agent to look through. */
+  readonly isCameraEnabled?: boolean | undefined;
+  /**
+   * Turns the camera on or off. The camera button shows only when this is given, beside mute,
+   * and is disabled until the microphone can be muted.
+   */
+  readonly onToggleCamera?: (() => void) | undefined;
   /** Leaves the call. */
   readonly onHangUp: () => void;
   readonly className?: string | undefined;
@@ -22,7 +35,8 @@ export type VoiceControlsProps = {
 
 /**
  * The call's buttons: a button that starts it, or retries it once joining failed, and, on the
- * call, mute and hang up. The counterpart of iOS's `VoiceControls`.
+ * call, mute, the camera when `onToggleCamera` is given, and hang up. The counterpart of iOS's
+ * `VoiceControls`.
  */
 export const VoiceControls = ({
   canMute,
@@ -30,9 +44,11 @@ export const VoiceControls = ({
   className,
   failed,
   isActive,
+  isCameraEnabled = false,
   isMuted,
   onHangUp,
   onStart,
+  onToggleCamera,
   onToggleMute,
 }: VoiceControlsProps) => {
   const { t } = useAgentTranslation();
@@ -74,6 +90,13 @@ export const VoiceControls = ({
       >
         {isMuted ? <IconMicrophoneOff /> : <IconMicrophone />}
       </button>
+      {onToggleCamera && (
+        <CameraButton
+          canToggle={canMute}
+          isCameraEnabled={isCameraEnabled}
+          onToggle={onToggleCamera}
+        />
+      )}
       <button
         aria-label={t('voice.hangUp.accessibilityLabel', 'Hang up')}
         className="str-agents__voice-controls__button str-agents__voice-controls__button--hang-up"
@@ -84,5 +107,33 @@ export const VoiceControls = ({
         <IconHangUp />
       </button>
     </div>
+  );
+};
+
+const CameraButton = ({
+  canToggle,
+  isCameraEnabled,
+  onToggle,
+}: {
+  readonly canToggle: boolean;
+  readonly isCameraEnabled: boolean;
+  readonly onToggle: () => void;
+}) => {
+  const { t } = useAgentTranslation();
+  const label = isCameraEnabled
+    ? t('voice.cameraOff.accessibilityLabel', 'Turn camera off')
+    : t('voice.cameraOn.accessibilityLabel', 'Turn camera on');
+  return (
+    <button
+      aria-label={label}
+      aria-pressed={isCameraEnabled}
+      className="str-agents__voice-controls__button str-agents__voice-controls__button--camera"
+      disabled={!canToggle}
+      onClick={onToggle}
+      title={label}
+      type="button"
+    >
+      {isCameraEnabled ? <IconCamera /> : <IconCameraOff />}
+    </button>
   );
 };

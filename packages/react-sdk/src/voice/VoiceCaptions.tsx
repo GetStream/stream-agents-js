@@ -1,4 +1,4 @@
-import type { VoiceCaption } from '@stream-io/stream-agents/video';
+import type { VoiceCaption } from '@stream-io/stream-agents/voice';
 
 import { cx } from '../internal/utils.js';
 

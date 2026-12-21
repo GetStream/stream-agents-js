@@ -73,7 +73,7 @@ own, with no sanitiser dependency. An image in a reply's Markdown loads only whe
 
 Peers: `react` and `react-dom` 18 or newer, `@stream-io/stream-agents` and `stream-chat` 9 or 10
 (the conversation is kept in a Stream Chat channel). Optional peers, each needed only by its
-entry: `chart.js` for `/plugins/charts`; `prism-react-renderer` and `prismjs` for `/plugins/code`; `@stream-io/video-client` for `/voice`; `@openuidev/react-lang`, `@openuidev/react-ui`
+entry: `chart.js` for `/plugins/charts`; `prism-react-renderer` and `prismjs` for `/plugins/code`; `@openuidev/react-lang`, `@openuidev/react-ui`
 and `zod` 4.2 or newer for `/openui`, with `zustand`, a peer of `@openuidev/react-ui`; `@a2ui/web_core` and
 `@a2ui/react` for `/a2ui`.
 

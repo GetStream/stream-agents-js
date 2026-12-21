@@ -1,4 +1,5 @@
 import { ConfigurationError } from '../errors/index.js';
+import { browserMediaPlatform, isBrowser } from '../call/browser-platform.js';
 import type { MediaPlatform } from '../call/media-platform.js';
 import type {
   VoiceCall,
@@ -59,7 +60,11 @@ export type Dialled = {
  * or when there is nobody to join as.
  */
 export async function dial(session: Session): Promise<Dialled> {
-  const { factory, platform, credentials } = plugged.current;
+  const { factory, credentials } = plugged.current;
+  // A browser brings its own platform; React Native's SDK registers one as it loads.
+  const platform =
+    plugged.current.platform ??
+    (isBrowser() ? browserMediaPlatform() : undefined);
   if (!factory) {
     throw new ConfigurationError(
       'voice needs the audio-only call client, which this build of ' +
@@ -68,8 +73,8 @@ export async function dial(session: Session): Promise<Dialled> {
   }
   if (!platform) {
     throw new ConfigurationError(
-      'voice needs a media platform to call on: use @stream-io/stream-agents-react-native, ' +
-        'which provides one',
+      'voice calls run in a browser with WebRTC, and on React Native with ' +
+        '@stream-io/stream-agents-react-native, which provides the platform',
     );
   }
   const joinAs = await credentials(session);
@@ -97,7 +102,7 @@ export async function dial(session: Session): Promise<Dialled> {
 export async function sessionCredentials(
   session: Session,
 ): Promise<VoiceCallCredentials> {
-  // Joined on the backend of the client the session was opened on, as `session.video()` is,
+  // Joined on the backend of the client the session was opened on, as `session.chat()` is,
   // rather than on whichever one the app holds.
   const { backend } = session.openedOn;
   const credentials = await backend.streamCredentials();

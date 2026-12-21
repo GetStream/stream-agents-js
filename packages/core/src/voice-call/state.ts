@@ -1,5 +1,6 @@
 import { StateStore } from '@stream-io/state-store';
 
+import { BrowserAudioPlayback } from '../call/playback/audio-playback.js';
 import type { VoiceCall, VoiceCallState } from '../call/types.js';
 import { activeToolCalls } from '../chat/messages/active-calls.js';
 import type { AgentSessionState } from '../agent-session/state.js';
@@ -67,7 +68,7 @@ const isActive = (phase: VoicePhase) =>
  * A call with an agent as a screen of your own shows it: where the call is, how loud whoever is
  * talking is, a caption of what is being said, and a tool's question waiting for the person. The
  * counterpart of the Swift and Kotlin SDKs' `VoiceState`, over this package's own audio-only
- * call client: `@stream-io/stream-agents/video`'s `VoiceState` with the audio only.
+ * call client, in the browser and on React Native.
  *
  * `VoiceState.forSession(state)` carries an `AgentSessionState`'s own conversation on over the
  * session's call: `start()` puts the agent on it and joins it, `hangUp()` takes the agent back to
@@ -94,6 +95,8 @@ export class VoiceState {
       isMuted: false,
       isCallJoined: false,
       isCameraEnabled: false,
+      isAudioBlocked: false,
+      audioOutput: undefined,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
@@ -143,19 +146,12 @@ export class VoiceState {
   /**
    * The voice of an `AgentSessionState`: the same conversation carried on over the session's
    * call, opening the session first when it is not yet. The same one each time for one state,
-   * and closed with it. A preview's voice is a `VoiceState.preview()`. One state's voice comes
-   * from one of `@stream-io/stream-agents/voice` and `/video`, whichever asked first.
+   * and closed with it. A preview's voice is a `VoiceState.preview()`.
    */
   static forSession(state: AgentSessionState): VoiceState {
     const kept = state.voiceSlot?.voice;
     if (kept instanceof VoiceState) {
       return kept;
-    }
-    if (kept) {
-      throw new ConfigurationError(
-        'this conversation already has its voice from @stream-io/stream-agents/video: use ' +
-          'one of /video and /voice for it, not both',
-      );
     }
     const voice = state.isPreview
       ? VoiceState.preview()
@@ -194,6 +190,8 @@ export class VoiceState {
         isMuted: options.isMuted ?? false,
         isCallJoined: options.isCallJoined ?? isActive(phase),
         isCameraEnabled: false,
+        isAudioBlocked: false,
+        audioOutput: undefined,
         call: undefined,
         caption: options.caption,
         pendingApproval: options.pendingApproval,
@@ -255,6 +253,11 @@ export class VoiceState {
         return voice;
       }
       this.voice = voice;
+      // The output picked before this start: the voice session plays its call on it.
+      const { audioOutput } = this.state.getLatestValue();
+      if (audioOutput !== undefined) {
+        await voice.setAudioOutput(audioOutput).catch(() => undefined);
+      }
       this.follow(voice);
       // A failed join is in the voice session's state, which `follow` shows.
       await voice.join().catch(() => undefined);
@@ -274,6 +277,46 @@ export class VoiceState {
 
   toggleMute(): void {
     this.setMuted(!this.state.getLatestValue().isMuted);
+  }
+
+  /**
+   * Plays the agent where the browser's autoplay policy blocked it: `isAudioBlocked` says when.
+   * Call it from a tap, such as a "Tap to hear the agent" button; any click, tap or key press on
+   * the page does it too.
+   */
+  resumeAudio(): Promise<void> {
+    if (this.mode.kind === 'preview') {
+      this.change({ isAudioBlocked: false });
+      return Promise.resolve();
+    }
+    return this.voice?.resumeAudio() ?? Promise.resolve();
+  }
+
+  /**
+   * Plays the call on the output device `deviceId`, one of
+   * `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices, or the default one with
+   * `undefined`. Picked before the call starts, it is used once it is joined. Rejects with a
+   * `ConfigurationError` where the device can't be picked: on React Native, and in a browser
+   * without `setSinkId`, such as iOS Safari.
+   */
+  async setAudioOutput(deviceId: string | undefined): Promise<void> {
+    if (this.mode.kind === 'preview') {
+      this.change({ audioOutput: deviceId });
+      return;
+    }
+    const voice = this.voice;
+    if (voice) {
+      await voice.setAudioOutput(deviceId);
+      return;
+    }
+    if (!BrowserAudioPlayback.isOutputSelectionSupported()) {
+      throw new ConfigurationError(
+        'this device plays the call on the output it picks itself: React Native follows the ' +
+          'audio route, and this browser has no setSinkId',
+      );
+    }
+    // Used by the voice session the next start makes.
+    this.change({ audioOutput: deviceId });
   }
 
   /**
@@ -331,9 +374,10 @@ export class VoiceState {
   }
 
   /**
-   * How loud whoever is talking is, from 0 to 1: the agent while it speaks, as the call reports
-   * it, and the person while they do, as the platform's microphone reads, or the call where the
-   * platform cannot tell. Undefined otherwise. Read it once a frame, for a visualization: it is
+   * How loud whoever is talking is, from 0 to 1: the agent while it speaks, as its track plays
+   * here where that can be measured (a browser) and as the call reports it otherwise, and the
+   * person while they do, as the platform's microphone reads, or the call where the platform
+   * cannot tell. Undefined otherwise. Read it once a frame, for a visualization: it is
    * not in `state`, so reading it often redraws nothing.
    */
   audioLevel(): number | undefined {
@@ -386,6 +430,7 @@ export class VoiceState {
       isMuted: false,
       isCallJoined: false,
       isCameraEnabled: false,
+      isAudioBlocked: false,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
@@ -424,6 +469,11 @@ export class VoiceState {
       { readonly from: ToolCall; readonly call: AIToolCall }
     >();
     let wasJoined = false;
+    const playing = voice.state.subscribeWithSelector(
+      ({ isAudioBlocked, audioOutput }) => ({ isAudioBlocked, audioOutput }),
+      ({ isAudioBlocked, audioOutput }) =>
+        this.change({ isAudioBlocked, audioOutput }),
+    );
     const call = voice.state.subscribeWithSelector(
       ({ call: activeCall, isMuted, isCameraEnabled, failure }) => ({
         call: activeCall,
@@ -502,7 +552,7 @@ export class VoiceState {
         });
       },
     );
-    this.following.push(call, session, calls);
+    this.following.push(playing, call, session, calls);
   }
 
   private unfollow(): void {
@@ -528,11 +578,14 @@ export class VoiceState {
    * nor waited on. The agent leaving the call by itself hangs up: nothing on the session's
    * socket says the call lost it.
    *
-   * The agent's level is the call's, as the SFU reports it, while the call says the agent
-   * speaks: React Native has no Web Audio to measure its track with. The person's is the
-   * platform's reading of the microphone where it has one, and the call's otherwise.
+   * The agent's level, and whether it is heard, is its track's as this device plays it, where
+   * the call can measure it, as in a browser; the call's, as the SFU reports it, while the call
+   * says the agent speaks otherwise: React Native has no Web Audio to measure its track with.
+   * The person's is the platform's reading of the microphone where it has one, and the call's
+   * otherwise.
    */
   private meter(call: VoiceCall, voice: VoiceSession): () => void {
+    const agentMeter = new VoiceMeter(0.04);
     const personMeter = new VoiceMeter(0.02);
     const presence = new VoicePresence(performance.now());
     const captions = new VoiceCaptionTracker();
@@ -545,6 +598,7 @@ export class VoiceState {
     let personCallLevel = 0;
     let agentSeen = false;
     let agentHere = false;
+    let agentSessionId: string | undefined;
 
     const heard = call.state.subscribeWithSelector(
       onCall,
@@ -556,6 +610,7 @@ export class VoiceState {
         const theAgent = agent
           ? remote.find((each) => each.userId === agent)
           : remote.find((each) => each.audioStream);
+        agentSessionId = theAgent?.sessionId;
         agentSpeaking = theAgent?.isSpeaking === true;
         agentCallLevel = theAgent?.audioLevel ?? 0;
         personSpeaking = localParticipant?.isSpeaking === true;
@@ -580,14 +635,26 @@ export class VoiceState {
     const timer = setInterval(() => {
       const now = performance.now();
       const personRaw = voice.microphoneLevel();
-      const agent = agentSpeaking ? agentCallLevel : undefined;
+      const agentRaw =
+        agentSessionId === undefined
+          ? null
+          : call.remoteAudioLevel(agentSessionId);
+      // Without Web Audio, as on React Native, the call's own word on who speaks, and how
+      // loudly, is all there is.
+      const agent =
+        agentRaw === null
+          ? agentSpeaking
+            ? agentCallLevel
+            : undefined
+          : agentMeter.read(agentRaw, now);
       const person =
         personRaw === null
           ? personSpeaking
             ? personCallLevel
             : undefined
           : personMeter.read(personRaw, now);
-      const agentAudible = agentSpeaking;
+      const agentAudible =
+        agentRaw === null ? agentSpeaking : agent !== undefined;
       const { activity, turns } = voice.session.state.getLatestValue();
       const latest = turns[turns.length - 1];
       const turn = latest && !before.has(latest.id) ? latest : undefined;

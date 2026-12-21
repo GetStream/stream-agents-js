@@ -175,7 +175,7 @@ describe('SFU events', () => {
     'plays a remote participant’s audio once its track arrives, and stops when they leave',
     [
       `${SVJS} rtc/Subscriber.ts:125-170 (handleOnTrack: the stream goes to the participant by track lookup prefix)`,
-      'src/call/media-platform.ts (attachRemoteAudio; its returned function detaches)',
+      'src/call/media-platform.ts (AudioPlayback.attach; its returned function detaches)',
     ],
     async (world, t) => {
       useRunningClock(t);
@@ -198,7 +198,7 @@ describe('SFU events', () => {
       );
       assert.ok(
         platform.operations.some(
-          (o) => o.op === 'attachRemoteAudio' && o.sessionId === bob.sessionId,
+          (o) => o.op === 'playback.attach' && o.sessionId === bob.sessionId,
         ),
       );
 
@@ -206,8 +206,7 @@ describe('SFU events', () => {
       await fake.waitFor(
         () =>
           platform.operations.some(
-            (o) =>
-              o.op === 'detachRemoteAudio' && o.sessionId === bob.sessionId,
+            (o) => o.op === 'playback.detach' && o.sessionId === bob.sessionId,
           ),
         'Bob’s audio detached',
       );

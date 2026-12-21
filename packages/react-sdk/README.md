@@ -26,9 +26,9 @@ React 18 or later. The views render in the browser only: in a server-rendered ap
 
 | Package                                                          | What it provides                                                                                                                                                                          |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI.                                      |
+| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/voice`. No UI.                                      |
 | `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                                        |
-| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`. Needs `@stream-io/video-client`.                                                                                      |
+| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`. No Stream Video SDK needed.                                                                     |
 | `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. Need `chart.js`, and `prism-react-renderer` with `prismjs`. See [Charts and code](#charts-and-code). |
 | `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. Each needs its own peers, listed in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app). |
 
@@ -36,9 +36,9 @@ React 18 or later. The views render in the browser only: in a server-rendered ap
 
 ```bash
 npm install @stream-io/stream-agents @stream-io/stream-agents-react
-# Only for real-time voice
-npm install @stream-io/video-client
 ```
+
+Voice needs nothing more: it runs on the core's own audio-only call client, in the page's WebRTC.
 
 The conversation's messages are read through `@stream-io/stream-agents`'s own chat client, so there is no `stream-chat` to install. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 10) to `client.use({ chat })`, so there is one socket.
 
@@ -86,7 +86,7 @@ Render it once `signIn()` has resolved. To carry on an earlier conversation, pas
 
 ```tsx
 import { useState } from 'react';
-import { VoiceState } from '@stream-io/stream-agents/video';
+import { VoiceState } from '@stream-io/stream-agents/voice';
 import { VoiceView } from '@stream-io/stream-agents-react/voice';
 
 export function ChatWithVoice() {
@@ -114,7 +114,13 @@ export function ChatWithVoice() {
 }
 ```
 
-For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.agent("my-agent")))`. To let an agent with the `vision` skill see through the camera, call `voice.setCameraEnabled(true)` once the call is on.
+For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.agent("my-agent")))`.
+
+`VoiceView` plays the agent through the call itself; where the browser's autoplay policy blocks it, it shows a "Tap to hear the agent" button (`voice.resumeAudio()`). To pick the speaker, call `voice.setAudioOutput(deviceId)` with one of `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices, where the browser supports it (not iOS Safari).
+
+To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. In a text chat, `useSessionCamera(session)` and `SessionCameraPreview` do the same over `session.camera`.
+
+Moving from `@stream-io/stream-agents/video`: import `VoiceState` from `/voice`, uninstall `@stream-io/video-client`, and remove `CallAudio`, which is gone: the call plays the agent. The [core's README](https://github.com/GetStream/stream-agents-js/tree/main/packages/core#moving-from-video) lists the rest.
 
 ### 4. Run tools in the browser
 

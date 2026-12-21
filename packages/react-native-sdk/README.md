@@ -341,11 +341,11 @@ While a call is live, dictation is off: the composer turns its microphone button
 - **Audio only.** No video on the call, and no screen share. The agent looks through the camera on the phone itself, as [The camera](#the-camera) says.
 - **One WebRTC package per app**, as [What to install](#what-to-install) says.
 - **A fast reconnect is a rejoin.** After a short network drop the call joins again on a new connection instead of resuming the one it had, so the audio pauses a little longer.
-- **Web is unchanged.** Web apps and `@stream-io/stream-agents-react` keep `@stream-io/stream-agents/video`, on the Stream Video JS SDK.
+- **The same `/voice` on the web.** Web apps and `@stream-io/stream-agents-react` use `@stream-io/stream-agents/voice` too, on the browser's WebRTC; `/video` and the Stream Video JS SDK are gone from every package.
 
 ### Moving from `/video`
 
-Earlier releases ran voice on `@stream-io/stream-agents/video` and the Stream Video React Native SDK. To move an app to `/voice`:
+Earlier releases ran voice on `@stream-io/stream-agents/video` and the Stream Video React Native SDK. `/video` is now gone from `@stream-io/stream-agents`. To move an app to `/voice`:
 
 1. **Dependencies.** This package no longer has a peer dependency on `@stream-io/video-react-native-sdk`. If the app doesn't use Stream Video for calls of its own, uninstall `@stream-io/video-react-native-sdk`, `@stream-io/video-client` and `@config-plugins/react-native-webrtc`, drop their entries from `app.json`'s `plugins`, and replace `@stream-io/react-native-webrtc` with `@stream-io/react-native-webrtc-audio-only`. If it does, keep them, with `@stream-io/react-native-webrtc` at 156.0.0 or later. Then rebuild the native app (`npx expo prebuild --clean`, or `pod install`).
 2. **Imports.** Import `VoiceSession` and `VoiceState` from `@stream-io/stream-agents/voice` instead of `@stream-io/stream-agents/video`. `VoiceView` and the other views stay in `@stream-io/stream-agents-react-native/voice`, and take `/voice`'s `VoiceState` now. Remove `import '@stream-io/video-react-native-sdk'`: the `/voice` entry registers WebRTC itself.

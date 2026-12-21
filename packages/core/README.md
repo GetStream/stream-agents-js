@@ -98,13 +98,13 @@ async function dispose() {
 ```
 
 Call `conversation.retry()` from your retry button. When the user signs out, call
-`api.clearUser()` to disconnect the Chat and Video clients the SDK opened for them.
+`api.clearUser()` to disconnect the Chat client the SDK opened for them.
 
-For voice, `VoiceSession` from `@stream-io/stream-agents/video` puts the agent and the page on
+For voice, `VoiceSession` from `@stream-io/stream-agents/voice` puts the agent and the page on
 the same call:
 
 ```ts
-import { VoiceSession } from '@stream-io/stream-agents/video';
+import { VoiceSession } from '@stream-io/stream-agents/voice';
 
 const voice = await VoiceSession.start(api.agent('support'));
 await voice.join(); // turns the microphone on; start it from a click
@@ -122,38 +122,79 @@ and
 | `@stream-io/stream-agents`                   | The client (`StreamAgents`), agents, sessions, tools and the REST resources. Works in Node and browsers. |
 | `@stream-io/stream-agents/node`              | Node-only helpers that need a filesystem, such as `loadFolder` for an agent kept as a directory.         |
 | `@stream-io/stream-agents/chat`              | `AgentChat`, and `AgentSessionState` for a conversation as a screen shows it.                            |
-| `@stream-io/stream-agents/video`             | Stream Video for `session.video()`, and `VoiceSession` for a page on the agent's call.                   |
-| `@stream-io/stream-agents/voice`             | `VoiceSession` and `VoiceState` on an audio-only call of this package's own, without Stream Video.       |
+| `@stream-io/stream-agents/voice`             | `VoiceSession` and `VoiceState`: voice with the agent, in the browser and on React Native.               |
 | `@stream-io/stream-agents/react`             | React hooks over a session: `useStateStore`, `useTool`, `useToolCall`.                                   |
 | `@stream-io/stream-agents/react/a2ui`        | The A2UI runtime the React views share. Needs `@a2ui/web_core`.                                          |
 | `@stream-io/stream-agents/react/a2ui-engine` | The A2UI engine without `@a2ui/web_core`, for loading the A2UI core later.                               |
 
-`/video` loads `@stream-io/video-client`, so import it only where you use it.
+### Voice
 
-### Voice without Stream Video
-
-`@stream-io/stream-agents/voice` is voice for React Native. Its `VoiceSession` and `VoiceState`
-are `/video`'s, with the same methods and the same states, less the camera: the call is this
-package's own audio-only client rather than Stream Video's `Call`, and it never loads
-`@stream-io/video-client`.
+`@stream-io/stream-agents/voice` is voice with an agent, in the browser and on React Native, on
+this package's own audio-only call client: it needs no Stream Video SDK.
 
 ```ts
 import { VoiceSession } from '@stream-io/stream-agents/voice';
 
 const voice = await VoiceSession.start(api.agent('support'));
-await voice.join();
+await voice.join(); // from a click: it asks for the microphone
 ```
 
-Importing it plugs the call client in. What the call runs on, WebRTC, the microphone, the network
-and the audio session, comes from `@stream-io/stream-agents-react-native/voice`, which hands it
-over with `registerMediaPlatform` as it loads; without it a join fails with a `ConfigurationError`.
-The call is audio only, and a fast reconnect is done as a rejoin. Setup, errors and moving from
-`/video` are in the
-[React Native SDK's README](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-native-sdk/README.md#voice).
-Web apps stay on `/video`.
+- **In a browser** the call runs on the page's own WebRTC and plays the agent through `<audio>`
+  elements of its own: there is nothing to render. Browsers allow the microphone only on HTTPS
+  or `localhost`. Where the autoplay policy keeps the agent from being heard,
+  `voice.state`'s `isAudioBlocked` is true until a click, tap or key press on the page, or
+  `voice.resumeAudio()` from a "Tap to hear the agent" button. `voice.setAudioOutput(deviceId)`
+  picks the speaker, from `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices,
+  where the browser has `setSinkId` (not iOS Safari); `audioOutput` says which.
+- **On React Native**, `@stream-io/stream-agents-react-native/voice` registers what the call runs
+  on (WebRTC, the microphone, the audio session) as it loads; without it a join fails with a
+  `ConfigurationError`. Setup and errors are in the
+  [React Native SDK's README](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-native-sdk/README.md#voice).
+
+The call is audio only, and a fast reconnect is done as a rejoin.
+
+### The camera
+
+`session.camera` lets the agent look through this device's camera, in a text chat and on a call
+alike: its vision skill asks what the camera showed when a question was put, and the session
+answers with frames it kept. The frames stay on the device until asked for; no video goes on the
+call. In a browser it is the page's camera (`browserCamera()`, whose `preview` holds the stream
+for a `<video>`); on React Native, the SDK's, which `@stream-io/stream-agents-react-native/voice`
+brings: import it, in a text chat too.
+
+```ts
+await session.camera.setCameraEnabled(true); // from a click: it asks for the camera
+session.camera.state.subscribe(({ isCameraEnabled, failure }) =>
+  render(isCameraEnabled, failure),
+);
+```
+
+A `VoiceSession` turns the same camera on with `voice.setCameraEnabled(true)`, and off when it
+leaves the call.
+
+### Moving from `/video`
+
+Earlier releases had a `@stream-io/stream-agents/video` entry on the Stream Video JS SDK. It is
+gone, and so is the SDK: voice is on `/voice` everywhere.
+
+1. **Dependencies.** Uninstall `@stream-io/video-client` unless the app uses Stream Video for
+   calls of its own.
+2. **Imports.** Import `VoiceSession` and `VoiceState` from `@stream-io/stream-agents/voice`
+   instead of `/video`, and drop `import '@stream-io/stream-agents/video'`.
+3. **Playing the agent.** Remove whatever bound `<audio>` elements to the call
+   (`call.bindAudioElement`, or React's `CallAudio`): the call plays the agent itself. Show a
+   button for `isAudioBlocked` that calls `resumeAudio()`.
+4. **The call.** `voice.state.call` is this package's `VoiceCall` now, not Stream Video's `Call`:
+   its `state` holds `participants`, `localParticipant`, `isMuted`, `callingState`,
+   `isAudioBlocked` and `audioOutput`.
+5. **The camera.** Turn it on with `voice.setCameraEnabled` or `session.camera.setCameraEnabled`,
+   and show it from `browserCamera().preview` (React: `VoiceCameraPreview`,
+   `SessionCameraPreview`) rather than from `call.camera`.
+6. **Removed:** `session.video()`, `SessionVideo`, `VideoClient`, `client.use({ video })`,
+   `CameraTrackSampler` and `registerCameraTrackSampler`.
 
 `Message`, `User`, `Call` and `RequestOptions` share their names with types in `stream-chat` and
-`@stream-io/video-client`. If you import both, rename ours:
+the Stream Video SDK. If you import both, rename ours:
 `import { type Message as AgentMessage } from '@stream-io/stream-agents'`.
 
 ## Logging

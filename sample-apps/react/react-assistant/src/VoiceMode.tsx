@@ -1,7 +1,7 @@
 import type { Session, SessionState, Turn } from '@stream-io/stream-agents';
 import { previewMessage, type UIPart } from '@stream-io/stream-agents/chat';
 import { useStateStore } from '@stream-io/stream-agents/react';
-import type { VoiceStateValue } from '@stream-io/stream-agents/video';
+import type { VoiceStateValue } from '@stream-io/stream-agents/voice';
 import {
   AIUIHost,
   aiUIActionJSON,
@@ -11,12 +11,12 @@ import {
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
 import {
+  VoiceCameraPreview,
   VoiceControls,
   VoiceView,
   type VoiceControlsProps,
   type VoiceViewFactory,
 } from '@stream-io/stream-agents-react/voice';
-import type { Call } from '@stream-io/video-client';
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 
 import { latestCallUITurn, type ChatScreen } from './chatScreen';
@@ -35,7 +35,8 @@ const PERSON_COLORS = ['#ff2626'];
  * What is said on the call is written into the conversation's channel, so the chat shows it once
  * voice mode is closed. The session's socket stays open the whole time and runs this page's tools,
  * and a tool that asks first asks here, on a card over the call. Stream's `VoiceView` shows the
- * conversation's `VoiceState`: the agent, the captions and what failed, and it plays the agent.
+ * conversation's `VoiceState`: the agent, the captions and what failed; the call plays the agent
+ * itself, and where the browser blocks its audio, `VoiceView` offers a tap to hear it.
  * A new conversation has no session until the call opens one.
  *
  * The camera button shows Juno what the camera is pointing at: the session answers the vision
@@ -134,7 +135,7 @@ function CallControls(props: VoiceControlsProps) {
   const label = isCameraEnabled ? 'Stop showing Juno' : 'Show Juno the camera';
   return (
     <>
-      {call && isCameraEnabled && <CameraPreview call={call} />}
+      <VoiceCameraPreview className="camera-preview" voice={voice} />
       <div className="call-controls">
         {props.isActive && (
           <button
@@ -160,27 +161,6 @@ const VOICE_VIEWS: Partial<VoiceViewFactory> = {
   TopBar: BackToChat,
   Controls: CallControls,
 };
-
-/** What the camera shows, which is what Juno sees when it looks. */
-function CameraPreview({ call }: { call: Call }) {
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const subscription = call.camera.state.mediaStream$.subscribe((stream) => {
-      if (video.current) video.current.srcObject = stream ?? null;
-    });
-    return () => subscription.unsubscribe();
-  }, [call]);
-  return (
-    <video
-      aria-label="What Juno sees"
-      autoPlay
-      className="camera-preview"
-      muted
-      playsInline
-      ref={video}
-    />
-  );
-}
 
 /** The UI the agent made on the call, over it, with the app's trip components. */
 function VoiceLiveUICard({

@@ -261,11 +261,11 @@ export class StreamAgents {
    * the thing that authenticated them; nothing here mints it, because minting it needs the
    * secret and a secret in a page is a secret published.
    *
-   * Another user than the one set disconnects the Stream clients `session.chat()` and
-   * `session.video()` built for the last one, which would go on receiving what was theirs; the
-   * next ones open once they are. The sessions this client opened as the last one let go of
+   * Another user than the one set disconnects the Stream Chat client `session.chat()` built
+   * for the last one, which would go on receiving what was theirs; the next one opens once it
+   * is. The sessions this client opened as the last one let go of
    * their conversations, as `detach` does, and say so: their `connection` is `closed`
-   * with `signed_out`. The same user with a new token keeps both.
+   * with `signed_out`. The same user with a new token keeps it.
    */
   setUser(user: StreamUser | string, token: TokenSource): Promise<void>;
   /**
@@ -323,9 +323,8 @@ export class StreamAgents {
   }
 
   /**
-   * Forgets the user, which is what signing out is, and disconnects the Stream clients
-   * `session.chat()` and `session.video()` built for them, so the device stops receiving their
-   * messages and calls. It returns at once and the disconnect runs in the background; a client
+   * Forgets the user, which is what signing out is, and disconnects the Stream Chat client
+   * `session.chat()` built for them, so the device stops receiving their messages. It returns at once and the disconnect runs in the background; a client
    * opened next waits for it, up to `timeoutMs`, and `disconnect` does too. The sessions this
    * client opened as them let go of their conversations, which go on for the person's other
    * devices: each one's `connection` is `closed` with `signed_out`, and it is carried on
@@ -381,14 +380,14 @@ export class StreamAgents {
   }
 
   /**
-   * Hands over the app's own `StreamChat` (stream-chat 9 or 10) and `StreamVideoClient`, so every
-   * session opens on them rather than on second ones: an app that shows Stream Chat itself
-   * keeps one socket. Connecting them, as the user `setUser` named, stays the app's job, and
-   * `disconnect` leaves them alone. Without a chat client handed over, sessions read Stream
-   * Chat through this package's own.
+   * Hands over the app's own `StreamChat` (stream-chat 9 or 10), so every session opens on it
+   * rather than on a second one: an app that shows Stream Chat itself keeps one socket.
+   * Connecting it, as the user `setUser` named, stays the app's job, and `disconnect` leaves it
+   * alone. Without a chat client handed over, sessions read Stream Chat through this package's
+   * own. A voice call needs no client: `@stream-io/stream-agents/voice` joins it with its own.
    *
    * ```ts
-   * api.use({ chat: streamChat, video: videoClient });
+   * api.use({ chat: streamChat });
    * ```
    */
   use(clients: StreamClients): void {
@@ -396,8 +395,8 @@ export class StreamAgents {
   }
 
   /**
-   * Disconnects the Stream chat and video clients `session.chat()` and `session.video()`
-   * built, once any a sign-out let go of are. Closing a session leaves them connected, since
+   * Disconnects the Stream Chat client `session.chat()` built, once any a sign-out let go of
+   * is. Closing a session leaves them connected, since
    * other sessions share them.
    */
   disconnect(): Promise<void> {

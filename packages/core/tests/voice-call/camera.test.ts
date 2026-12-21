@@ -186,6 +186,64 @@ describe('VoiceSession camera on the audio-only call', () => {
     assert.deepEqual(log.slice(-2), ['camera.stop', 'leave']);
   });
 
+  it('leaves on, as it leaves the call, a camera the session had on before (D7)', async () => {
+    const [owner] = await started();
+    // Handed over, so leaving the call leaves the session, and the text chat, running.
+    const voice = VoiceSession.of(owner.session);
+    await voice.session.camera.setCameraEnabled(true);
+    await voice.join({ camera: true });
+    assert.equal(enabled(voice), true, 'shows the session camera that is on');
+    await voice.leave();
+
+    assert.equal(camera.isOn, true);
+    assert.equal(
+      voice.session.camera.state.getLatestValue().isCameraEnabled,
+      true,
+    );
+    assert.equal(log.filter((each) => each === 'camera.start').length, 1);
+    await owner.end();
+    assert.equal(camera.isOn, false, 'off once the session ends');
+  });
+
+  it('turns off, as it leaves the call, a camera it turned on even once the session had it', async () => {
+    const [owner] = await started();
+    const voice = VoiceSession.of(owner.session);
+    await joinLooking(voice);
+    // The text chat asking for the camera that is on changes nothing about who turned it on.
+    await voice.session.camera.setCameraEnabled(true);
+    await voice.leave();
+
+    assert.equal(camera.isOn, false);
+    await owner.end();
+  });
+
+  it('stops following the session camera once it has left the call', async () => {
+    const [owner] = await started();
+    const store = owner.session.camera.state;
+    const subscribe = store.subscribeWithSelector.bind(store);
+    let live = 0;
+    store.subscribeWithSelector = ((...args: Parameters<typeof subscribe>) => {
+      live++;
+      const unsubscribe = subscribe(...args);
+      return () => {
+        live--;
+        unsubscribe();
+      };
+    }) as typeof store.subscribeWithSelector;
+    try {
+      // A chat's voice makes a voice session for each call, as VoiceState.forSession does.
+      for (let call = 0; call < 3; call++) {
+        const voice = VoiceSession.of(owner.session);
+        await voice.join();
+        await voice.leave();
+      }
+      assert.equal(live, 0, 'no voice session left behind is still following');
+    } finally {
+      store.subscribeWithSelector = subscribe;
+    }
+    await owner.end();
+  });
+
   it('turns the camera off when the call ends by itself', async () => {
     const [voice] = await started();
     await joinLooking(voice);

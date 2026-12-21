@@ -38,7 +38,9 @@ import {
   sleep,
 } from './internal/utils.js';
 import { LocationHint } from './location.js';
-import type { MediaPlatform } from './media-platform.js';
+import { ConfigurationError } from '../errors/configuration-error.js';
+import { isAndroidChromium } from './internal/browsers.js';
+import type { AudioPlayback, MediaPlatform } from './media-platform.js';
 import { Microphone } from './microphone.js';
 import { MuteStateSync } from './mute-state-sync.js';
 import { CallOfflineState } from './offline.js';
@@ -50,7 +52,12 @@ import { isAudioTrackType } from './rtc/tracks.js';
 import { type BasePeerConnectionOpts, ReconnectReason } from './rtc/types.js';
 import { StreamSfuClient } from './sfu-client.js';
 import { SfuStatsReporter } from './stats/sfu-stats-reporter.js';
+import {
+  countRemoteAudioSenders,
+  createInboundAudioStallDetector,
+} from './stats/inbound-audio-stall.js';
 import { Tracer } from './stats/tracer.js';
+import type { RTCStatsDataType } from './stats/types.js';
 import type {
   VoiceCall,
   VoiceCallingState,
@@ -162,8 +169,15 @@ export class VoiceCallClient implements VoiceCall {
   private pendingSubscriptionUpdate: ReturnType<typeof setTimeout> | undefined;
   private readonly remoteAudio = new Map<
     string,
-    { stream: MediaStream; detach: () => void }
+    { stream: MediaStream; detach: () => void; publishes: boolean }
   >();
+  /**
+   * Plays the remote audio where the platform does not do it by itself, as in a browser:
+   * stream-video-js's `DynascaleManager` audio half. Undefined on React Native.
+   */
+  private readonly playback: AudioPlayback | undefined;
+  /** Stops the inbound audio stall detector of the current join. */
+  private stopInboundAudioStallDetector: (() => void) | undefined;
   /** Whether `join()` turns the microphone on: its `muted`, or the latest `setMuted()`. */
   private mutedIntent: boolean | undefined;
 
@@ -229,10 +243,73 @@ export class VoiceCallClient implements VoiceCall {
       (trackType) => !!this.publisher?.isPublishing(trackType),
     );
 
+    this.playback = platform.createAudioPlayback?.({
+      trace: (tag, data) => this.tracer.trace(tag, data as RTCStatsDataType),
+      callSettings: () => this.callState.settings,
+      watchCallSettings: (listener) =>
+        this.callState.store.subscribeWithSelector(
+          (s) => ({ settings: s.settings }),
+          listener,
+        ),
+    });
+
     this.state = new StateStore<VoiceCallState>(this.project());
     this.callState.store.subscribe(() => this.state.next(this.project()));
     this.microphone.state.subscribe(() => this.state.next(this.project()));
+    this.playback?.state.subscribe(() => this.state.next(this.project()));
+
+    // Ported from stream-video-js@beec92140 packages/client/src/Call.ts (the microphone's release)
+    // on iOS, a released mic restarts the silent audio element
+    let hadMicrophoneStream = false;
+    this.microphone.state.subscribe(({ mediaStream, enabled }) => {
+      if (mediaStream) {
+        hadMicrophoneStream = true;
+      } else if (hadMicrophoneStream && !enabled) {
+        hadMicrophoneStream = false;
+        this.playback?.microphoneReleased();
+      }
+    });
   }
+
+  /**
+   * How loud the participant `sessionId` is now, from 0 to 1, as this device hears them: with
+   * Web Audio in a browser. Null where it can't be measured, as on React Native.
+   */
+  remoteAudioLevel = (sessionId: string): number | null =>
+    this.playback?.remoteLevel(sessionId) ?? null;
+
+  /**
+   * Plays the remote audio that the browser's autoplay policy blocked, as stream-video-js's
+   * `call.resumeAudio()` does. Call it from a user gesture; any click, tap or key press on the
+   * page does it too. Nothing to do on React Native.
+   */
+  resumeAudio = async (): Promise<void> => {
+    await this.playback?.resume();
+  };
+
+  /**
+   * Plays the remote audio on the output device `deviceId`, or the browser's default with
+   * `undefined`. Rejects where the platform can't pick one: React Native, which follows the
+   * audio route, and a browser without `setSinkId`, such as iOS Safari.
+   * A device the browser then refuses, such as one unplugged, is logged rather than rejected,
+   * as Stream Video does, and `audioOutput` still names it.
+   */
+  setAudioOutput = async (deviceId: string | undefined): Promise<void> => {
+    if (!this.playback) {
+      throw new ConfigurationError(
+        'this platform plays the call on the output it picks itself',
+      );
+    }
+    await this.playback.setOutputDevice(deviceId);
+  };
+
+  /**
+   * Keeps remote audio able to play without another user gesture: on iOS, a silent element
+   * plays. Call it from a user gesture, such as the tap that starts a call; `join` calls it too.
+   */
+  keepAudioUnlocked = (): void => {
+    this.playback?.keepUnlocked();
+  };
 
   // --- VoiceCall ---
 
@@ -254,7 +331,20 @@ export class VoiceCallClient implements VoiceCall {
       const joinLeaveGeneration = this.leaveGeneration;
       const supersededByLeave = () =>
         this.leaveGeneration !== joinLeaveGeneration || this.hasLeft();
-      await this.joinCall(create !== undefined ? { create } : {});
+      // Ported from stream-video-js@beec92140 packages/client/src/Call.ts (join)
+      // A duplicate join on a live call is refused before the unlock, so the release below
+      // never lets go of the live call's.
+      const { callingState } = this.callState;
+      if ([CallingState.JOINED, CallingState.JOINING].includes(callingState)) {
+        throw new Error(`Illegal State: call.join() shall be called only once`);
+      }
+      this.playback?.keepUnlocked();
+      try {
+        await this.joinCall(create !== undefined ? { create } : {});
+      } catch (error) {
+        this.playback?.releaseUnlock();
+        throw error;
+      }
       if (supersededByLeave()) return;
       try {
         await this.startAudioSession(joinLeaveGeneration);
@@ -359,6 +449,8 @@ export class VoiceCallClient implements VoiceCall {
       participants: voiceParticipants,
       localParticipant: voiceParticipants.find((p) => p.isLocal),
       isMuted: !this.microphone.enabled,
+      isAudioBlocked: this.playback?.state.getLatestValue().isBlocked ?? false,
+      audioOutput: this.playback?.state.getLatestValue().outputDeviceId,
     };
   };
 
@@ -442,26 +534,43 @@ export class VoiceCallClient implements VoiceCall {
     }
   };
 
-  /** Hands each remote participant's audio stream to the platform, and takes it back. */
+  /**
+   * Hands each remote participant's audio stream to the playback, and takes it back; a
+   * participant who publishes audio again has a paused element played again, as
+   * stream-video-js's `bindAudioElement` does.
+   */
   private syncRemoteAudio = (participants: CallParticipant[]) => {
-    const attach = this.platform.attachRemoteAudio?.bind(this.platform);
-    if (!attach) return;
-    const current = new Map<string, MediaStream>();
+    const playback = this.playback;
+    if (!playback) return;
+    const current = new Map<
+      string,
+      { stream: MediaStream; publishes: boolean }
+    >();
     for (const p of participants) {
       if (p.isLocalParticipant || !p.audioStream) continue;
-      current.set(p.sessionId, p.audioStream);
+      current.set(p.sessionId, {
+        stream: p.audioStream,
+        publishes: p.publishedTracks.includes(TrackType.AUDIO),
+      });
     }
     for (const [sessionId, entry] of this.remoteAudio) {
-      if (current.get(sessionId) === entry.stream) continue;
-      entry.detach();
+      const now = current.get(sessionId);
+      if (now?.stream === entry.stream) {
+        if (now.publishes && !entry.publishes) playback.republished(sessionId);
+        entry.publishes = now.publishes;
+        continue;
+      }
+      // a new stream replaces the old one in the same element, by the attach below
+      if (!now) entry.detach();
       this.remoteAudio.delete(sessionId);
     }
-    for (const [sessionId, stream] of current) {
+    for (const [sessionId, { stream, publishes }] of current) {
       if (this.remoteAudio.has(sessionId)) continue;
       try {
         this.remoteAudio.set(sessionId, {
           stream,
-          detach: attach(stream, sessionId),
+          publishes,
+          detach: playback.attach(stream, sessionId),
         });
       } catch (err) {
         this.logger.warn('Failed to attach remote audio', err);
@@ -537,6 +646,9 @@ export class VoiceCallClient implements VoiceCall {
       // call all leave call hooks, e.g. to clean up event handlers
       this.leaveCallHooks.forEach((hook) => hook());
       this.leaveCallHooks.clear();
+      this.stopInboundAudioStallDetector?.();
+      this.stopInboundAudioStallDetector = undefined;
+      await this.playback?.dispose();
       this.initialized = false;
       this.hasJoinedOnce = false;
       this.unifiedSessionId = undefined;
@@ -959,6 +1071,38 @@ export class VoiceCallClient implements VoiceCall {
       if (this.leaveGeneration !== joinLeaveGeneration) return;
     }
     this.publisher = new Publisher(basePeerConnectionOptions, publishOptions);
+
+    // Ported from stream-video-js@beec92140 packages/client/src/Call.ts (the inbound audio stall
+    // detector). Only where this client plays the audio itself, as in a browser: on React Native
+    // WebRTC plays it, and the detector stays off (approved deviation).
+    this.stopInboundAudioStallDetector?.();
+    this.stopInboundAudioStallDetector = undefined;
+    const playback = this.playback;
+    if (playback) {
+      const recoverStalledAudio = isAndroidChromium()
+        ? playback.recoverStalled
+        : undefined;
+      this.stopInboundAudioStallDetector =
+        enableTracing || recoverStalledAudio
+          ? createInboundAudioStallDetector({
+              remoteAudioSenders: () => countRemoteAudioSenders(this.callState),
+              getStats: () => subscriber.getStats(),
+              tracer: this.tracer,
+              ...(recoverStalledAudio && {
+                onPlayoutStalled: recoverStalledAudio,
+                // the recovery detaches the audio elements for a while: judge a stall only on
+                // the stats read once they play again
+                canPlayOut: playback.hasPlaying,
+              }),
+              // without tracing, it only recovers playback, so poll less often and only while
+              // there is audio to recover
+              ...(!enableTracing && {
+                pollingIntervalMs: 5000,
+                shouldCheck: playback.hasPlaying,
+              }),
+            })
+          : undefined;
+    }
 
     this.tracer.setEnabled(enableTracing);
     if (statsOptions.reporting_interval_ms > 0) {

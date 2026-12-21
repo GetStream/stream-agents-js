@@ -10,7 +10,7 @@ import {
   levelFromRms,
   rootMeanSquare,
   sentenceIn,
-} from '../src/video.js';
+} from '../src/voice.js';
 
 const idle = {
   agentAudible: false,
@@ -207,6 +207,61 @@ describe('the level of a voice', () => {
 });
 
 describe('AudioLevel', () => {
+  it('reads no level while its context is not running, and asks it to resume at each read', () => {
+    // A context made outside a gesture starts suspended, and iOS interrupts one on a call: a
+    // level of 0 from it would read as silence, where the level is unknown.
+    const resumed: string[] = [];
+    class Context {
+      static last: Context;
+      state = 'suspended';
+      constructor() {
+        Context.last = this;
+      }
+      createMediaStreamSource() {
+        return { connect: () => undefined, disconnect: () => undefined };
+      }
+      createAnalyser() {
+        return {
+          fftSize: 0,
+          disconnect: () => undefined,
+          getByteTimeDomainData: (samples: Uint8Array) => samples.fill(255),
+        };
+      }
+      async resume() {
+        resumed.push(this.state);
+      }
+      async close() {}
+    }
+    const scope = globalThis as { window?: unknown };
+    scope.window = { AudioContext: Context };
+    try {
+      const level = new AudioLevel({
+        getAudioTracks: () => [{}],
+      } as unknown as MediaStream);
+      const asked = resumed.length;
+
+      assert.equal(level.read(), null, 'suspended');
+      Context.last.state = 'interrupted';
+      assert.equal(level.read(), null, 'interrupted');
+      assert.equal(
+        resumed.length,
+        asked + 2,
+        'each read asks the context to resume',
+      );
+
+      Context.last.state = 'running';
+      assert.equal(level.read(), 1);
+      assert.equal(
+        resumed.length,
+        asked + 2,
+        'a running context is not asked again',
+      );
+      level.stop();
+    } finally {
+      delete scope.window;
+    }
+  });
+
   it('reads no level, and throws nothing, where the browser refuses to hear the stream', () => {
     const closed: string[] = [];
     class Refusing {

@@ -187,6 +187,15 @@ type BranchResponseOptions = {…}
     maxOutputTokens?: number
     reasoningEffort?: string
     requestId?: string
+function browserCamera: () => BrowserCamera
+interface BrowserCamera
+    jpeg: (id: number) => Promise<string>
+    preview: StateStore<BrowserCameraPreview>
+    start: (onFrame: (frame: MediaCameraFrame) => void, onEnded: (failure?: unknown) => void) => Promise<void>
+    stop: () => void
+type BrowserCameraPreview = {…}
+    mirrored: boolean
+    stream: MediaStream | undefined
 function browserStore: (client: StreamAgents) => GuestStore | undefined
 interface Call
     id: string
@@ -213,6 +222,7 @@ interface CallOptions
     timezone?: string
     tools?: Tools
     watch?: boolean
+const cameraError: (code: unknown, cause?: unknown) => Error
 interface CameraFrame
     capturedAt: number
     id: number
@@ -233,7 +243,6 @@ class CameraFrames: typeof CameraFrames
     read: (at: number, limit: number) => Promise<CameraFrame[]>
     record: (jpeg: string | (() => Promise<string>), capturedAt?: number) => void
     select: (at: number, limit: number) => CameraFrame[]
-type CameraTrackSampler = (track: { readonly id: string; }, keep: (capturedAt: number, jpeg: () => Promise<string>) => void) => () => void
 class ChatChannel: typeof ChatChannel
     new(connection: ChatConnection, type: string, id: string): ChatChannel
     activate: (failed?: (error: Error) => void) => () => void
@@ -798,7 +807,6 @@ interface ReasoningStep
 interface ReconnectOptions
     connectTimeoutMs?: number
     giveUpAfterMs?: number
-function registerCameraTrackSampler: (sampler: CameraTrackSampler | undefined) => void
 type RequestOptions<Op> = { [K in keyof Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>]: K extends 'query' ? { [Q in keyof NonNullable<Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]>]: NonNullable<Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]>[Q] | undefined; } : Omit<Op extends { readonly parameters: infer P; } ? P : unknown, 'header' | 'cookie'>[K]; } & (Op extends { readonly requestBody: { readonly content: { readonly 'application/json': infer B; }; }; } ? { readonly body: B; } : Op extends { readonly requestBody?: { readonly content: { readonly 'application/json': infer B; }; }; } ? { readonly body?: B; } : { readonly body?: never; }) & { readonly signal?: AbortSignal; readonly headers?: Readonly<Record<string, string>>; readonly idempotent?: boolean; }
 type ResponseRef = string | AgentResponse | { readonly branch?: components['schemas']['ResponseBranch']; readonly created_at: string; readonly error?: string; readonly error_code?: string; readonly finished_at?: string; readonly id: string; readonly parent_response_id?: string; readonly rewound_to?: components['schemas']['RewoundTo']; readonly said?: string; readonly session_id: string; readonly status: 'running' | 'completed' | 'failed' | 'cancelled' | 'refused'; } | { readonly at: string; readonly kind: 'said' | 'thought' | 'tool_call' | 'tool_result' | 'answer' | 'blocked' | 'error'; readonly ordinal: number; readonly payload?: { readonly [key: string]: unknown; }; readonly response_id: string; readonly session_id?: string; readonly text?: string; readonly tool_name?: string; }
 class Responses: typeof Responses
@@ -1788,6 +1796,7 @@ class Session: typeof Session
     askingAgain: any
     awaiting: any
     away: any
+    camera: SessionCamera
     cameraFrames: any
     changing: any
     chat: () => Promise<SessionChat>
@@ -1866,6 +1875,7 @@ class Session: typeof Session
     running: any
     say: (said: string, options?: { interrupt?: boolean; }) => Promise<void>
     sendAnswers: any
+    sessionCamera: any
     settled: any
     show: any
     showAway: any
@@ -1890,7 +1900,6 @@ class Session: typeof Session
     unwatching: any
     update: (changes: Schemas['UpdateSessionRequest']) => Promise<Schemas['Session']>
     userFollower: any
-    video: () => Promise<SessionVideo>
     voice: Voice
     wait: () => Promise<void>
     watch: any
@@ -1901,6 +1910,19 @@ class Session: typeof Session
 type SessionActivity = {…}
     kind: 'idle' | 'listening' | 'responding' | 'working'
     skills: ReadonlyArray<string>
+class SessionCamera: typeof SessionCamera
+    new(): SessionCamera
+    failed: any
+    frames: any
+    lastLooked: any
+    looking: any
+    session: any
+    setCameraEnabled: (enabled: boolean) => Promise<void>
+    state: StateStore<SessionCameraState>
+    stopLooking: any
+type SessionCameraState = {…}
+    failure: StreamAgentsError | undefined
+    isCameraEnabled: boolean
 interface SessionChat
     channel: unknown
     client: ChatClient
@@ -2020,9 +2042,6 @@ type SessionState = {…}
     speech: SpeechSnapshot | undefined
     toolCalls: ReadonlyMap<string, ToolCall>
     turns: ReadonlyArray<Turn>
-interface SessionVideo
-    call: unknown
-    client: VideoClient
 interface SimulationRunQuery
     limit?: number
     simulationId?: string
@@ -2224,7 +2243,6 @@ interface StreamAgentsOptions
     webSocket?: WebSocketConstructor
 interface StreamClients
     chat?: ChatClient
-    video?: VideoClient
 interface StreamCredentials
     apiKey: string
     token: string
@@ -2489,10 +2507,6 @@ interface VerifiedToken
     exp: number
     user_id: string
 const VERSION: string
-interface VideoClient
-    call: (type: string, id: string) => unknown
-    disconnectUser: () => Promise<unknown>
-    streamClient: { readonly userID?: string; }
 class Voice: typeof Voice
     new(client: StreamAgents, sessionId: string, describing: () => (session: Schemas['Session']) => void, settled?: (on: boolean) => Promise<void>, openedOnCall?: boolean, onCall?: () => boolean): Voice
     client: any
@@ -2804,7 +2818,7 @@ type UIPart = {…}
     type: 'ui'
     version: string | undefined
 
-## @stream-io/stream-agents/video
+## @stream-io/stream-agents/voice
 class AudioLevel: typeof AudioLevel
     new(stream: MediaStream | undefined): AudioLevel
     analyser: any
@@ -2813,153 +2827,27 @@ class AudioLevel: typeof AudioLevel
     samples: any
     source: any
     stop: () => void
-const levelFromRms: (rms: number) => number
-type OnCallPhase = { readonly kind: 'ready'; } | { readonly kind: 'listening'; } | { readonly kind: 'thinking'; } | { readonly kind: 'working'; readonly skills: readonly string[]; } | { readonly kind: 'speaking'; }
-const rootMeanSquare: (samples: Uint8Array) => number
-function samePhase: (a: VoicePhase, b: VoicePhase) => boolean
-function sentenceIn: (text: string, count: number) => string
-interface VoiceCaption
-    isPerson: boolean
-    isVisible: boolean
-    text: string
-class VoiceCaptionTracker: typeof VoiceCaptionTracker
-    new(): VoiceCaptionTracker
-    caption: VoiceCaption | undefined
-    lastAudible: any
-    lastChange: any
-    spoken: any
-    turnId: any
-    update: (input: { turn: Turn | undefined; agentIsAudible: boolean; agentIsAnswering: boolean; now: number; elapsed: number; }) => VoiceCaption | undefined
-class VoiceMeter: typeof VoiceMeter
-    new(audible: number, onset?: number): VoiceMeter
-    static HOLD_MS: any
-    audible: any
-    lastAudible: any
-    onset: any
-    read: (level: number | null, now: number) => number | undefined
-    stretchStart: any
-type VoicePhase = { readonly kind: 'idle'; } | { readonly kind: 'connecting'; } | { readonly kind: 'ready'; } | { readonly kind: 'listening'; } | { readonly kind: 'thinking'; } | { readonly kind: 'working'; readonly skills: readonly string[]; } | { readonly kind: 'speaking'; } | { readonly kind: 'failed'; }
-class VoicePresence: typeof VoicePresence
-    new(now: number): VoicePresence
-    phase: OnCallPhase
-    since: any
-    spokenTurn: any
-    step: (input: { now: number; agentAudible: boolean; personSpeaking: boolean; state: SessionActivity['kind']; skills: readonly string[]; turn: Turn | undefined; }) => OnCallPhase
-    wanted: any
-    wantedSince: any
-    writtenAt: any
-    writtenTurn: any
-class VoiceSession: typeof VoiceSession
-    new(): VoiceSession
-    static attach: (client: StreamAgents, sessionId: string, options?: { readonly interim?: boolean; }) => Promise<VoiceSession>
-    static of: (session: Session) => VoiceSession
-    static resume: (client: StreamAgents, sessionId: string, options?: { readonly interim?: boolean; }) => Promise<VoiceSession>
-    static start: (agent: AgentHandle, options?: CreateSessionOptions) => Promise<VoiceSession>
-    change: any
-    connect: any
-    dialling: any
-    end: () => Promise<void>
-    failed: any
-    follow: any
-    frames: any
-    generation: any
-    hangUp: any
-    heardOnCall: any
-    holding: any
-    join: (options?: { camera?: boolean; }) => Promise<void>
-    leave: () => Promise<void>
-    leaveCall: any
-    localSpeaking: any
-    look: any
-    moved: any
-    phase: any
-    previous: any
-    remoteSpeaking: any
-    sampler: any
-    session: Session
-    sessionChanged: any
-    setCameraEnabled: (enabled: boolean) => Promise<void>
-    setMuted: (muted: boolean) => Promise<void>
-    starting: any
-    state: StateStore<VoiceSessionState>
-    status: any
-    stopLooking: any
-    stopShowing: any
-    stops: any
-    voiceStarting: any
-type VoiceSessionState = {…}
-    call: Call | undefined
-    client: StreamVideoClient | undefined
-    failure: StreamAgentsError | undefined
-    isCameraEnabled: boolean
-    isMuted: boolean
-    status: VoiceStatus
-class VoiceState: typeof VoiceState
-    new(): VoiceState
-    static create: (createVoiceSession: () => Promise<VoiceSession>) => VoiceState
-    static forSession: (state: AgentSessionState) => VoiceState
-    static preview: (options?: VoiceStatePreviewOptions) => VoiceState
-    agentTrouble: any
-    asked: any
-    attempt: any
-    audioLevel: () => number | undefined
-    callTrouble: any
-    change: any
-    close: () => Promise<void>
-    decideTool: (toolCallId: string, allowed: boolean) => void
-    end: () => void
-    follow: any
-    following: any
-    hangUp: () => void
-    later: any
-    leave: any
-    leaving: any
-    level: any
-    marked: any
-    meter: any
-    metering: any
-    mode: any
-    setCameraEnabled: (enabled: boolean) => void
-    setMuted: (muted: boolean) => void
-    start: () => void
-    starting: any
-    state: StateStore<VoiceStateValue>
-    toggleMute: () => void
-    unfollow: any
-    voice: any
-type VoiceStatePreviewOptions = {…}
-    audioLevel?: number | undefined
-    canStart?: boolean | undefined
-    caption?: VoiceCaption | undefined
-    error?: VoiceTrouble | undefined
-    isCallJoined?: boolean | undefined
-    isMuted?: boolean | undefined
-    onDecideTool?: ((toolCallId: string, allowed: boolean) => void) | undefined
-    onHangUp?: (() => void) | undefined
-    onStart?: (() => void) | undefined
-    pendingApproval?: VoiceToolApproval | undefined
-    phase?: VoicePhase | undefined
-    toolCalls?: ReadonlyArray<AIToolCall> | undefined
-type VoiceStateValue = {…}
-    call: Call | undefined
-    canStart: boolean
-    caption: VoiceCaption | undefined
-    error: VoiceTrouble | undefined
-    isActive: boolean
-    isCallJoined: boolean
-    isCameraEnabled: boolean
-    isMuted: boolean
-    pendingApproval: VoiceToolApproval | undefined
-    phase: VoicePhase
-    toolCalls: ReadonlyArray<AIToolCall>
-type VoiceStatus = 'connecting' | 'idle' | 'listening' | 'thinking' | 'speaking'
-type VoiceToolApproval = {…}
-    failed: boolean
-    isSending: boolean
-    request: ToolApprovalRequest
-type VoiceTrouble = { readonly kind: 'call'; readonly failure: StreamAgentsError; } | { readonly kind: 'agent'; readonly failure: AgentFailure; }
-
-## @stream-io/stream-agents/voice
+interface AudioPlayback
+    attach: (stream: MediaStream, sessionId: string) => () => void
+    dispose: () => Promise<void>
+    hasPlaying: () => boolean
+    keepUnlocked: () => void
+    microphoneReleased: () => void
+    recoverStalled: (trackIds: string[], allStalled: boolean) => void
+    releaseUnlock: () => void
+    remoteLevel: (sessionId: string) => number | null
+    republished: (sessionId: string) => void
+    resume: () => Promise<void>
+    setOutputDevice: (deviceId: string | undefined) => Promise<void>
+    state: StateStore<AudioPlaybackState>
+type AudioPlaybackContext = {…}
+    callSettings: () => { readonly extra_opts?: unknown; } | undefined
+    trace: (tag: string, data: unknown) => void
+    watchCallSettings: (listener: () => void) => () => void
+type AudioPlaybackState = {…}
+    isBlocked: boolean
+    isInterrupted: boolean
+    outputDeviceId: string | undefined
 type DeviceState = {…}
     isLowPowerMode: boolean
     thermalState: string | undefined
@@ -2972,17 +2860,18 @@ type MediaCameraFrame = {…}
     capturedAt: number
     id: number
 interface MediaPlatform
-    attachRemoteAudio?: (stream: MediaStream, sessionId: string) => () => void
     audioSession?: { start(): Promise<void>; stop(): Promise<void>; }
     camera?: MediaCamera
     clientDetails: () => Promise<PlatformDetails>
+    createAudioPlayback?: (context: AudioPlaybackContext) => AudioPlayback
     createPeerConnection: (configuration: RTCConfiguration) => RTCPeerConnection
     deviceState?: () => DeviceState | undefined
     getMicrophone: (constraints: MediaTrackConstraints) => Promise<MediaStream>
-    localLevel?: () => number
+    localLevel?: () => number | null
     onNetworkChange: (listener: (online: boolean) => void) => () => void
 type OnCallPhase = { readonly kind: 'ready'; } | { readonly kind: 'listening'; } | { readonly kind: 'thinking'; } | { readonly kind: 'working'; readonly skills: readonly string[]; } | { readonly kind: 'speaking'; }
 type PlatformDetails = {…}
+    browser?: { readonly name: string; readonly version: string; }
     device: { readonly name: string; readonly version: string; }
     os: { readonly name: string; readonly version: string; readonly architecture: string; }
     webrtcAudioOnly: boolean
@@ -2990,11 +2879,17 @@ type PlatformDetails = {…}
 function registerMediaPlatform: (platform: MediaPlatform) => void
 const rootMeanSquare: (samples: Uint8Array) => number
 function samePhase: (a: VoicePhase, b: VoicePhase) => boolean
+type SdkName = 'PLAIN_JAVASCRIPT' | 'REACT' | 'REACT_NATIVE'
 function sentenceIn: (text: string, count: number) => string
+const setSdkInfo: (info: { readonly type: SdkName; readonly version: string; }) => void
 interface VoiceCall
     cid: string
     join: (options?: { readonly create?: boolean; readonly muted?: boolean; }) => Promise<void>
+    keepAudioUnlocked: () => void
     leave: (options?: { readonly reason?: string; }) => Promise<void>
+    remoteAudioLevel: (sessionId: string) => number | null
+    resumeAudio: () => Promise<void>
+    setAudioOutput: (deviceId: string | undefined) => Promise<void>
     setMuted: (muted: boolean) => Promise<void>
     state: StateStore<VoiceCallState>
 type VoiceCallCredentials = {…}
@@ -3009,7 +2904,9 @@ type VoiceCallOptions = {…}
     platform: MediaPlatform
     type: string
 type VoiceCallState = {…}
+    audioOutput: string | undefined
     callingState: VoiceCallingState
+    isAudioBlocked: boolean
     isMuted: boolean
     localParticipant: VoiceParticipant | undefined
     participants: ReadonlyArray<VoiceParticipant>
@@ -3063,29 +2960,31 @@ class VoiceSession: typeof VoiceSession
     static resume: (client: StreamAgents, sessionId: string, options?: { readonly interim?: boolean; }) => Promise<VoiceSession>
     static start: (agent: AgentHandle, options?: CreateSessionOptions) => Promise<VoiceSession>
     callingChanged: any
+    cameraOwned: any
     change: any
     connect: any
     dialling: any
     end: () => Promise<void>
     failed: any
     follow: any
-    frames: any
+    followCamera: any
+    followingCamera: any
     generation: any
     hangUp: any
     heardOnCall: any
     holding: any
     join: (options?: { readonly camera?: boolean; }) => Promise<void>
-    lastLooked: any
     leave: () => Promise<void>
     leaveCall: any
     localSpeaking: any
-    looking: any
     moved: any
     phase: any
     platform: any
     remoteSpeaking: any
+    resumeAudio: () => Promise<void>
     session: Session
     sessionChanged: any
+    setAudioOutput: (deviceId: string | undefined) => Promise<void>
     setCameraEnabled: (enabled: boolean) => Promise<void>
     setMuted: (muted: boolean) => Promise<void>
     starting: any
@@ -3093,10 +2992,13 @@ class VoiceSession: typeof VoiceSession
     status: any
     stopLooking: any
     stops: any
+    turningCameraOn: any
     voiceStarting: any
 type VoiceSessionState = {…}
+    audioOutput: string | undefined
     call: VoiceCall | undefined
     failure: StreamAgentsError | undefined
+    isAudioBlocked: boolean
     isCameraEnabled: boolean
     isMuted: boolean
     status: VoiceStatus
@@ -3125,6 +3027,8 @@ class VoiceState: typeof VoiceState
     meter: any
     metering: any
     mode: any
+    resumeAudio: () => Promise<void>
+    setAudioOutput: (deviceId: string | undefined) => Promise<void>
     setCameraEnabled: (enabled: boolean) => void
     setMuted: (muted: boolean) => void
     start: () => void
@@ -3147,11 +3051,13 @@ type VoiceStatePreviewOptions = {…}
     phase?: VoicePhase | undefined
     toolCalls?: ReadonlyArray<AIToolCall> | undefined
 type VoiceStateValue = {…}
+    audioOutput: string | undefined
     call: VoiceCall | undefined
     canStart: boolean
     caption: VoiceCaption | undefined
     error: VoiceTrouble | undefined
     isActive: boolean
+    isAudioBlocked: boolean
     isCallJoined: boolean
     isCameraEnabled: boolean
     isMuted: boolean

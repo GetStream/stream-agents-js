@@ -2,7 +2,13 @@ import {
   SfuEvent,
   SfuRequest,
 } from '../../src/generated/sfu/video/sfu/event/events.js';
-import type { MediaPlatform } from '../../src/call/media-platform.js';
+import { StateStore } from '@stream-io/state-store';
+
+import type {
+  AudioPlayback,
+  AudioPlaybackState,
+  MediaPlatform,
+} from '../../src/call/media-platform.js';
 
 /** A minimal audio-only offer, enough for the SDP helpers and `extractMid`. */
 export const AUDIO_OFFER_SDP = [
@@ -175,12 +181,7 @@ export const fakePlatform = (overrides: Partial<MediaPlatform> = {}) => {
       platform.microphones++;
       return new FakeStream() as unknown as MediaStream;
     },
-    attachRemoteAudio: (_stream, sessionId) => {
-      attached.push(sessionId);
-      return () => {
-        attached.splice(attached.indexOf(sessionId), 1);
-      };
-    },
+    createAudioPlayback: () => fakeAudioPlayback(attached),
     onNetworkChange: (listener) => {
       networkListeners.add(listener);
       return () => networkListeners.delete(listener);
@@ -333,4 +334,47 @@ export const waitFor = async (predicate: () => boolean, timeoutMs = 2000) => {
     if (Date.now() - start > timeoutMs) throw new Error('waitFor timed out');
     await new Promise((r) => setTimeout(r, 5));
   }
+};
+
+/**
+ * An audio playback that keeps the session ids it plays in `attached`, as the browser's plays an
+ * element per participant.
+ */
+export const fakeAudioPlayback = (
+  attached: string[] = [],
+): AudioPlayback & { calls: string[] } => {
+  const calls: string[] = [];
+  const state = new StateStore<AudioPlaybackState>({
+    isBlocked: false,
+    isInterrupted: false,
+    outputDeviceId: undefined,
+  });
+  return {
+    calls,
+    state,
+    attach: (_stream, sessionId) => {
+      attached.push(sessionId);
+      return () => {
+        attached.splice(attached.indexOf(sessionId), 1);
+      };
+    },
+    republished: (sessionId) => calls.push(`republished:${sessionId}`),
+    remoteLevel: () => null,
+    resume: async () => {
+      calls.push('resume');
+      state.partialNext({ isBlocked: false });
+    },
+    setOutputDevice: async (deviceId) => {
+      calls.push(`output:${deviceId ?? 'default'}`);
+      state.partialNext({ outputDeviceId: deviceId });
+    },
+    keepUnlocked: () => calls.push('keepUnlocked'),
+    releaseUnlock: () => calls.push('releaseUnlock'),
+    microphoneReleased: () => calls.push('microphoneReleased'),
+    recoverStalled: () => calls.push('recoverStalled'),
+    hasPlaying: () => attached.length > 0,
+    dispose: async () => {
+      calls.push('dispose');
+    },
+  };
 };

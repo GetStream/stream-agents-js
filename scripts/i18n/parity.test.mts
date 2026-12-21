@@ -46,6 +46,8 @@ const REACT_ONLY: readonly string[] = [
   'toolCall.failureDetails.label',
   'toolCall.status.failed.label',
   'voice.agent.accessibilityLabel',
+  // React Native plays the call through WebRTC, which no autoplay policy blocks.
+  'voice.resumeAudio.accessibilityLabel',
 ];
 const REACT_NATIVE_ONLY: readonly string[] = [
   'common.pause.label',
@@ -62,8 +64,6 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'message.unsupportedStep.text',
   'toolCall.status.declined.label',
   // The web's voice has no camera button: the agent looks through the phone's camera.
-  'voice.cameraOff.accessibilityLabel',
-  'voice.cameraOn.accessibilityLabel',
   'voice.microphoneNeeded.error',
   'voice.visualization.accessibilityLabel',
 ];
