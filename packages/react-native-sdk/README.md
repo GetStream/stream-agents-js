@@ -22,9 +22,41 @@ Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, 
 - **Tools, approvals and OAuth.** Tools that run on the phone, human-in-the-loop approval cards, and connector sign-in in the system's sign-in browser.
 - **Real-time voice.** `VoiceView` with the Skia-drawn `VoiceGlow` and `VoiceWave`, live captions, the tools the agent calls and a tool's question, over the same conversation as the chat.
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/rn-chat.png" alt="React Native chat with a Markdown comparison table and a syntax-highlighted TypeScript block" width="260" /><br />
+      <strong>Chat, Reasoning & Markdown</strong><br />
+      <sub>Streaming text, tables and code that scroll sideways, copy, share, regenerate and feedback</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/rn-voice.png" alt="React Native VoiceView ready to listen, with the Skia VoiceGlow and call controls" width="260" /><br />
+      <strong>Real-Time Voice</strong><br />
+      <sub>Skia <code>VoiceGlow</code>, live captions, camera, mute and hang-up controls</sub>
+    </td>
+  </tr>
+</table>
+
 ## Generative UI
 
-With `@stream-io/stream-agents-react-native/a2ui`, agents can reply with interactive native components instead of plain text, combining the built-in A2UI components with your own app-specific ones. Wire it into `AgentSessionView` with `AIUIHost`, one per conversation:
+With `@stream-io/stream-agents-react-native/a2ui`, agents can reply with interactive native components instead of plain text, combining the built-in A2UI components with your own app-specific ones:
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/rn-genui.png" alt="A2UI weekend plan with place cards, a tip, a pace and interests form, and follow-up actions" width="260" /><br />
+      <strong>Built-in A2UI Components</strong><br />
+      <sub>Cards, tabs, choice chips, buttons and follow-up actions, rendered as native views</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/rn-cards.png" alt="Custom native components in an A2UI reply: restaurant cards, an availability gauge, and a table selector" width="260" /><br />
+      <strong>Custom Native Components</strong><br />
+      <sub>Mix your own components (<code>RestaurantCard</code>, <code>AvailabilityGauge</code>, <code>SeatSelector</code>) into agent replies</sub>
+    </td>
+  </tr>
+</table>
+
+Wire it into `AgentSessionView` with `AIUIHost`, one per conversation:
 
 ```tsx
 import { useState } from 'react';
