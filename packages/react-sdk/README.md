@@ -6,15 +6,93 @@
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-ready-blue" alt="TypeScript" /></a>
 </p>
 
-The official React SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat and voice into a web app: use the drop-in views, or build your own on the same state.
+The React SDK for the open source [Stream Agents Go framework](https://github.com/getstream/agents). Build AI chat and voice into a web app: use the drop-in views, or build your own on the same state.
+
+- **Build quickly**. One component, `AgentSessionView`, gives you a complete assistant: streaming replies, reasoning, tool calls, approvals and a composer with dictation and attachments.
+- **Sovereign AI**. No lock-in to a model, its persistence or its memory: the agent's model is your backend's choice, so swap it without touching the app.
+- **Performance and edge**. A fast Go backend on an edge network around the world, and WebRTC for real-time voice.
+
+Features: drop-in chat and voice views, state stores for a UI of your own, tools that run in the browser, human-in-the-loop approvals, connector sign-in, generative UI, charts and highlighted code in replies, conversation history, theming and translations.
+
+## UI Components
+
+Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with `componentFactory`, CSS variables and `AgentTranslationProvider`:
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/chat.png" alt="Chat UI with collapsible reasoning, a Markdown table, and a syntax-highlighted code block" width="260" /><br />
+      <strong>Chat, Reasoning & Markdown</strong><br />
+      <sub>Streaming text, collapsible reasoning, tables, highlighted code, dictation & attachments</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/tools.png" alt="Tool calls, a connector sign-in card for Linear, and a human-in-the-loop approval card for sending an email" width="260" /><br />
+      <strong>Tools, Approvals & OAuth</strong><br />
+      <sub>Browser tools, human-in-the-loop approval cards, and in-chat connector sign-in</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/voice.png" alt="VoiceView speaking, with the WebGL VoiceGlow, a tool call, live captions, and call controls" width="260" /><br />
+      <strong>Real-Time Voice & Vision</strong><br />
+      <sub>WebGL <code>VoiceGlow</code>, canvas <code>VoiceWave</code>, live captions, tool activity & camera vision</sub>
+    </td>
+  </tr>
+</table>
+
+## Generative UI
+
+With `@stream-io/stream-agents-react/openui` and `/a2ui`, agents can reply with interactive React components instead of plain text, combining built-in components (charts, forms, tabs, callouts, follow-ups) with your own app-specific components:
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/genui-openui.png" alt="OpenUI card with a bar chart, a callout, region chips, a button, and follow-up actions" width="280" /><br />
+      <strong>Built-in OpenUI Components</strong><br />
+      <sub>Charts, callouts, interactive forms, chips, and follow-up actions with zero custom view code</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/genui-custom.png" alt="Custom React components inside an OpenUI card: restaurant cards, an availability gauge, and a table selector" width="280" /><br />
+      <strong>Custom React Components</strong><br />
+      <sub>Mix your own branded components (<code>RestaurantCard</code>, <code>AvailabilityGauge</code>, <code>SeatSelector</code>) into agent replies</sub>
+    </td>
+  </tr>
+</table>
+
+Wire one or both renderers into `AgentSessionView` with `AIUIHost`, one per conversation:
+
+```tsx
+import { useMemo } from 'react';
+import {
+  AgentSessionView,
+  AIUIHost,
+  aiUIActionJSON,
+} from '@stream-io/stream-agents-react';
+import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
+
+const ui = useMemo(
+  () =>
+    new AIUIHost({
+      components: myComponents,
+      renderers: [createOpenUIRenderer()],
+      send: (action) =>
+        state.createResponse(action.label, {
+          uiAction: aiUIActionJSON(action),
+        }),
+    }),
+  [state],
+);
+
+<AgentSessionView state={state} ui={ui} />;
+```
+
+Your own components are made with `defineAIUIComponent`. Each renderer's peer dependencies are in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app).
 
 ## Quick Links
 
-- [Quickstart](https://getstream.io/agents/docs/quickstart/?client=react&server=go-golang): build an agent and connect a React app to it
-- [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
+- Quickstarts: build an agent and connect a React app to it, with the backend in [Python](https://getstream.io/agents/docs/quickstart/?client=react&server=python), [Go](https://getstream.io/agents/docs/quickstart/?client=react&server=go-golang), [Node](https://getstream.io/agents/docs/quickstart/?client=react&server=javascript), [Ruby](https://getstream.io/agents/docs/quickstart/?client=react&server=ruby), [PHP](https://getstream.io/agents/docs/quickstart/?client=react&server=php), [.NET](https://getstream.io/agents/docs/quickstart/?client=react&server=dotnet-csharp) or [Rust](https://getstream.io/agents/docs/quickstart/?client=react&server=rust)
+- [Documentation](https://getstream.io/agents/docs/?client=react): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=react): a custom UI on `AgentSessionState` and `VoiceState`
 - [UI and theming](https://getstream.io/agents/docs/ui/?client=react): CSS variables, translations, component factories and generative UI
-- [`react-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react/react-assistant): a complete sample app, with a list of conversations, generated UI and voice mode
+- [`react-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react/react-assistant): a complete sample app, with a list of conversations, voice, tools, connectors and generative UI
 - [`stream-react` agent skill](https://getstream.io/agent-skills/docs/skills/stream-react/): teaches Claude Code, Cursor or Codex to build with this SDK. Add it with `getstream skills stream-react`, or start from [getstream.io/SKILL.md](https://getstream.io/SKILL.md)
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream apps
 
@@ -24,13 +102,15 @@ React 18 or later. The views render in the browser only: in a server-rendered ap
 
 ## Packages
 
-| Package                                                          | What it provides                                                                                                                                                                          |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI.                                      |
-| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                                        |
-| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`. Needs `@stream-io/video-client`.                                                                                      |
-| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. Need `chart.js`, and `prism-react-renderer` with `prismjs`. See [Charts and code](#charts-and-code). |
-| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. Each needs its own peers, listed in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app). |
+Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs Stream Video or a chart library.
+
+| Package                                                          | What it provides                                                                                                                                     | Needs                                                 |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI. | `@stream-io/video-client`, only for `/video`          |
+| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.   | `@stream-io/stream-agents`                            |
+| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`.                                                                                  | `@stream-io/video-client`                             |
+| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. See [Generative UI](#generative-ui).                                                   | The OpenUI or A2UI packages                           |
+| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. See [Charts and code](#charts-and-code).                        | `chart.js`, and `prism-react-renderer` with `prismjs` |
 
 ## Installation
 
@@ -137,6 +217,10 @@ const state = useAgentSessionState(api.agent('my-agent'), { tools });
 
 Pass `approval` to have the person allow each call before it runs. See [Client-side tools](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=react#client-side-tools).
 
+### Client vs. backend responsibilities
+
+The app only does what a browser may: configuring agents, switching models, minting user tokens and moving a guest's history onto an account belong on your backend, through a server SDK or the Stream CLI.
+
 ## What else is in the box
 
 - **Custom UI at any depth.** Restyle the views with `--str-agents__` CSS variables (the dark theme is the `str-agents__theme-dark` class), translate them with `AgentTranslationProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
@@ -164,7 +248,13 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 - **Connector sign-ins** open in a popup with `popupSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react).
 - **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.
 
-The app only does what a browser may: the agent's config, minting user tokens and moving a guest's history onto an account are your backend's, through a server SDK or the Stream CLI.
+## Sample apps
+
+| App               | Folder                                                                                                                           | Shows                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `react-assistant` | [`sample-apps/react/react-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react/react-assistant) | A complete assistant: conversations, voice, tools, connectors, generative UI |
+
+The agent and backend it talks to live in [GetStream/Agents](https://github.com/GetStream/Agents); the app's README says how to run them.
 
 ## Development
 
@@ -176,3 +266,7 @@ cd packages/react-sdk && yarn test
 ```
 
 Dependencies, the iOS and Android names of each view, and releasing are in [DEVELOPMENT.md](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-sdk/DEVELOPMENT.md).
+
+## License
+
+[Apache-2.0](./LICENSE)

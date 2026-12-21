@@ -6,12 +6,56 @@
   <a href="https://docs.expo.dev/develop/development-builds/introduction/"><img src="https://img.shields.io/badge/Expo-dev%20build-000020" alt="Expo development build" /></a>
 </p>
 
-The official React Native SDK for [Stream Agents](https://getstream.io/agents/docs/). Build AI chat into an iOS and Android app: use the drop-in views, or build your own on the same state.
+The React Native SDK for the open source [Stream Agents Go framework](https://github.com/getstream/agents). Build AI chat and voice into an iOS and Android app: use the drop-in views, or build your own on the same state.
+
+- **Build quickly**. One component, `AgentSessionView`, gives you a complete assistant: streaming replies, reasoning, tool calls, approvals and a composer with on-device dictation and photos.
+- **Sovereign AI**. No lock-in to a model, its persistence or its memory: the agent's model is your backend's choice, so swap it without shipping a new build.
+- **Performance and edge**. A fast Go backend on an edge network around the world, and voice on Stream's audio-only WebRTC build, without the Stream Video SDK.
+
+Features: drop-in chat and voice views, state stores for a UI of your own, tools that run on the phone, human-in-the-loop approvals, connector sign-in in the system browser, generative UI with A2UI, charts and highlighted code in replies, conversation history, theming and translations. Works with Expo (development builds) and bare React Native.
+
+## UI Components
+
+Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with `componentFactory`, `AgentThemeProvider` and `AgentTranslationProvider`. They are the views of [`@stream-io/stream-agents-react`](https://github.com/GetStream/stream-agents-js/tree/main/packages/react-sdk#ui-components), native on iOS and Android:
+
+- **Chat, reasoning and Markdown.** Streaming text, collapsible reasoning, tables and code that scroll sideways, and a composer that rides the keyboard, with dictation and photo attachments.
+- **Tools, approvals and OAuth.** Tools that run on the phone, human-in-the-loop approval cards, and connector sign-in in the system's sign-in browser.
+- **Real-time voice.** `VoiceView` with the Skia-drawn `VoiceGlow` and `VoiceWave`, live captions, the tools the agent calls and a tool's question, over the same conversation as the chat.
+
+## Generative UI
+
+With `@stream-io/stream-agents-react-native/a2ui`, agents can reply with interactive native components instead of plain text, combining the built-in A2UI components with your own app-specific ones. Wire it into `AgentSessionView` with `AIUIHost`, one per conversation:
+
+```tsx
+import { useState } from 'react';
+import {
+  AgentSessionView,
+  AIUIHost,
+  aiUIActionJSON,
+} from '@stream-io/stream-agents-react-native';
+import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
+
+const [ui] = useState(
+  () =>
+    new AIUIHost({
+      components: myComponents,
+      renderers: [createA2UIRenderer()],
+      send: (action) =>
+        state.createResponse(action.label, {
+          uiAction: aiUIActionJSON(action),
+        }),
+    }),
+);
+
+<AgentSessionView state={state} ui={ui} />;
+```
+
+Your own components are made with `defineAIUIComponent`. The renderer needs `@a2ui/web_core`; see [Generative UI](https://getstream.io/agents/docs/ui/?client=react-native#show-it-in-your-app).
 
 ## Quick Links
 
 - [Quickstart](https://getstream.io/agents/docs/quickstart/?client=react-native&server=go-golang): build an agent and connect a React Native app to it
-- [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
+- [Documentation](https://getstream.io/agents/docs/?client=react-native): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=react-native): a custom UI on `AgentSessionState`
 - [UI and theming](https://getstream.io/agents/docs/ui/?client=react-native): themes, translations, component factories and generative UI
 - [`react-native-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react-native/react-native-assistant): a complete sample app, with a list of conversations, generated UI and voice mode
@@ -24,14 +68,16 @@ React 19 and React Native 0.80 or later. The package has native code, so an Expo
 
 ## Packages
 
-| Package                                                | What it provides                                                                                                                                                                      |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state (`AgentSessionState` in `/chat`). No UI.                                                           |
-| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.             |
-| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`. Needs `@shopify/react-native-skia`, and one WebRTC package for the call: see [Voice](#voice). |
-| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. Needs `@a2ui/web_core`.                                                                                                           |
-| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`. Needs `react-syntax-highlighter`.                                                                                                   |
-| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`. Needs `@shopify/react-native-skia` and `victory-native`.                                                                                    |
+Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs WebRTC or a chart library.
+
+| Package                                                | What it provides                                                                                                                                                          | Needs                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/voice`. No UI.                      |                                                                                        |
+| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser. | `@stream-io/stream-agents`                                                             |
+| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`.                                                                                   | `@shopify/react-native-skia`, and one WebRTC package for the call: see [Voice](#voice) |
+| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. See [Generative UI](#generative-ui).                                                                                  | `@a2ui/web_core`                                                                       |
+| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`.                                                                                                                         | `react-syntax-highlighter`                                                             |
+| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`.                                                                                                                                 | `@shopify/react-native-skia` and `victory-native`                                      |
 
 ## Installation
 
@@ -194,6 +240,10 @@ const state = useAgentSessionState(api.agent('my-agent'), { tools });
 
 Pass `approval` to have the person allow each call before it runs. See [Client-side tools](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=react-native#client-side-tools).
 
+### Client vs. backend responsibilities
+
+The app only does what a device may: configuring agents, switching models, minting user tokens and moving a guest's history onto an account belong on your backend, through a server SDK or the Stream CLI.
+
 ## What else is in the box
 
 - **Custom UI at any depth.** Theme the views with `AgentThemeProvider`, translate them with `AgentTranslationProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState`.
@@ -216,8 +266,6 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 - **Video and audio in a reply's UI** play in place with `expo-video` or `react-native-video`, and `expo-audio` or `react-native-video`; without them each is a link that opens where the device plays it.
 - **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.
-
-The app only does what a device may: the agent's config, minting user tokens and moving a guest's history onto an account are your backend's, through a server SDK or the Stream CLI.
 
 ## Voice
 
@@ -335,6 +383,15 @@ Earlier releases ran voice on `@stream-io/stream-agents/video` and the Stream Vi
 
    `phase`, `status`, `isMuted`, `isCallJoined`, the captions, tool calls and approvals, `error`, and `VoiceState.create`, `forSession` and `preview` are the same.
 
+## Sample apps
+
+| App                      | Folder                                                                                                                                                       | Shows                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `react-native-assistant` | [`sample-apps/react-native/react-native-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react-native/react-native-assistant) | A personal assistant in an Expo app: conversations, voice mode, a tool on the phone, photos and generative UI       |
+| `crew-assistant`         | [`sample-apps/react-native/crew-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react-native/crew-assistant)                 | A shift assistant for restaurant crews: checklists, quizzes and forms in A2UI, approval cards, and a team lead view |
+
+The agents and backends these apps talk to live in [GetStream/Agents](https://github.com/GetStream/Agents); each app's README says how to run them.
+
 ## Development
 
 From the repository root:
@@ -345,3 +402,7 @@ cd packages/react-native-sdk && yarn test
 ```
 
 The native modules, dependencies, the iOS and Android names of each view, and releasing are in [DEVELOPMENT.md](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-native-sdk/DEVELOPMENT.md).
+
+## License
+
+[Apache-2.0](./LICENSE)
