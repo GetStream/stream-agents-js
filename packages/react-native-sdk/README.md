@@ -59,27 +59,35 @@ With `@stream-io/stream-agents-react-native/a2ui`, agents can reply with interac
 Wire it into `AgentSessionView` with `AIUIHost`, one per conversation:
 
 ```tsx
-import { useState } from 'react';
+import { useMemo } from 'react';
 import {
   AgentSessionView,
   AIUIHost,
   aiUIActionJSON,
+  useAgentSessionState,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
+import { api } from './api';
+import { myComponents } from './components';
 
-const [ui] = useState(
-  () =>
-    new AIUIHost({
-      components: myComponents,
-      renderers: [createA2UIRenderer()],
-      send: (action) =>
-        state.createResponse(action.label, {
-          uiAction: aiUIActionJSON(action),
-        }),
-    }),
-);
-
-<AgentSessionView state={state} ui={ui} />;
+export function Chat() {
+  const state = useAgentSessionState(api.agent('my-agent'));
+  const ui = useMemo(
+    () =>
+      state &&
+      new AIUIHost({
+        components: myComponents,
+        renderers: [createA2UIRenderer()],
+        send: (action) =>
+          state.createResponse(action.label, {
+            uiAction: aiUIActionJSON(action),
+          }),
+      }),
+    [state],
+  );
+  if (!state) return null;
+  return <AgentSessionView state={state} ui={ui} />;
+}
 ```
 
 Your own components are made with `defineAIUIComponent`. The renderer needs `@a2ui/web_core`; see [Generative UI](https://getstream.io/agents/docs/ui/?client=react-native#show-it-in-your-app).
@@ -134,9 +142,10 @@ In a React Native app without Expo, install with npm, use `react-native-image-pi
 
 ### 1. Sign in
 
-Create a `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
+Create a `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires. The later steps import this file as `./api`:
 
 ```ts
+// api.ts
 import { StreamAgents } from '@stream-io/stream-agents';
 
 export const api = new StreamAgents({ apiKey: 'your_api_key' });
@@ -159,6 +168,7 @@ import {
   AgentSessionView,
   useAgentSessionState,
 } from '@stream-io/stream-agents-react-native';
+import { api, signIn } from './api';
 
 function Chat() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -206,7 +216,12 @@ An app that also uses the Stream Video React Native SDK keeps the full `@stream-
 import { useState } from 'react';
 import { Button } from 'react-native';
 import { VoiceState } from '@stream-io/stream-agents/voice';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react-native';
 import { VoiceView } from '@stream-io/stream-agents-react-native/voice';
+import { api } from './api';
 
 export function ChatWithVoice() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -239,7 +254,7 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 import { useDictationAudioLevel } from '@stream-io/stream-agents-react-native';
 import { VoiceGlow } from '@stream-io/stream-agents-react-native/voice';
 
-function Listening() {
+export function Listening() {
   const level = useDictationAudioLevel();
   return (
     <VoiceGlow
@@ -253,11 +268,17 @@ function Listening() {
 
 ### 4. Run tools on the phone
 
-A tool you register in the app runs on the device, so it can use what only the phone knows. The agent only sees what the tool returns. Its parameters here are a zod schema (`npm install zod`); a JSON Schema object works too:
+A tool you register in the app runs on the device, so it can use what only the phone knows. The agent only sees what the tool returns. Its parameters here are a Zod 4 schema (`npm install zod`); a JSON Schema object works too:
 
 ```tsx
 import { Tools } from '@stream-io/stream-agents';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react-native';
 import { z } from 'zod';
+import { api } from './api';
+import { orders } from './orders'; // your app's own data
 
 const tools = new Tools().register({
   name: 'lookup_order',
@@ -267,7 +288,11 @@ const tools = new Tools().register({
   run: async ({ order_id }) => orders.find(order_id),
 });
 
-const state = useAgentSessionState(api.agent('my-agent'), { tools });
+export function Chat() {
+  const state = useAgentSessionState(api.agent('my-agent'), { tools });
+  if (!state) return null;
+  return <AgentSessionView state={state} />;
+}
 ```
 
 Pass `approval` to have the person allow each call before it runs. See [Client-side tools](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=react-native#client-side-tools).

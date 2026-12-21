@@ -65,23 +65,30 @@ import {
   AgentSessionView,
   AIUIHost,
   aiUIActionJSON,
+  useAgentSessionState,
 } from '@stream-io/stream-agents-react';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
+import { api } from './api';
+import { myComponents } from './components';
 
-const ui = useMemo(
-  () =>
-    new AIUIHost({
-      components: myComponents,
-      renderers: [createOpenUIRenderer()],
-      send: (action) =>
-        state.createResponse(action.label, {
-          uiAction: aiUIActionJSON(action),
-        }),
-    }),
-  [state],
-);
-
-<AgentSessionView state={state} ui={ui} />;
+export function Chat() {
+  const state = useAgentSessionState(api.agent('my-agent'));
+  const ui = useMemo(
+    () =>
+      state &&
+      new AIUIHost({
+        components: myComponents,
+        renderers: [createOpenUIRenderer()],
+        send: (action) =>
+          state.createResponse(action.label, {
+            uiAction: aiUIActionJSON(action),
+          }),
+      }),
+    [state],
+  );
+  if (!state) return null;
+  return <AgentSessionView state={state} ui={ui} />;
+}
 ```
 
 Your own components are made with `defineAIUIComponent`. Each renderer's peer dependencies are in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app).
@@ -126,9 +133,10 @@ The conversation's messages are read through `@stream-io/stream-agents`'s own ch
 
 ### 1. Sign in
 
-Create a `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
+Create a `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires. The later steps import this file as `./api`:
 
 ```ts
+// api.ts
 import { StreamAgents } from '@stream-io/stream-agents';
 
 export const api = new StreamAgents({ apiKey: 'your_api_key' });
@@ -148,6 +156,7 @@ import {
   useAgentSessionState,
 } from '@stream-io/stream-agents-react';
 import '@stream-io/stream-agents-react/styles.css';
+import { api } from './api';
 
 export function Chat() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -167,7 +176,12 @@ Render it once `signIn()` has resolved. To carry on an earlier conversation, pas
 ```tsx
 import { useState } from 'react';
 import { VoiceState } from '@stream-io/stream-agents/video';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react';
 import { VoiceView } from '@stream-io/stream-agents-react/voice';
+import { api } from './api';
 
 export function ChatWithVoice() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -198,11 +212,17 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 
 ### 4. Run tools in the browser
 
-A tool you register in the app runs in the browser, so it can use what only the page knows. The agent only sees what the tool returns. Its parameters here are a zod schema (`npm install zod`); a JSON Schema object works too:
+A tool you register in the app runs in the browser, so it can use what only the page knows. The agent only sees what the tool returns. Its parameters here are a Zod 4 schema (`npm install zod`); a JSON Schema object works too:
 
 ```tsx
 import { Tools } from '@stream-io/stream-agents';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react';
 import { z } from 'zod';
+import { api } from './api';
+import { orders } from './orders'; // your app's own data
 
 const tools = new Tools().register({
   name: 'lookup_order',
@@ -212,7 +232,11 @@ const tools = new Tools().register({
   run: async ({ order_id }) => orders.find(order_id),
 });
 
-const state = useAgentSessionState(api.agent('my-agent'), { tools });
+export function Chat() {
+  const state = useAgentSessionState(api.agent('my-agent'), { tools });
+  if (!state) return null;
+  return <AgentSessionView state={state} />;
+}
 ```
 
 Pass `approval` to have the person allow each call before it runs. See [Client-side tools](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=react#client-side-tools).
