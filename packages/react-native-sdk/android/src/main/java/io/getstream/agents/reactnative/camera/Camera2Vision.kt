@@ -11,13 +11,13 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import android.view.Surface
@@ -43,15 +43,14 @@ internal data class Sampling(
  * This device's camera through Camera2, sampled into [KeptFrames] for the agent: Stream Agents
  * Android's `Camera2Vision`, telling [listener] what it does in place of its state flows.
  *
- * The capture session has two outputs, a pair every camera supports: a JPEG reader the stills go
- * to, and either the attached preview or, with none, a small YUV reader that keeps the camera
- * running so exposure and focus stay settled. Every [Sampling.everyMs] a still is captured if
- * [KeptFrames.due] says one is due and none is in flight; it is made upright, scaled and encoded
- * off the camera's thread ([JpegFrames]) and kept with the moment it was asked for.
+ * The capture session has two outputs, a pair every camera supports: a YUV reader the camera
+ * streams into, and the preview. Each frame the reader gets is taken if [KeptFrames.due] says one
+ * is due and none is being encoded; it is copied out, then made upright, scaled and encoded off
+ * the camera's thread ([JpegFrames]).
  *
- * Every Camera2 callback, the tick and [CameraMachine] run on one `HandlerThread`, made when the
- * camera is started and ended once it has closed. A failure is reported once to [listener] and
- * the camera closed; nothing is tried again.
+ * Every Camera2 callback and [CameraMachine] run on one `HandlerThread`, made when the camera is
+ * started and ended once it has closed. A failure is reported once to [listener] and the camera
+ * closed; nothing is tried again.
  */
 internal class Camera2Vision(context: Context, private val listener: Listener) {
   /** What the camera does, told on its own thread. */
@@ -96,14 +95,12 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
   private var spec: CameraSpec? = null
   private var device: CameraDevice? = null
   private var session: CameraCaptureSession? = null
-  private var stills: ImageReader? = null
-  private var keepAlive: ImageReader? = null
+  private var stream: ImageReader? = null
   private var previewSurface: Surface? = null
   private val retired = mutableListOf<Surface>()
-  private var pendingDue: KeptFrames.Due? = null
-  private var capturedAt = 0L
-  private val capturing = AtomicBoolean(false)
-  private var ticking = false
+  private val encoding = AtomicBoolean(false)
+  private var exposing = 0
+  private var exposed = false
 
   /** Turns the camera on, or keeps it on, sampling it into [into]. Any thread. */
   fun start(how: Sampling, into: KeptFrames) = post {
@@ -222,9 +219,8 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
       id = id,
       lens = lens,
       sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0,
-      jpegSizes = sizes(map.getOutputSizes(ImageFormat.JPEG)),
+      frameSizes = sizes(map.getOutputSizes(ImageFormat.YUV_420_888)),
       previewSizes = sizes(map.getOutputSizes(SurfaceTexture::class.java)),
-      keepAliveSizes = sizes(map.getOutputSizes(ImageFormat.YUV_420_888)),
     )
   }
 
@@ -316,30 +312,22 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
       }
     }
 
-  /** Makes the session: the stills reader, and the preview or the keep-alive reader. */
+  /** Makes the session: the stream reader, and the preview while there is one. */
   private fun configure(texture: SurfaceTexture?) {
     val opened = device ?: return dispatch(Event.ConfigureFailed)
     val chosen = spec ?: return dispatch(Event.ConfigureFailed)
-    stopTicking()
     session = null
     try {
-      val stillsTo = stills ?: stillsReader(chosen).also { stills = it }
-      val target =
-        if (texture != null) {
-          texture.setDefaultBufferSize(
-            chosen.previewSize.width,
-            chosen.previewSize.height,
-          )
-          previewSurface?.let(retired::add)
-          Surface(texture).also { previewSurface = it }
-        } else {
-          previewSurface?.let(retired::add)
-          previewSurface = null
-          (keepAlive ?: keepAliveReader(chosen).also { keepAlive = it }).surface
+      val streamTo = stream ?: streamReader(chosen).also { stream = it }
+      previewSurface?.let(retired::add)
+      previewSurface =
+        texture?.let {
+          it.setDefaultBufferSize(chosen.previewSize.width, chosen.previewSize.height)
+          Surface(it)
         }
       @Suppress("DEPRECATION") // SessionConfiguration is API 28; this runs from 24.
       opened.createCaptureSession(
-        listOf(target, stillsTo.surface),
+        listOfNotNull(previewSurface, streamTo.surface),
         object : CameraCaptureSession.StateCallback() {
           override fun onConfigured(made: CameraCaptureSession) {
             if (device !== opened) return made.close()
@@ -363,40 +351,36 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
     }
   }
 
-  private fun stillsReader(spec: CameraSpec): ImageReader =
-    ImageReader.newInstance(spec.jpegSize.width, spec.jpegSize.height, ImageFormat.JPEG, 2)
-      .apply { setOnImageAvailableListener(::onStill, handler) }
-
-  private fun keepAliveReader(spec: CameraSpec): ImageReader =
+  private fun streamReader(spec: CameraSpec): ImageReader =
     ImageReader.newInstance(
-        spec.keepAliveSize.width,
-        spec.keepAliveSize.height,
+        spec.frameSize.width,
+        spec.frameSize.height,
         ImageFormat.YUV_420_888,
         2,
       )
-      .apply { setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, handler) }
+      .apply { setOnImageAvailableListener(::onStreamed, handler) }
 
-  /** Keeps the camera running into the preview, or the keep-alive reader, and starts sampling. */
+  /** Keeps the camera streaming into the reader, and the preview while there is one. */
   private fun startRepeating() {
     val made = session ?: return dispatch(Event.ConfigureFailed)
-    val target = previewSurface ?: keepAlive?.surface ?: return dispatch(Event.ConfigureFailed)
+    val streamTo = stream ?: return dispatch(Event.ConfigureFailed)
     retired.forEach { it.release() }
     retired.clear()
     try {
       val request =
         made.device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
-          addTarget(target)
+          addTarget(streamTo.surface)
+          previewSurface?.let(::addTarget)
           set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
           if (previewSurface == null)
             slowest()?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
         }
-      made.setRepeatingRequest(request.build(), null, handler)
+      made.setRepeatingRequest(request.build(), exposure, handler)
     } catch (e: CameraAccessException) {
       return dispatch(Event.ConfigureFailed)
     } catch (e: RuntimeException) {
       return dispatch(Event.ConfigureFailed)
     }
-    startTicking()
   }
 
   /** The lowest frame rate the camera's exposure offers, for a camera nobody is watching. */
@@ -413,111 +397,60 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
     return ranges.orEmpty().minWithOrNull(compareBy({ it.upper }, { it.lower }))
   }
 
-  private val tick =
-    object : Runnable {
-      override fun run() {
-        if (!ticking) return
-        sample()
-        handler?.postDelayed(this, sampling?.everyMs ?: return)
+  /** Notes once the camera's exposure has settled, so frames taken before it are not too dark. */
+  private val exposure =
+    object : CameraCaptureSession.CaptureCallback() {
+      override fun onCaptureCompleted(
+        session: CameraCaptureSession,
+        request: CaptureRequest,
+        result: TotalCaptureResult,
+      ) {
+        if (exposed) return
+        exposing++
+        exposed =
+          when (result.get(CaptureResult.CONTROL_AE_STATE)) {
+            null,
+            CaptureResult.CONTROL_AE_STATE_CONVERGED,
+            CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED,
+            CaptureResult.CONTROL_AE_STATE_LOCKED -> true
+            else -> exposing >= SETTLE_AT_MOST
+          }
       }
     }
 
-  private fun startTicking() {
-    if (ticking) return
-    ticking = true
-    handler?.post(tick)
-  }
-
-  private fun stopTicking() {
-    ticking = false
-    handler?.removeCallbacks(tick)
-  }
-
-  /** Captures a still if one is due and none is in flight. */
-  private fun sample() {
-    val running = session ?: return
-    val stillsTo = stills ?: return
-    val chosen = spec ?: return
-    val kept = frames ?: return
-    if (capturing.get()) {
-      // A capture the camera never answered, such as one lost with a session, is given up.
-      if (SystemClock.elapsedRealtime() - capturedAt < STUCK_AFTER_MS) return
-      pendingDue = null
-      capturing.set(false)
-    }
-    val due = kept.due() ?: return
-    capturing.set(true)
-    capturedAt = SystemClock.elapsedRealtime()
-    pendingDue = due
-    try {
-      val request =
-        running.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
-          addTarget(stillsTo.surface)
-          set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-          set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-          set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
-          set(CaptureRequest.JPEG_QUALITY, STILL_QUALITY)
-          set(
-            CaptureRequest.JPEG_ORIENTATION,
-            JpegOrientation.degrees(
-              chosen.sensorOrientation,
-              displayRotation(),
-              chosen.lens,
-            ),
-          )
-        }
-      running.capture(request.build(), stillFailed, handler)
-    } catch (e: CameraAccessException) {
-      skipped()
-    } catch (e: RuntimeException) {
-      skipped()
-    }
-  }
-
-  private val stillFailed =
-    object : CameraCaptureSession.CaptureCallback() {
-      override fun onCaptureFailed(
-        session: CameraCaptureSession,
-        request: CaptureRequest,
-        failure: CaptureFailure,
-      ) = skipped()
-    }
-
-  /** A still not taken: nothing is kept, and the next one due is tried as usual. */
-  private fun skipped() {
-    pendingDue = null
-    capturing.set(false)
-  }
-
-  private fun onStill(reader: ImageReader) {
+  /** Takes the frame the stream just gave if one is due and none is being encoded. */
+  private fun onStreamed(reader: ImageReader) {
     val image =
       try {
         reader.acquireLatestImage()
       } catch (e: IllegalStateException) {
         null
       } ?: return
-    val bytes =
-      try {
-        val buffer = image.planes[0].buffer
-        ByteArray(buffer.remaining()).also { buffer.get(it) }
-      } catch (e: RuntimeException) {
-        null
-      } finally {
-        image.close()
+    try {
+      if (!exposed || encoding.get()) return
+      val how = sampling ?: return
+      val kept = frames ?: return
+      val chosen = spec ?: return
+      val due = kept.due() ?: return
+      val frame =
+        try {
+          JpegFrames.copy(image)
+        } catch (e: RuntimeException) {
+          return
+        }
+      val turn = JpegOrientation.degrees(chosen.sensorOrientation, displayRotation(), chosen.lens)
+      encoding.set(true)
+      encoder.execute {
+        try {
+          JpegFrames.encode(frame, turn, how.longestSide, how.quality)
+            ?.let { kept.keep(due, it) }
+            ?.let(listener::onFrame)
+        } finally {
+          encoding.set(false)
+        }
       }
-    val due = pendingDue
-    pendingDue = null
-    val how = sampling
-    val kept = frames
-    if (bytes == null || due == null || how == null || kept == null) return skipped()
-    encoder.execute {
-      try {
-        JpegFrames.normalize(bytes, how.longestSide, how.quality)
-          ?.let { kept.keep(due, it) }
-          ?.let(listener::onFrame)
-      } finally {
-        capturing.set(false)
-      }
+    } finally {
+      image.close()
     }
   }
 
@@ -536,8 +469,6 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
 
   /** Closes the session and the camera; [release] follows once it has closed. */
   private fun close() {
-    stopTicking()
-    skipped()
     val running = session
     session = null
     try {
@@ -561,13 +492,12 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
 
   /** Lets go of everything the open camera used, once it has closed. */
   private fun release() {
-    stopTicking()
+    exposing = 0
+    exposed = false
     device = null
     session = null
-    stills?.close()
-    stills = null
-    keepAlive?.close()
-    keepAlive = null
+    stream?.close()
+    stream = null
     previewSurface?.release()
     previewSurface = null
     retired.forEach { it.release() }
@@ -587,10 +517,7 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
     const val TAG = "StreamAgents"
     const val THREAD = "stream-agents-camera"
 
-    /** The camera's own JPEG quality; the still is encoded again at [Sampling.quality]. */
-    const val STILL_QUALITY: Byte = 90
-
-    /** How long a still may take before it is given up as lost. */
-    const val STUCK_AFTER_MS = 2_000L
+    /** How many frames wait for the exposure to settle, for a camera that never says it has. */
+    const val SETTLE_AT_MOST = 30
   }
 }
