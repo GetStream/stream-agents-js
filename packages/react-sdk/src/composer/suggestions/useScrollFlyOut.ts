@@ -20,9 +20,7 @@ import {
 /** Which way a scroll is taking the cards: out of the stack into the list, or back. */
 export type FlyOutScrub = 'opening' | 'closing';
 
-/** Where a scrub came to rest: the list or the stack, reached (`open`, `close`) or gone back to. */
-export type FlyOutLanding = 'open' | 'close' | 'stack' | 'list';
-
+/** The fly-out under way. */
 type Run = {
   mode: FlyOutScrub;
   /** The whole fly-out, in ms: the last card's delay and its rise. */
@@ -36,10 +34,12 @@ type Run = {
   /** The group's height with the cards stacked, and with them all in the list. */
   from: number;
   to: number | undefined;
-  frame: number | undefined;
+  /** The next frame to draw; one is always due while the fly-out is under way. */
+  frame: number;
   last: number | undefined;
 };
 
+/** The scroll under way, from its first wheel event until the wheel stays still. */
 type Gesture = {
   mode: 'open' | 'close' | 'scrub' | 'none';
   moved: number;
@@ -48,18 +48,18 @@ type Gesture = {
 };
 
 type Options = {
-  /** Whether a scroll works the cards: the deck opens down and has two cards or more. */
+  /** Whether a scroll works the cards: there are two or more, and none is picked. */
   enabled: boolean;
-  /** Whether the list is open, and not on its way there. */
   open: boolean;
-  /** Whether the cards sit on their stack, and the stack's height can be measured. */
-  stacked: boolean;
   count: number;
   reducedMotion: boolean;
   /** The group, whose height and `--str-agents__fan-t` a scrub sets. */
   root: RefObject<HTMLDivElement | null>;
-  /** Called as a scrub comes to rest, and, under reduced motion, as a scroll goes far enough. */
-  onLand: (landing: FlyOutLanding) => void;
+  /**
+   * Called with whether the cards are in the list, as a scrub comes to rest, there or back where
+   * it started, and, under reduced motion, as a scroll goes far enough.
+   */
+  onLand: (open: boolean) => void;
 };
 
 // The group's height eases in and out, so the greeting above sets off and comes to rest gently.
@@ -69,49 +69,56 @@ const scrollerOf = (element: HTMLElement) =>
   element.closest<HTMLElement>('.str-agents__message-list__scroller') ??
   element;
 
+/** How far a wheel event scrolls down, in pixels; 0 for a pinch to zoom or a sideways scroll. */
+const deltaOf = (event: WheelEvent, scroller: HTMLElement) => {
+  // A pinch comes as a wheel with Control held.
+  if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+    return 0;
+  }
+  const units = [1, 16, scroller.clientHeight];
+  return event.deltaY * (units[event.deltaMode] ?? 1);
+};
+
 /**
- * Opening down, a scroll works the cards as Figma has it: scrolling on flies them out of the stack
- * into the list, and scrolling back up at the top of the conversation flies them back, the cards
- * following the scroll as it goes. Let go, a scroll on plays on into the list, however short; one
- * back plays on to the stack past a third of the way, and short of it back into the list. A single
- * notch of a mouse wheel, a few pixels in one event, goes all the way either way. It is the fly-out of a press on the stack, held still at
- * the moment the scroll has reached (`--str-agents__fan-t`), while the group's height goes from the
- * stack's to the list's, so the greeting above glides rather than jumps. Under reduced motion a
- * scroll on opens the list at once, and one back a third of the way, or a notch, closes it.
+ * A scroll works the cards as Figma has it: scrolling on flies them out of the stack into the
+ * list, and scrolling back up at the top of the conversation flies them back, the cards following
+ * the scroll as it goes. Let go, a scroll on plays on into the list, however short; one back plays
+ * on to the stack past a third of the way, and short of it back into the list. A single notch of a
+ * mouse wheel, a few pixels in one event, goes all the way either way.
+ *
+ * It is the fly-out of a press on the stack, held still at the moment the scroll has reached
+ * (`--str-agents__fan-t`), while the group's height goes from the stack's to the list's, so the
+ * greeting above glides rather than jumps. Under reduced motion a scroll on opens the list at once,
+ * and one back a third of the way, or a notch, closes it.
  */
 export const useScrollFlyOut = ({
   enabled,
   open,
-  stacked,
   count,
   reducedMotion,
   root,
   onLand,
 }: Options) => {
   const [scrub, setScrub] = useState<FlyOutScrub>();
-  const run = useRef<Run | undefined>(undefined);
-  const gesture = useRef<Gesture | undefined>(undefined);
-  const stackHeight = useRef<number | undefined>(undefined);
-  const live = useRef({ open, count, reducedMotion });
-  live.current = { open, count, reducedMotion };
-  const land = useStableCallback(onLand);
+  const run = useRef<Run>(undefined);
+  const gesture = useRef<Gesture>(undefined);
+  const stackHeight = useRef<number>(undefined);
 
   // The stack's height, for a scrub back to it, whenever the cards sit on it.
   useLayoutEffect(() => {
-    if (stacked && !scrub && root.current) {
+    if (!open && !scrub && root.current) {
       stackHeight.current = root.current.offsetHeight;
     }
   });
 
-  const draw = useStableCallback((current: Run) => {
+  const draw = useStableCallback(({ from, shown, to, total }: Run) => {
     const element = root.current;
     if (!element) {
       return;
     }
-    element.style.setProperty('--str-agents__fan-t', `${current.shown}ms`);
-    if (current.to !== undefined) {
-      const share = easeInOut(current.shown / current.total);
-      element.style.height = `${current.from + (current.to - current.from) * share}px`;
+    element.style.setProperty('--str-agents__fan-t', `${shown}ms`);
+    if (to !== undefined) {
+      element.style.height = `${from + (to - from) * easeInOut(shown / total)}px`;
     }
   });
 
@@ -119,73 +126,66 @@ export const useScrollFlyOut = ({
   // it is measured then, before it is drawn where the scroll is. As it ends, the group is let be.
   useLayoutEffect(() => {
     const element = root.current;
-    if (!element) {
-      return;
-    }
     const current = run.current;
-    if (scrub && current && current.to === undefined) {
+    if (!element || !scrub) {
+      return undefined;
+    }
+    if (current) {
       current.to = element.offsetHeight;
       draw(current);
     }
-    if (!scrub) {
+    return () => {
       element.style.removeProperty('--str-agents__fan-t');
       element.style.height = '';
-    }
+    };
   }, [draw, root, scrub]);
 
-  const finish = (landing: FlyOutLanding) => {
+  /** Ends a scrub where it is, as when the list opens or closes some other way. */
+  const stop = useStableCallback(() => {
     const current = run.current;
-    if (current?.frame !== undefined) {
-      cancelAnimationFrame(current.frame);
+    if (!current) {
+      return;
     }
+    cancelAnimationFrame(current.frame);
     run.current = undefined;
     // What is left of the scroll goes to the conversation.
     if (gesture.current) {
       gesture.current.mode = 'none';
     }
     setScrub(undefined);
-    land(landing);
-  };
+  });
+  // Gone mid-scrub: nothing is left to draw.
+  useEffect(() => stop, [stop]);
 
   const step = useStableCallback((now: number) => {
     const current = run.current;
     if (!current) {
       return;
     }
-    current.frame = undefined;
     const elapsed =
       current.last === undefined ? 16 : Math.min(64, now - current.last);
     current.last = now;
     const gap = current.target - current.shown;
-    if (current.held) {
-      // Under the scroll: the cards catch up with it, a notch of the wheel as smoothly as a swipe.
-      current.shown += gap * (1 - Math.exp(-elapsed / SCROLL_FOLLOW_MS));
-    } else {
-      // Let go: the fly-out plays on, or back, at the pace of a press on the stack.
-      current.shown += Math.sign(gap) * Math.min(Math.abs(gap), elapsed);
-    }
+    // Under the scroll the cards catch up with it, a notch of the wheel as smoothly as a swipe. Let
+    // go, the fly-out plays on, or back, at the pace of a press on the stack.
+    current.shown += current.held
+      ? gap * (1 - Math.exp(-elapsed / SCROLL_FOLLOW_MS))
+      : Math.sign(gap) * Math.min(Math.abs(gap), elapsed);
     if (Math.abs(current.target - current.shown) < 0.5) {
       current.shown = current.target;
     }
     draw(current);
     const end = current.mode === 'opening' ? current.total : 0;
-    if (current.shown === end) {
-      finish(current.mode === 'opening' ? 'open' : 'close');
-      return;
-    }
-    if (!current.held && current.shown === current.target) {
-      finish(current.mode === 'opening' ? 'stack' : 'list');
+    if (
+      current.shown === end ||
+      (!current.held && current.shown === current.target)
+    ) {
+      stop();
+      onLand(current.shown > 0);
       return;
     }
     current.frame = requestAnimationFrame(step);
   });
-
-  const play = (current: Run) => {
-    if (current.frame === undefined) {
-      current.last = undefined;
-      current.frame = requestAnimationFrame(step);
-    }
-  };
 
   const letGo = useStableCallback(() => {
     const was = gesture.current;
@@ -195,115 +195,82 @@ export const useScrollFlyOut = ({
     const notch = was?.events === 1;
     const current = run.current;
     if (!current) {
+      // Under reduced motion, a notch back is not far enough on its own.
       if (notch && was.mode === 'close') {
-        land('close');
+        onLand(false);
       }
       return;
     }
     current.held = false;
-    // Flying out, any way on goes all the way, as Figma has scrolling fly the cards out; back
-    // where it started, it stays on the stack. Flying back, a notch or a scroll past a third of
-    // the way lands on the stack, and otherwise it goes back into the list.
-    current.target =
+    // Flying out, any way on goes all the way, as Figma has scrolling fly the cards out. Flying
+    // back, a notch or a third of the way lands on the stack.
+    const opens =
       current.mode === 'opening'
         ? current.target > 0
-          ? current.total
-          : 0
-        : notch || current.target <= current.total * (1 - SCROLL_COMMIT)
-          ? 0
-          : current.total;
-    play(current);
+        : !notch && current.target > current.total * (1 - SCROLL_COMMIT);
+    current.target = opens ? current.total : 0;
   });
 
-  /** Stops a scrub where it is, as when the list opens or closes some other way. */
-  const stop = useStableCallback(() => {
-    const current = run.current;
-    if (!current) {
-      return;
+  const modeOf = (delta: number, scroller: HTMLElement): Gesture['mode'] => {
+    if (run.current) {
+      return 'scrub';
     }
-    if (current.frame !== undefined) {
-      cancelAnimationFrame(current.frame);
+    const { clientHeight, scrollHeight, scrollTop } = scroller;
+    if (open) {
+      return delta < 0 && scrollTop <= 0 ? 'close' : 'none';
     }
-    run.current = undefined;
-    if (gesture.current) {
-      gesture.current.mode = 'none';
-    }
-    setScrub(undefined);
-  });
+    return delta > 0 && scrollHeight - scrollTop - clientHeight <= 1
+      ? 'open'
+      : 'none';
+  };
 
+  const start = (mode: FlyOutScrub): Run => {
+    const total = FAN_MS + (count - 1) * FAN_STAGGER_MS;
+    const at = mode === 'opening' ? 0 : total;
+    setScrub(mode);
+    return {
+      mode,
+      total,
+      shown: at,
+      target: at,
+      held: true,
+      from: stackHeight.current ?? root.current?.offsetHeight ?? 0,
+      to: undefined,
+      frame: requestAnimationFrame(step),
+      last: undefined,
+    };
+  };
+
+  /** Takes the cards along with a scroll; says whether it did, rather than leave it to the page. */
   const scroll = useStableCallback(
-    (event: WheelEvent, scroller: HTMLElement) => {
-      // A pinch to zoom comes as a wheel with Control held; a sideways scroll is neither way.
-      if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-        return false;
-      }
-      const delta =
-        event.deltaY *
-        (event.deltaMode === 1
-          ? 16
-          : event.deltaMode === 2
-            ? scroller.clientHeight
-            : 1);
+    (event: WheelEvent, scroller: HTMLElement): boolean => {
+      const delta = deltaOf(event, scroller);
       if (!delta) {
         return false;
       }
-      const state = live.current;
-      if (!gesture.current) {
-        // What a scroll does is settled as it starts, however far its momentum then carries it.
-        const atTop = scroller.scrollTop <= 0;
-        const atEnd =
-          scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <=
-          1;
-        gesture.current = {
-          moved: 0,
-          events: 0,
-          mode: run.current
-            ? 'scrub'
-            : !state.open && delta > 0 && atEnd
-              ? 'open'
-              : state.open && delta < 0 && atTop
-                ? 'close'
-                : 'none',
-        };
-      }
-      const current = gesture.current;
+      // What a scroll does is settled as it starts, however far its momentum then carries it.
+      const current = (gesture.current ??= {
+        mode: modeOf(delta, scroller),
+        moved: 0,
+        events: 0,
+      });
       current.events += 1;
+      current.moved += delta;
       if (current.mode === 'none') {
         return false;
       }
-      if (state.reducedMotion) {
+      if (reducedMotion) {
         // No fly-out to follow: far enough, the list opens or closes at once.
-        current.moved += delta;
-        if (
-          current.mode === 'open'
-            ? current.moved > 0
-            : current.moved <= -SCROLL_FLY_DISTANCE * SCROLL_COMMIT
-        ) {
-          land(current.mode === 'open' ? 'open' : 'close');
+        const opens = current.mode === 'open';
+        if (opens || current.moved <= -SCROLL_FLY_DISTANCE * SCROLL_COMMIT) {
           current.mode = 'none';
+          onLand(opens);
         }
         return true;
       }
-      let ongoing = run.current;
-      if (!ongoing) {
-        const total = FAN_MS + (Math.max(state.count, 1) - 1) * FAN_STAGGER_MS;
-        const mode: FlyOutScrub =
-          current.mode === 'open' ? 'opening' : 'closing';
-        const height = root.current?.offsetHeight ?? 0;
-        ongoing = {
-          mode,
-          total,
-          shown: mode === 'opening' ? 0 : total,
-          target: mode === 'opening' ? 0 : total,
-          held: true,
-          from: stackHeight.current ?? height,
-          to: undefined,
-          frame: undefined,
-          last: undefined,
-        };
-        run.current = ongoing;
-        setScrub(mode);
-      }
+      const ongoing = (run.current ??= start(
+        current.mode === 'open' ? 'opening' : 'closing',
+      ));
       ongoing.held = true;
       ongoing.target = Math.min(
         ongoing.total,
@@ -312,7 +279,6 @@ export const useScrollFlyOut = ({
           ongoing.target + (delta * ongoing.total) / SCROLL_FLY_DISTANCE,
         ),
       );
-      play(ongoing);
       return true;
     },
   );
@@ -345,18 +311,6 @@ export const useScrollFlyOut = ({
       gesture.current = undefined;
     };
   }, [enabled, letGo, root, scroll]);
-
-  // Gone mid-scrub: nothing is left to draw.
-  useEffect(
-    () => () => {
-      const current = run.current;
-      if (current?.frame !== undefined) {
-        cancelAnimationFrame(current.frame);
-      }
-      run.current = undefined;
-    },
-    [],
-  );
 
   return { scrub, stop };
 };

@@ -48,14 +48,6 @@
   justify-content: center;
   pointer-events: none;
 }
-/* A list of starters opening up, over the greeting, takes its place; one opening down keeps it. */
-.str-agents__empty-state {
-  transition: opacity 200ms var(--str-agents__ease-out);
-}
-.str-agents:has(.str-agents__suggestions[data-open][data-opens='up'])
-  .str-agents__empty-state {
-  opacity: 0;
-}
 /* The starters step aside while the person dictates: the dictation is the composer's own. */
 .str-agents__session:has(
     > .str-agents__message-composer__form .str-agents__dictation

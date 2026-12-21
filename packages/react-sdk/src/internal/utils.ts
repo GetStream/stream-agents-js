@@ -5,6 +5,10 @@ export const cx = (
   ...names: readonly (string | false | null | undefined)[]
 ): string => names.filter(Boolean).join(' ');
 
+/** Whether an element is laid out right to left, where the arrow keys go the other way. */
+export const isRtl = (element: Element): boolean =>
+  getComputedStyle(element).direction === 'rtl';
+
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 /** Whether the person asked for less motion, read once. */

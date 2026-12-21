@@ -12,18 +12,12 @@ import {
   useState,
 } from 'react';
 
-import { useOverflowEdges } from '../../internal/useOverflowEdges.js';
 import { cx, useReducedMotion } from '../../internal/utils.js';
 import { useComponentOverrides } from '../../session/component-factory/context.js';
 import { useAgentTranslation } from '../../i18n/index.js';
-import {
-  CHOSEN_FADE_MS,
-  FAN_MS,
-  FAN_STAGGER_MS,
-  LIST_TOP_GAP,
-} from './motion.js';
+import { CHOSEN_FADE_MS } from './motion.js';
 import { cardLabel, SuggestionCardContent } from './SuggestionCardContent.js';
-import { type FlyOutLanding, useScrollFlyOut } from './useScrollFlyOut.js';
+import { useScrollFlyOut } from './useScrollFlyOut.js';
 
 export type SuggestionCardDeckProps = CoreSuggestionsViewProps & {
   /**
@@ -33,20 +27,11 @@ export type SuggestionCardDeckProps = CoreSuggestionsViewProps & {
   readonly isExpanded?: boolean | undefined;
   /**
    * Called as a press on the stack opens the list, and as a pick, Escape or a press beside it
-   * closes it; opening down, also as a scroll flies the cards out, or back onto their stack.
+   * closes it, and as a scroll flies the cards out, or back onto their stack.
    */
   readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
   /** Asks a card's prompt when its `actionTitle` button is pressed. Cards show no button without it. */
   readonly onSuggestionSend?: ((prompt: string) => void) | undefined;
-  /**
-   * Which way the list opens from the stack. `'up'` (the default), for a deck right above the
-   * composer: the list rises over what is above it and scrolls in the room there, so nothing moves.
-   * `'down'`, for a deck in the flow of the conversation, as under the empty conversation's
-   * greeting: the list unfolds in place, below the stack, and scrolls with the conversation.
-   * There, scrolling the conversation on flies the cards out too, and scrolling back up at its top
-   * flies them back onto the stack, the cards following the scroll.
-   */
-  readonly opens?: 'up' | 'down' | undefined;
   readonly className?: string | undefined;
 };
 
@@ -61,13 +46,12 @@ type Focus = 'list' | 'stack' | 'none';
  * list; Escape or a press beside it puts them back on their stack. The inside of each card is the
  * `SuggestionContent` slot. A single starter is a card that is picked at once.
  *
- * Opening up, the list keeps the stack's height in the layout and rises over what is above it, so
- * nothing around it moves; it scrolls once it is taller than the room above it. Opening down, it
- * unfolds in place under the stack, and the conversation around it scrolls; scrolling it on flies
- * the cards out as a press does, following the scroll, and scrolling back up at its top flies them
- * back. Let go, the cards fly on into the list however short the scroll on, and onto the stack once
- * a scroll back has gone a third of the way, or is a single notch of a mouse wheel; short of it,
- * they go back into the list.
+ * The list unfolds in place, below the stack, as in the flow of the conversation under the empty
+ * one's greeting, and scrolls with it. Scrolling the conversation on flies the cards out as a press
+ * does, following the scroll, and scrolling back up at its top flies them back. Let go, the cards
+ * fly on into the list however short the scroll on, and onto the stack once a scroll back has gone
+ * a third of the way, or is a single notch of a mouse wheel; short of it, they go back into the
+ * list.
  */
 export const SuggestionCardDeck = ({
   className,
@@ -75,28 +59,17 @@ export const SuggestionCardDeck = ({
   onExpandedChange,
   onSuggestionSend,
   onSuggestionTap,
-  opens = 'up',
   suggestions,
 }: SuggestionCardDeckProps) => {
   const { t } = useAgentTranslation();
   const { SuggestionContent = SuggestionCardContent } = useComponentOverrides();
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  // A list taller than the room scrolls: the edges with more beyond them fade.
-  const edges = useOverflowEdges(list, 'y');
   const reducedMotion = useReducedMotion();
   const count = suggestions.length;
   // Open as `isExpanded` says, else as the person left it; never with fewer than two cards.
   const [ownOpen, setOwnOpen] = useState(false);
-  const wantsOpen = (isExpanded ?? ownOpen) && count > 1;
-  // The stack's height while the list is open over it, and the room above it, measured as it opens.
-  const [layout, setLayout] = useState<{
-    height: number | undefined;
-    room: number | undefined;
-  }>();
-  // Opening down needs nothing measured, so it is open at once: a scroll that has flown the cards
-  // out hands over to the open list with no frame of the stack between.
-  const open = wantsOpen && (opens === 'down' || layout !== undefined);
+  const open = (isExpanded ?? ownOpen) && count > 1;
   const stacked = count > 1 && !open;
   // The card picked, while the others fade away.
   const [chosen, setChosen] = useState<number>();
@@ -104,17 +77,12 @@ export const SuggestionCardDeck = ({
   const [active, setActive] = useState(0);
   // Each time the cards go back on their stack they rise into it again.
   const [entrance, setEntrance] = useState(0);
-  // While the cards of the list rise into place, from below its foot, the list doesn't scroll:
-  // they would overflow it for a moment, and show its scrollbar.
-  const [settling, setSettling] = useState(false);
   // The pick under way: its timer, and what it asks.
   const asking = useRef<
     { timer: ReturnType<typeof setTimeout>; prompt: string } | undefined
   >(undefined);
   // Flown out, or back to the list, by a scroll: the cards are in place, and don't rise again.
   const [flown, setFlown] = useState(false);
-  // Opened by a scroll, the cards are in place already: no settling.
-  const scrolledOpen = useRef(false);
   // Where focus goes once the list opens or closes as asked here; from outside, into the list as it
   // opens and back to the stack as it closes.
   const focusAfter = useRef<{ open: boolean; focus: Focus } | undefined>(
@@ -124,7 +92,7 @@ export const SuggestionCardDeck = ({
   const request = (next: boolean, focus: Focus) => {
     // Opened or closed some other way, a scroll under way stops.
     flyOut.stop();
-    if (next === wantsOpen || (next && count < 2)) {
+    if (next === open || (next && count < 2)) {
       return;
     }
     focusAfter.current = { open: next, focus };
@@ -133,25 +101,21 @@ export const SuggestionCardDeck = ({
   };
 
   const flyOut = useScrollFlyOut({
-    enabled: opens === 'down' && count > 1 && chosen === undefined,
+    enabled: count > 1 && chosen === undefined,
     open,
-    stacked,
     count,
     reducedMotion,
     root,
-    onLand: (landing: FlyOutLanding) => {
-      if (landing === 'open') {
-        scrolledOpen.current = !reducedMotion;
+    onLand: (landedOpen) => {
+      if (landedOpen) {
         setFlown(!reducedMotion);
         request(true, 'none');
-      } else if (landing === 'close') {
+      } else {
         // Focus in the list goes back to the stack with it; elsewhere, it stays where it is.
         request(
           false,
           root.current?.contains(document.activeElement) ? 'stack' : 'none',
         );
-      } else if (landing === 'list') {
-        setFlown(true);
       }
     },
   });
@@ -168,55 +132,18 @@ export const SuggestionCardDeck = ({
     }
   }, [count, expandedChange, isExpanded]);
 
-  // As the list closes the cards stack again, rising into place anew; worked out as it renders, so
-  // the stack is in place before focus moves to it.
-  const [wasOpen, setWasOpen] = useState(wantsOpen);
-  if (wasOpen !== wantsOpen) {
-    setWasOpen(wantsOpen);
-    if (!wantsOpen) {
-      setLayout(undefined);
-      setSettling(false);
+  // As the list opens the keyboard starts at its first card. As it closes the cards stack again,
+  // rising into place anew. Worked out as it renders, so they are in place before focus moves.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setActive(0);
+    } else {
       setFlown(false);
       setEntrance((n) => n + 1);
     }
   }
-  // As the list opens it measures the stack it rises from.
-  useLayoutEffect(() => {
-    if (!wantsOpen || layout) {
-      return;
-    }
-    setActive(0);
-    setSettling(!reducedMotion && !scrolledOpen.current);
-    scrolledOpen.current = false;
-    // Unfolding in place, the list needs no room measured.
-    if (opens === 'down') {
-      setLayout({ height: undefined, room: undefined });
-      return;
-    }
-    const element = root.current;
-    const session = element?.closest('.str-agents__session');
-    const content = session?.querySelector('.str-agents__session__content');
-    const bottom = element?.getBoundingClientRect().bottom ?? 0;
-    const top = (content ?? session)?.getBoundingClientRect().top;
-    setLayout({
-      height: element?.offsetHeight ?? 0,
-      room:
-        top !== undefined && bottom > top
-          ? Math.max(0, bottom - top - LIST_TOP_GAP)
-          : undefined,
-    });
-  }, [layout, opens, reducedMotion, wantsOpen]);
-
-  useEffect(() => {
-    if (!settling) {
-      return undefined;
-    }
-    const timer = setTimeout(
-      () => setSettling(false),
-      FAN_MS + (count - 1) * FAN_STAGGER_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [count, settling]);
 
   const shownOpen = useRef(open);
   useLayoutEffect(() => {
@@ -250,8 +177,8 @@ export const SuggestionCardDeck = ({
     [tap],
   );
 
-  // A press beside the open list puts the cards back. Beside the list, not the group: opening down,
-  // the group runs the width of the conversation, wider than its cards.
+  // A press beside the open list puts the cards back. Beside the list, not the group, which runs the
+  // width of the conversation, wider than its cards.
   const close = useStableCallback(() => request(false, 'none'));
   useEffect(() => {
     if (!open) {
@@ -338,29 +265,15 @@ export const SuggestionCardDeck = ({
       data-count={Math.min(count, 3)}
       data-flown={flown && !flyOut.scrub ? '' : undefined}
       data-open={listed ? '' : undefined}
-      data-opens={opens}
       data-scrubbing={flyOut.scrub ? '' : undefined}
       onKeyDown={onKeyDown}
       ref={root}
       role="group"
-      style={
-        open && opens === 'up' && layout
-          ? ({
-              height: layout.height,
-              '--str-agents__suggestions-room':
-                layout.room !== undefined ? `${layout.room}px` : undefined,
-            } as CSSProperties)
-          : undefined
-      }
     >
       <div
         className="str-agents__suggestions__deck"
         data-chosen={chosen !== undefined ? '' : undefined}
-        data-more-after={open && !settling && edges.end ? '' : undefined}
-        data-more-before={open && !settling && edges.start ? '' : undefined}
-        data-settling={open && settling ? '' : undefined}
         key={listed ? 'list' : `stack-${entrance}`}
-        onScroll={edges.onScroll}
         ref={list}
       >
         {suggestions.map((item, index) => {

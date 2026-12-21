@@ -59,15 +59,6 @@ export function fitMedia(
   };
 }
 
-/** Whether a picture of this size is cropped when shown alone: wider than 3:1 or taller than 1:3. */
-export function isMediaCropped(natural: MediaSize | undefined): boolean {
-  if (!natural) {
-    return false;
-  }
-  const ratio = natural.width / natural.height;
-  return ratio > WIDEST || ratio < TALLEST;
-}
-
 /** A length in seconds as a clock reads it: "0:15", "4:05", "1:02:03". */
 export function formatMediaDuration(seconds: number): string {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -77,19 +68,4 @@ export function formatMediaDuration(seconds: number): string {
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
     : `${minutes}:${rest}`;
-}
-
-/**
- * What a row of media holds, for its count: only photos, only videos, or both, as in "4 images",
- * "2 videos" or "4 items".
- */
-export function mediaCountKind(
-  attachments: readonly MessageAttachment[],
-): 'images' | 'videos' | 'items' {
-  const kinds = new Set(attachments.map(({ kind }) => kind));
-  return kinds.size === 1 && kinds.has('image')
-    ? 'images'
-    : kinds.size === 1 && kinds.has('video')
-      ? 'videos'
-      : 'items';
 }

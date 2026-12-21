@@ -93,36 +93,14 @@ describe('SuggestionCardDeck', () => {
     click(cards()[0]!);
     expect(asked).toEqual([]);
     expect(group.hasAttribute('data-open')).toBe(true);
-    // It keeps the stack's height, so what is around it stays where it is.
-    expect(group.style.height).not.toBe('');
+    // It unfolds in place, with no height of its own.
+    expect(group.style.height).toBe('');
     expect(
       cards().every((card) => !cardOf(card).hasAttribute('data-depth')),
     ).toBe(true);
     // Focus goes to the list's first card, the one in reach of Tab.
     expect(document.activeElement).toBe(cards()[0]);
     expect(cards().map((card) => card.tabIndex)).toEqual([0, -1, -1]);
-  });
-
-  it('opening down, unfolds the list in place, with no height of its own', () => {
-    const { container } = render(
-      <SuggestionCardDeck
-        onSuggestionTap={() => {}}
-        opens="down"
-        suggestions={starters}
-      />,
-    );
-    const group = container.querySelector<HTMLElement>(
-      '.str-agents__suggestions',
-    )!;
-    expect(group.getAttribute('data-opens')).toBe('down');
-    click(front(container));
-    expect(group.hasAttribute('data-open')).toBe(true);
-    expect(group.style.height).toBe('');
-    expect(group.style.getPropertyValue('--str-agents__suggestions-room')).toBe(
-      '',
-    );
-    // Focus goes to the list's first card, as when it opens up.
-    expect(document.activeElement).toBe(front(container));
   });
 
   it('asks the card picked from the list, once the others have faded, and stacks them again', () => {
@@ -176,7 +154,7 @@ describe('SuggestionCardDeck', () => {
   it('stacks the list again on a press beside its cards, though still in its group', () => {
     const { cards, group } = setUp();
     click(cards()[0]!);
-    // Opening down, the group runs the width of the conversation, beyond its cards.
+    // The group runs the width of the conversation, beyond its cards.
     pointer(group, 'pointerdown', 'mouse');
     expect(group.hasAttribute('data-open')).toBe(false);
   });
@@ -243,44 +221,7 @@ describe('SuggestionCardDeck', () => {
     ).toEqual(['Calendar', 'Plan my day']);
   });
 
-  it("doesn't let the list scroll while its cards rise into place", () => {
-    vi.useFakeTimers();
-    try {
-      const { cards, group } = setUp();
-      click(cards()[0]!);
-      const deck = () => group.querySelector('.str-agents__suggestions__deck')!;
-      expect(deck().hasAttribute('data-settling')).toBe(true);
-      // The last of three cards starts 80ms after the first, and takes 380ms.
-      act(() => vi.advanceTimersByTime(459));
-      expect(deck().hasAttribute('data-settling')).toBe(true);
-      act(() => vi.advanceTimersByTime(1));
-      expect(deck().hasAttribute('data-settling')).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps the list from scrolling for the whole rise when it opens again soon after closing', () => {
-    vi.useFakeTimers();
-    try {
-      const { cards, group } = setUp();
-      const deck = () => group.querySelector('.str-agents__suggestions__deck')!;
-      click(cards()[0]!);
-      act(() => vi.advanceTimersByTime(150));
-      keyDown(cards()[0]!, { key: 'Escape' });
-      act(() => vi.advanceTimersByTime(150));
-      click(cards()[0]!);
-      // Past the first opening's rise, the second one is still under way.
-      act(() => vi.advanceTimersByTime(400));
-      expect(deck().hasAttribute('data-settling')).toBe(true);
-      act(() => vi.advanceTimersByTime(60));
-      expect(deck().hasAttribute('data-settling')).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  describe('opening down, under a scroll', () => {
+  describe('under a scroll', () => {
     const reduce = () =>
       vi.spyOn(window, 'matchMedia').mockImplementation(
         (query: string) =>
@@ -291,14 +232,13 @@ describe('SuggestionCardDeck', () => {
             removeEventListener: () => undefined,
           }) as unknown as MediaQueryList,
       );
-    const scrolled = ({ opens = 'down' as 'up' | 'down' } = {}) => {
+    const scrolled = () => {
       const expanded: boolean[] = [];
       const view = render(
         <div className="str-agents__message-list__scroller">
           <SuggestionCardDeck
             onExpandedChange={(next) => expanded.push(next)}
             onSuggestionTap={() => {}}
-            opens={opens}
             suggestions={starters}
           />
         </div>,
@@ -367,7 +307,6 @@ describe('SuggestionCardDeck', () => {
         expect(group.hasAttribute('data-flown')).toBe(true);
         expect(group.style.getPropertyValue('--str-agents__fan-t')).toBe('');
         expect(group.style.height).toBe('');
-        expect(group.querySelector('[data-settling]')).toBeNull();
         expect(expanded).toEqual([true]);
         // A scroll doesn't take focus.
         expect(document.activeElement).toBe(document.body);
@@ -558,19 +497,6 @@ describe('SuggestionCardDeck', () => {
       } finally {
         vi.useRealTimers();
         matchMedia.mockRestore();
-      }
-    });
-
-    it('opening up, leaves scrolling alone', () => {
-      timers();
-      try {
-        const { group, wait, wheel } = scrolled({ opens: 'up' });
-        expect(wheel(200)).toBe(false);
-        wait(1000);
-        expect(group.hasAttribute('data-open')).toBe(false);
-        expect(group.hasAttribute('data-scrubbing')).toBe(false);
-      } finally {
-        vi.useRealTimers();
       }
     });
   });

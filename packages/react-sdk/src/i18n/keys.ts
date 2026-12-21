@@ -58,7 +58,6 @@ export type TranslationCatalog = {
   'message.actions.ratePositive.label': 'Good response';
   'message.actions.regenerate.label': 'Regenerate';
   'message.attachment.image.label': 'Image';
-  'message.attachment.openOriginal.label': 'Open original';
   'message.branchSwitcher.next.accessibilityLabel': 'Next version';
   'message.branchSwitcher.previous.accessibilityLabel': 'Previous version';
   'message.branchSwitcher.versionOf.accessibilityLabel': 'Version {{ index }} of {{ total }}';
@@ -74,8 +73,7 @@ export type TranslationCatalog = {
   'message.media.playVideo.label': 'Play video';
   'message.media.position.label': '{{ index }} of {{ count }}';
   'message.media.previous.label': 'Previous';
-  'message.media.showMore.accessibilityLabel_one': 'Show {{ count }} more image';
-  'message.media.showMore.accessibilityLabel_other': 'Show {{ count }} more images';
+  'message.media.showMore.accessibilityLabel': 'Show {{ count }} more';
   'message.media.videoFailed.accessibilityLabel': 'Video failed to load. Retry';
   'message.media.videoTile.accessibilityLabel': 'Video, {{ duration }}, {{ index }} of {{ count }}';
   'message.media.videoTileNoDuration.accessibilityLabel': 'Video, {{ index }} of {{ count }}';

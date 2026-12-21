@@ -12,9 +12,7 @@ export {
   fitMedia,
   formatMediaDuration,
   isMediaAttachment,
-  isMediaCropped,
   type MediaBox,
-  mediaCountKind,
   type MediaSize,
   mediaSizeOf,
 } from './media.js';

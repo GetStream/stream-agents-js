@@ -6,9 +6,6 @@ export const FAN_MS = 380;
 
 export const FAN_STAGGER_MS = 40;
 
-/** The room the open list leaves above itself, in pixels, so it never reaches the top bar. */
-export const LIST_TOP_GAP = 16;
-
 /** How far a scroll takes the whole fly-out of the cards, in pixels: a wheel notch is about 100. */
 export const SCROLL_FLY_DISTANCE = 240;
 

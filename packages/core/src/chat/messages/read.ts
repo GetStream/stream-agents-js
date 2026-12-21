@@ -404,10 +404,9 @@ function attachmentOf(attachment: unknown): MessageAttachment[] {
   } else {
     return [];
   }
-  const size = Number(messageField(attachment, 'file_size'));
-  const width = dimensionOf(messageField(attachment, 'original_width'));
-  const height = dimensionOf(messageField(attachment, 'original_height'));
-  const duration = dimensionOf(messageField(attachment, 'duration'));
+  const width = positiveOf(messageField(attachment, 'original_width'));
+  const height = positiveOf(messageField(attachment, 'original_height'));
+  const duration = positiveOf(messageField(attachment, 'duration'));
   const thumbnailUrl =
     kind === 'video'
       ? stringOf(messageField(attachment, 'thumb_url'))
@@ -422,7 +421,7 @@ function attachmentOf(attachment: unknown): MessageAttachment[] {
       name:
         stringOf(messageField(attachment, 'title')) ??
         stringOf(messageField(attachment, 'fallback')),
-      size: Number.isFinite(size) && size > 0 ? size : undefined,
+      size: positiveOf(messageField(attachment, 'file_size')),
       mimeType,
       extraData: Object.freeze(extraData),
       // Both or neither: a view sizes it by the two together.
@@ -433,14 +432,9 @@ function attachmentOf(attachment: unknown): MessageAttachment[] {
   ];
 }
 
-/** A width, a height or a length as a number above 0, from a number or a numeric string. */
-function dimensionOf(value: unknown): number | undefined {
-  const number =
-    typeof value === 'number'
-      ? value
-      : typeof value === 'string' && value.trim() !== ''
-        ? Number(value)
-        : NaN;
+/** A size or a length as a number above 0, from a number or a numeric string. */
+function positiveOf(value: unknown): number | undefined {
+  const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : undefined;
 }
 

@@ -1694,13 +1694,25 @@ button.str-agents__message-media__item:hover::after {
 
 /* A message's photos and videos over the page, one at a time. */
 .str-agents__media-viewer {
+  box-sizing: border-box;
   width: min(96vw, 1200px);
+  max-width: none;
   height: 92vh;
+  max-height: none;
+  padding: var(--str-agents__spacing-md);
+  border: 0;
+  border-radius: var(--str-agents__radius-card);
+  background-color: var(--str-agents__composer-bg);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+  color: var(--str-agents__text-primary);
 }
-/* Over the lightbox's centring, which comes later in the sheet. */
-.str-agents__lightbox.str-agents__media-viewer[open] {
-  align-items: stretch;
+.str-agents__media-viewer[open] {
+  display: flex;
+  flex-direction: column;
   gap: var(--str-agents__spacing-sm);
+}
+.str-agents__media-viewer::backdrop {
+  background-color: rgba(0, 0, 0, 0.6);
 }
 .str-agents__media-viewer__header {
   display: flex;
@@ -1739,10 +1751,10 @@ button.str-agents__message-media__item:hover::after {
   height: var(--str-agents__icon-size-md);
 }
 .str-agents__media-viewer__action:hover,
-.str-agents__media-viewer__nav:hover:not(:disabled) {
+.str-agents__media-viewer__nav:hover:not([aria-disabled='true']) {
   background-color: var(--str-agents__background-utility-hover);
 }
-.str-agents__media-viewer__nav:disabled {
+.str-agents__media-viewer__nav[aria-disabled='true'] {
   color: var(--str-agents__text-disabled);
   cursor: default;
 }
@@ -1763,60 +1775,10 @@ button.str-agents__message-media__item:hover::after {
   flex: 1;
   min-width: 0;
   max-height: 100%;
-}
-.str-agents__media-viewer__nav--previous {
-  order: -1;
-}
-
-/* A picture full size over the page. */
-.str-agents__lightbox {
-  box-sizing: border-box;
-  max-width: min(96vw, 1200px);
-  max-height: 92vh;
-  padding: var(--str-agents__spacing-md);
-  border: 0;
-  border-radius: var(--str-agents__radius-card);
-  background-color: var(--str-agents__composer-bg);
-  box-shadow: var(--str-agents__shadow-elevation-3);
-  color: var(--str-agents__text-primary);
-}
-.str-agents__lightbox[open] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--str-agents__spacing-sm);
-}
-.str-agents__lightbox::backdrop {
-  background-color: rgba(0, 0, 0, 0.6);
-}
-.str-agents__lightbox__image {
-  display: block;
-  max-width: 100%;
-  max-height: calc(92vh - 6rem);
   border-radius: var(--str-agents__attachment-radius);
   object-fit: contain;
 }
-.str-agents__lightbox__close {
-  all: unset;
-  align-self: flex-end;
-  display: inline-flex;
-  padding: var(--str-agents__spacing-xxs);
-  border-radius: var(--str-agents__radius-full);
-  cursor: pointer;
-}
-.str-agents__lightbox__close svg {
-  width: var(--str-agents__icon-size-md);
-  height: var(--str-agents__icon-size-md);
-}
-.str-agents__lightbox__close:focus-visible,
-.str-agents__lightbox__original:focus-visible {
-  outline: 2px solid var(--str-agents__border-utility-focused);
-  outline-offset: 0;
-}
-.str-agents__lightbox__original {
-  color: var(--str-agents__accent-primary);
-  font-size: var(--str-agents__typography-font-size-sm);
-}
+
 .str-agents__user-message--editing {
   padding-inline-start: 0;
 }
@@ -2029,12 +1991,8 @@ button.str-agents__message-media__item:hover::after {
   animation-delay: 0.4s;
 }
 /* The starters: a stack of cards, the one in front with up to two peeking out beneath it, that
-   opens into a list of all of them (data-open). The open list keeps the stack's height, which the
-   view sets, and rises over what is above it, so nothing around it moves; it scrolls once it is
-   taller than the room the view measured above it. */
+   opens into a list of all of them (data-open), which unfolds in place. */
 .str-agents__suggestions {
-  position: relative;
-  z-index: 1;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -2128,48 +2086,11 @@ button.str-agents__message-media__item:hover::after {
     box-shadow: var(--str-agents__shadow-elevation-3);
   }
 }
-/* Open: every card in a column, rising from the stack's foot, scrolling past the room above. */
+/* Open: every card in a column, unfolding under where the stack was. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__deck {
-  position: absolute;
-  bottom: var(--str-agents__spacing-xxs);
-  left: 50%;
   gap: var(--str-agents__spacing-xs);
   box-sizing: border-box;
-  max-height: var(--str-agents__suggestions-room, 70vh);
   padding: var(--str-agents__spacing-xxs);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  translate: -50% 0;
-}
-/* Opening down: the cards unfold in place, in a column under where the stack was. */
-.str-agents__suggestions[data-open][data-opens='down']
-  .str-agents__suggestions__deck {
-  position: static;
-  max-height: none;
-  overflow: visible;
-  translate: none;
-}
-/* A list taller than the room: the edges with more cards beyond them fade. */
-.str-agents__suggestions__deck:is([data-more-before], [data-more-after]) {
-  --str-agents__fade-before: 0px;
-  --str-agents__fade-after: 0px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--str-agents__fade-before),
-    #000 calc(100% - var(--str-agents__fade-after)),
-    transparent
-  );
-}
-.str-agents__suggestions__deck[data-more-before] {
-  --str-agents__fade-before: 1.5rem;
-}
-.str-agents__suggestions__deck[data-more-after] {
-  --str-agents__fade-after: 1.5rem;
-}
-/* While its cards rise from below its foot, the list doesn't scroll, or its scrollbar would show. */
-.str-agents__suggestions__deck[data-settling] {
-  overflow-y: hidden;
 }
 /* Each card rises 32px and fades in, the front card first, 40ms apart. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__card {
@@ -2229,7 +2150,7 @@ button.str-agents__message-media__item:hover::after {
     opacity: 0;
   }
 }
-/* Under a scroll, opening down: each card is drawn where the scroll has taken the fly-out, its rise
+/* Under a scroll: each card is drawn where the scroll has taken the fly-out, its rise
    held still at that moment (the view sets --str-agents__fan-t), and out of reach until it lands.
    Its own keyframes, so the rise starts anew for a list a press had already opened. */
 .str-agents__suggestions[data-scrubbing] .str-agents__suggestions__card {

@@ -86,7 +86,7 @@ describe('MessageMediaView', () => {
     );
     expect(
       tiles(container).map((tile) => tile.getAttribute('aria-label')),
-    ).toEqual(['Image 1 of 4', 'Image 2 of 4', 'Show 1 more image']);
+    ).toEqual(['Image 1 of 4', 'Image 2 of 4', 'Show 1 more']);
     expect(tiles(container)[2]!.textContent).toBe('+1');
 
     click(tiles(container)[2]!);
@@ -97,7 +97,7 @@ describe('MessageMediaView', () => {
     ).toBe('3 of 4');
   });
 
-  it('moves through the images with the chevrons and the arrow keys, the last one disabling Next', () => {
+  it('moves through the images with the chevrons and the arrow keys, keeping the focus at the last one', () => {
     const { container } = render(
       <MessageMediaView
         attachments={['a', 'b', 'c'].map((name) => photo(`${name}.png`))}
@@ -108,14 +108,23 @@ describe('MessageMediaView', () => {
     const dialog = container.querySelector('dialog')!;
     const position = () =>
       dialog.querySelector('.str-agents__media-viewer__position')?.textContent;
-    expect(byLabel(dialog, 'Previous').hasAttribute('disabled')).toBe(true);
+    expect(byLabel(dialog, 'Previous').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
 
-    click(byLabel(dialog, 'Next'));
+    const next = byLabel(dialog, 'Next');
+    act(() => next.focus());
+    click(next);
     expect(position()).toBe('2 of 3');
     keyDown(dialog, { key: 'ArrowRight' });
     expect(position()).toBe('3 of 3');
     expect(dialog.getAttribute('aria-label')).toBe('c.png');
-    expect(byLabel(dialog, 'Next').hasAttribute('disabled')).toBe(true);
+    // Not `disabled`, which would drop the focus, and with it the arrow keys.
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect(next.hasAttribute('disabled')).toBe(false);
+    expect(document.activeElement).toBe(next);
+    click(next);
+    expect(position()).toBe('3 of 3');
     keyDown(dialog, { key: 'ArrowRight' });
     expect(position()).toBe('3 of 3');
     keyDown(dialog, { key: 'ArrowLeft' });
@@ -190,6 +199,11 @@ describe('MessageMediaView', () => {
       click(byLabel(container, 'Play video'));
       expect(play).toHaveBeenCalledTimes(1);
       expect(queryByLabel(container, 'Pause video')).toBeDefined();
+      // Its length still shows until the video first says how far it is.
+      expect(
+        container.querySelector('.str-agents__message-media__badge')
+          ?.textContent,
+      ).toBe('0:15');
 
       fire(element, 'error');
       click(byLabel(container, 'Video failed to load. Retry'));

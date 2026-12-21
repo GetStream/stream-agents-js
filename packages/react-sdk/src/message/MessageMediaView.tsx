@@ -23,13 +23,16 @@ import {
   IconVideo,
 } from '../icons.js';
 import { safeAttachmentUrl } from '../internal/urls.js';
-import { cx } from '../internal/utils.js';
+import { cx, isRtl } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { MediaViewer } from './MediaViewer.js';
 
 export type MessageMediaViewProps = MessageMediaParams & {
   readonly className?: string | undefined;
 };
+
+/** One of a row's photos and videos, with the URLs this view may load it from. */
+type MediaItem = MessageAttachment & { readonly url: string };
 
 /** The box a photo or a video alone is fitted to; CSS also holds it to 80% of the column. */
 const SINGLE_BOX = { maxWidth: 400, maxHeight: 400 };
@@ -52,14 +55,16 @@ export const MessageMediaView = ({
   role,
 }: MessageMediaViewProps) => {
   // Only what can load here: a URL this view refuses shows nothing.
-  const items = attachments.filter((attachment) =>
-    safeAttachmentUrl(attachment.url),
-  );
+  const items = attachments.flatMap((attachment): MediaItem[] => {
+    const url = safeAttachmentUrl(attachment.url);
+    const thumbnailUrl = safeAttachmentUrl(attachment.thumbnailUrl);
+    return url ? [{ ...attachment, thumbnailUrl, url }] : [];
+  });
   const [viewing, setViewing] = useState<number | undefined>(undefined);
-  if (items.length === 0) {
+  const first = items[0];
+  if (!first) {
     return null;
   }
-  const open = (index: number) => setViewing(index);
   return (
     <div
       className={cx(
@@ -71,10 +76,12 @@ export const MessageMediaView = ({
         className,
       )}
     >
-      {items.length === 1 ? (
-        <SingleMedia attachment={items[0]!} onOpen={() => open(0)} />
+      {items.length > 1 ? (
+        <MediaTiles items={items} onOpen={setViewing} />
+      ) : first.kind === 'video' ? (
+        <SingleVideo item={first} />
       ) : (
-        <MediaTiles items={items} onOpen={open} />
+        <SingleImage item={first} onOpen={() => setViewing(0)} />
       )}
       {viewing !== undefined && (
         <MediaViewer
@@ -88,15 +95,14 @@ export const MessageMediaView = ({
 };
 
 /** A photo's or a video's size: what the attachment says, else what it measured once loaded. */
-const useNaturalSize = (attachment: MessageAttachment) => {
-  const [measured, setMeasured] = useState<MediaSize | undefined>(undefined);
-  const natural = mediaSizeOf(attachment) ?? measured;
+const useNaturalSize = (item: MediaItem) => {
+  const [measured, setMeasured] = useState<MediaSize>();
   const measure = (width: number, height: number) => {
-    if (!mediaSizeOf(attachment) && width > 0 && height > 0) {
+    if (width > 0 && height > 0) {
       setMeasured({ width, height });
     }
   };
-  return [natural, measure] as const;
+  return [mediaSizeOf(item) ?? measured, measure] as const;
 };
 
 const boxStyle = (natural: MediaSize | undefined): CSSProperties => {
@@ -104,34 +110,19 @@ const boxStyle = (natural: MediaSize | undefined): CSSProperties => {
   return { width: `${width}px`, aspectRatio: `${width} / ${height}` };
 };
 
-const SingleMedia = ({
-  attachment,
-  onOpen,
-}: {
-  attachment: MessageAttachment;
-  onOpen: () => void;
-}) =>
-  attachment.kind === 'video' ? (
-    <SingleVideo attachment={attachment} />
-  ) : (
-    <SingleImage attachment={attachment} onOpen={onOpen} />
-  );
-
 const SingleImage = ({
-  attachment,
+  item,
   onOpen,
 }: {
-  attachment: MessageAttachment;
+  item: MediaItem;
   onOpen: () => void;
 }) => {
   const { t } = useAgentTranslation();
-  const url = safeAttachmentUrl(attachment.url)!;
-  const name = attachmentDisplayName(attachment, t, url);
-  const [natural, measure] = useNaturalSize(attachment);
+  const [natural, measure] = useNaturalSize(item);
   const [failed, setFailed] = useState(false);
   return (
     <button
-      aria-label={name}
+      aria-label={attachmentDisplayName(item, t, item.url)}
       className={cx(
         'str-agents__message-media__item',
         failed && 'str-agents__message-media__item--failed',
@@ -154,7 +145,7 @@ const SingleImage = ({
               event.currentTarget.naturalHeight,
             )
           }
-          src={url}
+          src={item.url}
         />
       )}
     </button>
@@ -168,18 +159,17 @@ type VideoStatus = 'loading' | 'ready' | 'failed';
  * and pauses it again, and its length, which counts down what is left while it plays. A video
  * that fails to load offers to try again. It never plays on its own.
  */
-const SingleVideo = ({ attachment }: { attachment: MessageAttachment }) => {
+const SingleVideo = ({ item }: { item: MediaItem }) => {
   const { t } = useAgentTranslation();
   const video = useRef<HTMLVideoElement>(null);
-  const url = safeAttachmentUrl(attachment.url)!;
-  const poster = safeAttachmentUrl(attachment.thumbnailUrl);
-  const name = attachmentDisplayName(attachment, t, url);
-  const [natural, measure] = useNaturalSize(attachment);
+  const { thumbnailUrl: poster, url } = item;
+  const [natural, measure] = useNaturalSize(item);
   const [status, setStatus] = useState<VideoStatus>('loading');
   const [playing, setPlaying] = useState(false);
-  const [length, setLength] = useState(attachment.duration);
-  const [left, setLeft] = useState<number | undefined>(undefined);
-  const shown = playing || left !== undefined ? left : length;
+  const [length, setLength] = useState(item.duration);
+  // What is left to play, once it has started.
+  const [left, setLeft] = useState<number>();
+  const shown = left ?? length;
   const toggle = () => {
     const element = video.current;
     if (!element) {
@@ -216,7 +206,7 @@ const SingleVideo = ({ attachment }: { attachment: MessageAttachment }) => {
       style={boxStyle(natural)}
     >
       <video
-        aria-label={name}
+        aria-label={attachmentDisplayName(item, t, url)}
         className="str-agents__message-media__video"
         onClick={status === 'ready' ? toggle : undefined}
         onEnded={() => {
@@ -281,6 +271,34 @@ const SingleVideo = ({ attachment }: { attachment: MessageAttachment }) => {
   );
 };
 
+/** What a tile is called: a photo or a video, with its length, and its place in the message. */
+const tileLabel = (
+  item: MediaItem,
+  at: number,
+  count: number,
+  t: ReturnType<typeof useAgentTranslation>['t'],
+): string => {
+  const position = { count, index: at + 1 };
+  if (item.kind !== 'video') {
+    return t(
+      'message.media.imageTile.accessibilityLabel',
+      'Image {{ index }} of {{ count }}',
+      position,
+    );
+  }
+  return item.duration === undefined
+    ? t(
+        'message.media.videoTileNoDuration.accessibilityLabel',
+        'Video, {{ index }} of {{ count }}',
+        position,
+      )
+    : t(
+        'message.media.videoTile.accessibilityLabel',
+        'Video, {{ duration }}, {{ index }} of {{ count }}',
+        { ...position, duration: formatMediaDuration(item.duration) },
+      );
+};
+
 /**
  * Several photos and videos as square tiles, at most three: past three, the third shows "+N" over
  * a scrim. Tab reaches the row at one tile and leaves it again; the arrow keys move between them.
@@ -289,7 +307,7 @@ const MediaTiles = ({
   items,
   onOpen,
 }: {
-  items: readonly MessageAttachment[];
+  items: readonly MediaItem[];
   onOpen: (index: number) => void;
 }) => {
   const { t } = useAgentTranslation();
@@ -298,26 +316,20 @@ const MediaTiles = ({
   const [focused, setFocused] = useState(0);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-    const step =
-      event.key === 'ArrowRight'
-        ? rtl
-          ? -1
-          : 1
-        : event.key === 'ArrowLeft'
-          ? rtl
-            ? 1
-            : -1
-          : event.key === 'Home'
-            ? -tiles.length
-            : event.key === 'End'
-              ? tiles.length
-              : 0;
-    if (step === 0) {
+    const forward = isRtl(event.currentTarget) ? -1 : 1;
+    const last = tiles.length - 1;
+    const keys: Record<string, number> = {
+      ArrowRight: focused + forward,
+      ArrowLeft: focused - forward,
+      Home: 0,
+      End: last,
+    };
+    const to = keys[event.key];
+    if (to === undefined) {
       return;
     }
     event.preventDefault();
-    const next = Math.min(tiles.length - 1, Math.max(0, focused + step));
+    const next = Math.min(last, Math.max(0, to));
     setFocused(next);
     refs.current[next]?.focus();
   };
@@ -328,36 +340,19 @@ const MediaTiles = ({
       role="group"
     >
       {tiles.map((item, index) => {
-        const url = safeAttachmentUrl(item.url)!;
-        const poster = safeAttachmentUrl(item.thumbnailUrl);
+        const { thumbnailUrl: poster, url } = item;
         const isMore = more > 0 && index === tiles.length - 1;
-        const position = { count: items.length, index: index + 1 };
-        const label = isMore
-          ? t('message.media.showMore.accessibilityLabel', {
-              count: more,
-              defaultValue_one: 'Show {{ count }} more image',
-              defaultValue_other: 'Show {{ count }} more images',
-            })
-          : item.kind === 'video'
-            ? item.duration !== undefined
-              ? t(
-                  'message.media.videoTile.accessibilityLabel',
-                  'Video, {{ duration }}, {{ index }} of {{ count }}',
-                  { ...position, duration: formatMediaDuration(item.duration) },
-                )
-              : t(
-                  'message.media.videoTileNoDuration.accessibilityLabel',
-                  'Video, {{ index }} of {{ count }}',
-                  position,
-                )
-            : t(
-                'message.media.imageTile.accessibilityLabel',
-                'Image {{ index }} of {{ count }}',
-                position,
-              );
         return (
           <button
-            aria-label={label}
+            aria-label={
+              isMore
+                ? t(
+                    'message.media.showMore.accessibilityLabel',
+                    'Show {{ count }} more',
+                    { count: more },
+                  )
+                : tileLabel(item, index, items.length, t)
+            }
             className={cx(
               'str-agents__message-media__tile',
               item.kind === 'video' && 'str-agents__message-media__tile--video',

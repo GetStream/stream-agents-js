@@ -34,8 +34,6 @@ import {
   fitMedia,
   formatMediaDuration,
   isMediaAttachment,
-  isMediaCropped,
-  mediaCountKind,
   mediaSizeOf,
 } from '../src/react/message/media.js';
 import { linkScheme } from '../src/react/message/links.js';
@@ -496,19 +494,6 @@ describe('media', () => {
   it('crops one wider than 3:1 or taller than 1:3 at its center', () => {
     assert.deepEqual(fit(1, 4), [107, 320]);
     assert.deepEqual(fit(4, 1), [280, 93]);
-    assert.deepEqual(
-      [
-        [100, 400],
-        [100, 300],
-        [100, 100],
-        [300, 100],
-        [400, 100],
-      ].map(([width, height]) =>
-        isMediaCropped({ width: width!, height: height! }),
-      ),
-      [true, false, false, false, true],
-    );
-    assert.equal(isMediaCropped(undefined), false);
   });
 
   it('gives a picture of no known size a square', () => {
@@ -540,14 +525,6 @@ describe('media', () => {
         photo({ kind: 'audio' }),
       ].map(isMediaAttachment),
       [true, true, false, false, false],
-    );
-    assert.deepEqual(
-      [
-        [photo({}), photo({})],
-        [photo({ kind: 'video' })],
-        [photo({}), photo({ kind: 'video' })],
-      ].map(mediaCountKind),
-      ['images', 'videos', 'items'],
     );
   });
 

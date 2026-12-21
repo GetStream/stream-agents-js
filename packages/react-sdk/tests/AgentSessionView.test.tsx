@@ -118,14 +118,13 @@ describe('AgentSessionView', () => {
     expect(container.querySelector('.str-agents__suggestions')).toBeNull();
   });
 
-  it('puts the starters under the greeting, opening down', () => {
+  it('puts the starters under the greeting', () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const { container } = render(
       <AgentSessionView state={state} suggestions={['Where is my order?']} />,
     );
     const group = container.querySelector('.str-agents__suggestions')!;
     expect(group.closest('.str-agents__message-list__empty')).not.toBeNull();
-    expect(group.getAttribute('data-opens')).toBe('down');
   });
 
   it('puts the suggestions away while a photo is attached, and back when it is removed', async () => {

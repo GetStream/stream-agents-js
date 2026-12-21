@@ -99,7 +99,6 @@ const SessionBody = ({
                     setSuggestionsOpen(false);
                     sendSuggestion(state, composerState, prompt);
                   }}
-                  opens="down"
                 />
               ) : undefined
             }

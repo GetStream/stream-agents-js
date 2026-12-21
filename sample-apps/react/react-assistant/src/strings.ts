@@ -101,7 +101,6 @@ export const JUNO_ITALIAN = {
   'message.edit.accessibilityLabel': 'Modifica il messaggio',
   'message.attachment.image.label': 'Immagine',
   'message.attachment.file.label': 'File',
-  'message.attachment.openOriginal.label': "Apri l'originale",
   'message.branchSwitcher.previous.accessibilityLabel': 'Versione precedente',
   'message.branchSwitcher.next.accessibilityLabel': 'Versione successiva',
   'message.branchSwitcher.versionOf.accessibilityLabel':
@@ -116,9 +115,7 @@ export const JUNO_ITALIAN = {
   'message.media.playVideo.label': 'Riproduci il video',
   'message.media.position.label': '{{ index }} di {{ count }}',
   'message.media.previous.label': 'Precedente',
-  'message.media.showMore.accessibilityLabel_one': "Mostra un'altra immagine",
-  'message.media.showMore.accessibilityLabel_other':
-    'Mostra altre {{ count }} immagini',
+  'message.media.showMore.accessibilityLabel': 'Mostra altri {{ count }}',
   'message.media.videoFailed.accessibilityLabel':
     'Il video non si è caricato. Riprova',
   'message.media.videoTile.accessibilityLabel':

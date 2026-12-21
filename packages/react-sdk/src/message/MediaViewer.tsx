@@ -12,7 +12,7 @@ import {
   IconXmark,
 } from '../icons.js';
 import { safeAttachmentUrl } from '../internal/urls.js';
-import { useReducedMotion } from '../internal/utils.js';
+import { isRtl, useReducedMotion } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
 
 export type MediaViewerProps = {
@@ -67,7 +67,7 @@ export const MediaViewer = ({
       document.addEventListener('keydown', onKey);
     }
     element
-      .querySelector<HTMLButtonElement>('.str-agents__lightbox__close')
+      .querySelector<HTMLButtonElement>('.str-agents__media-viewer__close')
       ?.focus();
     return () => {
       if (!modal) {
@@ -89,8 +89,8 @@ export const MediaViewer = ({
   const url = safeAttachmentUrl(item.url);
   const name = attachmentDisplayName(item, t, url);
   const count = items.length;
-  const hasPrevious = index > 0;
-  const hasNext = index < count - 1;
+  const move = (by: number) =>
+    setIndex((at) => Math.min(count - 1, Math.max(0, at + by)));
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
       return;
@@ -99,18 +99,14 @@ export const MediaViewer = ({
     if (event.target instanceof HTMLVideoElement) {
       return;
     }
-    const rtl =
-      dialog.current && getComputedStyle(dialog.current).direction === 'rtl';
-    const forward = (event.key === 'ArrowRight') !== !!rtl;
-    if (forward ? hasNext : hasPrevious) {
-      event.preventDefault();
-      setIndex((at) => at + (forward ? 1 : -1));
-    }
+    event.preventDefault();
+    const forward = (event.key === 'ArrowRight') !== isRtl(event.currentTarget);
+    move(forward ? 1 : -1);
   };
   return (
     <dialog
       aria-label={name}
-      className="str-agents__lightbox str-agents__media-viewer"
+      className="str-agents__media-viewer"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -158,7 +154,7 @@ export const MediaViewer = ({
         )}
         <button
           aria-label={t('common.close.label', 'Close')}
-          className="str-agents__media-viewer__action str-agents__lightbox__close"
+          className="str-agents__media-viewer__action str-agents__media-viewer__close"
           onClick={onClose}
           title={t('common.close.label', 'Close')}
           type="button"
@@ -168,11 +164,12 @@ export const MediaViewer = ({
       </div>
       <div className="str-agents__media-viewer__stage">
         {count > 1 && (
+          // Not `disabled` at either end: that would take the focus, and the arrow keys with it.
           <button
+            aria-disabled={index === 0}
             aria-label={t('message.media.previous.label', 'Previous')}
-            className="str-agents__media-viewer__nav str-agents__media-viewer__nav--previous"
-            disabled={!hasPrevious}
-            onClick={() => setIndex((at) => Math.max(0, at - 1))}
+            className="str-agents__media-viewer__nav"
+            onClick={() => move(-1)}
             title={t('message.media.previous.label', 'Previous')}
             type="button"
           >
@@ -183,7 +180,7 @@ export const MediaViewer = ({
           <video
             aria-label={name}
             autoPlay={!reducedMotion}
-            className="str-agents__lightbox__image str-agents__media-viewer__media"
+            className="str-agents__media-viewer__media"
             controls
             key={`${index}-${url}`}
             playsInline
@@ -193,17 +190,17 @@ export const MediaViewer = ({
         ) : url ? (
           <img
             alt={name}
-            className="str-agents__lightbox__image str-agents__media-viewer__media"
+            className="str-agents__media-viewer__media"
             key={`${index}-${url}`}
             src={url}
           />
         ) : null}
         {count > 1 && (
           <button
+            aria-disabled={index === count - 1}
             aria-label={t('message.media.next.label', 'Next')}
-            className="str-agents__media-viewer__nav str-agents__media-viewer__nav--next"
-            disabled={!hasNext}
-            onClick={() => setIndex((at) => Math.min(count - 1, at + 1))}
+            className="str-agents__media-viewer__nav"
+            onClick={() => move(1)}
             title={t('message.media.next.label', 'Next')}
             type="button"
           >

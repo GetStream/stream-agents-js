@@ -52,10 +52,6 @@ export {
   type AIMessageAttachmentViewProps,
   safeAttachmentUrl,
 } from './message/AIMessageAttachmentView.js';
-export {
-  AttachmentLightbox,
-  type AttachmentLightboxProps,
-} from './message/AttachmentLightbox.js';
 export { MediaViewer, type MediaViewerProps } from './message/MediaViewer.js';
 export {
   MessageMediaView,

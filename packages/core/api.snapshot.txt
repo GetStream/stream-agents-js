@@ -4505,7 +4505,6 @@ function isConnectorSignInStatus: (value: unknown) => value is ConnectorSignInSt
 function isImageAttachment: (mimeType: string | undefined) => boolean
 function isLongToolArguments: (text: string) => boolean
 function isMediaAttachment: (attachment: MessageAttachment) => boolean
-function isMediaCropped: (natural: MediaSize | undefined) => boolean
 const isPublicWebURL: (url: string) => boolean
 function isRecord: (value: unknown) => value is Record<string, unknown>
 function isToolCallFinished: (call: AIToolCall) => boolean
@@ -4525,7 +4524,6 @@ const MAXIMUM_COLORS: 5
 type MediaBox = {…}
     maxHeight: number
     maxWidth: number
-function mediaCountKind: (attachments: readonly MessageAttachment[]) => 'images' | 'videos' | 'items'
 type MediaSize = {…}
     height: number
     width: number

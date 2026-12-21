@@ -2,7 +2,7 @@ import type { MessageAttachment } from '@stream-io/stream-agents/chat';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { AIMessageAttachmentView, AttachmentLightbox } from '../src/index.js';
+import { AIMessageAttachmentView, MediaViewer } from '../src/index.js';
 import { byLabel, click, render } from './render.js';
 
 const attachment = (
@@ -195,7 +195,7 @@ describe('AIMessageAttachmentView', () => {
   });
 });
 
-describe('AIMessageAttachmentView lightbox', () => {
+describe('AIMessageAttachmentView viewer', () => {
   it('opens a picture full size on a click, and closes it again, leaving a modified click to the browser', () => {
     const { container } = render(
       <AIMessageAttachmentView
@@ -228,26 +228,27 @@ describe('AIMessageAttachmentView lightbox', () => {
     expect(dialog.querySelector('img')?.getAttribute('src')).toBe(
       'https://cdn.example.com/boarding.png',
     );
-    expect(
-      dialog
-        .querySelector('.str-agents__lightbox__original')
-        ?.getAttribute('href'),
-    ).toBe('https://cdn.example.com/boarding.png');
+    expect(byLabel(dialog, 'Download').getAttribute('href')).toBe(
+      'https://cdn.example.com/boarding.png',
+    );
 
     click(byLabel(container, 'Close'));
     expect(container.querySelector('dialog')).toBeNull();
   });
 });
 
-describe('AttachmentLightbox', () => {
+describe('MediaViewer', () => {
   it('stays open, without moving focus, as its parent renders it again with a new onClose', () => {
     const shown: string[] = [];
+    const items = [
+      attachment({
+        kind: 'image',
+        url: 'https://cdn.example.com/boarding.png',
+        name: 'boarding.png',
+      }),
+    ];
     const { container, rerender } = render(
-      <AttachmentLightbox
-        name="boarding.png"
-        onClose={() => shown.push('first')}
-        url="https://cdn.example.com/boarding.png"
-      />,
+      <MediaViewer items={items} onClose={() => shown.push('first')} />,
     );
     const dialog = container.querySelector('dialog')!;
     const close = byLabel(container, 'Close');
@@ -260,11 +261,7 @@ describe('AttachmentLightbox', () => {
     };
 
     rerender(
-      <AttachmentLightbox
-        name="boarding.png"
-        onClose={() => shown.push('second')}
-        url="https://cdn.example.com/boarding.png"
-      />,
+      <MediaViewer items={items} onClose={() => shown.push('second')} />,
     );
     expect(closes).toBe(0);
     expect(document.activeElement).toBe(close);

@@ -6,11 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { SET_BY_THE_VIEWS } from './glowProperties.js';
 
 // Set on the elements by the composer's views: each card's or thumbnail's place in its stagger,
-// the room the open starters may fill, and how far a scroll has flown them out.
+// and how far a scroll has flown the starters out.
 const SET_BY_THE_COMPOSER: ReadonlySet<string> = new Set([
   '--str-agents__fan-t',
   '--str-agents__index',
-  '--str-agents__suggestions-room',
 ]);
 
 const STYLES = new URL('../src/styles/', import.meta.url);
