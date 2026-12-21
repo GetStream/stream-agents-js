@@ -14,8 +14,10 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
+import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -46,7 +48,8 @@ internal data class Sampling(
  * The capture session has two outputs, a pair every camera supports: a YUV reader the camera
  * streams into, and the preview. Each frame the reader gets is taken if [KeptFrames.due] says one
  * is due and none is being encoded; it is copied out, then made upright, scaled and encoded off
- * the camera's thread ([JpegFrames]).
+ * the camera's thread ([JpegFrames]). From Android 8 the session is made with the preview's output
+ * deferred, so a preview attached once the camera is on joins the session without a new one.
  *
  * Every Camera2 callback and [CameraMachine] run on one `HandlerThread`, made when the camera is
  * started and ended once it has closed. A failure is reported once to [listener] and the camera
@@ -97,6 +100,8 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
   private var session: CameraCaptureSession? = null
   private var stream: ImageReader? = null
   private var previewSurface: Surface? = null
+  private var deferred: OutputConfiguration? = null
+  private var deferralRefused = false
   private val retired = mutableListOf<Surface>()
   private val encoding = AtomicBoolean(false)
   private var exposing = 0
@@ -312,11 +317,16 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
       }
     }
 
-  /** Makes the session: the stream reader, and the preview while there is one. */
+  /**
+   * Makes the session: the stream reader, and the preview. With no preview yet, its output is
+   * deferred where the device allows, and a preview attached later is added to the same session.
+   */
   private fun configure(texture: SurfaceTexture?) {
     val opened = device ?: return dispatch(Event.ConfigureFailed)
     val chosen = spec ?: return dispatch(Event.ConfigureFailed)
+    if (texture != null && joinDeferred(texture, chosen)) return
     session = null
+    deferred = null
     try {
       val streamTo = stream ?: streamReader(chosen).also { stream = it }
       previewSurface?.let(retired::add)
@@ -325,29 +335,82 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
           it.setDefaultBufferSize(chosen.previewSize.width, chosen.previewSize.height)
           Surface(it)
         }
-      @Suppress("DEPRECATION") // SessionConfiguration is API 28; this runs from 24.
-      opened.createCaptureSession(
-        listOfNotNull(previewSurface, streamTo.surface),
-        object : CameraCaptureSession.StateCallback() {
-          override fun onConfigured(made: CameraCaptureSession) {
-            if (device !== opened) return made.close()
-            session = made
-            dispatch(Event.Configured)
-          }
-
-          override fun onConfigureFailed(made: CameraCaptureSession) {
-            if (device !== opened) return
-            dispatch(Event.ConfigureFailed)
-          }
-        },
-        handler,
-      )
+      val shown = previewSurface
+      if (shown == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !deferralRefused) {
+        val waiting =
+          OutputConfiguration(
+            android.util.Size(chosen.previewSize.width, chosen.previewSize.height),
+            SurfaceTexture::class.java,
+          )
+        deferred = waiting
+        opened.createCaptureSessionByOutputConfigurations(
+          listOf(OutputConfiguration(streamTo.surface), waiting),
+          sessionCallback(opened, texture, deferring = true),
+          handler,
+        )
+      } else {
+        @Suppress("DEPRECATION") // SessionConfiguration is API 28; this runs from 24.
+        opened.createCaptureSession(
+          listOfNotNull(shown, streamTo.surface),
+          sessionCallback(opened, texture, deferring = false),
+          handler,
+        )
+      }
     } catch (e: CameraAccessException) {
       dispatch(Event.ConfigureFailed)
     } catch (e: RuntimeException) {
       // IllegalStateException for a device already closed, IllegalArgumentException for a
       // surface it cannot draw to, or a reader that could not be made.
-      dispatch(Event.ConfigureFailed)
+      if (deferred != null) refuseDeferral(texture) else dispatch(Event.ConfigureFailed)
+    }
+  }
+
+  private fun sessionCallback(
+    opened: CameraDevice,
+    texture: SurfaceTexture?,
+    deferring: Boolean,
+  ) =
+    object : CameraCaptureSession.StateCallback() {
+      override fun onConfigured(made: CameraCaptureSession) {
+        if (device !== opened) return made.close()
+        session = made
+        dispatch(Event.Configured)
+      }
+
+      override fun onConfigureFailed(made: CameraCaptureSession) {
+        if (device !== opened) return
+        if (deferring) refuseDeferral(texture) else dispatch(Event.ConfigureFailed)
+      }
+    }
+
+  /** A device that cannot defer the preview's output gets sessions with every output from here. */
+  private fun refuseDeferral(texture: SurfaceTexture?) {
+    deferralRefused = true
+    deferred = null
+    configure(texture)
+  }
+
+  /** Adds [texture] to the session's deferred preview output, rather than making a new session. */
+  private fun joinDeferred(texture: SurfaceTexture, chosen: CameraSpec): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val waiting = deferred ?: return false
+    val running = session ?: return false
+    deferred = null
+    texture.setDefaultBufferSize(chosen.previewSize.width, chosen.previewSize.height)
+    val surface = Surface(texture)
+    return try {
+      waiting.addSurface(surface)
+      running.finalizeOutputConfigurations(listOf(waiting))
+      previewSurface?.let(retired::add)
+      previewSurface = surface
+      dispatch(Event.Configured)
+      true
+    } catch (e: CameraAccessException) {
+      surface.release()
+      false
+    } catch (e: RuntimeException) {
+      surface.release()
+      false
     }
   }
 
@@ -496,6 +559,7 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
     exposed = false
     device = null
     session = null
+    deferred = null
     stream?.close()
     stream = null
     previewSurface?.release()
