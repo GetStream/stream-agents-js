@@ -167,6 +167,23 @@ describe('VoiceGlow and VoiceWave', () => {
     expect(drawn('skShader')[0]?.props.source).toBe(effect);
   });
 
+  it('gives the glow’s shader exactly the uniforms it declares', () => {
+    const effect = getGlowEffect()!;
+    const declared = Array.from({ length: effect.getUniformCount() }, (_, i) =>
+      effect.getUniformName(i),
+    ).sort();
+
+    render(<VoiceGlow state="speaking" />);
+    fireEvent(screen.getByLabelText('Voice agent'), 'layout', layout(300, 300));
+
+    const uniforms = drawn('skShader')[0]?.props.uniforms;
+    const values = 'value' in uniforms ? uniforms.value : uniforms;
+    expect(Object.keys(values).sort()).toEqual(declared);
+    for (const value of Object.values(values).flat()) {
+      expect(Number.isFinite(value)).toBe(true);
+    }
+  });
+
   it('lets a press on the shape reach a parent', () => {
     let presses = 0;
     render(
