@@ -31,7 +31,8 @@
         "@stream-io/stream-agents-react-native",
         {
           "dictationSpeechRecognitionUsageDescription": "$(PRODUCT_NAME) would like to access speech recognition to transcribe your voice.",
-          "microphoneUsageDescription": "$(PRODUCT_NAME) would like to access your microphone to talk to the assistant and capture your voice."
+          "microphoneUsageDescription": "$(PRODUCT_NAME) would like to access your microphone to talk to the assistant and capture your voice.",
+          "camera": true
         }
       ]
     ]
