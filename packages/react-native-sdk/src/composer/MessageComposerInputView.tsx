@@ -1,6 +1,7 @@
 import { useMessageComposerState } from '@stream-io/stream-agents/react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   Platform,
   type ScrollViewInstance,
   StyleSheet,
@@ -61,6 +62,33 @@ export const MessageComposerInputView = ({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentHeight = useRef(0);
   const [focused, setFocused] = useState(false);
+  // On iOS, keyboard-controller applies its keyboard values once when the keyboard starts moving,
+  // and Reanimated holds them back while a React commit is in flight, so they land late and the
+  // list and composer jump. The focus and blur re-renders wait for the keyboard and land a frame
+  // later. See
+  // https://kirillzyusko.github.io/react-native-keyboard-controller/docs/api/components/keyboard-chat-scroll-view#missing-animations-on-ios-new-arch-only
+  const keyboardShown = useRef(Keyboard.isVisible());
+  const growOnKeyboard = useRef(false);
+  const collapseOnKeyboard = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardWillShow', () => {
+      keyboardShown.current = true;
+      if (!growOnKeyboard.current) return;
+      growOnKeyboard.current = false;
+      requestAnimationFrame(() => setFocused(true));
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', () => {
+      keyboardShown.current = false;
+      if (!collapseOnKeyboard.current) return;
+      collapseOnKeyboard.current = false;
+      requestAnimationFrame(() => setFocused(false));
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const pending = attachments.some(({ status }) => status !== undefined);
   const canSend =
     !disabled &&
@@ -182,9 +210,27 @@ export const MessageComposerInputView = ({
             )}
             editable={!disabled}
             multiline
-            onBlur={() => setFocused(false)}
+            onBlur={() => {
+              growOnKeyboard.current = false;
+              if (Platform.OS !== 'ios') {
+                setFocused(false);
+              } else if (keyboardShown.current) {
+                collapseOnKeyboard.current = true;
+              } else {
+                requestAnimationFrame(() => setFocused(false));
+              }
+            }}
             onChangeText={(next) => composer.setText(next)}
-            onFocus={() => setFocused(true)}
+            onFocus={() => {
+              collapseOnKeyboard.current = false;
+              if (Platform.OS !== 'ios') {
+                setFocused(true);
+              } else if (keyboardShown.current) {
+                requestAnimationFrame(() => setFocused(true));
+              } else {
+                growOnKeyboard.current = true;
+              }
+            }}
             placeholder={placeholder}
             placeholderTextColor={placeholderColor}
             ref={inputRef}

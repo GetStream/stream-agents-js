@@ -15,6 +15,7 @@ import { streamTokens } from '../src/stream/credentials.js';
 import { type VideoConstructor } from '../src/stream/types.js';
 import { ChatSockets } from './chat-socket.js';
 import { captureLogs, messages, quiet } from './logs.js';
+import { useFakeClock } from './clock.js';
 
 /** The user the chat client the SDK builds connects as, after `setUser(user)`. */
 async function connect(user: {
@@ -314,7 +315,8 @@ describe('signing out', () => {
     assert.equal(chat.disconnects, 1, 'only disconnect() let it go');
   });
 
-  it('builds a new chat client once Stream Chat refused the one it had for good', async () => {
+  it('builds a new chat client once Stream Chat refused the one it had for good', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { chat } = counted();
     const api = await signedIn('john');
     const first = (await api.peers.chat()) as ChatConnection;

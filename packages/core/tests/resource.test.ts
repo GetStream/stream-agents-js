@@ -27,6 +27,7 @@ import {
 } from '../src/resources/guests/stores.js';
 import { inPage, offPage } from './device.js';
 import { TestRouter, type Connection } from './router.js';
+import { useFakeClock } from './clock.js';
 
 /** A session as the router describes one, with only the fields a test cares about set. */
 function session(over: Partial<Schemas['Session']> = {}): Schemas['Session'] {
@@ -255,7 +256,8 @@ describe('sessions', () => {
       });
     });
 
-    it('returns the session before dialling, and start() opens its socket', async () => {
+    it('returns the session before dialling, and start() opens its socket', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const held = await api
         .agent('docs')
         .sessions.attach('session-4', { start: false });
@@ -1895,7 +1897,8 @@ describe('responses', () => {
       created_at: new Date().toISOString(),
     });
 
-    it('names the turn the first send started, since the router answers the retry with no id', async () => {
+    it('names the turn the first send started, since the router answers the retry with no id', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       router.serve(
         'POST',
         '/v1/agents/sessions/session-1/responses',
@@ -1962,7 +1965,8 @@ describe('responses', () => {
       );
     });
 
-    it('keeps the answer as it came when no turn asked it', async () => {
+    it('keeps the answer as it came when no turn asked it', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       router.serve(
         'POST',
         '/v1/agents/sessions/session-1/responses',
@@ -1989,7 +1993,8 @@ describe('responses', () => {
       assert.equal(answering.status, 'running');
     });
 
-    it('still answers when the turns cannot be read, since the question was asked', async () => {
+    it('still answers when the turns cannot be read, since the question was asked', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       router.serve(
         'POST',
         '/v1/agents/sessions/session-1/responses',

@@ -17,6 +17,7 @@ import { VoiceSession, type VoiceStatus } from '../src/video.js';
 import { inPage } from './device.js';
 import { TestRouter, type Connection } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 /** An observable with a current value, the shape the Video SDK's call state has. */
 class Subject<T> {
@@ -969,7 +970,8 @@ describe('VoiceSession', () => {
     await voice.end();
   });
 
-  it('leaves the call when its socket dropped and the router says the session has ended', async () => {
+  it('leaves the call when its socket dropped and the router says the session has ended', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/sessions/sess_1', {
       body: { id: 'sess_1', call_id: 'sess_1', state: 'ended' },
     });
@@ -1000,7 +1002,8 @@ describe('VoiceSession', () => {
     await voice.leave();
   });
 
-  it("stays on the call when the session's socket drops, but says so", async () => {
+  it("stays on the call when the session's socket drops, but says so", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     // The look-up after the drop is refused, which says nothing of whether the call goes on.
     router.serve('GET', '/v1/agents/sessions/sess_1', {
       status: 403,
@@ -1234,7 +1237,8 @@ describe('VoiceSession', () => {
       await voice.end();
     });
 
-    it('stops thinking when the call never hears it', async () => {
+    it('stops thinking when the call never hears it', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const [voice, connection] = await started();
       await voice.join();
 

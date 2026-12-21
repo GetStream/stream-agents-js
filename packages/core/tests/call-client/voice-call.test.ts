@@ -23,6 +23,7 @@ import {
   installFakeWebSocket,
   waitFor,
 } from './fakes.js';
+import { useFakeClock } from '../clock.js';
 
 const SFU_URL = 'https://sfu.test/twirp';
 const COORDINATOR_URL = 'https://coordinator.test';
@@ -666,7 +667,8 @@ describe('call client: VoiceCallClient', () => {
     assert.deepEqual(platform.attached, []);
   });
 
-  it('a leave while joining wins over the join', async () => {
+  it('a leave while joining wins over the join', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     backend.holdJoinResponse = true;
     const call = makeCall();
     const joining = call.join();

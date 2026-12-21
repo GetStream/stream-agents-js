@@ -9,6 +9,10 @@ import { ToolApprovalCard } from '../src/tools/ToolApprovalCard';
 import { ToolAuthorizationCard } from '../src/tools/ToolAuthorizationCard';
 import { approval, toolCall } from './fixtures';
 
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
+
 const ignore = () => undefined;
 
 describe('AgentTranslationProvider', () => {

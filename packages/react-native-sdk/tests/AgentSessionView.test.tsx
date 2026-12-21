@@ -24,6 +24,10 @@ import {
 import { englishT } from './fixtures';
 import { renderList, reply, update, user } from './list';
 
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
+
 // Under the root an app has, which a code block's scroller needs.
 const show = (
   state: AgentSessionState,

@@ -11,6 +11,7 @@ import { type ChatConnectionOptions } from '../src/chat/connection/types.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
 import { TestRouter, type Connection } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 const CID = 'agent:kept';
 const QUERY = '/api/v2/chat/channels/agent/kept/query';
@@ -155,7 +156,8 @@ describe('ChatConnection', () => {
     assert.equal(request?.headers['authorization'], tokenFor('jane'));
   });
 
-  it('rejects when Stream Chat refuses the socket, and dials nothing more', async () => {
+  it('rejects when Stream Chat refuses the socket, and dials nothing more', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const connection = new ChatConnection('key', {
       request: send,
       baseURL: router.url,
@@ -183,7 +185,8 @@ describe('ChatConnection', () => {
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('asks for a new token when the first one has expired, and connects with it', async () => {
+  it('asks for a new token when the first one has expired, and connects with it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const connection = new ChatConnection('key', {
       request: send,
       baseURL: router.url,
@@ -533,7 +536,8 @@ describe('ChatConnection', () => {
     assert.equal(router.requestsTo('POST', QUERY).length, 1);
   });
 
-  it('gives up on a request Stream Chat does not answer in time', async () => {
+  it('gives up on a request Stream Chat does not answer in time', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', QUERY, async () => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return page([message('m1', 1)]);
@@ -601,7 +605,8 @@ describe('ChatConnection', () => {
     );
   });
 
-  it('dials again when the socket drops, and reads again the channels on screen', async () => {
+  it('dials again when the socket drops, and reads again the channels on screen', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', QUERY, (_request, calls) =>
       page(
         calls === 0 ? [message('m1', 1)] : [message('m1', 1), message('m2', 2)],
@@ -642,7 +647,8 @@ describe('ChatConnection', () => {
     assert.deepEqual(failures, []);
   });
 
-  it('lets go of a channel that was deleted or that the user was removed from, reading it no more', async () => {
+  it('lets go of a channel that was deleted or that the user was removed from, reading it no more', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const ASIDE = '/api/v2/chat/channels/agent/aside/query';
     router.serve('POST', QUERY, page([message('m1', 1)]));
     router.serve('POST', ASIDE, page([]));
@@ -676,7 +682,8 @@ describe('ChatConnection', () => {
     assert.notEqual(connection.channel('agent', 'kept'), kept);
   });
 
-  it('dials with a new token after Stream Chat said the one it had expired', async () => {
+  it('dials with a new token after Stream Chat said the one it had expired', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { socket } = await connected();
 
     socket.send({ type: 'connection.error', error: { code: 40 } });
@@ -711,7 +718,8 @@ describe('ChatConnection', () => {
     return { connection, release: (token: string) => release(token) };
   }
 
-  it('dials nothing once signed out while a new token was on its way', async () => {
+  it('dials nothing once signed out while a new token was on its way', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection, release } = await refreshing();
 
     await connection.disconnectUser();
@@ -720,7 +728,8 @@ describe('ChatConnection', () => {
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('dials once when the app comes back while a new token is on its way', async () => {
+  it('dials once when the app comes back while a new token is on its way', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     const { release } = await refreshing();
@@ -733,7 +742,8 @@ describe('ChatConnection', () => {
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('gives up on a socket Stream Chat never accepts, rejecting the first and dialling again after a drop', async () => {
+  it('gives up on a socket Stream Chat never accepts, rejecting the first and dialling again after a drop', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const quiet = new ChatConnection('key', {
       request: send,
       baseURL: router.url,
@@ -770,7 +780,8 @@ describe('ChatConnection', () => {
     assert.equal((await again.next())['token'], tokenFor('john', 'token-1'));
   });
 
-  it('stops dialling once Stream Chat refuses the user for good, failing what waited for a socket', async () => {
+  it('stops dialling once Stream Chat refuses the user for good, failing what waited for a socket', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     router.serve('POST', QUERY, page([]));
@@ -794,7 +805,8 @@ describe('ChatConnection', () => {
     );
   });
 
-  it('tells a channel on screen when reading it again after a reconnect failed', async () => {
+  it('tells a channel on screen when reading it again after a reconnect failed', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', QUERY, (_request, calls) =>
       calls === 0
         ? page([message('m1', 1)])
@@ -816,7 +828,8 @@ describe('ChatConnection', () => {
     stop();
   });
 
-  it('says where its socket is, as the socket itself does', async () => {
+  it('says where its socket is, as the socket itself does', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection, socket } = await connected();
     const kinds: string[] = [];
     const stop = connection.state.subscribe(({ kind }) => kinds.push(kind));
@@ -868,7 +881,8 @@ describe('ChatConnection', () => {
     await until(() => heard.length === 1);
   });
 
-  it('stays signed out when the sign-out came while the sign-in let go of the last socket', async () => {
+  it('stays signed out when the sign-out came while the sign-in let go of the last socket', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection } = await connected();
 
     const opening = connection.connectUser({ id: 'john' }, async () =>
@@ -882,7 +896,8 @@ describe('ChatConnection', () => {
     assert.equal(connection.state.getLatestValue().kind, 'closed');
   });
 
-  it('connects as whoever signed in last, whichever sign-in got to its socket first', async () => {
+  it('connects as whoever signed in last, whichever sign-in got to its socket first', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection } = await connected();
 
     const first = assert.rejects(
@@ -907,7 +922,8 @@ describe('ChatConnection', () => {
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('closes the socket for good on disconnect', async () => {
+  it('closes the socket for good on disconnect', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection, socket } = await connected();
     const closed = new Promise((resolve) =>
       socket.socket.once('close', resolve),
@@ -997,7 +1013,8 @@ describe('ChatConnection', () => {
     stop?.();
   });
 
-  it('waits for the network to dial again, and dials as soon as it is back', async () => {
+  it('waits for the network to dial again, and dials as soon as it is back', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     const { socket } = await connected();

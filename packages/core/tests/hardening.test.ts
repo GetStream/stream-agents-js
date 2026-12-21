@@ -24,6 +24,7 @@ import * as stream from '../src/stream/credentials.js';
 import { TestRouter } from './router.js';
 import { parseDeclaration } from '../src/folder/declaration/declaration.js';
 import { parseSkill } from '../src/folder/skills.js';
+import { useFakeClock } from './clock.js';
 
 const row: Schemas['Session'] = {
   id: 'session-1',
@@ -326,7 +327,8 @@ describe('production hardening', () => {
     assert.equal(router.requestsTo('POST', '/v1/agents/sync').length, 2);
   });
 
-  it('retries a safe request whose response body was truncated', async () => {
+  it('retries a safe request whose response body was truncated', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const retrying = new StreamAgents({
       url: router.url,
       customerId: 'local',
