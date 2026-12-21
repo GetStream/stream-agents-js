@@ -103,6 +103,28 @@ describe('SuggestionCardDeck', () => {
     expect(cards().map((card) => card.tabIndex)).toEqual([0, -1, -1]);
   });
 
+  it('opening down, unfolds the list in place, with no height of its own', () => {
+    const { container } = render(
+      <SuggestionCardDeck
+        onSuggestionTap={() => {}}
+        opens="down"
+        suggestions={starters}
+      />,
+    );
+    const group = container.querySelector<HTMLElement>(
+      '.str-agents__suggestions',
+    )!;
+    expect(group.getAttribute('data-opens')).toBe('down');
+    click(front(container));
+    expect(group.hasAttribute('data-open')).toBe(true);
+    expect(group.style.height).toBe('');
+    expect(group.style.getPropertyValue('--str-agents__suggestions-room')).toBe(
+      '',
+    );
+    // Focus goes to the list's first card, as when it opens up.
+    expect(document.activeElement).toBe(front(container));
+  });
+
   it('asks the card picked from the list, once the others have faded, and stacks them again', () => {
     vi.useFakeTimers();
     try {
@@ -148,6 +170,14 @@ describe('SuggestionCardDeck', () => {
     pointer(cards()[1]!, 'pointerdown', 'touch');
     expect(group.hasAttribute('data-open')).toBe(true);
     pointer(document.body, 'pointerdown', 'touch');
+    expect(group.hasAttribute('data-open')).toBe(false);
+  });
+
+  it('stacks the list again on a press beside its cards, though still in its group', () => {
+    const { cards, group } = setUp();
+    click(cards()[0]!);
+    // Opening down, the group runs the width of the conversation, beyond its cards.
+    pointer(group, 'pointerdown', 'mouse');
     expect(group.hasAttribute('data-open')).toBe(false);
   });
 
@@ -248,6 +278,301 @@ describe('SuggestionCardDeck', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('opening down, under a scroll', () => {
+    const reduce = () =>
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: query.includes('reduce'),
+            media: query,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+          }) as unknown as MediaQueryList,
+      );
+    const scrolled = ({ opens = 'down' as 'up' | 'down' } = {}) => {
+      const expanded: boolean[] = [];
+      const view = render(
+        <div className="str-agents__message-list__scroller">
+          <SuggestionCardDeck
+            onExpandedChange={(next) => expanded.push(next)}
+            onSuggestionTap={() => {}}
+            opens={opens}
+            suggestions={starters}
+          />
+        </div>,
+      );
+      const scroller = view.container.querySelector<HTMLElement>(
+        '.str-agents__message-list__scroller',
+      )!;
+      const group = view.container.querySelector<HTMLElement>(
+        '.str-agents__suggestions',
+      )!;
+      /** Scrolls the conversation by `deltaY`; says whether the deck kept it from scrolling. */
+      const wheel = (
+        deltaY: number,
+        { deltaX = 0, ctrlKey = false } = {},
+      ): boolean => {
+        const event = new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaX,
+          deltaY,
+        });
+        // happy-dom's WheelEvent takes no modifier keys: set Control as a pinch does.
+        Object.defineProperty(event, 'ctrlKey', { value: ctrlKey });
+        act(() => {
+          scroller.dispatchEvent(event);
+        });
+        return event.defaultPrevented;
+      };
+      const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+      const fanT = () =>
+        parseFloat(group.style.getPropertyValue('--str-agents__fan-t'));
+      return { ...view, expanded, fanT, group, scroller, wait, wheel };
+    };
+    const timers = () =>
+      vi.useFakeTimers({
+        toFake: [
+          'setTimeout',
+          'clearTimeout',
+          'requestAnimationFrame',
+          'cancelAnimationFrame',
+        ],
+      });
+
+    it('flies the cards out as it goes, and on into the list once let go past a third', () => {
+      timers();
+      try {
+        const { expanded, fanT, group, wait, wheel } = scrolled();
+        // The scroll works the cards rather than the conversation.
+        expect(wheel(60)).toBe(true);
+        expect(wheel(40)).toBe(true);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        // Laid out as the list, though it isn't open yet.
+        expect(group.hasAttribute('data-open')).toBe(true);
+        wait(100);
+        // Catching up with where the scroll has taken it, 100 of 240px of a 460ms fly-out, and no
+        // further.
+        expect(fanT()).toBeGreaterThan(100);
+        expect(fanT()).toBeLessThanOrEqual(460 * (100 / 240) + 0.5);
+        expect(expanded).toEqual([]);
+
+        // Let go past a third: it plays on to the end, and the list is open.
+        wait(1000);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        // In place already, the cards don't rise again, and nothing is left on the group.
+        expect(group.hasAttribute('data-flown')).toBe(true);
+        expect(group.style.getPropertyValue('--str-agents__fan-t')).toBe('');
+        expect(group.style.height).toBe('');
+        expect(group.querySelector('[data-settling]')).toBeNull();
+        expect(expanded).toEqual([true]);
+        // A scroll doesn't take focus.
+        expect(document.activeElement).toBe(document.body);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('flies the cards on into the list from a single notch of the wheel, once it pauses', () => {
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        // A notch of a mouse wheel on macOS goes only a few pixels.
+        expect(wheel(4)).toBe(true);
+        wait(40);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        expect(expanded).toEqual([]);
+        // A short pause is let go: the fly-out plays on at the pace of a press on the stack.
+        wait(100);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        wait(600);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(group.hasAttribute('data-flown')).toBe(true);
+        expect(expanded).toEqual([true]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('flies the cards back onto the stack from a single notch of the wheel at the top', () => {
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        click(front(group));
+        expect(wheel(-4)).toBe(true);
+        wait(40);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        wait(1000);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(expanded).toEqual([true, false]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps a short trackpad scroll back, a stream of small events, in the list', () => {
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        click(front(group));
+        for (let i = 0; i < 5; i += 1) {
+          expect(wheel(-4)).toBe(true);
+          wait(16);
+        }
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(expanded).toEqual([true]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stays on the stack once a scroll comes back to where it started', () => {
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        expect(wheel(60)).toBe(true);
+        expect(wheel(-60)).toBe(true);
+        wait(1000);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(group.style.height).toBe('');
+        expect(expanded).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('flies the cards back up at the top of the conversation, staying open short of a third', () => {
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        click(front(group));
+        expect(expanded).toEqual([true]);
+
+        // A trackpad's scroll, a stream of events.
+        expect(wheel(-30)).toBe(true);
+        wait(16);
+        expect(wheel(-30)).toBe(true);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(group.hasAttribute('data-flown')).toBe(true);
+        expect(expanded).toEqual([true]);
+
+        expect(wheel(-100)).toBe(true);
+        wait(1000);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(group.hasAttribute('data-flown')).toBe(false);
+        expect(expanded).toEqual([true, false]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves the conversation to scroll: a pinch, sideways, on past the open list, and back up short of its top', () => {
+      timers();
+      try {
+        const { group, scroller, wait, wheel } = scrolled();
+        expect(wheel(80, { ctrlKey: true })).toBe(false);
+        expect(wheel(10, { deltaX: 80 })).toBe(false);
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(false);
+
+        click(front(group));
+        expect(wheel(120)).toBe(false);
+        wait(1000);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+
+        // Scrolled down, a scroll back up is the conversation's, even as it reaches the top.
+        Object.defineProperty(scroller, 'scrollTop', {
+          configurable: true,
+          value: 200,
+        });
+        expect(wheel(-100)).toBe(false);
+        Object.defineProperty(scroller, 'scrollTop', {
+          configurable: true,
+          value: 0,
+        });
+        expect(wheel(-100)).toBe(false);
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        // A new scroll, started at the top, flies them back.
+        expect(wheel(-100)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops where it is as Escape closes the list', () => {
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        click(front(group));
+        wheel(-40);
+        wait(50);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        keyDown(front(group), { key: 'Escape' });
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(group.style.getPropertyValue('--str-agents__fan-t')).toBe('');
+        expect(group.style.height).toBe('');
+        wait(1000);
+        expect(expanded).toEqual([true, false]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('opens at once under reduced motion, and closes once a scroll back goes a third of the way', () => {
+      const matchMedia = reduce();
+      timers();
+      try {
+        const { expanded, group, wait, wheel } = scrolled();
+        expect(wheel(4)).toBe(true);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        wait(1000);
+        expect(wheel(-40)).toBe(true);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        wheel(-50);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(expanded).toEqual([true, false]);
+        wait(1000);
+        // A single notch back closes it too, once the wheel stays still.
+        wheel(4);
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        wheel(-4);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        wait(100);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(expanded).toEqual([true, false, true, false]);
+      } finally {
+        vi.useRealTimers();
+        matchMedia.mockRestore();
+      }
+    });
+
+    it('opening up, leaves scrolling alone', () => {
+      timers();
+      try {
+        const { group, wait, wheel } = scrolled({ opens: 'up' });
+        expect(wheel(200)).toBe(false);
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('says as the list opens and closes, and closes from outside', () => {

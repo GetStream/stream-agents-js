@@ -24,7 +24,7 @@ export type TranslationCatalog = {
   'common.search.label': 'Search';
   'common.share.label': 'Share';
   'common.tryAgain.label': 'Try again';
-  'composer.addAttachments.accessibilityLabel': 'Add attachments';
+  'composer.addAttachments.accessibilityLabel': 'Add files';
   'composer.agentActions.accessibilityLabel': 'Agent actions';
   'composer.attachment.remove.accessibilityLabel': 'Remove {{ name }}';
   'composer.attachment.removed.accessibilityLabel': '{{ name }} removed';
@@ -66,6 +66,19 @@ export type TranslationCatalog = {
   'message.markdown.footnoteBack.accessibilityLabel': 'Back to reference {{ label }}';
   'message.markdown.footnotes.label': 'Footnotes';
   'message.markdown.imageLink.accessibilityLabel': 'Image: {{ description }}';
+  'message.media.download.label': 'Download';
+  'message.media.imageTile.accessibilityLabel': 'Image {{ index }} of {{ count }}';
+  'message.media.loading.label': 'Loading video';
+  'message.media.next.label': 'Next';
+  'message.media.pauseVideo.label': 'Pause video';
+  'message.media.playVideo.label': 'Play video';
+  'message.media.position.label': '{{ index }} of {{ count }}';
+  'message.media.previous.label': 'Previous';
+  'message.media.showMore.accessibilityLabel_one': 'Show {{ count }} more image';
+  'message.media.showMore.accessibilityLabel_other': 'Show {{ count }} more images';
+  'message.media.videoFailed.accessibilityLabel': 'Video failed to load. Retry';
+  'message.media.videoTile.accessibilityLabel': 'Video, {{ duration }}, {{ index }} of {{ count }}';
+  'message.media.videoTileNoDuration.accessibilityLabel': 'Video, {{ index }} of {{ count }}';
   'message.sources.label': 'Sources';
   'plan.header.title': 'Plan';
   'plan.progress.label': '{{ done }} of {{ total }} done';

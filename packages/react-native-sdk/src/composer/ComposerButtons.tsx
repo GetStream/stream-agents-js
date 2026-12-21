@@ -85,7 +85,7 @@ export const AddAttachmentsButton = ({
       accessibilityLabel={
         expanded
           ? t('common.close.label', 'Close')
-          : t('composer.addAttachments.accessibilityLabel', 'Add attachments')
+          : t('composer.addAttachments.accessibilityLabel', 'Add files')
       }
       accessibilityState={{ expanded }}
       disabled={disabled}

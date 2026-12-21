@@ -1025,6 +1025,17 @@ describe('AgentSessionState', () => {
           image_url: 'https://cdn.example/photo.jpg',
           fallback: 'photo.jpg',
           note: 'kept',
+          original_width: 1200,
+          original_height: '900',
+        },
+        {
+          type: 'video',
+          asset_url: 'https://cdn.example/flow.mp4',
+          thumb_url: 'https://cdn.example/flow.jpg',
+          mime_type: 'video/mp4',
+          duration: 15.4,
+          original_width: 720,
+          original_height: 0,
         },
         {
           type: 'file',
@@ -1101,6 +1112,13 @@ describe('AgentSessionState', () => {
           undefined,
         ],
         [
+          'video',
+          'https://cdn.example/flow.mp4',
+          undefined,
+          undefined,
+          'video/mp4',
+        ],
+        [
           'file',
           'https://cdn.example/report.pdf',
           'report.pdf',
@@ -1124,6 +1142,22 @@ describe('AgentSessionState', () => {
       ],
     );
     assert.equal(asking?.attachments[0]?.extraData['note'], 'kept');
+    assert.deepEqual(
+      asking?.attachments
+        .slice(0, 3)
+        .map((attachment) => [
+          attachment.width,
+          attachment.height,
+          attachment.duration,
+          attachment.thumbnailUrl,
+        ]),
+      [
+        [1200, 900, undefined, undefined],
+        // A height of 0 is no size: both or neither.
+        [undefined, undefined, 15.4, 'https://cdn.example/flow.jpg'],
+        [undefined, undefined, undefined, undefined],
+      ],
+    );
   });
 
   it("names a sign-in's connector by its id when the router gives no name for it", async () => {

@@ -56,6 +56,11 @@ export {
   AttachmentLightbox,
   type AttachmentLightboxProps,
 } from './message/AttachmentLightbox.js';
+export { MediaViewer, type MediaViewerProps } from './message/MediaViewer.js';
+export {
+  MessageMediaView,
+  type MessageMediaViewProps,
+} from './message/MessageMediaView.js';
 export {
   AIReplyActionsView,
   type AIReplyActionsViewProps,

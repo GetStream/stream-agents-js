@@ -405,6 +405,13 @@ function attachmentOf(attachment: unknown): MessageAttachment[] {
     return [];
   }
   const size = Number(messageField(attachment, 'file_size'));
+  const width = dimensionOf(messageField(attachment, 'original_width'));
+  const height = dimensionOf(messageField(attachment, 'original_height'));
+  const duration = dimensionOf(messageField(attachment, 'duration'));
+  const thumbnailUrl =
+    kind === 'video'
+      ? stringOf(messageField(attachment, 'thumb_url'))
+      : undefined;
   const extraData = Object.fromEntries(
     Object.entries(fieldsOf(attachment)).filter(([key]) => !READ_KEYS.has(key)),
   );
@@ -418,8 +425,23 @@ function attachmentOf(attachment: unknown): MessageAttachment[] {
       size: Number.isFinite(size) && size > 0 ? size : undefined,
       mimeType,
       extraData: Object.freeze(extraData),
+      // Both or neither: a view sizes it by the two together.
+      ...(width !== undefined && height !== undefined ? { width, height } : {}),
+      ...(duration !== undefined ? { duration } : {}),
+      ...(thumbnailUrl !== undefined ? { thumbnailUrl } : {}),
     }),
   ];
+}
+
+/** A width, a height or a length as a number above 0, from a number or a numeric string. */
+function dimensionOf(value: unknown): number | undefined {
+  const number =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN;
+  return Number.isFinite(number) && number > 0 ? number : undefined;
 }
 
 function branchOf(

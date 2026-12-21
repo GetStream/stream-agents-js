@@ -48,21 +48,19 @@
   justify-content: center;
   pointer-events: none;
 }
-.str-agents__session > .str-agents__suggestions {
-  margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-md);
-}
-/* The open list of starters takes the place of the empty conversation's greeting. */
+/* A list of starters opening up, over the greeting, takes its place; one opening down keeps it. */
 .str-agents__empty-state {
   transition: opacity 200ms var(--str-agents__ease-out);
 }
-.str-agents:has(.str-agents__suggestions[data-open]) .str-agents__empty-state {
+.str-agents:has(.str-agents__suggestions[data-open][data-opens='up'])
+  .str-agents__empty-state {
   opacity: 0;
 }
 /* The starters step aside while the person dictates: the dictation is the composer's own. */
 .str-agents__session:has(
     > .str-agents__message-composer__form .str-agents__dictation
   )
-  > .str-agents__suggestions {
+  .str-agents__suggestions {
   display: none;
 }
 /* The composer floats at the foot of the conversation, no wider than the Wide composer. */
@@ -95,6 +93,10 @@
 .str-agents__connecting-state__text {
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
+}
+/* The greeting's line is a size up from the other states' notes, as in the design. */
+.str-agents__empty-state__message {
+  font-size: var(--str-agents__typography-font-size-md);
 }
 .str-agents__connecting-state {
   flex-direction: row;
@@ -245,7 +247,7 @@
   caret-color: var(--str-agents__system-caret);
 }
 .str-agents__message-composer__form[data-layout='stacked'] {
-  row-gap: var(--str-agents__spacing-xs);
+  row-gap: var(--str-agents__spacing-xxs);
 }
 /* A stronger edge under the pointer, a focus ring once the text has focus, and the accent's
    while files are dragged over it. */
@@ -325,6 +327,8 @@
   .str-agents__message-composer__text-input {
   order: 1;
   flex-basis: 100%;
+  /* Over the full width, the text sits 16 from the pill's edge, as the design has it. */
+  padding-inline: var(--str-agents__spacing-xs);
 }
 .str-agents__message-composer__form[data-layout='stacked']
   .str-agents__chat-options {
@@ -412,6 +416,43 @@
 .str-agents__message-composer__add--close {
   background-color: var(--str-agents__button-secondary-bg);
 }
+/* The plus's tooltip, over its top left, once the pointer rests on the button. */
+.str-agents__message-composer__tooltip {
+  position: absolute;
+  bottom: calc(100% + var(--str-agents__spacing-sm));
+  left: 0;
+  box-sizing: border-box;
+  height: 24px;
+  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs);
+  border-radius: var(--str-agents__radius-md);
+  background-color: var(--str-agents__tooltip-bg);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+  color: var(--str-agents__tooltip-text);
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-tight);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--str-agents__ease-out),
+    visibility 0s 120ms;
+}
+.str-agents__message-composer__tooltip:dir(rtl) {
+  right: 0;
+  left: auto;
+}
+@media (hover: hover) {
+  .str-agents__message-composer__round-button:hover:not(:disabled)
+    > .str-agents__message-composer__tooltip {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 120ms var(--str-agents__ease-out) 400ms,
+      visibility 0s 400ms;
+  }
+}
 /* The main button: send, stop or voice mode, in the accent. */
 .str-agents__message-composer__primary {
   background-color: var(--str-agents__button-primary-bg);
@@ -427,14 +468,17 @@
   opacity: 1;
 }
 
-/* The files picked: square thumbnails in one row that scrolls sideways, each with a remove
-   control on its corner that shows on hover and focus, and always on a touch screen. */
+/* The files picked: square thumbnails, 72 across, in one row that scrolls sideways, each with a
+   remove control on its corner that shows on hover and focus, and always on a touch screen. */
 .str-agents__attachment-preview {
   display: flex;
   flex-wrap: nowrap;
   gap: var(--str-agents__spacing-xs);
-  /* Room for the remove controls, which stand out of the corners. */
-  padding: 8px 8px 0 var(--str-agents__spacing-xxs);
+  /* Room for the remove controls, which stand out of the corners, and 12 from the pill's edge as
+     the design has it: 4 within its padding of 8, and 8 under, so the text that follows starts 14
+     below. */
+  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs)
+    var(--str-agents__spacing-xs) var(--str-agents__spacing-xxs);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -499,7 +543,7 @@
   display: flex;
   flex: none;
   width: 10rem;
-  height: 4rem;
+  height: 4.5rem;
   padding: var(--str-agents__spacing-xs);
   border: 1px solid var(--str-agents__border-core-default);
   border-radius: var(--str-agents__attachment-radius);
@@ -507,13 +551,15 @@
 .str-agents__attachment-preview__item:has(
   > .str-agents__attachment-preview__image
 ) {
-  width: 4rem;
+  width: 4.5rem;
   padding: 0;
   border: 0;
 }
 .str-agents__attachment-preview__image {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  border: 1px solid var(--str-agents__border-core-subtle);
   border-radius: var(--str-agents__attachment-radius);
   object-fit: cover;
 }

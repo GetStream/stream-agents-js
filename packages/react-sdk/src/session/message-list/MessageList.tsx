@@ -58,7 +58,7 @@ export type MessageListProps = {
   readonly bottomInset?: number | undefined;
   /**
    * Shown under `EmptyView` while the conversation is empty, such as the starters, as a
-   * `SuggestionCardDeck`. `AgentSessionView` puts its starters above the composer instead.
+   * `SuggestionCardDeck` that opens down. `AgentSessionView` puts its starters here.
    */
   readonly suggestionsView?: ReactNode | undefined;
   readonly className?: string | undefined;

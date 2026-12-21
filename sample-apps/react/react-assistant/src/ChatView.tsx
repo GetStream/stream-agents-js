@@ -176,20 +176,24 @@ export function ChatView({
         bottomInset={barHeight}
         componentFactory={COMPONENTS}
         state={state}
+        // The starters sit under the greeting, and their list unfolds below them.
+        suggestionsView={
+          hasStarters ? (
+            <SuggestionCardDeck
+              {...starters}
+              isExpanded={startersOpen}
+              onExpandedChange={onStartersOpenChange}
+              onSuggestionSend={(prompt) =>
+                sendSuggestion(state, composer, prompt)
+              }
+              opens="down"
+            />
+          ) : undefined
+        }
         ui={ui}
       />
       {/* The conversation fades away under the composer, rather than stopping at a hairline. */}
       <div className="composer-bar" ref={bar}>
-        {hasStarters && (
-          <SuggestionCardDeck
-            {...starters}
-            isExpanded={startersOpen}
-            onExpandedChange={onStartersOpenChange}
-            onSuggestionSend={(prompt) =>
-              sendSuggestion(state, composer, prompt)
-            }
-          />
-        )}
         {(screenFailure ?? unsent) && (
           <p className="failure-pill">{screenFailure ?? unsent}</p>
         )}

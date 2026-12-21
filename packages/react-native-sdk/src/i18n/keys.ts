@@ -21,7 +21,7 @@ export type TranslationCatalog = {
   'common.search.label': 'Search';
   'common.share.label': 'Share';
   'common.tryAgain.label': 'Try again';
-  'composer.addAttachments.accessibilityLabel': 'Add attachments';
+  'composer.addAttachments.accessibilityLabel': 'Add files';
   'composer.attachment.remove.accessibilityLabel': 'Remove {{ name }}';
   'composer.attachment.unknownFileName.label': 'Unknown file name';
   'composer.attachments.limitReached.error': 'Remove an attachment to add another.';

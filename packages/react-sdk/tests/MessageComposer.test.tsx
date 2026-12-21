@@ -110,7 +110,7 @@ describe('MessageComposer', () => {
     });
     const { container, input, state } = setUp(undefined, composer);
 
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     const option = [
       ...container.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
     ].find((item) => item.textContent?.includes('Think harder'));
@@ -156,7 +156,7 @@ describe('MessageComposer', () => {
       />,
     );
     expect(seen.at(-1)?.leading).toBeTruthy();
-    expect(queryByLabel(container, 'Add attachments')).toBeDefined();
+    expect(queryByLabel(container, 'Add files')).toBeDefined();
 
     // An input view that leaves `leading` out has no plus.
     const Bare = ({ leading: _leading, ...props }: ComposerInputParams) => (
@@ -168,7 +168,7 @@ describe('MessageComposer', () => {
         state={state}
       />,
     );
-    expect(queryByLabel(container, 'Add attachments')).toBeUndefined();
+    expect(queryByLabel(container, 'Add files')).toBeUndefined();
   });
 
   it("can't take the picked way to ask back while the composer is disabled", () => {
@@ -231,7 +231,7 @@ describe('MessageComposer', () => {
     typeInto(input, 'Hi!');
     expect(renders - settled).toBeLessThanOrEqual(2);
 
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     const options = [
       ...container.querySelectorAll('[role="menuitemradio"]'),
     ].map((item) => item.textContent);
@@ -243,7 +243,7 @@ describe('MessageComposer', () => {
     const composer = new MessageComposerState();
     const { container } = setUp(undefined, composer);
 
-    click(byLabel(container, 'Add attachments')); // no menu without chat options: the file picker
+    click(byLabel(container, 'Add files')); // no menu without chat options: the file picker
     expect(container.querySelector('[role="menu"]')).toBeNull();
     const picker =
       container.querySelector<HTMLInputElement>('input[type="file"]');
@@ -322,10 +322,7 @@ describe('MessageComposer', () => {
     const input = container.querySelector('textarea')!;
 
     expect(input.disabled).toBe(true);
-    expect(byLabel(container, 'Add attachments')).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(byLabel(container, 'Add files')).toHaveProperty('disabled', true);
     expect(
       container.querySelector<HTMLInputElement>('input[type="file"]')?.disabled,
     ).toBe(true);
@@ -344,7 +341,7 @@ describe('MessageComposer', () => {
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
     const menu = () => container.querySelector('[role="menu"]');
     const press = (target: Element) =>
       act(() => {
@@ -384,7 +381,7 @@ describe('MessageComposer', () => {
         event.preventDefault();
         picked.push('file picker');
       });
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     click(buttonsNamed(container, 'Photos')[0]!);
 
     expect(picked).toEqual(['file picker']);
@@ -397,7 +394,7 @@ describe('MessageComposer', () => {
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    click(byLabel(noPhotos, 'Add attachments'));
+    click(byLabel(noPhotos, 'Add files'));
     expect(buttonsNamed(noPhotos, 'Photos')).toEqual([]);
     expect(noPhotos.querySelector('input[type="file"]')).toBeNull();
     const { container: nothing } = render(
@@ -406,7 +403,7 @@ describe('MessageComposer', () => {
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    expect(queryByLabel(nothing, 'Add attachments')).toBeUndefined();
+    expect(queryByLabel(nothing, 'Add files')).toBeUndefined();
   });
 
   it('takes a way to ask back when it is picked again', () => {
@@ -415,13 +412,13 @@ describe('MessageComposer', () => {
     });
     const { container } = setUp(undefined, composer);
     const pick = () => {
-      click(byLabel(container, 'Add attachments'));
+      click(byLabel(container, 'Add files'));
       click(container.querySelector('[role="menuitemradio"]')!);
     };
 
     pick();
     expect(composer.getSnapshot().selectedChatOption?.id).toBe('think-harder');
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     expect(
       container
         .querySelector('[role="menuitemradio"]')
@@ -613,7 +610,7 @@ describe('MessageComposer files', () => {
       )!;
     const notice = () =>
       container.querySelector('.str-agents__message-composer__notice');
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     expect(photos()).toBeDefined();
     expect(notice()).toBeNull();
 
@@ -632,15 +629,9 @@ describe('MessageComposer files', () => {
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    expect(byLabel(container, 'Add attachments')).toHaveProperty(
-      'disabled',
-      false,
-    );
+    expect(byLabel(container, 'Add files')).toHaveProperty('disabled', false);
     act(() => composer.addFiles([png('a.png')]));
-    expect(byLabel(container, 'Add attachments')).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(byLabel(container, 'Add files')).toHaveProperty('disabled', true);
   });
 
   it("holds the question while a picture can't be read, until it is removed", () => {
@@ -719,7 +710,7 @@ describe('MessageComposer files', () => {
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     const items = [
       ...container.querySelectorAll<HTMLElement>(
         '[role="menuitem"], [role="menuitemradio"]',
@@ -756,7 +747,7 @@ describe('MessageComposer files', () => {
       );
       const list = () =>
         container.querySelector<HTMLElement>('.str-agents__chat-options__list');
-      click(byLabel(container, 'Add attachments'));
+      click(byLabel(container, 'Add files'));
       const open = list();
       keyDown(document.body, { key: 'Escape' });
       expect(container.querySelector('[role="menu"]')).toBeNull();
@@ -843,11 +834,20 @@ describe('MessageComposer main button and layout', () => {
       chatOptions: [thinkHarderChatOption(english)],
     });
     const { container } = setUp(undefined, composer);
-    const plus = byLabel(container, 'Add attachments');
-    expect(plus.title).toBe('Add attachments');
+    const plus = byLabel(container, 'Add files');
+    // Its own tooltip names it, hidden from assistive technology, which reads the label.
+    const tooltip = plus.querySelector(
+      '.str-agents__message-composer__tooltip',
+    );
+    expect(tooltip?.textContent).toBe('Add files');
+    expect(tooltip?.getAttribute('aria-hidden')).toBe('true');
+    expect(plus.title).toBe('');
 
     click(plus);
     expect(plus.title).toBe('Close');
+    expect(
+      plus.querySelector('.str-agents__message-composer__tooltip'),
+    ).toBeNull();
     expect(
       plus.classList.contains('str-agents__message-composer__add--close'),
     ).toBe(true);
@@ -883,7 +883,7 @@ describe('MessageComposer on a phone', () => {
       opened.push('camera');
     });
 
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     const items = [...container.querySelectorAll('[role="menuitem"]')].map(
       (item) => item.textContent,
     );

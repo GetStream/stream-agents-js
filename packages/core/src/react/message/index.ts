@@ -9,6 +9,16 @@ export {
 } from './attachments.js';
 export { type CopiedFlag, useCopiedFlag } from './copied.js';
 export {
+  fitMedia,
+  formatMediaDuration,
+  isMediaAttachment,
+  isMediaCropped,
+  type MediaBox,
+  mediaCountKind,
+  type MediaSize,
+  mediaSizeOf,
+} from './media.js';
+export {
   type AttachmentUrlAllowance,
   hostOf,
   linkScheme,

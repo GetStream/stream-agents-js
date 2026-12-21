@@ -1212,24 +1212,15 @@
   outline-offset: 0;
 }
 .str-agents__reasoning {
-  position: relative;
-  padding-inline-start: 0.75rem;
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
   line-height: var(--str-agents__typography-line-height-normal);
 }
-.str-agents__reasoning::before {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 2px;
-  border-radius: 1px;
-  background-color: var(--str-agents__border-core-subtle);
-  content: '';
-}
-.str-agents__reasoning--thinking::before {
-  background-color: var(--str-agents__accent-primary);
-  opacity: 0.6;
+/* The thoughts, once shown, hang off a bar of their own; the header sits flush with the answer. */
+.str-agents__reasoning__scroller {
+  margin-top: 0.5rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--str-agents__border-core-subtle);
 }
 .str-agents__reasoning__header {
   all: unset;
@@ -1321,7 +1312,6 @@
 }
 .str-agents__reasoning__scroller {
   overflow-y: auto;
-  padding-top: 0.5rem;
   overscroll-behavior: contain;
 }
 .str-agents__reasoning__scroller--overflowing {
@@ -1380,15 +1370,15 @@
   min-height: 100%;
   padding-inline: 1rem;
 }
-/* Starters given to the list: at the bottom, the empty view centred in the room above them. */
+/* Starters given to the list: right under the empty view, the two centred together. */
 .str-agents__message-list__empty:has(> .str-agents__message-list__suggestions)
   > :first-child {
-  margin-block-start: auto;
+  flex: none;
+  padding-bottom: var(--str-agents__spacing-md);
 }
 .str-agents__message-list__suggestions {
   align-self: stretch;
-  margin-block-start: auto;
-  padding-block: 1rem;
+  padding-bottom: 1rem;
 }
 .str-agents__message-list__turns {
   box-sizing: border-box;
@@ -1476,7 +1466,7 @@
 .str-agents__message-list__scroll-to-latest {
   position: absolute;
   inset-inline-start: 50%;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1rem;
   border: 1px solid var(--str-agents__border-core-default);
   background-color: var(--str-agents__background-core-elevation-1);
   color: var(--str-agents__text-primary);
@@ -1522,23 +1512,260 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-/* A bubble with pictures: the pictures across its top, inset, then its text. */
-.str-agents__user-message__bubble--with-media {
+/* A message's photos and videos, in their own row above its text. */
+/* The row spans the message's column, so an item's 80% is of the column, not of itself. */
+.str-agents__message-media {
   display: flex;
-  flex-direction: column;
-  gap: var(--str-agents__spacing-xs);
-  padding: var(--str-agents__spacing-xs);
+  align-self: stretch;
+  justify-content: flex-end;
+  max-width: 100%;
 }
-.str-agents__user-message__media {
+.str-agents__message-media--assistant {
+  justify-content: flex-start;
+}
+.str-agents__message-media__item {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--str-agents__spacing-xxs);
-}
-.str-agents__user-message__media .str-agents__message-attachment--image {
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  max-width: min(400px, 80%);
+  border: 1px solid var(--str-agents__border-core-subtle);
   border-radius: var(--str-agents__attachment-radius);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  color: var(--str-agents__text-tertiary);
 }
-.str-agents__user-message__text {
-  padding: 0.125rem var(--str-agents__spacing-xs) var(--str-agents__spacing-xxs);
+button.str-agents__message-media__item {
+  cursor: pointer;
+}
+.str-agents__message-media__item svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__message-media__image,
+.str-agents__message-media__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.str-agents__message-media__item--loading .str-agents__message-media__video {
+  visibility: hidden;
+}
+.str-agents__message-media__status {
+  position: absolute;
+  display: inline-flex;
+  color: var(--str-agents__text-secondary);
+}
+.str-agents__message-media__status svg {
+  animation: str-agents__spin 0.9s linear infinite;
+}
+.str-agents__message-media__control {
+  all: unset;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.str-agents__message-media__control svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+/* Playing, the pause button shows while the pointer is over the video or it has focus. */
+.str-agents__message-media__item--playing .str-agents__message-media__control {
+  opacity: 0;
+}
+.str-agents__message-media__item--playing:hover
+  .str-agents__message-media__control,
+.str-agents__message-media__item--playing
+  .str-agents__message-media__control:focus-visible {
+  opacity: 1;
+}
+.str-agents__message-media__item--failed .str-agents__message-media__control {
+  width: 2.5rem;
+  height: 2.5rem;
+  background-color: var(--str-agents__accent-error);
+}
+.str-agents__message-media__item--failed
+  .str-agents__message-media__control
+  svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.str-agents__message-media__badge {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1rem;
+}
+.str-agents__message-media__badge svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.str-agents__message-media__tiles {
+  display: flex;
+  gap: var(--str-agents__spacing-xxs);
+  width: 100%;
+  max-width: calc(3 * 10rem + 2 * var(--str-agents__spacing-xxs));
+  justify-content: flex-end;
+}
+.str-agents__message-media__tile {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 10rem;
+  min-width: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--str-agents__border-core-subtle);
+  border-radius: var(--str-agents__attachment-radius);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  cursor: pointer;
+}
+/* The hover state layer. */
+.str-agents__message-media__tile::after,
+button.str-agents__message-media__item::after {
+  position: absolute;
+  inset: 0;
+  background-color: var(--str-agents__background-utility-hover);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.str-agents__message-media__tile:hover::after,
+button.str-agents__message-media__item:hover::after {
+  opacity: 1;
+}
+.str-agents__message-media__tile:focus-visible,
+.str-agents__message-media__item:focus-visible,
+.str-agents__message-media__control:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 2px;
+}
+.str-agents__message-media__tile-play {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+.str-agents__message-media__tile-play svg {
+  width: 1rem;
+  height: 1rem;
+}
+.str-agents__message-media__more {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: var(--str-agents__typography-font-size-xl, 1.5rem);
+  font-weight: 600;
+}
+
+/* A message's photos and videos over the page, one at a time. */
+.str-agents__media-viewer {
+  width: min(96vw, 1200px);
+  height: 92vh;
+}
+/* Over the lightbox's centring, which comes later in the sheet. */
+.str-agents__lightbox.str-agents__media-viewer[open] {
+  align-items: stretch;
+  gap: var(--str-agents__spacing-sm);
+}
+.str-agents__media-viewer__header {
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+}
+.str-agents__media-viewer__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.str-agents__media-viewer__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-agents__media-viewer__position {
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-xs);
+}
+.str-agents__media-viewer__action,
+.str-agents__media-viewer__nav {
+  all: unset;
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: var(--str-agents__spacing-xxs);
+  border-radius: var(--str-agents__radius-full);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+}
+.str-agents__media-viewer__action svg,
+.str-agents__media-viewer__nav svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__media-viewer__action:hover,
+.str-agents__media-viewer__nav:hover:not(:disabled) {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__media-viewer__nav:disabled {
+  color: var(--str-agents__text-disabled);
+  cursor: default;
+}
+.str-agents__media-viewer__action:focus-visible,
+.str-agents__media-viewer__nav:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__media-viewer__stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--str-agents__spacing-sm);
+  min-height: 0;
+}
+.str-agents__media-viewer__media {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+}
+.str-agents__media-viewer__nav--previous {
+  order: -1;
 }
 
 /* A picture full size over the page. */
@@ -1819,7 +2046,7 @@
   /* One column no wider than the deck, so a long line ends in an ellipsis rather than widening it. */
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
-  width: min(100%, 30rem);
+  width: min(100%, 28rem);
 }
 .str-agents__suggestions[data-count='2'] .str-agents__suggestions__deck {
   padding-bottom: 6px;
@@ -1914,6 +2141,14 @@
   overscroll-behavior: contain;
   translate: -50% 0;
 }
+/* Opening down: the cards unfold in place, in a column under where the stack was. */
+.str-agents__suggestions[data-open][data-opens='down']
+  .str-agents__suggestions__deck {
+  position: static;
+  max-height: none;
+  overflow: visible;
+  translate: none;
+}
 /* A list taller than the room: the edges with more cards beyond them fade. */
 .str-agents__suggestions__deck:is([data-more-before], [data-more-after]) {
   --str-agents__fade-before: 0px;
@@ -1952,6 +2187,18 @@
   overflow: visible;
   white-space: normal;
 }
+/* In the open list the icon and the title share a row, and the description runs under both. */
+.str-agents__suggestions[data-open] .str-agents__suggestions__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: var(--str-agents__spacing-sm);
+}
+.str-agents__suggestions[data-open] .str-agents__suggestions__text {
+  display: contents;
+}
+.str-agents__suggestions[data-open] .str-agents__suggestions__description {
+  grid-column: 1 / -1;
+}
 /* A card picked: the others fade away before it is asked. */
 .str-agents__suggestions__deck[data-chosen]
   .str-agents__suggestions__card:not([data-chosen]) {
@@ -1981,6 +2228,27 @@
   from {
     opacity: 0;
   }
+}
+/* Under a scroll, opening down: each card is drawn where the scroll has taken the fly-out, its rise
+   held still at that moment (the view sets --str-agents__fan-t), and out of reach until it lands.
+   Its own keyframes, so the rise starts anew for a list a press had already opened. */
+.str-agents__suggestions[data-scrubbing] .str-agents__suggestions__card {
+  animation-name: str-agents__suggestion-fan-scrub;
+  animation-delay: calc(
+    var(--str-agents__index, 0) * 40ms - var(--str-agents__fan-t, 0ms)
+  );
+  animation-play-state: paused;
+  pointer-events: none;
+}
+@keyframes str-agents__suggestion-fan-scrub {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+/* Flown into place by a scroll: the cards are there already, and don't rise again. */
+.str-agents__suggestions[data-flown] .str-agents__suggestions__card {
+  animation: none;
 }
 .str-agents__suggestions__card {
   position: relative;
@@ -2029,8 +2297,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--str-agents__radius-lg);
   background-color: color-mix(
     in srgb,
@@ -2091,6 +2359,9 @@
     opacity: 0.7;
   }
   .str-agents__message-list__loading-older svg {
+    animation-duration: 2.7s;
+  }
+  .str-agents__message-media__status svg {
     animation-duration: 2.7s;
   }
 }

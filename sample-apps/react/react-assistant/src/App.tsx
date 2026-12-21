@@ -22,7 +22,7 @@ import { Conversations, displayTitle, type SessionRow } from './conversations';
 import { messageOf } from './errors';
 import { cardsInNewConversations, ReplyFormatMenu } from './ReplyFormatMenu';
 import { deviceTools } from './deviceTools';
-import { CloseIcon, IncognitoIcon, MenuIcon, NewChatIcon } from './icons';
+import { IncognitoIcon, MenuIcon, NewChatIcon } from './icons';
 import { useMediaQuery, useStoredFlag, useTheme, WIDE } from './layout';
 import { scheduleReminders } from './reminders';
 import { useStore } from './store';
@@ -253,29 +253,15 @@ function Assistant_() {
       )}
       <div className="main">
         <header className="top-bar">
-          {/* While the starters are open as a list, the leading button closes them. */}
-          {startersOpen ? (
+          {!isWide && (
             <button
-              aria-label="Close suggestions"
+              aria-label="Open sidebar"
               className="icon-button"
-              key="close-starters"
-              onClick={() => setStartersOpen(false)}
+              onClick={() => setMenuOpen(true)}
               type="button"
             >
-              <CloseIcon />
+              <MenuIcon />
             </button>
-          ) : (
-            !isWide && (
-              <button
-                aria-label="Open sidebar"
-                className="icon-button"
-                key="open-sidebar"
-                onClick={() => setMenuOpen(true)}
-                type="button"
-              >
-                <MenuIcon />
-              </button>
-            )
           )}
           <h1>
             {isIncognito

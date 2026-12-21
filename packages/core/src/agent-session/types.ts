@@ -32,6 +32,16 @@ export type MessageAttachment = {
   readonly mimeType: string | undefined;
   /** What else Stream Chat keeps for it. */
   readonly extraData: Readonly<Record<string, unknown>>;
+  /**
+   * A photo's or a video's width and height, in pixels, when they are known, so a view can give
+   * it its place before it loads.
+   */
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+  /** A video's or a sound's length, in seconds, when it is known. */
+  readonly duration?: number | undefined;
+  /** A picture of a video to show until it plays, when there is one. */
+  readonly thumbnailUrl?: string | undefined;
 };
 
 /**
