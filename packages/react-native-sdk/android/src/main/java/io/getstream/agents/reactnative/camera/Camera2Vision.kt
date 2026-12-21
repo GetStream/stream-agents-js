@@ -267,8 +267,10 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
     listener.onState(state)
     // Names no camera: what it is doing, or why it stopped.
     when (state) {
+      CameraState.Off -> Log.d(TAG, "Camera off")
+      CameraState.Opening -> Log.d(TAG, "Camera opening")
+      is CameraState.On -> Log.d(TAG, "Camera on")
       is CameraState.Failed -> Log.w(TAG, "Camera failed: ${state.reason}")
-      else -> Log.w(TAG, "Camera ${state.javaClass.simpleName.lowercase()}")
     }
   }
 
