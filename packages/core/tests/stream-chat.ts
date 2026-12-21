@@ -1,3 +1,5 @@
+import { activeClock, realSleep, settle } from './clock.js';
+
 /**
  * The stream-chat the suite runs against: 10, or 9 with `STREAM_CHAT_MAJOR=9` (CI's stream-chat 9
  * pass), installed beside 10 as `stream-chat-v9`.
@@ -195,11 +197,20 @@ export async function until(
   done: () => boolean,
   what = 'it never happened',
 ): Promise<void> {
-  // stream-chat 10 publishes a channel's messages at most every 500 ms outside Vitest and Jest.
+  // stream-chat 10 publishes a channel's messages at most every 500 ms outside Vitest and Jest:
+  // on a fake clock, each try moves it on, so the publish comes without the real wait.
+  const clock = activeClock();
   for (let tries = 0; !done(); tries++) {
     if (tries >= 1000) {
       throw new Error(what);
     }
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (clock) {
+      if (!clock.auto) {
+        clock.tick(25);
+      }
+      await settle();
+    } else {
+      await realSleep(2);
+    }
   }
 }

@@ -6,7 +6,13 @@ import {
   sfuEvents,
   subscriberOfferSdp,
 } from '../helpers/fake-sfu.js';
-import { joinAndPublish, scenario, SVJS, type World } from './harness.js';
+import {
+  useRunningClock,
+  joinAndPublish,
+  scenario,
+  SVJS,
+  type World,
+} from './harness.js';
 import type { FakePeerConnection } from './platform.js';
 
 /*
@@ -75,7 +81,8 @@ describe('ICE trickle', () => {
     [
       `${SVJS} rtc/BasePeerConnection.ts:350-354 (null candidate: nothing sent)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       await joinAndPublish(world);
       const [publisher] = world.platform.publishers;
       assert.ok(publisher);
@@ -128,7 +135,8 @@ describe('ICE trickle', () => {
       `${SVJS} rtc/IceTrickleBuffer.ts:24-39 (by peer type)`,
       `${SVJS} rtc/__tests__/IceTrickleBuffer.test.ts:42, 103 (live candidates; independent generations)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       const subscriber = await withSubscriber(world);
       const [publisher] = world.platform.publishers;
@@ -158,7 +166,8 @@ describe('ICE trickle', () => {
       `${SVJS} rtc/IceTrickleBuffer.ts:93-124 (generations by ufrag; superseded ones evicted)`,
       `${SVJS} rtc/__tests__/IceTrickleBuffer.test.ts:53, 67 (superseded dropped, future held)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       const subscriber = await withSubscriber(world, 'sfusub1');
       const future = remoteCandidate('sfusub2', 40010);

@@ -42,6 +42,8 @@ import {
 } from '../../src/generated/sfu/video/sfu/signal_rpc/signal.js';
 import type { ICETrickle } from '../../src/generated/sfu/video/sfu/models/models.js';
 
+import { activeClock } from '../clock.js';
+
 /*
  * A fake Stream backend for the audio-only call client: the coordinator's join, the location
  * hint, and any number of SFUs (each its own WebSocket and Twirp endpoint). Everything it is
@@ -60,7 +62,9 @@ import type { ICETrickle } from '../../src/generated/sfu/video/sfu/models/models
  *   (rpc/createClient.ts:18-25) or protobuf; both are decoded, and answered in kind.
  *
  * Its timers are the real ones, captured before a test can mock them: a scripted delay is in
- * wall time, while what it records is stamped with `Date.now()`, the clock the client sees.
+ * wall time, while what it records is stamped with `Date.now()`, the clock the client sees. On a
+ * clock that moves on its own (`useRunningClock`), a scripted delay is on that clock instead, so
+ * it keeps its place among the client's own timeouts.
  */
 
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
@@ -68,7 +72,9 @@ const realClearTimeout = globalThis.clearTimeout.bind(globalThis);
 
 /** A scripted delay: unref'd, so a long one left running after `close()` holds nothing open. */
 const sleep = (ms: number) =>
-  new Promise<void>((resolve) => realSetTimeout(resolve, ms).unref());
+  activeClock()?.auto
+    ? new Promise<void>((resolve) => setTimeout(resolve, ms))
+    : new Promise<void>((resolve) => realSetTimeout(resolve, ms).unref());
 
 /**
  * Resolves once the client has read everything sent on `ws` so far: a ping it answers with a

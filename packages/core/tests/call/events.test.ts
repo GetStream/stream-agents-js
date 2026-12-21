@@ -6,7 +6,14 @@ import {
   sfuEvents,
   subscriberOfferSdp,
 } from '../helpers/fake-sfu.js';
-import { CID, joinAndPublish, scenario, SVJS, type World } from './harness.js';
+import {
+  useRunningClock,
+  CID,
+  joinAndPublish,
+  scenario,
+  SVJS,
+  type World,
+} from './harness.js';
 
 /*
  * What the SFU says about the people on the call, and how it lands in VoiceCallState.
@@ -34,7 +41,8 @@ describe('SFU events', () => {
       `${SVJS} events/participant.ts:26-57 (updateOrAddParticipant: duplicates are merged)`,
       `${SVJS} events/participant.ts:62-73 (participantLeft removes by session id)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       await joinAndPublish(world);
       fake.socket.send(sfuEvents.participantJoined(CID, bob));
@@ -88,7 +96,8 @@ describe('SFU events', () => {
     [
       `${SVJS} events/speaker.ts:38-56 (audioLevel and isSpeaking patched by session id)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       fake.remoteParticipants = [bob, carol];
       await joinAndPublish(world);
@@ -124,7 +133,8 @@ describe('SFU events', () => {
     [
       `${SVJS} events/speaker.ts:5-33 (the new one marked, the old one unmarked)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       fake.remoteParticipants = [bob, carol];
       await joinAndPublish(world);
@@ -150,7 +160,8 @@ describe('SFU events', () => {
       `${SVJS} rtc/Publisher.ts:65-78 (only videoSenders are acted on)`,
       'deviation D12: audio only',
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       await joinAndPublish(world);
       fake.socket.send(sfuEvents.changePublishQuality());
@@ -166,7 +177,8 @@ describe('SFU events', () => {
       `${SVJS} rtc/Subscriber.ts:125-170 (handleOnTrack: the stream goes to the participant by track lookup prefix)`,
       'src/call/media-platform.ts (attachRemoteAudio; its returned function detaches)',
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, platform } = world;
       fake.remoteParticipants = [bob];
       await joinAndPublish(world);

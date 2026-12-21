@@ -13,6 +13,7 @@ import {
   fakePlatform,
   participant,
 } from './fake-call.js';
+import { useFakeClock } from '../clock.js';
 
 const SESSIONS = '/v1/agents/sessions';
 const VOICE = '/v1/agents/sessions/sess_1/voice';
@@ -194,7 +195,8 @@ describe('VoiceState on the audio-only call', () => {
     );
   });
 
-  it('hangs up and takes the agent off the call when the agent leaves it by itself', async () => {
+  it('hangs up and takes the agent off the call when the agent leaves it by itself', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -225,7 +227,8 @@ describe('VoiceState on the audio-only call', () => {
     assert.equal(router.requestsTo('DELETE', VOICE).length, 0);
   });
 
-  it('shows the session ending under the call, rather than hanging up to idle', async () => {
+  it('shows the session ending under the call, rather than hanging up to idle', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -533,7 +536,8 @@ describe('VoiceState on the audio-only call', () => {
     await until(() => value().error === undefined, 'the failure never cleared');
   });
 
-  it('speaks while the agent is heard on the call, after the phase settles', async () => {
+  it('speaks while the agent is heard on the call, after the phase settles', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -550,7 +554,8 @@ describe('VoiceState on the audio-only call', () => {
     );
   });
 
-  it("moves with the agent's level as the call reports it, and the person's as the platform's microphone reads it", async () => {
+  it("moves with the agent's level as the call reports it, and the person's as the platform's microphone reads it", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -571,7 +576,8 @@ describe('VoiceState on the audio-only call', () => {
     assert.equal(voice.audioLevel(), 0.4, "the microphone's, not the call's");
   });
 
-  it("moves with the person's level as the call reports it, where the platform cannot read the microphone", async () => {
+  it("moves with the person's level as the call reports it, where the platform cannot read the microphone", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     restore();
     ({ calls, restore } = fakeCalls(log, { platform: fakePlatform() }));
     const { voice, value, connection } = await opened();
@@ -587,7 +593,8 @@ describe('VoiceState on the audio-only call', () => {
     await until(() => voice.audioLevel() === undefined);
   });
 
-  it('mutes and unmutes the microphone on the call', async () => {
+  it('mutes and unmutes the microphone on the call', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -608,7 +615,8 @@ describe('VoiceState on the audio-only call', () => {
     assert.equal(state.voiceSlot?.voice, video, 'the voice it had is kept');
   });
 
-  it('hears only the agent as the agent, not somebody else speaking on the call', async () => {
+  it('hears only the agent as the agent, not somebody else speaking on the call', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 

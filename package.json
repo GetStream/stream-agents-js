@@ -11,7 +11,7 @@
     "build:all": "yarn workspaces foreach --all -vt --topological-dev run build",
     "build:libs": "yarn workspaces foreach --all -vt --topological-dev --no-private run build",
     "typecheck:all": "yarn workspaces foreach --all -vt --topological-dev run typecheck",
-    "test:ci:all": "yarn workspaces foreach --all -vt run test-ci",
+    "test:ci:all": "yarn workspaces foreach --all -pvt run test-ci",
     "test:scripts": "node --test 'scripts/**/*.test.mts'",
     "api:snapshot": "node scripts/api-snapshot.mjs",
     "api:check": "node scripts/api-snapshot.mjs --check",

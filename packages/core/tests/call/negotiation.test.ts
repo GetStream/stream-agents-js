@@ -9,7 +9,13 @@ import {
   subscriberOfferSdp,
   TrackType,
 } from '../helpers/fake-sfu.js';
-import { joinAndPublish, scenario, SVJS, useFakeClock } from './harness.js';
+import {
+  useRunningClock,
+  joinAndPublish,
+  scenario,
+  SVJS,
+  useFakeClock,
+} from './harness.js';
 
 /*
  * Negotiation: the publisher offers its one audio track through SetPublisher, the subscriber
@@ -28,7 +34,8 @@ describe('negotiation', () => {
       `${SVJS} rtc/Publisher.ts:158-209 (addTransceiver sendonly, then negotiate)`,
       `${SVJS} rtc/Publisher.ts:606-674 (createOffer, setLocalDescription, SetPublisher, setRemoteDescription)`,
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake, platform } = world;
       await joinAndPublish(world);
       const [publisher] = platform.publishers;
@@ -402,7 +409,8 @@ describe('negotiation', () => {
   scenario(
     'ignores an iceRestart event for the subscriber on the publisher',
     [`${SVJS} rtc/Publisher.ts:60-63 (only PUBLISHER_UNSPECIFIED)`],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       await joinAndPublish(world);
       fake.socket.send(sfuEvents.iceRestart(PeerType.SUBSCRIBER));
@@ -441,16 +449,17 @@ describe('negotiation', () => {
       `${SVJS} StreamSfuClient.ts:470-482 (UpdateSubscriptions)`,
       'deviation: audio only, no video or screen-share subscriptions',
     ],
-    async (world) => {
+    async (world, t) => {
+      useRunningClock(t);
       const { fake } = world;
       await joinAndPublish(world);
       await new Promise((r) => setTimeout(r, 300));
       for (const call of fake.calls('UpdateSubscriptions')) {
         assert.ok(
           call.request.tracks.every(
-            (t) =>
-              t.trackType !== TrackType.VIDEO &&
-              t.trackType !== TrackType.SCREEN_SHARE,
+            (track) =>
+              track.trackType !== TrackType.VIDEO &&
+              track.trackType !== TrackType.SCREEN_SHARE,
           ),
         );
       }

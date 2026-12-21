@@ -41,6 +41,7 @@ import {
   until,
   watch,
 } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 afterEach(() => ChatSockets.restore());
 
@@ -180,7 +181,8 @@ describe('Socket', () => {
     );
   });
 
-  it('ends its readers without the close when none follows the error', async () => {
+  it('ends its readers without the close when none follows the error', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const socket = await dropped(() => new Promise<void>(() => {}));
 
     let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -3707,7 +3709,8 @@ describe('Session', () => {
     await session.close();
   });
 
-  it('keeps a typed question that may have started a turn, since its reply may still come', async () => {
+  it('keeps a typed question that may have started a turn, since its reply may still come', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session] = await opened();
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       status: 500,
@@ -3881,7 +3884,8 @@ describe('Session', () => {
     );
   });
 
-  it('asks again under the same request id, so a retry is answered once', async () => {
+  it('asks again under the same request id, so a retry is answered once', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session] = await opened();
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', (_, calls) =>
       calls === 0
