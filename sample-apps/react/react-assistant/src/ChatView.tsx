@@ -36,14 +36,12 @@ import { ChatScreenContext, tripComponents } from './tripComponents';
 const STARTERS: readonly Suggestion[] = [
   {
     title: "What's on my calendar today?",
-    shortTitle: 'Calendar',
     actionTitle: 'Check my calendar',
     description: "List today's meetings with their times",
     icon: <StarterIcon d="M4 7h16M8 3v4M16 3v4M5 5h14v15H5z" />,
   },
   {
     title: 'Remind me to call mum at 6pm',
-    shortTitle: 'Reminder',
     actionTitle: 'Set the reminder',
     description: 'A reminder with an alert when it is due',
     icon: (
@@ -52,7 +50,6 @@ const STARTERS: readonly Suggestion[] = [
   },
   {
     title: 'Plan a weekend in Lisbon',
-    shortTitle: 'Lisbon weekend',
     actionTitle: 'Plan it',
     description: 'Where to stay, eat and wander, day by day',
     icon: (
@@ -61,7 +58,6 @@ const STARTERS: readonly Suggestion[] = [
   },
   {
     title: 'What should I cook tonight?',
-    shortTitle: 'Dinner',
     actionTitle: 'Find a recipe',
     description: "Ideas from what's quick and in season",
     icon: (

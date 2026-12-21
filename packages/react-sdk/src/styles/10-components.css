@@ -1374,11 +1374,11 @@
 .str-agents__message-list__empty:has(> .str-agents__message-list__suggestions)
   > :first-child {
   flex: none;
-  padding-bottom: var(--str-agents__spacing-md);
+  padding-block: 40px var(--str-agents__spacing-md);
 }
 .str-agents__message-list__suggestions {
   align-self: stretch;
-  padding-bottom: 1rem;
+  padding-bottom: 40px;
 }
 .str-agents__message-list__turns {
   box-sizing: border-box;
@@ -1997,7 +1997,10 @@ button.str-agents__message-media__item:hover::after {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--str-agents__spacing-xxs);
+  padding-block: var(--str-agents__spacing-sm) var(--str-agents__spacing-xxs);
+}
+.str-agents__suggestions[data-open] {
+  padding-block: var(--str-agents__spacing-md);
 }
 .str-agents__suggestions__deck {
   display: grid;
@@ -2007,10 +2010,10 @@ button.str-agents__message-media__item:hover::after {
   width: min(100%, 28rem);
 }
 .str-agents__suggestions[data-count='2'] .str-agents__suggestions__deck {
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 .str-agents__suggestions[data-count='3'] .str-agents__suggestions__deck {
-  padding-bottom: 12px;
+  padding-bottom: 16px;
 }
 /* Stacked: every card in one cell, the ones behind narrower and lower, only their edge showing. */
 .str-agents__suggestions__card[data-depth] {
@@ -2022,18 +2025,18 @@ button.str-agents__message-media__item:hover::after {
 }
 .str-agents__suggestions__card[data-depth='1'] {
   z-index: 2;
-  top: 6px;
+  top: 8px;
   width: auto;
-  margin-inline: 12px;
-  opacity: 0.8;
+  margin-inline: 6px;
+  opacity: 0.75;
   pointer-events: none;
 }
 .str-agents__suggestions__card[data-depth='2'] {
   z-index: 1;
-  top: 12px;
+  top: 16px;
   width: auto;
-  margin-inline: 24px;
-  opacity: 0.6;
+  margin-inline: 12px;
+  opacity: 0.5;
   pointer-events: none;
 }
 .str-agents__suggestions__card[data-depth='3'] {
@@ -2061,8 +2064,8 @@ button.str-agents__message-media__item:hover::after {
     translate: 0 24px;
   }
 }
-/* A press on the front card sinks it a little; it springs back on release. */
-.str-agents__suggestions__card[data-depth='0'] {
+/* A press on the stack sinks its front card a little; it springs back on release. */
+.str-agents__suggestions__card {
   transition:
     background-color 0.1s ease-in-out,
     box-shadow 0.24s ease-out,
@@ -2079,7 +2082,7 @@ button.str-agents__message-media__item:hover::after {
     var(--str-agents__ease-out);
 }
 @media (hover: hover) {
-  .str-agents__suggestions__card[data-depth='0']:hover:not(
+  .str-agents__suggestions__card:hover:not(
       :has(> .str-agents__suggestions__item:active)
     ) {
     translate: 0 -2px;
@@ -2088,9 +2091,8 @@ button.str-agents__message-media__item:hover::after {
 }
 /* Open: every card in a column, unfolding under where the stack was. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__deck {
-  gap: var(--str-agents__spacing-xs);
-  box-sizing: border-box;
-  padding: var(--str-agents__spacing-xxs);
+  gap: var(--str-agents__spacing-sm);
+  padding: 0;
 }
 /* Each card rises 32px and fades in, the front card first, 40ms apart. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__card {
@@ -2104,21 +2106,29 @@ button.str-agents__message-media__item:hover::after {
     translate: 0 32px;
   }
 }
-.str-agents__suggestions[data-open] .str-agents__suggestions__description {
-  overflow: visible;
-  white-space: normal;
+/* In the open list a card is larger: the icon and the title share a row, and the description runs
+   under both, in full. */
+.str-agents__suggestions[data-open] .str-agents__suggestions__card {
+  padding: var(--str-agents__spacing-lg);
+  border-radius: calc(var(--str-agents__radius-card) + 16px);
 }
-/* In the open list the icon and the title share a row, and the description runs under both. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  row-gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-md) var(--str-agents__spacing-sm);
 }
 .str-agents__suggestions[data-open] .str-agents__suggestions__text {
   display: contents;
 }
+.str-agents__suggestions[data-open]
+  :is(.str-agents__suggestions__title, .str-agents__suggestions__description) {
+  font-size: var(--str-agents__typography-font-size-md);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
 .str-agents__suggestions[data-open] .str-agents__suggestions__description {
   grid-column: 1 / -1;
+  overflow: visible;
+  white-space: normal;
 }
 /* A card picked: the others fade away before it is asked. */
 .str-agents__suggestions__deck[data-chosen]
@@ -2135,11 +2145,13 @@ button.str-agents__message-media__item:hover::after {
     animation-timing-function: ease;
     animation-delay: 0ms;
   }
-  .str-agents__suggestions__card[data-depth='0'],
+  .str-agents__suggestions__card,
   .str-agents__suggestions__card[data-depth='0']:has(
       > .str-agents__suggestions__item:active
     ),
-  .str-agents__suggestions__card[data-depth='0']:hover {
+  .str-agents__suggestions__card:hover:not(
+      :has(> .str-agents__suggestions__item:active)
+    ) {
     scale: none;
     translate: none;
     transition: background-color 0.1s ease-in-out;
@@ -2176,15 +2188,15 @@ button.str-agents__message-media__item:hover::after {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-md);
   width: 100%;
-  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
-  border-radius: var(--str-agents__radius-card);
+  padding: var(--str-agents__spacing-md);
+  /* Rounder than the cards of a reply, 24px unless a brand changes those. */
+  border-radius: calc(var(--str-agents__radius-card) + 8px);
   background-color: var(--str-agents__composer-bg);
   box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
   text-align: start;
-  transition: background-color 0.1s ease-in-out;
 }
 .str-agents__suggestions__card:hover {
   background-color: color-mix(
@@ -2210,7 +2222,7 @@ button.str-agents__message-media__item:hover::after {
 .str-agents__suggestions__head {
   display: flex;
   align-items: center;
-  gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-md);
   min-width: 0;
 }
 .str-agents__suggestions__icon {
@@ -2218,14 +2230,10 @@ button.str-agents__message-media__item:hover::after {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--str-agents__radius-lg);
-  background-color: color-mix(
-    in srgb,
-    var(--str-agents__accent-primary) 12%,
-    transparent
-  );
+  width: 40px;
+  height: 40px;
+  border-radius: var(--str-agents__radius-xl);
+  background-color: var(--str-agents__accent-primary-subtle);
   color: var(--str-agents__accent-primary);
 }
 .str-agents__suggestions__icon svg {
@@ -2235,18 +2243,19 @@ button.str-agents__message-media__item:hover::after {
 .str-agents__suggestions__text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 .str-agents__suggestions__title {
-  font-size: 0.9375rem;
+  font-size: var(--str-agents__typography-font-size-sm);
   font-weight: 600;
-  line-height: 20px;
+  line-height: var(--str-agents__typography-line-height-normal);
 }
 .str-agents__suggestions__description {
   overflow: hidden;
   color: var(--str-agents__text-secondary);
-  font-size: var(--str-agents__typography-font-size-sm);
-  line-height: 20px;
+  font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2259,13 +2268,19 @@ button.str-agents__message-media__item:hover::after {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--str-agents__button-visual-height-sm);
-  border: 1px solid var(--str-agents__border-core-default);
+  min-height: 40px;
+  border: 1px solid var(--str-agents__button-secondary-border);
   border-radius: var(--str-agents__radius-full);
   font-size: var(--str-agents__typography-font-size-sm);
   font-weight: 600;
-  line-height: 20px;
+  line-height: var(--str-agents__typography-line-height-normal);
   cursor: pointer;
+}
+/* Taller to a finger than it looks: 44px. */
+.str-agents__suggestions__action::before {
+  position: absolute;
+  inset: -3px 0;
+  content: '';
 }
 .str-agents__suggestions__action:hover {
   background-color: var(--str-agents__background-utility-hover);

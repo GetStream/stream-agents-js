@@ -207,6 +207,12 @@
   --str-agents__shadow-elevation-3:
     0 12px 24px 0 rgba(0, 0, 0, 0.1), 0 4px 8px 0 rgba(0, 0, 0, 0.14),
     0 0 0 1px rgba(0, 0, 0, 0.05);
+  /* The accent as a light wash, behind an icon in it. */
+  --str-agents__accent-primary-subtle: color-mix(
+    in srgb,
+    var(--str-agents__accent-primary) 5%,
+    var(--str-agents__base-white)
+  );
   /* A tooltip: dark on the light theme, raised grey on the dark one. */
   --str-agents__tooltip-bg: var(--str-agents__chrome-1000);
   --str-agents__tooltip-text: var(--str-agents__text-on-accent);
@@ -344,6 +350,11 @@
   --str-agents__shadow-elevation-3:
     0 12px 24px 0 rgba(0, 0, 0, 0.14), 0 4px 8px 0 rgba(0, 0, 0, 0.24),
     0 0 0 1px rgba(255, 255, 255, 0.25);
+  --str-agents__accent-primary-subtle: color-mix(
+    in srgb,
+    var(--str-agents__accent-primary) 36%,
+    var(--str-agents__base-black)
+  );
   --str-agents__tooltip-bg: var(--str-agents__chrome-100);
   --str-agents__tooltip-text: var(--str-agents__base-white);
 }

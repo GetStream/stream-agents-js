@@ -142,12 +142,23 @@ describe('SuggestionCardDeck', () => {
     expect(document.activeElement).toBe(cards()[0]);
   });
 
-  it('stacks the list again on a press beside it', () => {
+  const press = (element: Element, clientY = 0) => {
+    pointer(element, 'pointerdown', 'touch');
+    act(() => {
+      element.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, clientY }),
+      );
+    });
+  };
+
+  it('stacks the list again on a press beside it, but not on a swipe', () => {
     const { cards, group } = setUp();
     click(cards()[0]!);
-    pointer(cards()[1]!, 'pointerdown', 'touch');
+    press(cards()[1]!);
     expect(group.hasAttribute('data-open')).toBe(true);
-    pointer(document.body, 'pointerdown', 'touch');
+    press(document.body, 60);
+    expect(group.hasAttribute('data-open')).toBe(true);
+    press(document.body);
     expect(group.hasAttribute('data-open')).toBe(false);
   });
 
@@ -155,7 +166,7 @@ describe('SuggestionCardDeck', () => {
     const { cards, group } = setUp();
     click(cards()[0]!);
     // The group runs the width of the conversation, beyond its cards.
-    pointer(group, 'pointerdown', 'mouse');
+    press(group);
     expect(group.hasAttribute('data-open')).toBe(false);
   });
 
@@ -267,10 +278,21 @@ describe('SuggestionCardDeck', () => {
         });
         return event.defaultPrevented;
       };
+      /** A finger's touch at `y`, on `target`, which the touch stays with even once it is gone. */
+      const touch = (type: string, target: Element, y = 0, x = 0): boolean => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', {
+          value: type === 'touchend' ? [] : [{ clientX: x, clientY: y }],
+        });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+        return event.defaultPrevented;
+      };
       const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
       const fanT = () =>
         parseFloat(group.style.getPropertyValue('--str-agents__fan-t'));
-      return { ...view, expanded, fanT, group, scroller, wait, wheel };
+      return { ...view, expanded, fanT, group, scroller, touch, wait, wheel };
     };
     const timers = () =>
       vi.useFakeTimers({
@@ -450,6 +472,58 @@ describe('SuggestionCardDeck', () => {
       }
     });
 
+    it('flies the cards out under a swipe up that starts on the stack, following the finger', () => {
+      timers();
+      try {
+        const { expanded, fanT, group, touch, wait } = scrolled();
+        const card = front(group);
+        touch('touchstart', card, 300);
+        // Within what a finger moves in a tap, the stack stays, and the page isn't scrolled.
+        expect(touch('touchmove', card, 296)).toBe(true);
+        expect(group.hasAttribute('data-scrubbing')).toBe(false);
+        expect(touch('touchmove', card, 250)).toBe(true);
+        expect(group.hasAttribute('data-scrubbing')).toBe(true);
+        // The card it started on went with the stack, and the finger still leads.
+        expect(card.isConnected).toBe(false);
+        expect(touch('touchmove', card, 180)).toBe(true);
+        wait(1000);
+        expect(fanT()).toBeCloseTo(460 * (120 / 240), 0);
+        expect(expanded).toEqual([]);
+        touch('touchend', card);
+        wait(1000);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(group.hasAttribute('data-flown')).toBe(true);
+        expect(expanded).toEqual([true]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('flies the cards back under a swipe down at the top, onto the stack past a third', () => {
+      timers();
+      try {
+        const { expanded, group, scroller, touch, wait } = scrolled();
+        const swipe = (by: number, x = 0) => {
+          touch('touchstart', scroller, 100);
+          const taken = touch('touchmove', scroller, 100 + by, x);
+          touch('touchend', scroller);
+          wait(1000);
+          return taken;
+        };
+        click(front(group));
+        // Up, or sideways, is the page's.
+        expect(swipe(-60)).toBe(false);
+        expect(swipe(10, 80)).toBe(false);
+        expect(swipe(60)).toBe(true);
+        expect(group.hasAttribute('data-open')).toBe(true);
+        expect(swipe(100)).toBe(true);
+        expect(group.hasAttribute('data-open')).toBe(false);
+        expect(expanded).toEqual([true, false]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('stops where it is as Escape closes the list', () => {
       timers();
       try {
@@ -583,6 +657,29 @@ describe('SuggestionCardDeck', () => {
     expect(sent).toEqual(['List my meetings']);
     expect(tapped).toEqual([]);
     expect(changes).toEqual([true, false]);
+  });
+
+  it('keeps in reach of Tab only the button of the card the arrow keys are on', () => {
+    const { container } = render(
+      <SuggestionCardDeck
+        onSuggestionSend={() => undefined}
+        onSuggestionTap={() => undefined}
+        suggestions={[
+          { title: "What's on my calendar?", actionTitle: 'Check my calendar' },
+          { title: 'Plan my day', actionTitle: 'Plan it' },
+        ]}
+      />,
+    );
+    const inReach = () =>
+      [
+        ...container.querySelectorAll<HTMLButtonElement>(
+          '.str-agents__suggestions__action',
+        ),
+      ].map((button) => button.tabIndex);
+    click(front(container));
+    expect(inReach()).toEqual([0, -1]);
+    keyDown(front(container), { key: 'ArrowDown' });
+    expect(inReach()).toEqual([-1, 0]);
   });
 
   it('shows no button without a way to send', () => {

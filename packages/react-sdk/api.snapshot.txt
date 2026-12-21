@@ -2102,7 +2102,7 @@ type Suggestion = {…}
     shortTitle?: string | undefined
     title: string
 const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
-const SuggestionCardContent: ({ card, onSend, }: SuggestionContentProps) => JSX.Element
+const SuggestionCardContent: ({ card, onSend, tabIndex, }: SuggestionContentProps) => JSX.Element
 const SuggestionCardDeck: ({ className, isExpanded, onExpandedChange, onSuggestionSend, onSuggestionTap, suggestions, }: SuggestionCardDeckProps) => JSX.Element | null
 type SuggestionCardDeckProps = SuggestionsViewProps & { readonly isExpanded?: boolean | undefined; readonly onExpandedChange?: ((expanded: boolean) => void) | undefined; readonly onSuggestionSend?: ((prompt: string) => void) | undefined; readonly className?: string | undefined; }
 type SuggestionContentProps = {…}
@@ -2110,6 +2110,7 @@ type SuggestionContentProps = {…}
     index: number
     onPick?: (() => void) | undefined
     onSend?: (() => void) | undefined
+    tabIndex?: number | undefined
 type SuggestionItem = string | Suggestion
 const taskPlanViews: (plans: TaskPlans, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
 type TDateTimeParser = (input?: TDateTimeParserInput) => TDateTimeParserOutput

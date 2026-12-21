@@ -15,6 +15,7 @@ import {
   SCROLL_FOLLOW_MS,
   SCROLL_IDLE_MS,
   SCROLL_NOTCH_IDLE_MS,
+  SWIPE_SLOP,
 } from './motion.js';
 
 /** Which way a scroll is taking the cards: out of the stack into the list, or back. */
@@ -39,11 +40,11 @@ type Run = {
   last: number | undefined;
 };
 
-/** The scroll under way, from its first wheel event until the wheel stays still. */
+/** The scroll under way, from its first wheel event until the wheel stays still, or a swipe. */
 type Gesture = {
   mode: 'open' | 'close' | 'scrub' | 'none';
   moved: number;
-  /** How many wheel events it took: one, alone, is a single notch of a mouse wheel. */
+  /** How many events it took: one of the wheel, alone, is a single notch of a mouse wheel. */
   events: number;
 };
 
@@ -80,7 +81,7 @@ const deltaOf = (event: WheelEvent, scroller: HTMLElement) => {
 };
 
 /**
- * A scroll works the cards as Figma has it: scrolling on flies them out of the stack into the
+ * A scroll, by wheel, trackpad or finger, works the cards as Figma has it: scrolling on flies them out of the stack into the
  * list, and scrolling back up at the top of the conversation flies them back, the cards following
  * the scroll as it goes. Let go, a scroll on plays on into the list, however short; one back plays
  * on to the stack past a third of the way, and short of it back into the list. A single notch of a
@@ -187,16 +188,14 @@ export const useScrollFlyOut = ({
     current.frame = requestAnimationFrame(step);
   });
 
-  const letGo = useStableCallback(() => {
+  /** The scroll is over, a single notch of a mouse wheel or more. */
+  const letGo = useStableCallback((notch: boolean) => {
     const was = gesture.current;
     gesture.current = undefined;
-    // A notch of a mouse wheel goes only a few pixels, in a single event: it is the whole of the
-    // scroll, not the start of one, so it goes all the way. A trackpad's scroll is a stream of them.
-    const notch = was?.events === 1;
     const current = run.current;
     if (!current) {
       // Under reduced motion, a notch back is not far enough on its own.
-      if (notch && was.mode === 'close') {
+      if (notch && was?.mode === 'close') {
         onLand(false);
       }
       return;
@@ -241,19 +240,20 @@ export const useScrollFlyOut = ({
     };
   };
 
-  /** Takes the cards along with a scroll; says whether it did, rather than leave it to the page. */
-  const scroll = useStableCallback(
-    (event: WheelEvent, scroller: HTMLElement): boolean => {
-      const delta = deltaOf(event, scroller);
-      if (!delta) {
-        return false;
-      }
-      // What a scroll does is settled as it starts, however far its momentum then carries it.
-      const current = (gesture.current ??= {
+  /** What a scroll does, settled as it starts, however far its momentum then carries it. */
+  const begin = useStableCallback(
+    (delta: number, scroller: HTMLElement): Gesture =>
+      (gesture.current ??= {
         mode: modeOf(delta, scroller),
         moved: 0,
         events: 0,
-      });
+      }),
+  );
+
+  /** Takes the cards along with a scroll; says whether it did, rather than leave it to the page. */
+  const scroll = useStableCallback(
+    (delta: number, scroller: HTMLElement): boolean => {
+      const current = begin(delta, scroller);
       current.events += 1;
       current.moved += delta;
       if (current.mode === 'none') {
@@ -292,25 +292,84 @@ export const useScrollFlyOut = ({
     let idle: ReturnType<typeof setTimeout> | undefined;
     const onWheel = (event: WheelEvent) => {
       clearTimeout(idle);
-      if (scroll(event, scroller)) {
+      const delta = deltaOf(event, scroller);
+      if (delta && scroll(delta, scroller)) {
         event.preventDefault();
       }
-      // A trackpad's next event follows within a frame or two: after a single one, or flying out,
-      // a pause is soon taken as let go, so a notch of a mouse wheel plays on without a wait.
+      // A notch of a mouse wheel goes only a few pixels, in a single event: it is the whole of the
+      // scroll, not the start of one. A trackpad's next event follows within a frame or two: after
+      // a single one, or flying out, a pause is soon taken as let go, so a notch plays on at once.
+      const notch = gesture.current?.events === 1;
       idle = setTimeout(
-        letGo,
-        gesture.current?.events === 1 || run.current?.mode === 'opening'
+        () => letGo(notch),
+        notch || run.current?.mode === 'opening'
           ? SCROLL_NOTCH_IDLE_MS
           : SCROLL_IDLE_MS,
       );
     };
+
+    let endSwipe: (() => void) | undefined;
+    const onTouchStart = (event: TouchEvent) => {
+      endSwipe?.();
+      const [first] = event.touches;
+      const { target } = event;
+      if (!first || !target || event.touches.length > 1) {
+        return;
+      }
+      const from = first;
+      let y = from.clientY;
+      let swiping = false;
+      const onMove = (move: Event) => {
+        const { touches } = move as TouchEvent;
+        const [touch] = touches;
+        if (!touch || touches.length > 1) {
+          return;
+        }
+        const across = Math.abs(touch.clientX - from.clientX);
+        const down = from.clientY - touch.clientY;
+        // Settled on the first move, or the browser takes the swipe to scroll with; a swipe
+        // sideways is neither way.
+        const { mode } = begin(across > Math.abs(down) ? 0 : down, scroller);
+        if (mode === 'none') {
+          return;
+        }
+        move.preventDefault();
+        // A finger moves a little in a tap: the cards stay where they are until it is a swipe.
+        swiping ||= Math.abs(down) > SWIPE_SLOP;
+        if (swiping && touch.clientY !== y) {
+          scroll(y - touch.clientY, scroller);
+          y = touch.clientY;
+        }
+      };
+      const end = () => {
+        endSwipe = undefined;
+        target.removeEventListener('touchmove', onMove);
+        target.removeEventListener('touchend', end);
+        target.removeEventListener('touchcancel', end);
+        letGo(false);
+      };
+      endSwipe = end;
+      // On what the finger went down on, which the touch stays with: a card of the stack goes as
+      // the list is laid out, and its events then no longer reach the scroller.
+      target.addEventListener('touchmove', onMove, { passive: false });
+      target.addEventListener('touchend', end);
+      target.addEventListener('touchcancel', end);
+    };
+    // Safari lets a swipe be taken only where such a listener was there before it began.
+    const onTouchMove = () => undefined;
+
     scroller.addEventListener('wheel', onWheel, { passive: false });
+    scroller.addEventListener('touchstart', onTouchStart, { passive: true });
+    scroller.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => {
       scroller.removeEventListener('wheel', onWheel);
+      scroller.removeEventListener('touchstart', onTouchStart);
+      scroller.removeEventListener('touchmove', onTouchMove);
       clearTimeout(idle);
+      endSwipe?.();
       gesture.current = undefined;
     };
-  }, [enabled, letGo, root, scroll]);
+  }, [begin, enabled, letGo, root, scroll]);
 
   return { scrub, stop };
 };

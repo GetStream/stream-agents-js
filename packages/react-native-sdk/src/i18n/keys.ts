@@ -64,7 +64,7 @@ export type TranslationCatalog = {
   'message.sources.label': 'Sources';
   'message.unsupportedStep.text': "A step this app version can't show";
   'session.connecting.label': 'Connecting…';
-  'session.emptyState.description': 'Ask anything to start the conversation.';
+  'session.emptyState.description': 'Ask anything to start the conversation';
   'session.emptyState.title': 'How can I help?';
   'session.messageList.loadingOlder.accessibilityLabel': 'Loading older messages';
   'session.messageList.scrollToLatest.accessibilityLabel': 'Scroll to latest';

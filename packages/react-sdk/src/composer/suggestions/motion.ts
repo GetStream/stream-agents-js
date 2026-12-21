@@ -23,3 +23,6 @@ export const SCROLL_NOTCH_IDLE_MS = 60;
 
 /** How closely the cards follow the scroll: the time constant of their catching up, in ms. */
 export const SCROLL_FOLLOW_MS = 80;
+
+/** How far a finger may move, in pixels, and still tap rather than swipe. */
+export const SWIPE_SLOP = 8;

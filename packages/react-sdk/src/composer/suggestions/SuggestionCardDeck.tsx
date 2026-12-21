@@ -15,7 +15,7 @@ import {
 import { cx, useReducedMotion } from '../../internal/utils.js';
 import { useComponentOverrides } from '../../session/component-factory/context.js';
 import { useAgentTranslation } from '../../i18n/index.js';
-import { CHOSEN_FADE_MS } from './motion.js';
+import { CHOSEN_FADE_MS, SWIPE_SLOP } from './motion.js';
 import { cardLabel, SuggestionCardContent } from './SuggestionCardContent.js';
 import { useScrollFlyOut } from './useScrollFlyOut.js';
 
@@ -48,7 +48,7 @@ type Focus = 'list' | 'stack' | 'none';
  *
  * The list unfolds in place, below the stack, as in the flow of the conversation under the empty
  * one's greeting, and scrolls with it. Scrolling the conversation on flies the cards out as a press
- * does, following the scroll, and scrolling back up at its top flies them back. Let go, the cards
+ * does, following the scroll or the finger, and scrolling back up at its top flies them back. Let go, the cards
  * fly on into the list however short the scroll on, and onto the stack once a scroll back has gone
  * a third of the way, or is a single notch of a mouse wheel; short of it, they go back into the
  * list.
@@ -177,20 +177,32 @@ export const SuggestionCardDeck = ({
     [tap],
   );
 
-  // A press beside the open list puts the cards back. Beside the list, not the group, which runs the
-  // width of the conversation, wider than its cards.
+  // A press beside the open list puts the cards back, but not a swipe that starts there. Beside the
+  // list, not the group, which runs the width of the conversation, wider than its cards.
   const close = useStableCallback(() => request(false, 'none'));
   useEffect(() => {
     if (!open) {
       return;
     }
-    const onPointerDown = (event: globalThis.PointerEvent) => {
-      if (!list.current?.contains(event.target as Node)) {
+    let pressedAt: number | undefined;
+    const onPointerDown = ({ clientY, target }: globalThis.PointerEvent) => {
+      pressedAt = list.current?.contains(target as Node) ? undefined : clientY;
+    };
+    const onPointerUp = ({ clientY }: globalThis.PointerEvent) => {
+      if (
+        pressedAt !== undefined &&
+        Math.abs(clientY - pressedAt) <= SWIPE_SLOP
+      ) {
         close();
       }
+      pressedAt = undefined;
     };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointerup', onPointerUp);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerup', onPointerUp);
+    };
   }, [close, open]);
 
   if (!count) {
@@ -333,6 +345,7 @@ export const SuggestionCardDeck = ({
                     ? () => send(index)
                     : undefined
                 }
+                tabIndex={open && index !== active ? -1 : undefined}
               />
             </div>
           );
