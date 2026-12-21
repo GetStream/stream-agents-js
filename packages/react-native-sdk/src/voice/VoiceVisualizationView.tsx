@@ -19,7 +19,7 @@ import {
   type VoiceVisualization,
 } from './useVoiceVisualization';
 
-import { useAgentStrings } from '../strings';
+import { useAgentTranslation } from '../i18n';
 
 /** What the renderer draws in: the canvas size, in its own units, and the screen's pixels per unit. */
 export type VoiceCanvasSize = {
@@ -60,7 +60,7 @@ export const VoiceVisualizationView = ({
   visualStyle,
   ...restProps
 }: ViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const visualization = useVoiceVisualization(
     { audioLevel, colors, expressivity, state },
     visualStyle,
@@ -133,11 +133,14 @@ export const VoiceVisualizationView = ({
 
   return (
     <View
-      accessibilityLabel={accessibilityLabel ?? strings.voiceAgentLabel}
+      accessibilityLabel={
+        accessibilityLabel ??
+        t('voice.visualization.accessibilityLabel', 'Voice agent')
+      }
       accessibilityRole="image"
       accessibilityValue={
         accessibilityValue ?? {
-          text: stateLabels?.[state] ?? voiceStateLabel(state, strings),
+          text: stateLabels?.[state] ?? voiceStateLabel(state, t),
         }
       }
       accessible

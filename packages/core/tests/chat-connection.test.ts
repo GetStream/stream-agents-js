@@ -1,25 +1,22 @@
+import { tokenFor } from './tokens.js';
+import { CoordinatorSocketError } from '@stream-io/ws';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { followRewinds } from '../src/branches.js';
-import { setNetworkSource } from '../src/index.js';
-import {
-  type ChatChannel,
-  ChatConnection,
-  ChatRequestError,
-  type ChatTransport,
-} from '../src/chat-connection.js';
-import { TestNetworkSource } from './device.js';
+import { followRewinds } from '../src/chat/branches/rewinds.js';
+import { ChatConnection } from '../src/chat/connection/connection.js';
+import { ChatRequestError } from '../src/chat/connection/errors.js';
+import { type ChatChannel } from '../src/chat/connection/channel.js';
+import { type ChatConnectionOptions } from '../src/chat/connection/types.js';
+import { setNetworkSource, TestNetworkSource } from './device.js';
 import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 const CID = 'agent:kept';
 const QUERY = '/api/v2/chat/channels/agent/kept/query';
 
-const transport: ChatTransport = {
-  request: (url, init) => fetch(url, init),
-  openSocket: (url) => new WebSocket(url),
-};
+const send: ChatConnectionOptions['request'] = (url, init) => fetch(url, init);
 
 /** A top-level message of the channel, written `second` seconds into 2026, as the API sends it. */
 function message(
@@ -69,16 +66,22 @@ describe('ChatConnection', () => {
   });
 
   /** A connection as john, with its socket accepted, handing out `tokens` in turn. */
-  async function connected(tokens: string[] = ['token-1', 'token-2']) {
+  async function connected(
+    tokens: string[] = [
+      tokenFor('john', 'token-1'),
+      tokenFor('john', 'token-2'),
+    ],
+  ) {
     const asked: string[] = [];
-    const connection = new ChatConnection('key', transport, {
+    const connection = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
     });
     open.push(connection);
     const opening = connection.connectUser(
       { id: 'john', custom: { team: 'blue' } },
       async () => {
-        const token = tokens[asked.length] ?? 'token-last';
+        const token = tokens[asked.length] ?? tokenFor('john', 'token-last');
         asked.push(token);
         return token;
       },
@@ -105,39 +108,91 @@ describe('ChatConnection', () => {
       /^stream-agents-js-v/,
     );
     assert.deepEqual(auth, {
-      token: 'token-1',
+      token: tokenFor('john', 'token-1'),
       user_details: { id: 'john', custom: { team: 'blue' } },
       products: ['chat'],
     });
     assert.equal(connection.userId, 'john');
   });
 
-  it('rejects when Stream Chat refuses the socket, and dials nothing more', async () => {
-    const connection = new ChatConnection('key', transport, {
+  it('ignores a token returned after another user signed in', async () => {
+    const connection = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
     });
-    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    open.push(connection);
+    let release: ((token: string) => void) | undefined;
+    const first = assert.rejects(
+      connection.connectUser(
+        { id: 'john' },
+        () =>
+          new Promise<string>((resolve) => {
+            release = resolve;
+          }),
+      ),
+      /closed|disconnect/i,
+    );
+    await until(() => !!release);
+    const previous = connection.channel('agent', 'kept');
+    const second = connection.connectUser({ id: 'jane' }, () =>
+      tokenFor('jane'),
+    );
     const socket = await router.socket();
     await socket.next();
     socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_2',
+      me: { id: 'jane' },
+    });
+    await second;
+
+    release!(tokenFor('john'));
+    await first;
+    assert.notEqual(connection.channel('agent', 'kept'), previous);
+    router.serve('POST', QUERY, page([]));
+    await connection.post(QUERY, {});
+    const [request] = router.requestsTo('POST', QUERY);
+    assert.equal(request?.query.get('user_id'), 'jane');
+    assert.equal(request?.headers['authorization'], tokenFor('jane'));
+  });
+
+  it('rejects when Stream Chat refuses the socket, and dials nothing more', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const connection = new ChatConnection('key', {
+      request: send,
+      baseURL: router.url,
+    });
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      tokenFor('john', 'token-1'),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({
+      type: 'connection.error',
       error: { code: 17, message: 'not allowed', StatusCode: 403 },
     });
 
     await assert.rejects(opening, (error: Error) => {
-      assert.ok(error instanceof ChatRequestError);
+      assert.ok(error instanceof CoordinatorSocketError);
+      assert.equal(error.kind, 'refused');
       assert.equal(error.code, 17);
-      assert.equal(error.message, 'not allowed');
+      assert.equal(error.statusCode, 403);
+      assert.match(error.message, /not allowed/);
       return true;
     });
+    const state = connection.state.getLatestValue();
+    assert.equal(state.kind === 'closed' && state.reason, 'refused');
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('asks for a new token when the first one has expired, and connects with it', async () => {
-    const connection = new ChatConnection('key', transport, {
+  it('asks for a new token when the first one has expired, and connects with it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const connection = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
     });
     open.push(connection);
-    const tokens = ['stale', 'fresh'];
+    const tokens = [tokenFor('john', 'stale'), tokenFor('john', 'fresh')];
     const opening = connection.connectUser(
       { id: 'john' },
       async () => tokens.shift() ?? 'none',
@@ -145,6 +200,7 @@ describe('ChatConnection', () => {
     const first = await router.socket();
     await first.next();
     first.send({
+      type: 'connection.error',
       error: { code: 40, message: 'token expired', StatusCode: 401 },
     });
     const second = await router.socket();
@@ -152,7 +208,7 @@ describe('ChatConnection', () => {
     second.send({ type: 'connection.ok', connection_id: 'conn_2' });
 
     await opening;
-    assert.equal(auth['token'], 'fresh');
+    assert.equal(auth['token'], tokenFor('john', 'fresh'));
   });
 
   it("reads the channel's latest page, watching it on the socket", async () => {
@@ -167,7 +223,10 @@ describe('ChatConnection', () => {
     assert.equal(channel.state.getLatestValue().hasOlder, true);
     assert.equal(channel.initialized, true);
     const [request] = router.requestsTo('POST', QUERY);
-    assert.equal(request?.headers['authorization'], 'token-1');
+    assert.equal(
+      request?.headers['authorization'],
+      tokenFor('john', 'token-1'),
+    );
     assert.equal(request?.headers['stream-auth-type'], 'jwt');
     assert.equal(request?.query.get('api_key'), 'key');
     assert.equal(request?.query.get('user_id'), 'john');
@@ -417,27 +476,81 @@ describe('ChatConnection', () => {
 
     await channel.watch(30);
 
-    assert.deepEqual(asked, ['token-1', 'token-2']);
+    assert.deepEqual(asked, [
+      tokenFor('john', 'token-1'),
+      tokenFor('john', 'token-2'),
+    ]);
     assert.deepEqual(
       router
         .requestsTo('POST', QUERY)
         .map((request) => request.headers['authorization']),
-      ['token-1', 'token-2'],
+      [tokenFor('john', 'token-1'), tokenFor('john', 'token-2')],
     );
     assert.deepEqual(ids(channel), ['m1']);
   });
 
-  it('gives up on a request Stream Chat does not answer in time', async () => {
+  it('sends nothing with the token of a user who signed out while it was on its way', async () => {
+    const OTHER = '/api/v2/chat/channels/agent/other/query';
+    router.serve('POST', QUERY, {
+      status: 401,
+      body: { code: 40, message: 'token expired' },
+    });
+    router.serve('POST', OTHER, page([]));
+    let asked = 0;
+    let hand!: (token: string) => void;
+    const connection = new ChatConnection('key', {
+      request: send,
+      baseURL: router.url,
+    });
+    open.push(connection);
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      ++asked === 1
+        ? tokenFor('john', 'token-1')
+        : new Promise<string>((resolve) => (hand = resolve)),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_1',
+      me: { id: 'john' },
+    });
+    await opening;
+
+    const refused = assert.rejects(
+      connection.channel('agent', 'kept').watch(30),
+      /closed/,
+    );
+    await until(() => asked === 2);
+    const waiting = assert.rejects(
+      connection.channel('agent', 'other').watch(30),
+      /closed/,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await connection.disconnectUser();
+    hand(tokenFor('john', 'token-2'));
+
+    await Promise.all([refused, waiting]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(router.requestsTo('POST', OTHER).length, 0);
+    assert.equal(router.requestsTo('POST', QUERY).length, 1);
+  });
+
+  it('gives up on a request Stream Chat does not answer in time', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', QUERY, async () => {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return page([message('m1', 1)]);
     });
-    const connection = new ChatConnection('key', transport, {
+    const connection = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
       requestTimeoutMs: 200,
     });
     open.push(connection);
-    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      tokenFor('john', 'token-1'),
+    );
     const socket = await router.socket();
     await socket.next();
     socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
@@ -492,7 +605,8 @@ describe('ChatConnection', () => {
     );
   });
 
-  it('dials again when the socket drops, and reads again the channels on screen', async () => {
+  it('dials again when the socket drops, and reads again the channels on screen', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', QUERY, (_request, calls) =>
       page(
         calls === 0 ? [message('m1', 1)] : [message('m1', 1), message('m2', 2)],
@@ -520,7 +634,7 @@ describe('ChatConnection', () => {
       'the channel was never read again',
     );
 
-    assert.equal(auth['token'], 'token-1');
+    assert.equal(auth['token'], tokenFor('john', 'token-1'));
     assert.deepEqual(ids(shown), ['m1', 'm2']);
     const reads = router.requestsTo('POST', QUERY);
     assert.equal(reads.at(-1)?.query.get('connection_id'), 'conn_2');
@@ -533,7 +647,8 @@ describe('ChatConnection', () => {
     assert.deepEqual(failures, []);
   });
 
-  it('lets go of a channel that was deleted or that the user was removed from, reading it no more', async () => {
+  it('lets go of a channel that was deleted or that the user was removed from, reading it no more', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const ASIDE = '/api/v2/chat/channels/agent/aside/query';
     router.serve('POST', QUERY, page([message('m1', 1)]));
     router.serve('POST', ASIDE, page([]));
@@ -567,7 +682,8 @@ describe('ChatConnection', () => {
     assert.notEqual(connection.channel('agent', 'kept'), kept);
   });
 
-  it('dials with a new token after Stream Chat said the one it had expired', async () => {
+  it('dials with a new token after Stream Chat said the one it had expired', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { socket } = await connected();
 
     socket.send({ type: 'connection.error', error: { code: 40 } });
@@ -575,20 +691,21 @@ describe('ChatConnection', () => {
     const again = await router.socket();
     const auth = await again.next();
 
-    assert.equal(auth['token'], 'token-2');
+    assert.equal(auth['token'], tokenFor('john', 'token-2'));
   });
 
   /** A connection whose second token waits for `release`, after its socket says the first expired and drops. */
   async function refreshing() {
     let release: (token: string) => void = () => undefined;
-    const connection = new ChatConnection('key', transport, {
+    const connection = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
     });
     open.push(connection);
     let asked = 0;
     const opening = connection.connectUser({ id: 'john' }, () =>
       asked++ === 0
-        ? Promise.resolve('token-1')
+        ? Promise.resolve(tokenFor('john', 'token-1'))
         : new Promise<string>((resolve) => (release = resolve)),
     );
     const socket = await router.socket();
@@ -601,43 +718,56 @@ describe('ChatConnection', () => {
     return { connection, release: (token: string) => release(token) };
   }
 
-  it('dials nothing once signed out while a new token was on its way', async () => {
+  it('dials nothing once signed out while a new token was on its way', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection, release } = await refreshing();
 
     await connection.disconnectUser();
-    release('token-2');
+    release(tokenFor('john', 'token-2'));
 
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('dials once when the app comes back while a new token is on its way', async () => {
+  it('dials once when the app comes back while a new token is on its way', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     const { release } = await refreshing();
 
     network.foreground();
-    release('token-2');
+    release(tokenFor('john', 'token-2'));
 
     const again = await router.socket();
-    assert.equal((await again.next())['token'], 'token-2');
+    assert.equal((await again.next())['token'], tokenFor('john', 'token-2'));
     assert.equal(await router.socketWithin(800), undefined);
   });
 
-  it('gives up on a socket Stream Chat never accepts, rejecting the first and dialling again after a drop', async () => {
-    const quiet = new ChatConnection('key', transport, {
+  it('gives up on a socket Stream Chat never accepts, rejecting the first and dialling again after a drop', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const quiet = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
       connectTimeoutMs: 200,
     });
-    const first = quiet.connectUser({ id: 'john' }, 'token-1');
+    const first = quiet.connectUser({ id: 'john' }, () =>
+      tokenFor('john', 'token-1'),
+    );
     await (await router.socket()).next();
-    await assert.rejects(first, /did not accept/);
+    await assert.rejects(first, (error: Error) => {
+      assert.ok(error instanceof CoordinatorSocketError);
+      assert.equal(error.kind, 'handshake-timeout');
+      return true;
+    });
 
-    const connection = new ChatConnection('key', transport, {
+    const connection = new ChatConnection('key', {
+      request: send,
       baseURL: router.url,
       connectTimeoutMs: 200,
     });
     open.push(connection);
-    const opening = connection.connectUser({ id: 'john' }, 'token-1');
+    const opening = connection.connectUser({ id: 'john' }, () =>
+      tokenFor('john', 'token-1'),
+    );
     const socket = await router.socket();
     await socket.next();
     socket.send({ type: 'connection.ok', connection_id: 'conn_1' });
@@ -647,10 +777,11 @@ describe('ChatConnection', () => {
     await silent.next();
 
     const again = await router.socket();
-    assert.equal((await again.next())['token'], 'token-1');
+    assert.equal((await again.next())['token'], tokenFor('john', 'token-1'));
   });
 
-  it('stops dialling once Stream Chat refuses the user for good, failing what waited for a socket', async () => {
+  it('stops dialling once Stream Chat refuses the user for good, failing what waited for a socket', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     router.serve('POST', QUERY, page([]));
@@ -661,6 +792,7 @@ describe('ChatConnection', () => {
     const waiting = connection.channel('agent', 'kept').watch(30);
     await again.next();
     again.send({
+      type: 'connection.error',
       error: { code: 17, message: 'not allowed', StatusCode: 403 },
     });
 
@@ -673,7 +805,8 @@ describe('ChatConnection', () => {
     );
   });
 
-  it('tells a channel on screen when reading it again after a reconnect failed', async () => {
+  it('tells a channel on screen when reading it again after a reconnect failed', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('POST', QUERY, (_request, calls) =>
       calls === 0
         ? page([message('m1', 1)])
@@ -695,7 +828,102 @@ describe('ChatConnection', () => {
     stop();
   });
 
-  it('closes the socket for good on disconnect', async () => {
+  it('says where its socket is, as the socket itself does', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const { connection, socket } = await connected();
+    const kinds: string[] = [];
+    const stop = connection.state.subscribe(({ kind }) => kinds.push(kind));
+
+    socket.socket.close();
+    const again = await router.socket();
+    await again.next();
+    again.send({ type: 'connection.ok', connection_id: 'conn_2' });
+    await until(
+      () => connection.state.getLatestValue().kind === 'connected',
+      'it never said it was back',
+    );
+    const state = connection.state.getLatestValue();
+    assert.equal(state.kind === 'connected' && state.resumed, true);
+    assert.equal(state.kind === 'connected' && state.connectionId, 'conn_2');
+
+    await connection.disconnectUser();
+    stop();
+    assert.deepEqual(kinds, [
+      'connected',
+      'reconnecting',
+      'connecting',
+      'authenticating',
+      'connected',
+      'closed',
+    ]);
+  });
+
+  it('keeps hearing a sign-in that follows a sign-out before the old socket has closed', async () => {
+    const { connection } = await connected();
+    const leaving = connection.disconnectUser();
+
+    const opening = connection.connectUser({ id: 'john' }, async () =>
+      tokenFor('john', 'token'),
+    );
+    const socket = await router.socket();
+    await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_2',
+      me: { id: 'john' },
+    });
+    await Promise.all([leaving, opening]);
+
+    assert.equal(connection.state.getLatestValue().kind, 'connected');
+    const heard: string[] = [];
+    connection.on('message.new', (event) => heard.push(event.type));
+    socket.send({ type: 'message.new', cid: CID, message: message('m1', 1) });
+    await until(() => heard.length === 1);
+  });
+
+  it('stays signed out when the sign-out came while the sign-in let go of the last socket', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const { connection } = await connected();
+
+    const opening = connection.connectUser({ id: 'john' }, async () =>
+      tokenFor('john', 'token'),
+    );
+    const leaving = connection.disconnectUser();
+
+    await assert.rejects(opening, /closed/);
+    await leaving;
+    assert.equal(await router.socketWithin(800), undefined);
+    assert.equal(connection.state.getLatestValue().kind, 'closed');
+  });
+
+  it('connects as whoever signed in last, whichever sign-in got to its socket first', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const { connection } = await connected();
+
+    const first = assert.rejects(
+      connection.connectUser({ id: 'jane' }, async () => tokenFor('jane')),
+      /closed/,
+    );
+    const second = connection.connectUser({ id: 'carl' }, async () =>
+      tokenFor('carl'),
+    );
+    const socket = await router.socket();
+    const auth = await socket.next();
+    socket.send({
+      type: 'connection.ok',
+      connection_id: 'conn_2',
+      me: { id: 'carl' },
+    });
+
+    await first;
+    await second;
+    assert.equal((auth['user_details'] as { id: string }).id, 'carl');
+    assert.equal(connection.userId, 'carl');
+    assert.equal(await router.socketWithin(800), undefined);
+  });
+
+  it('closes the socket for good on disconnect', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { connection, socket } = await connected();
     const closed = new Promise((resolve) =>
       socket.socket.once('close', resolve),
@@ -785,7 +1013,8 @@ describe('ChatConnection', () => {
     stop?.();
   });
 
-  it('waits for the network to dial again, and dials as soon as it is back', async () => {
+  it('waits for the network to dial again, and dials as soon as it is back', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const network = new TestNetworkSource();
     setNetworkSource(network);
     const { socket } = await connected();

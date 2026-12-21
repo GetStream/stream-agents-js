@@ -12,12 +12,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
 import { StreamingReasoningView } from '../reasoning/StreamingReasoningView';
-import {
-  type OtherPartParams,
-  useComponentFactory,
-} from '../session/AgentSessionComponentFactory';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { type OtherPartParams } from '../session/component-factory/types';
+import { useComponentOverrides } from '../session/component-factory/context';
+import { ToolAuthorizationCard } from '../tools/ToolAuthorizationCard';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { AIToolCallView } from '../tools/AIToolCallView';
 import { ToolApprovalCard } from '../tools/ToolApprovalCard';
 import { ToolCallsPanel } from '../tools/ToolCallsPanel';
@@ -40,7 +39,7 @@ export const AIToolCallPartView = ({
   call,
   showToolCalls,
 }: AIToolCallPartViewProps) => {
-  const { ToolAuthorization } = useComponentFactory();
+  const { ToolAuthorization = ToolAuthorizationCard } = useComponentOverrides();
   const { question, retry, showsRow, signIn } = toolPartView(
     call,
     actions,
@@ -76,20 +75,23 @@ export const AIToolCallPartView = ({
  * as iOS's `UnsupportedPartView`.
  */
 export const UnsupportedPartView = (_: OtherPartParams) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors, messageParts } = useAgentTheme();
   const { Info } = useAIIcons();
   return (
     <View style={[styles.unsupported, messageParts?.unsupported?.container]}>
-      <Info color={colors.grey} />
+      <Info color={colors.textTertiary} />
       <Text
         style={[
           styles.unsupportedText,
-          { color: colors.grey },
+          { color: colors.textTertiary },
           messageParts?.unsupported?.text,
         ]}
       >
-        {strings.unsupportedStep}
+        {t(
+          'message.unsupportedStep.text',
+          "A step this app version can't show",
+        )}
       </Text>
     </View>
   );
@@ -116,7 +118,7 @@ export const AIMessagePartView = ({
   part,
   showToolCalls,
 }: AIMessagePartViewProps) => {
-  const { OtherPart } = useComponentFactory();
+  const { OtherPart = UnsupportedPartView } = useComponentOverrides();
   switch (part.type) {
     case 'reasoning':
       // A round's id is only unique within its message: a row reused for another reply starts afresh.

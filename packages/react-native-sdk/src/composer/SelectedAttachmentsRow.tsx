@@ -1,17 +1,22 @@
 import { isImageAttachment } from '@stream-io/stream-agents/react';
-import { useMemo } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { Close } from '../internal/icons/Close';
+import {
+  ExclamationMarkIcon,
+  RetryIcon,
+  XmarkSmallIcon,
+} from '../internal/icons/ComposerIcons';
+import { POP_IN, POP_OUT, SETTLE } from '../internal/motion';
+import { Shimmer } from '../internal/Shimmer';
+import { primitives } from '../internal/tokens';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
+import { Spinner } from './DictationView';
 import type { ComposerAttachment } from './MessageComposerState';
+
+const THUMBNAIL = 72;
 
 // An attachment without a type is a photo, as the pickers give them.
 const isImage = (attachment: ComposerAttachment) =>
@@ -23,24 +28,36 @@ export type SelectedAttachmentsRowProps = {
 };
 
 /**
- * The photos picked for the next question as thumbnails, scrolling sideways, and any other file
- * with its name, type and size, each with a button that removes it.
+ * The photos picked for the next question as thumbnails, in a row that scrolls sideways when
+ * they don't fit, and any other file with its name, type and size. Each has a control on its
+ * corner that removes it.
  */
 export const SelectedAttachmentsRow = ({
   attachments,
   onRemove,
 }: SelectedAttachmentsRowProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const {
-    colors: { white },
+    colors: {
+      accentError,
+      backgroundCoreApp,
+      backgroundCoreOverlayLight,
+      backgroundCoreSurfaceDefault,
+      badgeBgError,
+      badgeBorder,
+      borderCoreSubtle,
+      controlRemoveControlBorder,
+      textOnAccent,
+    },
     composer: {
-      mediaPreviewContentContainerStyle,
-      mediaPreviewImage,
-      mediaPreviewRemoveButton,
-      mediaPreviewStyle,
+      attachmentImage,
+      attachmentRemoveButton,
+      attachments: attachmentsStyle,
+      removeControlBackground,
+      removeControlBorder,
+      removeControlIcon,
     },
   } = useAgentTheme();
-  const styles = useStyles();
 
   if (!attachments.length) {
     return null;
@@ -48,35 +65,121 @@ export const SelectedAttachmentsRow = ({
 
   return (
     <ScrollView
-      contentContainerStyle={[
-        styles.mediaPreviewContentContainerStyle,
-        mediaPreviewContentContainerStyle,
-      ]}
-      horizontal={true}
-      style={[styles.mediaPreviewStyle, mediaPreviewStyle]}
+      horizontal
+      keyboardShouldPersistTaps="handled"
+      showsHorizontalScrollIndicator={false}
+      style={[styles.strip, attachmentsStyle]}
+      testID="ai-composer-attachments"
     >
-      {attachments.map((attachment) => {
+      {attachments.map((attachment, index) => {
         const name =
           attachment.name ||
-          (isImage(attachment) ? strings.image : strings.unknownFileName);
+          (isImage(attachment)
+            ? t('message.attachment.image.label', 'Image')
+            : t(
+                'composer.attachment.unknownFileName.label',
+                'Unknown file name',
+              ));
+        const position = index + 1;
+        const total = attachments.length;
+        const { status } = attachment;
+        const label =
+          status === 'loading'
+            ? t(
+                'composer.photo.loading.accessibilityLabel',
+                'Loading photo {{ position }} of {{ total }}',
+                { position, total },
+              )
+            : status
+              ? t(
+                  'composer.photo.failed.accessibilityLabel',
+                  'Photo {{ position }} of {{ total }} failed to load',
+                  { position, total },
+                )
+              : t(
+                  'composer.photo.accessibilityLabel',
+                  'Photo {{ position }} of {{ total }}',
+                  { position, total },
+                );
         return (
           <Animated.View
-            entering={FadeIn.duration(150)}
-            exiting={FadeOut.duration(150)}
+            entering={POP_IN}
+            exiting={POP_OUT}
             key={attachment.id}
-            layout={LinearTransition.duration(150)}
+            layout={SETTLE}
+            style={styles.slot}
           >
             {isImage(attachment) ? (
-              <Image
-                accessibilityLabel={name}
-                height={100}
-                source={{ uri: attachment.uri }}
-                style={[styles.mediaPreviewImage, mediaPreviewImage]}
-                width={100}
-              />
+              <View
+                accessibilityLabel={label}
+                accessibilityRole="image"
+                accessible
+                style={styles.thumbnail}
+                testID={`ai-composer-attachment-${status ?? 'ready'}`}
+              >
+                {status === 'loading' ? (
+                  <>
+                    <Shimmer
+                      style={[
+                        styles.image,
+                        {
+                          backgroundColor: backgroundCoreSurfaceDefault,
+                          borderColor: borderCoreSubtle,
+                        },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.spinner,
+                        { backgroundColor: backgroundCoreApp },
+                      ]}
+                    >
+                      <Spinner size={16} />
+                    </View>
+                  </>
+                ) : (
+                  <Image
+                    source={{ uri: attachment.uri }}
+                    style={[styles.image, attachmentImage]}
+                  />
+                )}
+                {status === 'failed' || status === 'expired' ? (
+                  <View
+                    style={[
+                      styles.overlay,
+                      { backgroundColor: backgroundCoreOverlayLight },
+                    ]}
+                  />
+                ) : null}
+                {status === 'failed' ? (
+                  <View
+                    style={[
+                      styles.retryBadge,
+                      {
+                        backgroundColor: accentError,
+                        borderColor: controlRemoveControlBorder,
+                      },
+                    ]}
+                  >
+                    <RetryIcon color={textOnAccent} />
+                  </View>
+                ) : status === 'expired' ? (
+                  <View
+                    style={[
+                      styles.errorBadge,
+                      {
+                        backgroundColor: badgeBgError,
+                        borderColor: badgeBorder,
+                      },
+                    ]}
+                  >
+                    <ExclamationMarkIcon color={textOnAccent} />
+                  </View>
+                ) : null}
+              </View>
             ) : (
               // Anything else, such as a video, can't show in an `Image`, so it shows as a file.
-              <View style={styles.mediaPreviewFile}>
+              <View style={styles.file}>
                 <AIMessageAttachmentView
                   attachment={{
                     extraData: {},
@@ -91,16 +194,38 @@ export const SelectedAttachmentsRow = ({
               </View>
             )}
             <Pressable
-              accessibilityLabel={strings.removeAttachment(name)}
+              accessibilityLabel={
+                isImage(attachment)
+                  ? t(
+                      'composer.photo.remove.accessibilityLabel',
+                      'Remove photo {{ position }} of {{ total }}',
+                      { position, total },
+                    )
+                  : t(
+                      'composer.attachment.remove.accessibilityLabel',
+                      'Remove {{ name }}',
+                      { name },
+                    )
+              }
               accessibilityRole="button"
-              hitSlop={8}
               onPress={() => onRemove(attachment.id)}
-              style={[
-                styles.mediaPreviewRemoveButton,
-                mediaPreviewRemoveButton,
+              style={({ pressed }) => [
+                styles.removeTarget,
+                { opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <Close pathFill={white} />
+              <View
+                style={[
+                  styles.removeControl,
+                  {
+                    backgroundColor: removeControlBackground,
+                    borderColor: removeControlBorder,
+                  },
+                  attachmentRemoveButton,
+                ]}
+              >
+                <XmarkSmallIcon color={removeControlIcon ?? '#FFFFFF'} />
+              </View>
             </Pressable>
           </Animated.View>
         );
@@ -109,31 +234,75 @@ export const SelectedAttachmentsRow = ({
   );
 };
 
-const useStyles = () => {
-  const { colors } = useAgentTheme();
-
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        mediaPreviewStyle: {
-          width: '100%',
-        },
-        mediaPreviewContentContainerStyle: { flexGrow: 1, paddingBottom: 8 },
-        mediaPreviewImage: { borderRadius: 12, marginRight: 8 },
-        mediaPreviewFile: {
-          height: 100,
-          justifyContent: 'center',
-          marginRight: 8,
-          width: 220,
-        },
-        mediaPreviewRemoveButton: {
-          position: 'absolute',
-          top: 8,
-          right: 12,
-          backgroundColor: colors.overlay,
-          borderRadius: 24,
-        },
-      }),
-    [colors.overlay],
-  );
-};
+const styles = StyleSheet.create({
+  errorBadge: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 2,
+    bottom: 6,
+    height: 16,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'absolute',
+    start: 6,
+    width: 16,
+  },
+  file: {
+    height: THUMBNAIL,
+    justifyContent: 'center',
+    width: 220,
+  },
+  image: {
+    borderRadius: primitives.radiusLg,
+    borderWidth: 1,
+    height: THUMBNAIL,
+    width: THUMBNAIL,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: primitives.radiusLg,
+  },
+  removeControl: {
+    alignItems: 'center',
+    borderRadius: 10,
+    borderWidth: 2,
+    height: 20,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    width: 20,
+  },
+  removeTarget: {
+    alignItems: 'flex-end',
+    end: 0,
+    height: 48,
+    position: 'absolute',
+    top: 0,
+    width: 48,
+  },
+  retryBadge: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    borderRadius: 12,
+    borderWidth: 2,
+    height: 24,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'absolute',
+    top: (THUMBNAIL - 24) / 2,
+    width: 24,
+  },
+  slot: { padding: primitives.spacingXxs },
+  spinner: {
+    alignItems: 'center',
+    borderRadius: 8,
+    bottom: 5,
+    height: 16,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'absolute',
+    start: 5,
+    width: 16,
+  },
+  strip: { flexGrow: 0 },
+  thumbnail: { height: THUMBNAIL, width: THUMBNAIL },
+});

@@ -15,21 +15,24 @@ import {
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
 import { AITypingIndicatorView } from '../message/AITypingIndicatorView';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { ToolCallsPanel } from '../tools/ToolCallsPanel';
 
 /** What `AgentSessionView` shows before any message is sent. */
 export const DefaultSessionEmptyState = () => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   return (
     <View style={styles.empty} testID="ai-session-empty">
-      <Text style={[styles.title, { color: colors.black }]}>
-        {strings.emptyStateTitle}
+      <Text style={[styles.title, { color: colors.textPrimary }]}>
+        {t('session.emptyState.title', 'How can I help?')}
       </Text>
-      <Text style={[styles.message, { color: colors.grey }]}>
-        {strings.emptyStateMessage}
+      <Text style={[styles.message, { color: colors.textTertiary }]}>
+        {t(
+          'session.emptyState.description',
+          'Ask anything to start the conversation.',
+        )}
       </Text>
     </View>
   );
@@ -37,7 +40,7 @@ export const DefaultSessionEmptyState = () => {
 
 /** What `AgentSessionView` shows while the session opens. */
 export const DefaultSessionConnectingState = () => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   return (
     <View
@@ -45,9 +48,9 @@ export const DefaultSessionConnectingState = () => {
       accessibilityRole="progressbar"
       style={styles.centered}
     >
-      <ActivityIndicator color={colors.grey} />
-      <Text style={[styles.message, { color: colors.grey }]}>
-        {strings.connecting}
+      <ActivityIndicator color={colors.textTertiary} />
+      <Text style={[styles.message, { color: colors.textTertiary }]}>
+        {t('session.connecting.label', 'Connecting…')}
       </Text>
     </View>
   );
@@ -75,15 +78,15 @@ const Button = ({
       style={({ pressed }) => [
         styles.button,
         primary
-          ? { backgroundColor: colors.accent_blue }
-          : { borderColor: colors.grey_gainsboro, borderWidth: 1 },
+          ? { backgroundColor: colors.accentPrimary }
+          : { borderColor: colors.borderCoreDefault, borderWidth: 1 },
         { opacity: pressed ? 0.7 : 1 },
       ]}
     >
       <Text
         style={[
           styles.buttonText,
-          { color: primary ? colors.white : colors.black },
+          { color: primary ? colors.textOnAccent : colors.textPrimary },
         ]}
       >
         {label}
@@ -97,16 +100,22 @@ export const SessionErrorState = ({
   failed,
   onRetry,
 }: SessionErrorStateProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   const { Failed } = useAIIcons();
-  const { message, title } = sessionFailureText(failed, strings);
+  const { message, title } = sessionFailureText(failed, t);
   return (
     <View accessibilityRole="alert" style={styles.centered}>
-      <Failed color={colors.accent_red} size={24} />
-      <Text style={[styles.title, { color: colors.black }]}>{title}</Text>
-      <Text style={[styles.message, { color: colors.grey }]}>{message}</Text>
-      <Button label={strings.retry} onPress={onRetry} primary />
+      <Failed color={colors.accentError} size={24} />
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[styles.message, { color: colors.textTertiary }]}>
+        {message}
+      </Text>
+      <Button
+        label={t('common.retry.label', 'Retry')}
+        onPress={onRetry}
+        primary
+      />
     </View>
   );
 };
@@ -117,19 +126,28 @@ export type OfflineBannerProps = {
 
 /** A line over the conversation while the device is offline, with a button that tries again. */
 export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
-  const strings = useAgentStrings();
-  const { colors } = useAgentTheme();
+  const { t } = useAgentTranslation();
+  const { colors, shapes } = useAgentTheme();
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[styles.banner, { backgroundColor: colors.white_smoke }]}
+      style={[
+        styles.banner,
+        {
+          backgroundColor: colors.backgroundCoreSurfaceSubtle,
+          borderRadius: shapes.banner,
+        },
+      ]}
     >
-      <Text style={[styles.bannerText, { color: colors.black }]}>
-        {strings.offlineBanner}
+      <Text style={[styles.bannerText, { color: colors.textPrimary }]}>
+        {t(
+          'session.offlineBanner.text',
+          "You're offline. Messages will send when you're back.",
+        )}
       </Text>
       <Pressable accessibilityRole="button" hitSlop={8} onPress={onRetry}>
-        <Text style={[styles.buttonText, { color: colors.accent_blue }]}>
-          {strings.retry}
+        <Text style={[styles.buttonText, { color: colors.accentPrimary }]}>
+          {t('common.retry.label', 'Retry')}
         </Text>
       </Pressable>
     </View>
@@ -150,7 +168,7 @@ export const DefaultSessionFooter = ({
   showToolCalls = true,
   state,
 }: DefaultSessionFooterProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   const footer = useSessionFooter(state, showToolCalls);
   if (!footer) {
@@ -171,7 +189,7 @@ export const DefaultSessionFooter = ({
             style={[
               styles.message,
               styles.errorText,
-              { color: colors.accent_red },
+              { color: colors.accentError },
             ]}
           >
             {error.message}
@@ -179,13 +197,13 @@ export const DefaultSessionFooter = ({
           <View style={styles.buttons}>
             {error.canRetry ? (
               <Button
-                label={strings.retry}
+                label={t('common.retry.label', 'Retry')}
                 onPress={() => state.retry()}
                 primary
               />
             ) : null}
             <Button
-              label={strings.dismiss}
+              label={t('common.dismiss.label', 'Dismiss')}
               onPress={() => state.clearError()}
             />
           </View>

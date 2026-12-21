@@ -1,6 +1,7 @@
 import { type ReactNode, useSyncExternalStore } from 'react';
 
-import type { AIMessage } from '../../agent-session-state.js';
+import type { AIMessage } from '../../agent-session/types.js';
+import { notify } from '../../internal/notify.js';
 import { uiPartOf } from '../session/entries.js';
 import { type AIUIAction, aiUIActionProblem } from './action.js';
 import type { AIUIComponent } from './component.js';
@@ -224,7 +225,8 @@ export class AIUIHost {
    */
   send(action: AIUIAction): Promise<boolean> {
     const report = (error: unknown) => {
-      if (this.options.onError) this.options.onError(error, action);
+      if (this.options.onError)
+        notify(() => this.options.onError?.(error, action), observerFailed);
       else
         console.error(
           "Couldn't send what the person did in a reply's UI",
@@ -267,7 +269,10 @@ export class AIUIHost {
     if (this.failed.has(messageId)) return;
     this.failed.add(messageId);
     if (this.options.onRenderError)
-      this.options.onRenderError(error, messageId);
+      notify(
+        () => this.options.onRenderError?.(error, messageId),
+        observerFailed,
+      );
     else
       console.error(
         `A reply's UI failed to show, so its text shows instead`,
@@ -282,7 +287,10 @@ export class AIUIHost {
    */
   reportRenderError(error: unknown, messageId: string) {
     if (this.options.onRenderError)
-      this.options.onRenderError(error, messageId);
+      notify(
+        () => this.options.onRenderError?.(error, messageId),
+        observerFailed,
+      );
     else
       console.error(
         `A part of a reply's UI failed to show, so it is left out`,
@@ -406,6 +414,10 @@ export class AIUIHost {
     }
     return engine;
   }
+}
+
+function observerFailed(cause: unknown) {
+  console.error('A generated UI error handler failed', cause);
 }
 
 const subscribeToNothing = () => () => undefined;

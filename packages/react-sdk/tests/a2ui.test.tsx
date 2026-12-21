@@ -9,7 +9,7 @@ import {
   createA2UIRenderer,
 } from '../src/a2ui.js';
 import { A2UIEngineContext } from '@stream-io/stream-agents/react/a2ui';
-import { A2UIIcon } from '../src/a2ui/basicComponents.js';
+import { A2UIIcon } from '../src/a2ui/components/Icon.js';
 import {
   type AIUIAction,
   AIUIHost,
@@ -79,7 +79,7 @@ const calendarCheck = defineAIUIComponent<{ end: Date; start: Date }>(
 const setup = (options: A2UIRendererOptions = {}) => {
   const sent: AIUIAction[] = [];
   const errors: A2UIError[] = [];
-  const opened: URL[] = [];
+  const opened: string[] = [];
   const ui = new AIUIHost({
     components: [placeCard, tripMap, calendarCheck],
     open: (url) => opened.push(url),
@@ -299,6 +299,30 @@ describe('a reply written in A2UI', () => {
     );
   });
 
+  it('makes a surface whose only component is bad, so what comes after it shows', async () => {
+    const { errors, ui } = setup();
+    show(ui, [
+      line({
+        createSurface: {
+          components: [{ component: 'Slider', id: 'bad', value: 'x' }],
+          surfaceId: 's',
+        },
+      }),
+      line({
+        updateComponents: {
+          components: [{ component: 'Text', id: 'root', text: 'Came after' }],
+          surfaceId: 's',
+        },
+      }),
+    ]);
+    await waitFor(() => expect(pageText()).toContain('Came after'));
+    await waitFor(() =>
+      expect(errors).toEqual([
+        expect.objectContaining({ code: 'VALIDATION_FAILED', surfaceId: 's' }),
+      ]),
+    );
+  });
+
   it('says a message is not JSON, and shows the rest', async () => {
     const { errors, ui } = setup();
     show(ui, [
@@ -349,7 +373,7 @@ describe('a reply written in A2UI', () => {
     expect(opened).toEqual([]);
     click(read);
     await waitFor(() =>
-      expect(opened).toEqual([new URL('https://en.wikipedia.org/wiki/Ohrid')]),
+      expect(opened).toEqual(['https://en.wikipedia.org/wiki/Ohrid']),
     );
   });
 
@@ -378,7 +402,7 @@ describe('a reply written in A2UI', () => {
       }),
     ]);
     click(await waitFor(() => byRole('button', 'Open the order')));
-    await waitFor(() => expect(opened).toEqual([new URL('myapp://orders/23')]));
+    await waitFor(() => expect(opened).toEqual(['myapp://orders/23']));
   });
 
   it('opens the links of its Markdown the way the host allows, not wherever they point', async () => {
@@ -407,7 +431,7 @@ describe('a reply written in A2UI', () => {
     });
     // The browser does not follow it: the host opened it.
     expect(followed).toBe(false);
-    expect(opened).toEqual([new URL('https://en.wikipedia.org/wiki/Ohrid')]);
+    expect(opened).toEqual(['https://en.wikipedia.org/wiki/Ohrid']);
   });
 
   it('opens a Modal as a dialog from its trigger, and closes it from Escape and the backdrop', async () => {
@@ -1023,6 +1047,79 @@ describe("the basic catalog in Stream's look", () => {
     expect(byRole('textbox', 'Your name')).toBeDefined();
     expect(byRole('radiogroup', 'How busy the days are')).toBeDefined();
     expect(byRole('img', 'The meeting point')).toBeDefined();
+    // Each label is said once, by the part itself, not again by the element A2UI hosts it in.
+    for (const label of [
+      'The plan for Saturday',
+      'Book the boat to St. Naum',
+      'Your name',
+      'How busy the days are',
+      'The meeting point',
+    ]) {
+      expect(
+        document.querySelectorAll(`[aria-label="${label}"]`),
+        label,
+      ).toHaveLength(1);
+    }
+    expect(document.querySelectorAll('[aria-description]')).toHaveLength(1);
+    expect(document.querySelectorAll('[aria-live]')).toHaveLength(1);
+  });
+
+  it('reads accessibility and checks the agent writes with the A2UI 1.0 `@` keys', async () => {
+    const { ui } = setup();
+    show(
+      ui,
+      surfaceWith(
+        [
+          {
+            '@accessibility': { label: 'Your name' },
+            '@checks': [
+              {
+                condition: {
+                  '@call': 'required',
+                  args: { value: { '@path': '/name' } },
+                },
+                message: 'Say who is coming',
+              },
+            ],
+            component: 'TextField',
+            id: 'root',
+            label: 'Name',
+            value: { '@path': '/name' },
+          },
+        ],
+        { name: '' },
+      ),
+    );
+    const name = await waitFor(() => byRole('textbox', 'Your name'));
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(descriptionOf(name)).toBe('Say who is coming');
+    expect(document.querySelectorAll('[aria-label="Your name"]')).toHaveLength(
+      1,
+    );
+  });
+
+  it('leaves a part the agent hides out of assistive technology and the tab order', async () => {
+    const { ui } = setup();
+    show(
+      ui,
+      surfaceWith([
+        { children: ['shown', 'hidden'], component: 'Column', id: 'root' },
+        { component: 'Text', id: 'shown', text: 'Read this' },
+        {
+          accessibility: { hidden: true },
+          action: { event: { name: 'go' } },
+          child: 'hidden_label',
+          component: 'Button',
+          id: 'hidden',
+        },
+        { component: 'Text', id: 'hidden_label', text: 'Skip me' },
+      ]),
+    );
+    const hidden = await waitFor(() => byText('Skip me'));
+    const host = hidden.closest('[aria-hidden="true"]');
+    expect(host).not.toBeNull();
+    expect(host?.hasAttribute('inert')).toBe(true);
+    expect(byText('Read this').closest('[aria-hidden]')).toBeNull();
   });
 });
 

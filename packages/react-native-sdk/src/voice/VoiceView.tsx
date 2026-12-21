@@ -8,11 +8,12 @@ import {
   visualizationState,
   type VoiceVisual,
 } from '@stream-io/stream-agents/react';
-import type { VoiceState } from '@stream-io/stream-agents/video';
+import type { VoiceState } from '@stream-io/stream-agents/voice';
 import {
   type ComponentType,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -21,13 +22,13 @@ import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { type SharedValue, useSharedValue } from 'react-native-reanimated';
 
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import {
   ToolCallsPanel,
   type ToolCallsPanelProps,
 } from '../tools/ToolCallsPanel';
-import { requestMicrophone, startCallAudio, stopCallAudio } from './callAudio';
+import { requestMicrophone } from './callAudio';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions';
 import { VoiceControls, type VoiceControlsProps } from './VoiceControls';
 import { VoiceIndicator, type VoiceIndicatorProps } from './VoiceIndicator';
@@ -110,33 +111,14 @@ const useVoiceAudioLevel = (
 };
 
 /**
- * Plays `voice`'s next call on the speaker, and hands the audio back once that call is over, even
- * when the view has gone by then, such as to a minimized call.
- */
-const routeCallAudio = (voice: VoiceState) => {
-  startCallAudio();
-  let joined = false;
-  const unsubscribe = voice.state.subscribeWithSelector(
-    ({ isActive }) => ({ isActive }),
-    ({ isActive }) => {
-      if (isActive) {
-        joined = true;
-      } else if (joined) {
-        unsubscribe();
-        stopCallAudio();
-      }
-    },
-  );
-};
-
-/**
  * A spoken conversation with an agent: its glow or wave, moving with whoever talks, what it is
  * doing, the tools it calls, the captions, a tool's question, and the buttons to start, mute and
  * hang up. It asks for the microphone before the call, and plays the call on the speaker. The
  * counterpart of iOS's `VoiceView`.
  *
- * The call needs Stream's React Native video SDK, `@stream-io/video-react-native-sdk`, whose
- * `StreamVideoClient` the app gives the agents client.
+ * The call runs on `@stream-io/stream-agents/voice`, on `@stream-io/react-native-webrtc-audio-only`
+ * (or the full `@stream-io/react-native-webrtc` in an app that also has Stream Video), and this
+ * package's `StreamAgentsAudio`, which plays it on the speaker and hands the audio back after.
  *
  * ```tsx
  * <VoiceView voice={VoiceState.forSession(state)} autoStart onHangUp={() => setVoiceShown(false)} />
@@ -152,7 +134,7 @@ export const VoiceView = ({
   visual = 'glow',
   voice,
 }: VoiceViewProps) => {
-  const strings = useAgentStrings();
+  const { language, t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   const factory = useVoiceViewFactory(DefaultVoiceViewFactory, viewFactory);
   const {
@@ -167,38 +149,45 @@ export const VoiceView = ({
     toolCalls,
   } = useStateStore(voice.state, shownOf);
   const audioLevel = useVoiceAudioLevel(voice, isActive);
-  const [microphoneRefused, setMicrophoneRefused] = useState(false);
-
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
+  const [refused, setRefused] = useState<VoiceState>();
+  const mounted = useRef<VoiceState | null>(null);
+  const pending = useRef<{ voice: VoiceState } | null>(null);
+  useLayoutEffect(() => {
+    mounted.current = voice;
+    // Preserve auto-start through Strict Mode's effect replay for this same voice only.
+    if (pending.current?.voice !== voice) pending.current = null;
     return () => {
-      mounted.current = false;
+      mounted.current = null;
     };
-  }, []);
+  }, [voice]);
   const start = useCallback(async () => {
-    setMicrophoneRefused(false);
-    const allowed = await requestMicrophone();
-    if (!mounted.current) {
-      return;
-    }
+    if (mounted.current !== voice || pending.current) return;
+    const attempt = { voice };
+    pending.current = attempt;
+    setRefused(undefined);
+    const stillWanted = () =>
+      mounted.current === voice && pending.current === attempt;
+    const allowed = await requestMicrophone(stillWanted).catch(() => false);
+    if (!stillWanted()) return;
+    pending.current = null;
     if (!allowed) {
-      setMicrophoneRefused(true);
+      setRefused(voice);
       return;
     }
     const { canStart: startable, isActive: active } =
       voice.state.getLatestValue();
-    if (startable && !active) {
-      routeCallAudio(voice);
-    }
-    voice.start();
+    if (startable && !active) voice.start();
   }, [voice]);
 
   useAutoStartOnce({ start }, autoStart);
 
-  const reason = microphoneRefused
-    ? strings.microphoneNeeded
-    : troubleOf(error, strings);
+  const reason =
+    refused === voice
+      ? t(
+          'voice.microphoneNeeded.error',
+          'Microphone permission is required to talk to the agent.',
+        )
+      : troubleOf(error, t);
 
   return (
     <View style={[styles.container, style]}>
@@ -207,7 +196,7 @@ export const VoiceView = ({
         <factory.Indicator
           audioLevel={audioLevel}
           colors={indicatorColors}
-          label={phaseLabel(phase, strings)}
+          label={phaseLabel(phase, t, language)}
           listeningColors={listeningColors}
           state={visualizationState(phase)}
           visual={visual}
@@ -216,7 +205,7 @@ export const VoiceView = ({
       {reason ? (
         <Text
           accessibilityRole="alert"
-          style={[styles.failure, { color: colors.accent_red }]}
+          style={[styles.failure, { color: colors.accentError }]}
         >
           {reason}
         </Text>
@@ -245,6 +234,7 @@ export const VoiceView = ({
         isActive={isActive}
         isMuted={isMuted}
         onHangUp={() => {
+          pending.current = null;
           voice.hangUp();
           onHangUp?.();
         }}

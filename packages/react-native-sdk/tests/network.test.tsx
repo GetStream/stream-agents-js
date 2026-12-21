@@ -2,8 +2,12 @@ import { AgentSessionState } from '@stream-io/stream-agents/chat';
 import { act, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AgentSessionView, setNetworkSource } from '../src';
+import { AgentSessionView, network } from '../src';
 import { renderList } from './list';
+
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
 
 type MockNetInfoState = { isConnected: boolean | null };
 type MockListener = (state: MockNetInfoState) => void;
@@ -99,40 +103,42 @@ describe("the device's network", () => {
     await act(() => state.close());
   });
 
-  it('shows the banner from a network source the app sets in place of NetInfo', async () => {
-    let connected = true;
-    const listeners = new Set<() => void>();
-    setNetworkSource({
-      offline: () => !connected,
-      subscribe: (changed) => {
-        listeners.add(changed);
-        return () => listeners.delete(changed);
-      },
+  it('shows the banner from a reporter the app sets in place of NetInfo', async () => {
+    let report: (isOnline: boolean) => void = () => undefined;
+    network.setStatusReporter((onStatusChange) => {
+      report = onStatusChange;
+      return () => undefined;
     });
     try {
       const state = idle();
       await show(state);
       expect(screen.queryByText(BANNER)).toBeNull();
 
-      connected = false;
-      act(() => {
-        for (const changed of [...listeners]) changed();
-      });
+      act(() => report(false));
       expect(screen.getByText(BANNER)).toBeTruthy();
       act(() => fakeNetInfo().report({ isConnected: true }));
       expect(screen.getByText(BANNER)).toBeTruthy();
       await act(() => state.close());
     } finally {
-      setNetworkSource(undefined);
+      network.setStatusReporter(undefined);
     }
   });
 
-  it("goes back to NetInfo once the app's own source is let go of", async () => {
-    setNetworkSource({
-      offline: () => false,
-      subscribe: () => () => undefined,
-    });
-    setNetworkSource(undefined);
+  it('takes what the app says the network is', async () => {
+    const state = idle();
+    await show(state);
+    await flush();
+
+    act(() => network.setStatus(false));
+    expect(screen.getByText(BANNER)).toBeTruthy();
+    act(() => network.setStatus(true));
+    expect(screen.queryByText(BANNER)).toBeNull();
+    await act(() => state.close());
+  });
+
+  it("goes back to NetInfo once the app's own reporter is let go of", async () => {
+    network.setStatusReporter(() => () => undefined);
+    network.setStatusReporter(undefined);
     const state = idle();
     await show(state);
     await flush();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
-import type { AIToolCall, ThinkingStatus } from '../src/agent-session-state.js';
+import type { AIToolCall, ThinkingStatus } from '../src/agent-session/types.js';
 import {
   createMergedContext,
   formatCallDuration,

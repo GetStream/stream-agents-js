@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -20,12 +21,13 @@ import {
   ToolOutput,
   Tools,
 } from '../src/index.js';
-import { Responses } from '../src/responses.js';
+import { Responses } from '../src/session/responses/responses.js';
 import { Folded } from './folded.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { claimsOf, type Connection, TestRouter, wsTokenOf } from './router.js';
-import { registerVideo, type VideoConstructor } from '../src/stream.js';
-import { ChatChannel } from '../src/chat-connection.js';
+import { registerVideo } from '../src/stream/video-registry.js';
+import { type VideoConstructor } from '../src/stream/types.js';
+import { ChatChannel } from '../src/chat/connection/channel.js';
 import { ChatSockets } from './chat-socket.js';
 import {
   arrive,
@@ -39,6 +41,9 @@ import {
   until,
   watch,
 } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
+
+afterEach(() => ChatSockets.restore());
 
 describe('Socket', () => {
   let router: TestRouter;
@@ -176,7 +181,8 @@ describe('Socket', () => {
     );
   });
 
-  it('ends its readers without the close when none follows the error', async () => {
+  it('ends its readers without the close when none follows the error', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const socket = await dropped(() => new Promise<void>(() => {}));
 
     let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -896,7 +902,7 @@ describe('Session', () => {
     assert.equal(failure?.message, 'speech recognition failed');
     assert.deepEqual(
       ended,
-      { kind: 'disconnected', reason: 'ended' },
+      { kind: 'closed', reason: 'ended' },
       'ended normally, so with no cause',
     );
   });
@@ -1388,10 +1394,7 @@ describe('Session', () => {
     await dropped.wait();
 
     assert.match(stoppedBy(dropped)?.message ?? '', /1011: router restarting/);
-    assert.equal(
-      dropped.state.getLatestValue().connection.kind,
-      'disconnected',
-    );
+    assert.equal(dropped.state.getLatestValue().connection.kind, 'closed');
 
     const [closed, second] = await opened(undefined, { reconnect: false });
     second.socket.close(1000);
@@ -1445,7 +1448,7 @@ describe('Session', () => {
     await session.close();
   });
 
-  it('reports a handler that throws without ending the process or the handlers after it', async () => {
+  it('reports throwing and rejecting handlers without interrupting event delivery', async () => {
     const [session, connection] = await opened();
     const logged = captureLogs();
     const reported: unknown[] = [];
@@ -1458,6 +1461,9 @@ describe('Session', () => {
     session.on('heard', () => {
       throw new Error("the page's mistake");
     });
+    session.on('heard', async () => {
+      throw new Error('async handler failed');
+    });
     session.on('heard', (event) => heard.push(event.kind));
     try {
       connection.send({ type: 'heard', text: 'hello' });
@@ -1465,6 +1471,10 @@ describe('Session', () => {
       for await (const event of session.events()) {
         if (event.kind === 'say') break;
       }
+      await until(
+        () => reported.length === 2,
+        'the rejected handler was not reported',
+      );
     } finally {
       quiet();
       if (before) {
@@ -1476,8 +1486,10 @@ describe('Session', () => {
 
     assert.deepEqual(heard, ['heard']);
     assert.match(String(reported[0]), /the page's mistake/);
+    assert.match(String(reported[1]), /async handler failed/);
     const errors = logged.filter(({ level }) => level === 'error');
     assert.deepEqual(messages(errors), [
+      `[agents:session](${session.id}): a handler of heard events threw, and goes on hearing them`,
       `[agents:session](${session.id}): a handler of heard events threw, and goes on hearing them`,
     ]);
     assert.equal(
@@ -1967,7 +1979,7 @@ describe('Session', () => {
           customerId: 'local',
           apiKey: 'vak_live_x',
         });
-        await page.setUser({ id: 'bob' }, 'token-for-bob');
+        await page.setUser({ id: 'bob' }, tokenFor('bob'));
         const opening = Session.open(
           page,
           { start_voice: true },
@@ -3299,7 +3311,7 @@ describe('Session', () => {
       customerId: 'local',
       apiKey: 'vak_live_x',
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     page.use({
       chat: {
         userId: 'jane',
@@ -3339,7 +3351,7 @@ describe('Session', () => {
       customerId: 'local',
       apiKey: 'vak_live_x',
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     page.use({
       chat: {
         userId: 'jane',
@@ -3403,7 +3415,7 @@ describe('Session', () => {
       apiKey: 'vak_live_x',
       webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john', team: 'blue' }, 'token-for-john');
+    await page.setUser({ id: 'john', team: 'blue' }, tokenFor('john'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3491,7 +3503,7 @@ describe('Session', () => {
       apiKey: 'vak_live_x',
       webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3521,7 +3533,7 @@ describe('Session', () => {
 
     // Let go of, not ended: the conversation goes on for john's other devices.
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
+      kind: 'closed',
       reason: 'signed_out',
     });
     assert.equal(
@@ -3529,7 +3541,7 @@ describe('Session', () => {
       0,
     );
     // Whoever signs in next is not handed john's channel or call through a session of his.
-    await page.setUser({ id: 'jane' }, 'token-for-jane');
+    await page.setUser({ id: 'jane' }, tokenFor('jane'));
     await assert.rejects(
       session.chat(),
       /opened as john, who has since signed out/,
@@ -3563,11 +3575,11 @@ describe('Session', () => {
     await router.socket();
     const session = await opening;
 
-    await page.setUser({ id: 'jane' }, 'token-for-jane');
+    await page.setUser({ id: 'jane' }, tokenFor('jane'));
     await session.wait();
 
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
+      kind: 'closed',
       reason: 'signed_out',
     });
     await assert.rejects(session.chat(), /opened before anybody signed in/);
@@ -3597,7 +3609,7 @@ describe('Session', () => {
       apiKey: 'vak_live_x',
       webSocket: chats.webSocket,
     });
-    await page.setUser({ id: 'john' }, 'token-for-john');
+    await page.setUser({ id: 'john' }, tokenFor('john'));
     router.serve('POST', '/v1/agents/sessions', {
       status: 201,
       body: {
@@ -3697,7 +3709,8 @@ describe('Session', () => {
     await session.close();
   });
 
-  it('keeps a typed question that may have started a turn, since its reply may still come', async () => {
+  it('keeps a typed question that may have started a turn, since its reply may still come', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session] = await opened();
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       status: 500,
@@ -3728,7 +3741,7 @@ describe('Session', () => {
       if (asked > 1) {
         throw new Error("the app's backend is down");
       }
-      return 'token-1';
+      return tokenFor('john', 'token-1');
     });
     const opening = Session.open(page, {});
     await router.socket();
@@ -3871,7 +3884,8 @@ describe('Session', () => {
     );
   });
 
-  it('asks again under the same request id, so a retry is answered once', async () => {
+  it('asks again under the same request id, so a retry is answered once', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const [session] = await opened();
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', (_, calls) =>
       calls === 0
@@ -4481,7 +4495,7 @@ describe('Regenerate, edit and branches', () => {
 /** Why a session's socket stopped, when it did not end normally. */
 function stoppedBy(session: Session): Error | undefined {
   const { connection } = session.state.getLatestValue();
-  return connection.kind === 'disconnected' ? connection.cause : undefined;
+  return connection.kind === 'closed' ? connection.cause : undefined;
 }
 
 function closingLate(later: () => Promise<void>) {

@@ -7,8 +7,8 @@ import {
 } from 'react-native';
 
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { HangUpIcon, MicrophoneIcon, MicrophoneOffIcon } from './icons';
 
 export type VoiceControlsProps = {
@@ -44,7 +44,7 @@ export const VoiceControls = ({
   onToggleMute,
   style,
 }: VoiceControlsProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
 
   if (!isActive) {
@@ -52,7 +52,9 @@ export const VoiceControls = ({
       <View style={[styles.row, style]}>
         <Pressable
           accessibilityLabel={
-            failed ? strings.retryVoiceCall : strings.startVoiceCall
+            failed
+              ? t('voice.retryCall.accessibilityLabel', 'Retry voice call')
+              : t('voice.startCall.accessibilityLabel', 'Start voice call')
           }
           accessibilityRole="button"
           accessibilityState={{ disabled: !canStart }}
@@ -61,14 +63,16 @@ export const VoiceControls = ({
           style={({ pressed }) => [
             styles.start,
             {
-              backgroundColor: colors.accent_blue,
+              backgroundColor: colors.accentPrimary,
               opacity: !canStart ? 0.5 : pressed ? 0.7 : 1,
             },
           ]}
         >
-          <MicrophoneIcon color={colors.white} size={20} />
-          <Text style={[styles.startText, { color: colors.white }]}>
-            {failed ? strings.retry : strings.talk}
+          <MicrophoneIcon color={colors.textOnAccent} size={20} />
+          <Text style={[styles.startText, { color: colors.textOnAccent }]}>
+            {failed
+              ? t('common.retry.label', 'Retry')
+              : t('voice.talk.label', 'Talk')}
           </Text>
         </Pressable>
       </View>
@@ -79,7 +83,9 @@ export const VoiceControls = ({
     <View style={[styles.row, style]}>
       <Pressable
         accessibilityLabel={
-          isMuted ? strings.unmuteMicrophone : strings.muteMicrophone
+          isMuted
+            ? t('voice.unmute.accessibilityLabel', 'Unmute microphone')
+            : t('voice.mute.accessibilityLabel', 'Mute microphone')
         }
         accessibilityRole="button"
         accessibilityState={{ disabled: !canMute, selected: isMuted }}
@@ -88,27 +94,29 @@ export const VoiceControls = ({
         style={({ pressed }) => [
           styles.button,
           {
-            backgroundColor: isMuted ? colors.black : colors.white_smoke,
+            backgroundColor: isMuted
+              ? colors.backgroundCoreInverse
+              : colors.backgroundCoreSurfaceDefault,
             opacity: !canMute ? 0.5 : pressed ? 0.7 : 1,
           },
         ]}
       >
         {isMuted ? (
-          <MicrophoneOffIcon color={colors.white} />
+          <MicrophoneOffIcon color={colors.textOnInverse} />
         ) : (
-          <MicrophoneIcon color={colors.black} />
+          <MicrophoneIcon color={colors.textPrimary} />
         )}
       </Pressable>
       <Pressable
-        accessibilityLabel={strings.hangUp}
+        accessibilityLabel={t('voice.hangUp.accessibilityLabel', 'Hang up')}
         accessibilityRole="button"
         onPress={onHangUp}
         style={({ pressed }) => [
           styles.button,
-          { backgroundColor: colors.accent_red, opacity: pressed ? 0.7 : 1 },
+          { backgroundColor: colors.accentError, opacity: pressed ? 0.7 : 1 },
         ]}
       >
-        <HangUpIcon color={colors.white} />
+        <HangUpIcon color={colors.textOnAccent} />
       </Pressable>
     </View>
   );

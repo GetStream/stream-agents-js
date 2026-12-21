@@ -11,7 +11,7 @@ import {
 
 import { AIUIEntrance, AIUIEntranceStage } from './AIUIEntrance';
 
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 /**
  * A reply's generated UI as it shows in place of the reply's text: as wide as the reply, coming

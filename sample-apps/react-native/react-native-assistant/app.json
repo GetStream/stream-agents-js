@@ -2,12 +2,19 @@
   "expo": {
     "name": "ExpoChatGPTSample",
     "slug": "ExpoChatGPTSample",
-    "scheme": ["expochatgptsample", "io.getstream.expochatgptsample"],
+    "scheme": "expochatgptsample",
     "ios": {
       "bundleIdentifier": "io.getstream.expochatgptsample",
       "appleTeamId": "EHV7XZLAHA"
     },
     "android": {
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": { "scheme": "io.getstream.expochatgptsample" }
+        }
+      ],
       "permissions": ["android.permission.RECORD_AUDIO"],
       "package": "io.getstream.expochatgptsample"
     },
@@ -23,15 +30,8 @@
       [
         "@stream-io/stream-agents-react-native",
         {
-          "dictationMicrophoneUsageDescription": "$(PRODUCT_NAME) would like to access your microphone to capture your voice.",
-          "dictationSpeechRecognitionUsageDescription": "$(PRODUCT_NAME) would like to access speech recognition to transcribe your voice."
-        }
-      ],
-      "@stream-io/video-react-native-sdk",
-      [
-        "@config-plugins/react-native-webrtc",
-        {
-          "microphonePermission": "$(PRODUCT_NAME) would like to access your microphone to talk to the assistant."
+          "dictationSpeechRecognitionUsageDescription": "$(PRODUCT_NAME) would like to access speech recognition to transcribe your voice.",
+          "microphoneUsageDescription": "$(PRODUCT_NAME) would like to access your microphone to talk to the assistant and capture your voice."
         }
       ]
     ]

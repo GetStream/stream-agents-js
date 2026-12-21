@@ -4,15 +4,16 @@ How the package is built, tested and released, and what it depends on. Using it 
 
 ## Native modules
 
-The package has five native parts:
+The package has six native parts:
 
-| Name                       | Kind                              | What it does                                                                                                  |
-| -------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `StreamAgentsAgent`        | Turbo module, iOS and Android     | The install id (`AIClientIdentity`), kept on the device, and the system sign-in browser (`authSessionSignIn`) |
-| `StreamAgentsCameraFrames` | Turbo module, iOS and Android     | Samples the call's own camera for the agent; compiled in only with Stream Video's WebRTC                      |
-| `StreamAgentsDictation`    | Turbo module, iOS and Android     | Speech recognition for the composer's microphone, with the audio level                                        |
-| `StreamAgentsPerfText`     | Fabric component, Android         | Draws a code block's highlighted text in one native view, as fast as it streams                               |
-| `StreamAgentsShimmerView`  | Fabric component, iOS and Android | The sweep over a label that is still working, such as "Thinking…" or a running tool call                      |
+| Name                      | Kind                              | What it does                                                                                                  |
+| ------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `StreamAgentsAgent`       | Turbo module, iOS and Android     | The install id (`AIClientIdentity`), kept on the device, and the system sign-in browser (`authSessionSignIn`) |
+| `StreamAgentsPhotos`      | Turbo module, iOS and Android     | Shrinks the photos picked in the composer to JPEGs of at most 1280 pixels a side before they are sent         |
+| `StreamAgentsAudio`       | Turbo module, iOS and Android     | The audio session of a voice call on `./voice`: speaker routing, device details; compiled in only with WebRTC |
+| `StreamAgentsDictation`   | Turbo module, iOS and Android     | Speech recognition for the composer's microphone, with the audio level                                        |
+| `StreamAgentsPerfText`    | Fabric component, Android         | Draws a code block's highlighted text in one native view, as fast as it streams                               |
+| `StreamAgentsShimmerView` | Fabric component, iOS and Android | The sweep over a label that is still working, such as "Thinking…" or a running tool call                      |
 
 Codegen names the library `StreamAgentsSpec`; the Android package is
 `io.getstream.agents.reactnative`, the iOS pod `stream-agents-react-native`.
@@ -69,7 +70,10 @@ Peers: `react` 19, `react-native` 0.80 or newer, `@stream-io/stream-agents`, `st
 `@stream-io/stream-agents/react` reads stores with), `react-native-reanimated`,
 `react-native-gesture-handler`, `react-native-keyboard-controller`,
 `react-native-safe-area-context` and `react-native-svg`. Optional peers, each needed only for
-what it does: `@shopify/react-native-skia` for `/voice`, and with `victory-native` for charts
+what it does: `@stream-io/react-native-webrtc-audio-only` or the full `@stream-io/react-native-webrtc`
+for `/voice`'s call (one of them, never both; `src/voice/webrtc.ts` resolves whichever is installed);
+`@react-native-community/netinfo` for the network, which the sessions and the call follow;
+`@shopify/react-native-skia` for `/voice`, and with `victory-native` for charts
 (without them a chart shows as its code); `@a2ui/web_core` for `/a2ui`; `expo-image-picker` or
 `react-native-image-picker` for the composer's photos (without either it offers none);
 `expo-clipboard` or `@react-native-clipboard/clipboard` for copying a reply (without either it
@@ -91,6 +95,19 @@ cd packages/react-native-sdk
 yarn typecheck
 yarn test                    # Jest with @react-native/jest-preset and React Native Testing Library
 yarn build                   # dist/: the declarations
+```
+
+### Design tokens
+
+The theme's colors and the views' sizes come from the design-system-tokens repository's React Native
+build, in `src/tokens/StreamTokens.{ios,android}.ts`, with `StreamTokens.ts` for anything else. They are
+written by a script, never by hand, and hold only the tokens the views read. To bring in a change from
+the design system, or a token a view starts to read (add its name to `COLORS` or `PRIMITIVES` in
+`scripts/sync-tokens.mjs` first):
+
+```bash
+yarn sync-tokens             # from ../design-system-tokens beside this repository
+yarn sync-tokens <path>      # or from another checkout's build/reactnative
 ```
 
 ### What lives in the core

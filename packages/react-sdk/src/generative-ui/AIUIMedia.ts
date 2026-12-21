@@ -1,54 +1,50 @@
 import {
   aiUIMediaSource as aiUIMediaSourceText,
-  isPublicWebURL as isPublicWebURLText,
+  type AIUIMediaURL,
+  isPublicWebURL,
 } from '@stream-io/stream-agents/react';
 
-/**
- * Decides what a reply's UI loads for an image, video or sound the agent linked to: the URL to
- * load, which may be another, or `null` not to load it. The agent writes these links, so one
- * could track the person or reach their network. The counterpart of `mediaURL` in StreamChatAI.
- */
-export type AIUIMediaURL = (url: URL) => URL | string | null | undefined;
+// The same as React Native's: each link is given as its text.
+export { type AIUIMediaURL, isPublicWebURL };
 
-/**
- * Whether `url` is a public web link: http or https, to a host that isn't this device or its
- * network, such as `localhost` or `192.168.1.1`.
- */
-export const isPublicWebURL = (url: URL) => isPublicWebURLText(url.href);
+// The page's own site, which a link may leave out of its address.
+const pageAddress = () =>
+  typeof window === 'undefined' ? undefined : window.location.href;
 
 /**
  * The media a reply's UI loads by default: public web links, and links to the page's own
  * site. Others, such as `data:` URLs or addresses on the person's network, don't load.
  */
-export const aiUIPublicMediaURL: AIUIMediaURL = (url) =>
-  isPublicWebURL(url) ||
-  (typeof window !== 'undefined' && url.origin === window.location.origin)
-    ? url
-    : null;
+export const aiUIPublicMediaURL: AIUIMediaURL = (url) => {
+  if (isPublicWebURL(url)) {
+    return url;
+  }
+  try {
+    return typeof window !== 'undefined' &&
+      new URL(url).origin === window.location.origin
+      ? url
+      : null;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * The address to load for a link the agent wrote, as `mediaURL` decides it, or `undefined` not
  * to load anything. Renderers call it before they draw an image, video or sound. A link is read
- * against the page's address, so one to the page's own site may leave out its origin.
+ * against the page's address, so one to the page's own site may leave out its origin:
+ * `mediaURL` is given the whole address.
  */
 export const aiUIMediaSource = (
   value: unknown,
   mediaURL: AIUIMediaURL = aiUIPublicMediaURL,
 ): string | undefined =>
   aiUIMediaSourceText(value, (link) => {
-    let url: URL;
+    let address: string;
     try {
-      url = new URL(
-        link,
-        typeof window === 'undefined' ? undefined : window.location.href,
-      );
+      address = new URL(link, pageAddress()).href;
     } catch {
       return undefined;
     }
-    const decided = mediaURL(url);
-    return decided === null ||
-      decided === undefined ||
-      typeof decided === 'string'
-      ? decided
-      : decided.href;
+    return mediaURL(address);
   });

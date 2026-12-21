@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { StrictMode } from 'react';
 
-import type { AIToolCall } from '../src/agent-session-state.js';
+import type { AIToolCall } from '../src/agent-session/types.js';
 import {
-  coreAgentStrings,
   DEFAULT_LISTENING_COLORS,
   FALLBACK_COLOR,
   MAXIMUM_COLORS,
@@ -19,22 +18,21 @@ import {
   voiceStateLabel,
   voiceToolApprovalOf,
 } from '../src/react.js';
-import type { VoicePhase } from '../src/voice-presence.js';
+import type { VoicePhase } from '../src/voice/presence.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
+import { english, translator } from './translate.js';
 
-/** The voice words in another language, to tell they come from the strings and not the code. */
-const strings = {
-  ...coreAgentStrings,
-  voiceConnecting: 'Verbinden',
-  voiceReady: 'Bereit',
-  voiceListening: 'Zuhören',
-  voiceThinking: 'Denken',
-  voiceSpeaking: 'Sprechen',
-  voiceWorkingOn: (skills: readonly string[]) =>
-    `Arbeitet an ${skills.join(' und ')}`,
-  agentFailed: 'Etwas ist schiefgegangen.',
-};
+/** The voice words in another language, to tell they come from the dictionary and not the code. */
+const german = await translator('de', {
+  'voice.state.connecting.label': 'Verbinden',
+  'voice.state.ready.label': 'Bereit',
+  'voice.state.listening.label': 'Zuhören',
+  'voice.state.thinking.label': 'Denken',
+  'voice.state.speaking.label': 'Sprechen',
+  'voice.state.workingOn.label': 'Arbeitet an {{ skills }}',
+  'voice.trouble.failed.text': 'Etwas ist schiefgegangen.',
+});
 
 describe('the phase in words', () => {
   it('says what skills are working on, in words, and moves the visual as thinking', () => {
@@ -44,30 +42,27 @@ describe('the phase in words', () => {
     } as const;
 
     assert.equal(
-      phaseLabel(working, coreAgentStrings),
+      phaseLabel(working, english),
       'Working on trip planning and recall',
     );
     assert.equal(
-      phaseLabel(working, strings),
+      phaseLabel(working, german, 'de'),
       'Arbeitet an trip planning und recall',
     );
-    assert.equal(phaseLabel({ kind: 'ready' }, coreAgentStrings), 'Ready');
+    assert.equal(phaseLabel({ kind: 'ready' }, english), 'Ready');
     assert.equal(visualizationState(working), 'thinking');
     assert.equal(visualizationState({ kind: 'ready' }), 'idle');
   });
 
   it('names no phase while there is no call, and connects while one is joined', () => {
-    assert.equal(phaseLabel({ kind: 'idle' }, coreAgentStrings), '');
-    assert.equal(phaseLabel({ kind: 'failed' }, coreAgentStrings), '');
-    assert.equal(
-      phaseLabel({ kind: 'connecting' }, coreAgentStrings),
-      'Connecting',
-    );
+    assert.equal(phaseLabel({ kind: 'idle' }, english), '');
+    assert.equal(phaseLabel({ kind: 'failed' }, english), '');
+    assert.equal(phaseLabel({ kind: 'connecting' }, english), 'Connecting');
     assert.equal(visualizationState({ kind: 'connecting' }), 'connecting');
     assert.equal(visualizationState({ kind: 'failed' }), 'idle');
   });
 
-  it("reads every phase's words from the strings it is given", () => {
+  it("reads every phase's words from the dictionary it is given", () => {
     const phases: VoicePhase[] = [
       { kind: 'connecting' },
       { kind: 'ready' },
@@ -76,7 +71,7 @@ describe('the phase in words', () => {
       { kind: 'speaking' },
     ];
     assert.deepEqual(
-      phases.map((phase) => phaseLabel(phase, strings)),
+      phases.map((phase) => phaseLabel(phase, german)),
       ['Verbinden', 'Bereit', 'Zuhören', 'Denken', 'Sprechen'],
     );
     assert.deepEqual(
@@ -86,12 +81,12 @@ describe('the phase in words', () => {
   });
 
   it('names each state of a visualization, idle as ready', () => {
-    assert.equal(voiceStateLabel('idle', coreAgentStrings), 'Ready');
-    assert.equal(voiceStateLabel('thinking', coreAgentStrings), 'Thinking');
+    assert.equal(voiceStateLabel('idle', english), 'Ready');
+    assert.equal(voiceStateLabel('thinking', english), 'Thinking');
     assert.deepEqual(
       (
         ['idle', 'connecting', 'listening', 'thinking', 'speaking'] as const
-      ).map((state) => voiceStateLabel(state, strings)),
+      ).map((state) => voiceStateLabel(state, german)),
       ['Bereit', 'Verbinden', 'Zuhören', 'Denken', 'Sprechen'],
     );
   });
@@ -99,34 +94,28 @@ describe('the phase in words', () => {
 
 describe('the trouble in words', () => {
   it('names the part of the agent that failed, in words the person needs', () => {
-    assert.match(troubleText('stt', coreAgentStrings), /can't hear you/);
-    assert.match(troubleText('tts', coreAgentStrings), /can't speak/);
+    assert.match(troubleText('stt', english), /can't hear you/);
+    assert.match(troubleText('tts', english), /can't speak/);
+    assert.equal(troubleText('sts', english), troubleText('llm', english));
     assert.equal(
-      troubleText('sts', coreAgentStrings),
-      troubleText('llm', coreAgentStrings),
-    );
-    assert.equal(
-      troubleText('', coreAgentStrings),
+      troubleText('', english),
       "Something went wrong on the agent's side.",
     );
-    assert.equal(troubleText('vision', strings), 'Etwas ist schiefgegangen.');
+    assert.equal(troubleText('vision', german), 'Etwas ist schiefgegangen.');
   });
 
   it("says a call's own error as it is, and an agent's failure by its part", () => {
-    assert.equal(troubleOf(undefined, coreAgentStrings), undefined);
+    assert.equal(troubleOf(undefined, english), undefined);
     assert.equal(
       troubleOf(
         { kind: 'call', failure: { message: "Couldn't join the call." } },
-        coreAgentStrings,
+        english,
       ),
       "Couldn't join the call.",
     );
     assert.equal(
-      troubleOf(
-        { kind: 'agent', failure: { context: 'tts' } },
-        coreAgentStrings,
-      ),
-      troubleText('tts', coreAgentStrings),
+      troubleOf({ kind: 'agent', failure: { context: 'tts' } }, english),
+      troubleText('tts', english),
     );
   });
 });
@@ -175,6 +164,7 @@ describe("a tool's question over a call", () => {
         reason: undefined,
         allowTitle: undefined,
         declineTitle: undefined,
+        arguments: '{}',
         decision: undefined,
         isSending: true,
         failed: false,
@@ -200,6 +190,7 @@ describe("a tool's question over a call", () => {
         reason: 'You asked for a table at eight.',
         allowTitle: 'Book',
         declineTitle: 'Not now',
+        arguments: '{}',
         decision: undefined,
         isSending: false,
         failed: true,

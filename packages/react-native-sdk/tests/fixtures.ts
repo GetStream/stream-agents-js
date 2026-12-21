@@ -3,6 +3,12 @@ import {
   type AIToolCall,
   previewMessage,
 } from '@stream-io/stream-agents/chat';
+import { createDefaultTranslatorFunction } from '@stream-io/stream-agents/react';
+
+import type { TranslationCatalog } from '../src/i18n';
+
+/** The views' `t` without a provider: each call's English. */
+export const englishT = createDefaultTranslatorFunction<TranslationCatalog>();
 
 /** A tool call of a reply, running unless told otherwise. */
 export const toolCall = (fields: Partial<AIToolCall> = {}): AIToolCall => ({

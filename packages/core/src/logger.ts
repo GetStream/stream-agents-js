@@ -5,14 +5,16 @@ import { RouterError, SocketClosedError } from './errors/index.js';
  * The parts of the SDK that log, each configured on its own or through `default`:
  *
  * - `agents:dispatch`: a worker running the app's tools, the tools it runs and how their calls went.
- * - `agents:session`: a session's socket dropping, being dialled again and resuming, and the
- *   app's own listeners that threw.
+ * - `agents:router`: a session's socket to the router connecting, failing and closing, as
+ *   `@stream-io/ws` says it.
+ * - `agents:session`: what a session makes of its socket dropping, the dials after it and
+ *   resuming, and the app's own listeners that threw.
  * - `agents:stream`: the Stream Chat and Video clients built for the user.
  */
 export type AgentsLoggerScope =
-  'agents:dispatch' | 'agents:session' | 'agents:stream';
+  'agents:dispatch' | 'agents:router' | 'agents:session' | 'agents:stream';
 
-/** @internal */
+/** The logger used by the SDK for one of its scopes. */
 export type ScopedLogger = scopedLogger.Logger<AgentsLoggerScope>;
 
 export { LogLevelEnum } from '@stream-io/logger';

@@ -1,8 +1,44 @@
 import type {
   AIToolApproval,
   AIToolAuthorization,
-} from '../../agent-session-state.js';
-import type { CoreAgentStrings } from '../strings.js';
+} from '../../agent-session/types.js';
+import type { CoreTFunction } from '../i18n/types.js';
+
+/**
+ * A call's arguments as a person reads them (`AIToolApproval.arguments`): JSON, indented two
+ * spaces, or undefined when there are none. A string is read as JSON, and shown as it is when it
+ * isn't JSON.
+ */
+export function toolArgumentsText(args: unknown): string | undefined {
+  if (args === undefined || args === null || args === '') {
+    return undefined;
+  }
+  if (typeof args === 'string') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(args);
+    } catch {
+      return args;
+    }
+    return toolArgumentsText(parsed);
+  }
+  if (typeof args === 'object' && Object.keys(args).length === 0) {
+    return undefined;
+  }
+  try {
+    return JSON.stringify(args, null, 2);
+  } catch {
+    return String(args);
+  }
+}
+
+/**
+ * Whether a call's arguments, as `toolArgumentsText` shows them, are long enough that a card
+ * starts with them folded away: over 280 characters or 6 lines.
+ */
+export function isLongToolArguments(text: string): boolean {
+  return text.length > 280 || text.split('\n').length > 6;
+}
 
 /** What an approval card says under its title: the agent's reason, as a sentence, then what allowing the call shares. */
 export function approvalLines(approval: AIToolApproval): string[] {
@@ -24,23 +60,30 @@ export function approvalLines(approval: AIToolApproval): string[] {
  */
 export function toolAuthorizationOutcome(
   authorization: AIToolAuthorization,
-  strings: Pick<
-    CoreAgentStrings,
-    'connectedTo' | 'notConnected' | 'signInDidntComplete' | 'signInExpired'
-  >,
+  t: CoreTFunction,
 ): string | undefined {
   switch (authorization.status) {
     case undefined:
       return undefined;
     case 'connected':
-      return strings.connectedTo(
-        authorization.providerName ?? authorization.title,
+      return t(
+        'toolCall.authorization.connectedTo.label',
+        'Connected to {{ provider }}',
+        {
+          provider: authorization.providerName ?? authorization.title,
+        },
       );
     case 'declined':
-      return strings.notConnected;
+      return t('toolCall.authorization.notConnected.label', 'Not connected');
     case 'expired':
-      return strings.signInExpired;
+      return t(
+        'toolCall.authorization.expired.text',
+        'This sign-in has expired.',
+      );
     default:
-      return strings.signInDidntComplete;
+      return t(
+        'toolCall.authorization.didntComplete.text',
+        "The sign-in didn't complete.",
+      );
   }
 }

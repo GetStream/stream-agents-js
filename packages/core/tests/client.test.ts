@@ -9,6 +9,7 @@ import {
   StreamAgentsError,
 } from '../src/index.js';
 import { bearerClaimsOf, TestRouter } from './router.js';
+import { useFakeClock } from './clock.js';
 
 describe('StreamAgents', () => {
   let router: TestRouter;
@@ -21,6 +22,17 @@ describe('StreamAgents', () => {
 
   afterEach(async () => {
     await router.stop();
+  });
+
+  it('gives the same handle for a name each time, and another client another one', () => {
+    assert.equal(api.agent('support'), api.agent('support'));
+    assert.notEqual(api.agent('support'), api.agent('sales'));
+    assert.notEqual(
+      api.agent('support'),
+      new StreamAgents({ url: router.url, customerId: 'local' }).agent(
+        'support',
+      ),
+    );
   });
 
   it('returns what the router answered with', async () => {
@@ -230,7 +242,8 @@ describe('StreamAgents', () => {
     );
   });
 
-  it("falls back to the status when the failure is not the spec's shape", async () => {
+  it("falls back to the status when the failure is not the spec's shape", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/calls', {
       status: 502,
       body: '<html>bad gateway</html>',
@@ -278,7 +291,8 @@ describe('StreamAgents', () => {
     );
   });
 
-  it("reports a proxy's page as it is, rather than failing to parse it as the router's", async () => {
+  it("reports a proxy's page as it is, rather than failing to parse it as the router's", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/calls', {
       status: 502,
       headers: { 'Content-Type': 'text/html', 'X-Request-Id': 'req_edge' },
@@ -328,7 +342,7 @@ describe('StreamAgents', () => {
       () => api.get('/v1/agents/calls'),
       (raised: unknown) => {
         assert.ok(raised instanceof RouterError);
-        assert.equal(raised.message, '{"error":"limit is too big"}');
+        assert.equal(raised.message, 'limit is too big');
         assert.equal(raised.type, undefined);
         assert.equal(raised.code, undefined);
         assert.equal(raised.requestId, undefined);
@@ -337,7 +351,33 @@ describe('StreamAgents', () => {
     );
   });
 
-  it('says the status when the failure has no body at all', async () => {
+  it('presents a readable failure without exposing the JSON payload', async () => {
+    for (const [body, message] of [
+      [{ error: 'invalid', message: 'Try again' }, 'Try again'],
+      [{ message: 'Try again' }, 'Try again'],
+      [{ error: { message: 'Nested' }, message: 'Other' }, 'Nested'],
+      [
+        { error: { code: 'unknown' }, debug: 'internal' },
+        'the router answered 400',
+      ],
+      [['internal'], 'the router answered 400'],
+    ] as const) {
+      router.serve('GET', '/v1/agents/calls', {
+        status: 400,
+        headers: { 'X-Request-Id': 'req_test' },
+        body,
+      });
+      await assert.rejects(() => api.get('/v1/agents/calls'), {
+        name: 'RouterError',
+        message,
+        requestId: 'req_test',
+        status: 400,
+      });
+    }
+  });
+
+  it('says the status when the failure has no body at all', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/calls', { status: 503 });
 
     await assert.rejects(
@@ -416,7 +456,8 @@ describe('StreamAgents', () => {
   });
 
   describe('a transient failure', () => {
-    it('sends a GET again once the router is back', async () => {
+    it('sends a GET again once the router is back', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       router.serve('GET', '/v1/agents/configs', (_, calls) =>
         calls === 0
           ? { status: 503 }
@@ -429,7 +470,8 @@ describe('StreamAgents', () => {
       assert.equal(router.requestsTo('GET', '/v1/agents/configs').length, 2);
     });
 
-    it('waits as long as Retry-After asks before sending again', async () => {
+    it('waits as long as Retry-After asks before sending again', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       router.serve('GET', '/v1/agents/configs', (_, calls) =>
         calls === 0
           ? { status: 429, headers: { 'Retry-After': '1' } }
@@ -446,7 +488,8 @@ describe('StreamAgents', () => {
       assert.equal(router.requestsTo('GET', '/v1/agents/configs').length, 2);
     });
 
-    it('is reported after the retries run out, as the last answer', async () => {
+    it('is reported after the retries run out, as the last answer', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const once = new StreamAgents({
         url: router.url,
         customerId: 'local',
@@ -539,7 +582,8 @@ describe('StreamAgents', () => {
       assert.equal(router.requestsTo('GET', '/v1/agents/calls').length, 1);
     });
 
-    it('gives up on a router that does not start answering, and sends a GET again', async () => {
+    it('gives up on a router that does not start answering, and sends a GET again', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const impatient = new StreamAgents({
         url: router.url,
         customerId: 'local',
@@ -563,7 +607,8 @@ describe('StreamAgents', () => {
       assert.equal(router.requestsTo('GET', '/v1/agents/calls').length, 2);
     });
 
-    it('reports a POST the router did not start answering as one that never arrived, without sending it again', async () => {
+    it('reports a POST the router did not start answering as one that never arrived, without sending it again', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const impatient = new StreamAgents({
         url: router.url,
         customerId: 'local',

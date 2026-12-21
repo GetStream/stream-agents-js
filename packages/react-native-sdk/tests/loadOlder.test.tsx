@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { AIChatList } from '../src/session/list/AIChatList';
+import { AIChatList } from '../src/session/chat-list/AIChatList';
 import { renderList } from './list';
 
 // A scroll event at the start of the list.

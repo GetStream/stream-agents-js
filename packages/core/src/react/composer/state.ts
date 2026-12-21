@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from 'react';
 
-import { randomUUID } from '../../responses.js';
+import { randomUUID } from '../../internal/ids.js';
 
 /**
  * A way to ask that the person picks for their next questions, such as "Think harder", which
@@ -31,6 +31,8 @@ export type MessageComposerStateValue<A extends { id: string }> = {
   readonly text: string;
   /** The photos or files the person picked, each in the shape its platform holds them. */
   readonly attachments: readonly A[];
+  /** How many photos could not be converted on send. Retry sending or change the selection. */
+  readonly conversionFailureCount?: number | undefined;
   /** The ways to ask the menu offers. */
   readonly chatOptions: readonly ChatOption[];
   readonly selectedChatOption: ChatOption | undefined;
@@ -73,6 +75,7 @@ export const toggledChatOption = (
  * attachment, `A`, and extends this class with it.
  */
 export class MessageComposerState<A extends { id: string }> {
+  private draftBeforeEditing = '';
   private value: MessageComposerStateValue<A>;
   private readonly listeners = new Set<() => void>();
 
@@ -109,8 +112,8 @@ export class MessageComposerState<A extends { id: string }> {
     this.update({ text });
   }
 
-  /** Adds the photos or files the person picked, each given an id of its own. */
-  addAttachments(attachments: Iterable<Omit<A, 'id'>>): void {
+  /** Adds the photos or files the person picked, each given an id of its own. Returns them. */
+  addAttachments(attachments: Iterable<Omit<A, 'id'>>): readonly A[] {
     const added = [...attachments].map(
       (attachment) =>
         Object.freeze({ ...attachment, id: randomUUID() }) as unknown as A,
@@ -118,6 +121,21 @@ export class MessageComposerState<A extends { id: string }> {
     if (added.length) {
       this.update({ attachments: [...this.value.attachments, ...added] });
     }
+    return added;
+  }
+
+  /** Changes a picked attachment in place, such as once its bytes are read. None once removed. */
+  updateAttachment(id: string, change: Partial<Omit<A, 'id'>>): void {
+    if (!this.value.attachments.some((attachment) => attachment.id === id)) {
+      return;
+    }
+    this.update({
+      attachments: this.value.attachments.map((attachment) =>
+        attachment.id === id
+          ? (Object.freeze({ ...attachment, ...change, id }) as A)
+          : attachment,
+      ),
+    });
   }
 
   removeAttachment(id: string): void {
@@ -152,18 +170,22 @@ export class MessageComposerState<A extends { id: string }> {
    * `onSave` with the new text rather than asking anew.
    */
   startEditing(text: string, onSave: (text: string) => void): void {
+    if (!this.value.editing) this.draftBeforeEditing = this.value.text;
     this.update({ text, editing: Object.freeze({ onSave }) });
   }
 
-  /** Stops editing a question, and empties the composer. */
+  /** Stops editing a question and restores the draft that was there before editing. */
   cancelEditing(): void {
     if (this.value.editing) {
-      this.update({ editing: undefined, text: '' });
+      const text = this.draftBeforeEditing;
+      this.draftBeforeEditing = '';
+      this.update({ editing: undefined, text });
     }
   }
 
   /** Empties the composer once a question, or an edit, is sent. The way to ask stays picked. */
   clearAfterSending(): void {
+    this.draftBeforeEditing = '';
     this.update({ text: '', attachments: [], editing: undefined });
   }
 
@@ -187,8 +209,14 @@ export class MessageComposerState<A extends { id: string }> {
     });
   }
 
+  /** @internal Keeps the complete draft when a photo could not be prepared for sending. */
+  conversionFailed(count: number): void {
+    this.update({ conversionFailureCount: count });
+  }
+
   private update(change: Partial<MessageComposerStateValue<A>>): void {
     const next = { ...this.value, ...change };
+    if (change.attachments) delete next.conversionFailureCount;
     if (
       (Object.keys(change) as (keyof MessageComposerStateValue<A>)[]).every(
         (key) => next[key] === this.value[key],

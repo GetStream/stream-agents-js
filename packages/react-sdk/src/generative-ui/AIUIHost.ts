@@ -1,19 +1,12 @@
 import {
+  type AIUIHostOptions,
   aiUILinkScheme,
-  isWebOrEmailLink as isWebOrEmailLinkText,
+  isWebOrEmailLink,
   AIUIHost as SharedAIUIHost,
-  type AIUIHostOptions as SharedAIUIHostOptions,
 } from '@stream-io/stream-agents/react';
 
-/** What `AIUIHost` is made with: the shared host's options, its `open` given each link as a `URL`. */
-export type AIUIHostOptions = {
-  [Key in keyof SharedAIUIHostOptions]: Key extends 'open'
-    ? (url: URL) => void
-    : SharedAIUIHostOptions[Key];
-};
-
-/** Whether a link is one a reply's UI may open by default: a web or email link. */
-export const isWebOrEmailLink = (url: URL) => isWebOrEmailLinkText(url.href);
+// The same as React Native's: each link is given as its text.
+export { type AIUIHostOptions, isWebOrEmailLink };
 
 // Opens a web or email link the host allows: an email in the person's mail app, a web link in a
 // new tab that can't reach the page.
@@ -23,18 +16,6 @@ const openInBrowser = (url: string) => {
   else window.open(url, '_blank', 'noopener,noreferrer');
 };
 
-// The app's `open`, given each link as a `URL`.
-const openingURLs = (open: (url: URL) => void) => (link: string) => {
-  let url: URL;
-  try {
-    url = new URL(link);
-  } catch {
-    console.warn(`A reply's UI asked to open ${link}, which isn't a link`);
-    return;
-  }
-  open(url);
-};
-
 /**
  * The generated UI of one conversation: the renderers of the formats the agent writes, the
  * app's components and tools, what each reply's UI was left in, and where what the person does
@@ -42,10 +23,7 @@ const openingURLs = (open: (url: URL) => void) => (link: string) => {
  * The counterpart of `AIUIHost` in StreamChatAI.
  */
 export class AIUIHost extends SharedAIUIHost {
-  constructor({ open, ...options }: AIUIHostOptions) {
-    super(
-      open ? { ...options, open: openingURLs(open) } : options,
-      openInBrowser,
-    );
+  constructor(options: AIUIHostOptions) {
+    super(options, openInBrowser);
   }
 }

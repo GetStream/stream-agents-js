@@ -13,7 +13,7 @@ The official React SDK for [Stream Agents](https://getstream.io/agents/docs/). B
 - [Quickstart](https://getstream.io/agents/docs/quickstart/?client=react&server=go-golang): build an agent and connect a React app to it
 - [Documentation](https://getstream.io/agents/docs/): agents, sessions, tools, connectors and auth
 - [State](https://getstream.io/agents/docs/state/?client=react): a custom UI on `AgentSessionState` and `VoiceState`
-- [UI and theming](https://getstream.io/agents/docs/ui/?client=react): CSS variables, strings, component factories and generative UI
+- [UI and theming](https://getstream.io/agents/docs/ui/?client=react): CSS variables, translations, component factories and generative UI
 - [`react-assistant`](https://github.com/GetStream/stream-agents-js/tree/main/sample-apps/react/react-assistant): a complete sample app, with a list of conversations, generated UI and voice mode
 - [`stream-react` agent skill](https://getstream.io/agent-skills/docs/skills/stream-react/): teaches Claude Code, Cursor or Codex to build with this SDK. Add it with `getstream skills stream-react`, or start from [getstream.io/SKILL.md](https://getstream.io/SKILL.md)
 - [MCP server](https://getstream.io/cli/docs/mcp/): gives your coding agent access to your Stream apps
@@ -78,7 +78,7 @@ export function Chat() {
 }
 ```
 
-Render it once `signIn()` has resolved. To carry on an earlier conversation, pass its id: `useAgentSessionState(agent, { sessionId })`.
+Render it once `signIn()` has resolved. To carry on an earlier conversation, pass its id: `useAgentSessionState(agent, { sessionId })`. To start a new one in place, as a New chat button does, call `state.reset()`; to move to another, `state.switchTo(sessionId)`. Both keep the same state, so the composer and what was typed stay.
 
 ### 3. Add real-time voice
 
@@ -139,7 +139,7 @@ Pass `approval` to have the person allow each call before it runs. See [Client-s
 
 ## What else is in the box
 
-- **Custom UI at any depth.** Restyle the views with `--str-agents__` CSS variables (the dark theme is the `str-agents__theme-dark` class), translate them with `AgentStringsProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
+- **Custom UI at any depth.** Restyle the views with `--str-agents__` CSS variables (the dark theme is the `str-agents__theme-dark` class), translate them with `AgentTranslationProvider`, replace single slots with `componentFactory`, or build your own views on `AgentSessionState` and `VoiceState`.
 - **Charts and code in replies are plugins.** <a id="charts-and-code"></a>Without one, code shows plain. Install what you want drawn and register it:
 
   ```bash

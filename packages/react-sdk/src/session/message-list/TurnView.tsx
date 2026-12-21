@@ -1,0 +1,83 @@
+import {
+  type AIThinkingClock,
+  AIThinkingTurnContext,
+  type MessageListOffers,
+  type MessageListTurnRows,
+} from '@stream-io/stream-agents/react';
+import { useCallback, useMemo } from 'react';
+
+import type { AIUIHost } from '../../generative-ui/AIUIHost.js';
+import { cx } from '../../internal/utils.js';
+import { AIThinkingView } from '../../reasoning/StreamingReasoningView.js';
+import { useComponentOverrides } from '../component-factory/context.js';
+import { DefaultSessionFooter } from '../SessionStates.js';
+import { EntryView } from './EntryView.js';
+
+type TurnViewProps = {
+  readonly turn: MessageListTurnRows;
+  readonly isLatest: boolean;
+  /** Whether the agent thinks under the turn, the latest. */
+  readonly thinking: boolean;
+  readonly minHeight: number | undefined;
+  readonly clock: AIThinkingClock;
+  readonly offers: MessageListOffers;
+  readonly ui: AIUIHost | undefined;
+  readonly uiVersion: unknown;
+  readonly showToolCalls: boolean;
+  readonly register: (id: string, element: HTMLDivElement | null) => void;
+};
+
+export const TurnView = ({
+  clock,
+  isLatest,
+  minHeight,
+  offers,
+  register,
+  showToolCalls,
+  thinking,
+  turn,
+  ui,
+  uiVersion,
+}: TurnViewProps) => {
+  const { Footer = DefaultSessionFooter } = useComponentOverrides();
+  const { id } = turn;
+  const firstStepId = turn.rows[0]?.firstStepId;
+  // The same while the turn's thinking is, so its views don't draw again for a reply's words.
+  const thinkingTurn = useMemo(
+    () => ({ clock, firstStepId, key: id }),
+    [clock, firstStepId, id],
+  );
+  const ref = useCallback(
+    (element: HTMLDivElement | null) => register(id, element),
+    [id, register],
+  );
+  return (
+    <div
+      className={cx(
+        'str-agents__message-list__turn',
+        isLatest && 'str-agents__message-list__turn--latest',
+      )}
+      data-turn-id={id}
+      ref={ref}
+      style={minHeight === undefined ? undefined : { minHeight }}
+    >
+      <AIThinkingTurnContext.Provider value={thinkingTurn}>
+        {turn.rows.map(({ entry, key, thinkingSince }) => (
+          <EntryView
+            entry={entry}
+            key={key}
+            offers={offers}
+            showToolCalls={showToolCalls}
+            thinkingSince={thinkingSince}
+            ui={ui}
+            uiVersion={uiVersion}
+          />
+        ))}
+        {isLatest && thinking && <AIThinkingView />}
+        {turn.tail !== undefined && (
+          <Footer showToolCalls={showToolCalls} state={offers.state} />
+        )}
+      </AIThinkingTurnContext.Provider>
+    </div>
+  );
+};

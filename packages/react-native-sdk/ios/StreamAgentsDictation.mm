@@ -55,9 +55,14 @@ RCT_EXPORT_MODULE(StreamAgentsDictation)
   return std::make_shared<facebook::react::NativeStreamAgentsDictationSpecJSI>(params);
 }
 
-- (void)start:(JS::NativeStreamAgentsDictation::DictationStartOptions &)options
+- (void)start:(JS::NativeStreamAgentsDictation::NativeDictationStartOptions &)options
 {
   NSMutableDictionary *dict = [NSMutableDictionary dictionary];
+
+  auto attemptId = options.attemptId();
+  if (attemptId && attemptId != (id)kCFNull) {
+    dict[@"attemptId"] = attemptId;
+  }
 
   auto interimOpt = options.interimResults();
   if (interimOpt.has_value()) {

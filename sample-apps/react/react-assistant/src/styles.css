@@ -443,11 +443,21 @@ button {
 .composer-bar > * {
   position: relative;
   pointer-events: auto;
-  /* As tall as the talk button, so the text and the composer's buttons line up with it. */
-  --str-agents__composer-control-size: 40px;
 }
 
-/* The conversation fades out under the composer, in the column it is in. */
+/* The composer floats in the column, no wider than the SDK's Wide composer. */
+.composer-bar > .str-agents__message-composer__form {
+  align-self: center;
+  width: 100%;
+  max-width: var(--str-agents__composer-max-width);
+}
+
+/* The conversation fades out under the composer, in the column it is in: the bar's own fade, in
+   place of the list's. */
+.chat .str-agents__message-list__edge {
+  display: none;
+}
+
 .composer-bar::before {
   position: absolute;
   inset: 0 max(0px, calc((100% - var(--column)) / 2));
@@ -466,22 +476,6 @@ button {
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--surface);
-}
-
-.round-button {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border: none;
-  border-radius: 50%;
-  background: var(--surface);
-  display: grid;
-  place-items: center;
-}
-
-.round-button.talk {
-  background: var(--accent);
-  color: white;
 }
 
 .welcome {
@@ -1030,4 +1024,9 @@ button {
   margin: 0 auto;
   padding: 0 16px;
   overflow-y: auto;
+}
+
+/* The starters step aside while the person dictates, as in the SDK's AgentSessionView. */
+.composer-bar:has(.str-agents__dictation) .str-agents__suggestions {
+  display: none;
 }

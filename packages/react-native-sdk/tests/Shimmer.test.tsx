@@ -7,7 +7,7 @@ import type {
 } from 'react-test-renderer';
 
 import { Shimmer } from '../src/internal/Shimmer';
-import { AgentThemeProvider } from '../src/theme';
+import { AgentThemeProvider } from '../src/theme/context';
 
 const NATIVE_SHIMMER = 'StreamAgentsShimmerView';
 
@@ -26,9 +26,9 @@ const nativeShimmers = () => {
 describe('Shimmer', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it("lays the native shimmer over its content, in the theme's shimmer color", () => {
+  it("lays the native shimmer over its content, in the theme's app background", () => {
     render(
-      <AgentThemeProvider style={{ colors: { shimmer: '#ABCDEF' } }}>
+      <AgentThemeProvider style={{ colors: { backgroundCoreApp: '#ABCDEF' } }}>
         <Shimmer>
           <Text>Thinking</Text>
         </Shimmer>

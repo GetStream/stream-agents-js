@@ -18,12 +18,10 @@ import type {
   ReactTestRendererNode,
 } from 'react-test-renderer';
 
-import { AgentStringsProvider } from '../src/strings';
-import {
-  type AgentTheme,
-  AgentThemeProvider,
-  type DeepPartial,
-} from '../src/theme';
+import { AgentTranslationProvider } from '../src/i18n';
+import { type AgentTheme } from '../src/theme/types';
+import { AgentThemeProvider } from '../src/theme/context';
+import { type DeepPartial } from '../src/internal/types';
 import {
   VoiceGlow,
   type VoiceVisualizationProps,
@@ -125,17 +123,23 @@ describe('VoiceGlow and VoiceWave', () => {
     ).toEqual({ text: 'Denkt nach' });
   });
 
-  it('reads its label and states from the strings', () => {
+  it('reads its label and states from the translations', async () => {
     render(
-      <AgentStringsProvider
-        strings={{ voiceAgentLabel: 'Sprachagent', voiceListening: 'Hört zu' }}
+      <AgentTranslationProvider
+        language="de"
+        translations={{
+          de: {
+            'voice.visualization.accessibilityLabel': 'Sprachagent',
+            'voice.state.listening.label': 'Hört zu',
+          },
+        }}
       >
         <VoiceWave state="listening" />
-      </AgentStringsProvider>,
+      </AgentTranslationProvider>,
     );
 
     expect(
-      screen.getByLabelText('Sprachagent').props.accessibilityValue,
+      (await screen.findByLabelText('Sprachagent')).props.accessibilityValue,
     ).toEqual({ text: 'Hört zu' });
   });
 

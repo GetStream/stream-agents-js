@@ -27,7 +27,7 @@ import {
   ThumbsUpIcon,
   VideoIcon,
 } from './internal/icons/AgentIcons';
-import { useAgentTheme } from './theme';
+import { useAgentTheme } from './theme/context';
 
 /**
  * What an icon of the agent replies' views is drawn with. An icon is decorative (the text or

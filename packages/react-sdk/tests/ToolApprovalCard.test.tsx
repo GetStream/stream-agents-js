@@ -98,4 +98,38 @@ describe('ToolApprovalCard', () => {
     click(buttonsNamed(container, 'Allow')[0]!);
     expect(decisions).toEqual([true]);
   });
+
+  it('shows what the call sends, in full when short and folded under "What it sends" when long', () => {
+    const { container, rerender } = render(
+      <ToolApprovalCard
+        approval={approval({ arguments: '{"city":"Amsterdam"}' })}
+        onDecide={() => undefined}
+      />,
+    );
+    const shown = container.querySelector('[aria-label="What it sends"]');
+    expect(shown?.textContent).toBe('{\n  "city": "Amsterdam"\n}');
+    expect(container.querySelector('details')).toBeNull();
+
+    const long = { items: Array.from({ length: 10 }, (_, at) => `item ${at}`) };
+    rerender(
+      <ToolApprovalCard
+        approval={approval({ arguments: long })}
+        onDecide={() => undefined}
+      />,
+    );
+    const folded = container.querySelector('details');
+    expect(folded?.open).toBe(false);
+    expect(folded?.querySelector('summary')?.textContent).toBe('What it sends');
+    expect(folded?.querySelector('pre')?.textContent).toBe(
+      JSON.stringify(long, null, 2),
+    );
+
+    rerender(
+      <ToolApprovalCard
+        approval={approval({ arguments: {} })}
+        onDecide={() => undefined}
+      />,
+    );
+    expect(container.querySelector('.str-agents__tool-arguments')).toBeNull();
+  });
 });

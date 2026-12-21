@@ -3,16 +3,14 @@ import {
   type AIMessage,
 } from '@stream-io/stream-agents/chat';
 import {
-  act,
   fireEvent,
   screen,
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { Modal } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { thinkHarderChatOption } from '../src/composer/ChatOptions';
+import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
   MessageComposer,
   type MessageComposerProps,
@@ -23,8 +21,12 @@ import {
   AgentSessionView,
   type AgentSessionViewProps,
 } from '../src/session/AgentSessionView';
-import { defaultAgentStrings } from '../src/strings';
+import { englishT } from './fixtures';
 import { renderList, reply, update, user } from './list';
+
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
 
 // Under the root an app has, which a code block's scroller needs.
 const show = (
@@ -53,6 +55,20 @@ const conversation: readonly AIMessage[] = [
 ];
 
 describe('AgentSessionView', () => {
+  it('resets the draft when the conversation changes in place', async () => {
+    const { rerender } = await show(
+      AgentSessionState.preview({ messages: [] }),
+    );
+    fireEvent.changeText(input()!, 'Only for A');
+    expect(input()?.props.value).toBe('Only for A');
+    await rerender(
+      <GestureHandlerRootView>
+        <AgentSessionView state={AgentSessionState.preview({ messages: [] })} />
+      </GestureHandlerRootView>,
+    );
+    expect(input()?.props.value).toBe('');
+  });
+
   it("shows the preview's conversation: the question, and the reply's markdown with its code", async () => {
     await show(AgentSessionState.preview({ reply: null }));
     // A view that dropped the messages, or the reply's markdown, fails here.
@@ -151,14 +167,21 @@ describe('AgentSessionView', () => {
     expect(input()).toBeTruthy();
   });
 
-  it('asks a suggestion the person picks, and offers suggestions only while the conversation is empty', async () => {
+  it('puts a picked starter in the composer to send, and offers starters only while the conversation is empty', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     await show(state, { suggestions: ['Where is my order?'] });
-    const suggestions = screen.getByTestId('ai-suggestions');
     fireEvent.press(
-      within(suggestions).getByRole('button', { name: 'Where is my order?' }),
+      within(screen.getByTestId('ai-suggestions')).getByRole('button', {
+        name: 'Where is my order?',
+      }),
     );
 
+    // A starter asked at once left no way to change it first.
+    await waitFor(() =>
+      expect(input()?.props.value).toBe('Where is my order?'),
+    );
+    expect(state.state.getLatestValue().messages).toEqual([]);
+    fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(
       state.state
         .getLatestValue()
@@ -169,22 +192,47 @@ describe('AgentSessionView', () => {
     state.interrupt();
   });
 
-  it('offers its suggestions above the composer, where they ride the keyboard with it', async () => {
+  it('offers its starters under the greeting, and has the top bar close their list, taking the picked prompt out of the composer', async () => {
+    const bars: { open: boolean; close: () => void }[] = [];
     await show(AgentSessionState.preview({ messages: [], reply: null }), {
-      suggestions: ['Where is my order?'],
+      componentFactory: {
+        TopBar: ({ closeSuggestions, suggestionsOpen }) => {
+          bars.push({ close: closeSuggestions, open: suggestionsOpen });
+          return null;
+        },
+      },
+      suggestions: ['Where is my order?', 'Track a parcel'],
     });
-    // Suggestions laid out apart from the composer's keyboard-sticky view stayed behind the keyboard.
     expect(
-      within(screen.getByTestId('ai-composer-sticky')).getByTestId(
+      within(screen.getByTestId('ai-message-list-empty')).getByTestId(
         'ai-suggestions',
       ),
     ).toBeTruthy();
+
+    fireEvent.press(
+      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
+    );
+    expect(bars.at(-1)?.open).toBe(true);
+    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Track a parcel' }));
+    await waitFor(() => expect(input()?.props.value).toBe('Track a parcel'));
+
+    await update(() => bars.at(-1)?.close());
+    expect(bars.at(-1)?.open).toBe(false);
+    expect(input()?.props.value).toBe('');
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('ai-suggestions')).getAllByRole('button'),
+      ).toHaveLength(1),
+    );
   });
 
-  it('asks a suggestion with the reasoning effort of the way to ask picked in the composer', async () => {
+  it('asks a starter with the reasoning effort of the way to ask picked in the composer', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const createResponse = jest.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(defaultAgentStrings);
+    const option = thinkHarderChatOption(englishT);
     const WithOptions = (props: MessageComposerProps) => (
       <MessageComposer {...props} chatOptions={[option]} />
     );
@@ -193,24 +241,69 @@ describe('AgentSessionView', () => {
       suggestions: ['Plan my trip'],
     });
 
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
-    });
+    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
     fireEvent.press(screen.getByRole('radio'));
     await waitFor(() =>
-      expect(screen.UNSAFE_getByType(Modal).props.visible).toBe(false),
+      expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
     );
     fireEvent.press(
       within(screen.getByTestId('ai-suggestions')).getByRole('button', {
         name: 'Plan my trip',
       }),
     );
+    await waitFor(() => expect(input()?.props.value).toBe('Plan my trip'));
+    fireEvent.press(screen.getByRole('button', { name: 'Send' }));
 
-    // A suggestion asked past the composer, as before, went without the effort the person picked.
+    // A starter asked past the composer went without the effort the person picked.
     expect(option.reasoningEffort).toBeDefined();
     expect(createResponse).toHaveBeenCalledWith('Plan my trip', {
       reasoningEffort: option.reasoningEffort,
     });
+    state.interrupt();
+  });
+
+  it("asks a card's prompt at once from its button, past the composer, with the way to ask picked there", async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const createResponse = jest.spyOn(state, 'createResponse');
+    const option = thinkHarderChatOption(englishT);
+    const WithOptions = (props: MessageComposerProps) => (
+      <MessageComposer {...props} chatOptions={[option]} />
+    );
+    const bars: boolean[] = [];
+    await show(state, {
+      componentFactory: {
+        MessageComposer: WithOptions,
+        TopBar: ({ suggestionsOpen }) => {
+          bars.push(suggestionsOpen);
+          return null;
+        },
+      },
+      suggestions: [
+        { actionTitle: 'Check my calendar', title: 'My calendar' },
+        'Track a parcel',
+      ],
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+    fireEvent.press(screen.getByRole('radio'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
+    );
+    fireEvent.press(
+      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
+    );
+    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Check my calendar' }));
+
+    // The button put the prompt in the composer, or went without the effort picked there.
+    expect(createResponse).toHaveBeenCalledWith('My calendar', {
+      reasoningEffort: option.reasoningEffort,
+    });
+    expect(input()?.props.value).toBe('');
+    expect(bars.at(-1)).toBe(false);
+    await update(() => undefined);
+    expect(screen.queryByTestId('ai-suggestions')).toBeNull();
     state.interrupt();
   });
 

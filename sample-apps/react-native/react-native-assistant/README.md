@@ -1,10 +1,12 @@
 # React Native assistant
 
-The React Native half of [swift_assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/swift_assistant): Juno, the same agent, talked to
-from an Expo app on iOS and Android. The agent, its instructions, and the two Go programs that
-store it and sign the phone's Stream token are all swift_assistant's. Only the app is here. The
-other apps are [android_assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/android_assistant), [flutter_assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/flutter_assistant)
-and, in a browser, [react_assistant](../../react/react-assistant).
+The React Native app of [assistant](https://github.com/GetStream/Agents/tree/main/examples/voice_agents/assistant): Juno, a
+personal assistant, talked to from an Expo app on iOS and Android, in writing or by voice. The
+agent, its instructions, and the two Go programs that store it and sign the phone's Stream token
+are in GetStream/Agents. Only the app is here. The same agent is talked to from
+[Android](https://github.com/GetStream/stream-agents-android/tree/develop/stream-agents-android-sample),
+[Flutter](https://github.com/GetStream/stream-agents-flutter/tree/main/examples/flutter_assistant), and, in a browser,
+[react-assistant](../../react/react-assistant).
 
 ```
 app/          the screens, with expo-router
@@ -17,13 +19,27 @@ tests/        Jest tests of agent/
 
 ## Run it
 
-Start the router in proxy mode, as in the [Swift demo](https://github.com/GetStream/Agents/blob/main/examples/voice_agents/swift_demo/README.md#run-it), so it
-trusts the customer and user ids the phone sends. Then store the agent and leave its backend
-running, both from swift_assistant, as [its README](https://github.com/GetStream/Agents/blob/main/examples/voice_agents/swift_assistant/README.md#run-it) says:
+In a [GetStream/Agents](https://github.com/GetStream/Agents) checkout, start the router with
+Docker Compose from the repository root, with these two lines in its `.env`, for a router on
+your own machine only: the router then takes the user id in the phone's token without checking
+its signature.
+
+```dotenv
+ROUTER_AUTH_MODE=noauth
+DEVELOPMENT=true
+```
 
 ```bash
-# in a GetStream/Agents checkout
-cd examples/voice_agents/swift_assistant
+docker compose up --build
+```
+
+Then store the agent and leave its backend running, as
+[assistant's README](https://github.com/GetStream/Agents/blob/main/examples/voice_agents/assistant/README.md#run-it)
+says. The backend listens on `:8098`. The router's `.env` also needs the keys that README lists for
+the agent's model and for a call.
+
+```bash
+cd examples/voice_agents/assistant
 STREAM_ACCELERATION_URL=http://localhost:8080 \
 STREAM_ACCELERATION_CUSTOMER_ID=examples \
 go run ./configure
@@ -73,6 +89,15 @@ backend's to choose, and the router refuses a device that names one. The chat's 
 (`app.json`) come with it. The app uses no Stream Chat UI SDK: the SDK connects the chat client
 itself once `agents.setUser` has run.
 
+### The WebRTC package
+
+Voice runs on `@stream-io/react-native-webrtc-audio-only`, Stream's WebRTC build without video,
+so the app has no Stream Video SDK. To try the full build instead, as an app that also uses the
+Stream Video SDK has, replace it in `package.json` with `@stream-io/react-native-webrtc` at the
+same version, run `yarn install` and build again. Nothing in the app's code changes: the SDK uses
+whichever WebRTC package is installed. Keep only one of the two: their native builds refuse an
+app that has both.
+
 On iOS, if the app crashes at launch in `dyld` with a missing symbol, reinstall the pods without
 Expo's precompiled modules: `cd ios && EXPO_USE_PRECOMPILED_MODULES=0 pod install`, then build
 again.
@@ -80,7 +105,7 @@ again.
 ## How it works
 
 The app talks to the router through
-[`@stream-io/stream-agents`](https://github.com/GetStream/Agents/tree/main/packages/core) (`agent/`).
+[`@stream-io/stream-agents`](../../../packages/core) (`agent/`).
 
 - Each conversation is a router session, kept in an `agent` channel. The drawer lists the user's
   `agent` channels. `+` starts a new session, and one that is never asked anything is deleted
@@ -103,7 +128,16 @@ The app talks to the router through
 - Voice mode (`components/VoiceMode`) is a call with the agent on the conversation's own session,
   as in the Swift, Android and Flutter samples: `VoiceState.forSession` puts the agent on the
   session's call with everything said so far, and what is said on the call is written into the
-  same channel, so the chat shows it once voice mode closes. The SDK's `VoiceView` asks for the
-  microphone, plays the call on the speaker through `@stream-io/video-react-native-sdk`, and
-  shows the glow, the captions, the tools the agent calls and a tool's question. ✕ hangs up and
-  goes back to the chat, and so does the agent leaving the call.
+  same channel, so the chat shows it once voice mode closes. The call runs on
+  `@stream-io/stream-agents/voice`, the SDK's audio-only call client, on
+  `@stream-io/react-native-webrtc-audio-only`; the app has no Stream Video SDK. The SDK's
+  `VoiceView` asks for the microphone, plays the call on the speaker, and shows the glow, the
+  captions, the tools the agent calls and a tool's question. ✕ hangs up and goes back to the
+  chat, and so does the agent leaving the call. Dictation is off while a call is live.
+
+### Android composer smoke test
+
+Open a fresh debug build, type a draft and leave the software keyboard open.
+Run `node --test tests/android-composer.mjs` from this app with `adb` on the path.
+Set `ANDROID_SERIAL` if multiple devices are connected. The test reads the accessibility
+tree, startup logs and registered links without sending the draft.

@@ -1,11 +1,13 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import type { CameraFrames } from '../src/index.js';
 import {
   CallFailedError,
+  CameraFrames,
   ConfigurationError,
   isLive,
+  NoFrames,
   registerCameraTrackSampler,
   Session,
   StreamAgents,
@@ -15,6 +17,7 @@ import { VoiceSession, type VoiceStatus } from '../src/video.js';
 import { inPage } from './device.js';
 import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 /** An observable with a current value, the shape the Video SDK's call state has. */
 class Subject<T> {
@@ -426,6 +429,43 @@ describe('VoiceSession', () => {
     await voice.end();
   });
 
+  it('drops a browser frame that finishes encoding after the camera stops', async (t) => {
+    const [voice] = await started();
+    await voice.join();
+    calls[0]!.camera.state.mediaStream$.next({});
+    const encoding = gate();
+    const release = gate();
+    await inPage('Europe/Lisbon', async () => {
+      t.mock.timers.enable({ apis: ['setInterval'] });
+      Object.assign(document, {
+        createElement: () => ({
+          videoWidth: 8,
+          videoHeight: 8,
+          play: async () => undefined,
+          getContext: () => ({ drawImage: () => undefined }),
+          toBlob: (receive: (blob: Partial<Blob>) => void) =>
+            receive({
+              arrayBuffer: async () => {
+                encoding.open();
+                await release.wait;
+                return new ArrayBuffer(1);
+              },
+            }),
+        }),
+      });
+      await voice.setCameraEnabled(true);
+      const frames = framesOf(voice.session);
+      assert.ok(frames);
+      t.mock.timers.tick(CameraFrames.every);
+      await encoding.wait;
+      await voice.setCameraEnabled(false);
+      release.open();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.throws(() => frames.select(Date.now(), 1), NoFrames);
+    });
+    await voice.end();
+  });
+
   it('samples the camera through a registered track sampler where there is no DOM', async () => {
     const sampling: {
       id: string;
@@ -473,6 +513,9 @@ describe('VoiceSession', () => {
         ],
       );
 
+      sampling[0]!.keep(now, async () => 'late front');
+      const frames = await framesOf(voice.session)?.read(now, 2);
+      assert.ok(!frames?.some(({ jpeg }) => jpeg === 'late front'));
       const late = sampling[1]!.keep;
       await voice.setCameraEnabled(false);
       assert.equal(sampling[1]!.stopped, true);
@@ -582,7 +625,7 @@ describe('VoiceSession', () => {
   });
 
   it('leaves the call when its person signs out, saying so rather than that the session ended', async () => {
-    await api.setUser({ id: 'john', name: 'John' }, 'token-for-john');
+    await api.setUser({ id: 'john', name: 'John' }, tokenFor('john'));
     const [voice] = await started();
     await voice.join();
 
@@ -927,7 +970,8 @@ describe('VoiceSession', () => {
     await voice.end();
   });
 
-  it('leaves the call when its socket dropped and the router says the session has ended', async () => {
+  it('leaves the call when its socket dropped and the router says the session has ended', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     router.serve('GET', '/v1/agents/sessions/sess_1', {
       body: { id: 'sess_1', call_id: 'sess_1', state: 'ended' },
     });
@@ -958,7 +1002,8 @@ describe('VoiceSession', () => {
     await voice.leave();
   });
 
-  it("stays on the call when the session's socket drops, but says so", async () => {
+  it("stays on the call when the session's socket drops, but says so", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     // The look-up after the drop is refused, which says nothing of whether the call goes on.
     router.serve('GET', '/v1/agents/sessions/sess_1', {
       status: 403,
@@ -976,7 +1021,7 @@ describe('VoiceSession', () => {
     const { connection: dropped } = voice.session.state.getLatestValue();
     assert.equal(
       voice.state.getLatestValue().failure,
-      dropped.kind === 'disconnected' ? dropped.cause : undefined,
+      dropped.kind === 'closed' ? dropped.cause : undefined,
     );
     assert.equal(
       voice.state.getLatestValue().call,
@@ -1192,7 +1237,8 @@ describe('VoiceSession', () => {
       await voice.end();
     });
 
-    it('stops thinking when the call never hears it', async () => {
+    it('stops thinking when the call never hears it', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const [voice, connection] = await started();
       await voice.join();
 

@@ -1,0 +1,24 @@
+<!-- Merged over src/main/AndroidManifest.xml only when the app has a WebRTC package, full or
+     audio-only (see build.gradle): what voice (`StreamAgentsAudio`) needs. A chat-only app gets
+     none of it, so it never declares a foreground service of type microphone. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- The call's microphone. The app still asks for it at runtime. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <!-- The mode, the route and Bluetooth SCO. -->
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <!-- Keeps a call's microphone open in the background (required on Android 14 and later). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+  <!-- The proximity sensor turns the screen off while a call on the earpiece is held to the ear. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+  <application>
+    <service
+      android:name="io.getstream.agents.reactnative.audio.StreamAgentsAudioService"
+      android:exported="false"
+      android:foregroundServiceType="microphone"
+      android:stopWithTask="true" />
+  </application>
+
+</manifest>

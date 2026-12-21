@@ -6,6 +6,7 @@ import { StreamAgents, Tools } from '../src/index.js';
 import { VoiceState, type VoiceStateValue } from '../src/video.js';
 import { type Connection, TestRouter } from './router.js';
 import { channelPage, chatClient, QUERY_PATH, until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 const SESSIONS = '/v1/agents/sessions';
 const VOICE = '/v1/agents/sessions/sess_1/voice';
@@ -271,7 +272,8 @@ describe('VoiceState', () => {
     );
   });
 
-  it('hangs up and takes the agent off the call when the agent leaves it by itself', async () => {
+  it('hangs up and takes the agent off the call when the agent leaves it by itself', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -304,7 +306,8 @@ describe('VoiceState', () => {
     assert.equal(router.requestsTo('DELETE', VOICE).length, 0);
   });
 
-  it('shows the session ending under the call, rather than hanging up to idle', async () => {
+  it('shows the session ending under the call, rather than hanging up to idle', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -614,7 +617,8 @@ describe('VoiceState', () => {
     await until(() => value().error === undefined, 'the failure never cleared');
   });
 
-  it('speaks while the agent is heard on the call, after the phase settles', async () => {
+  it('speaks while the agent is heard on the call, after the phase settles', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -635,7 +639,8 @@ describe('VoiceState', () => {
     );
   });
 
-  it('moves with the levels the call reports, without Web Audio to measure the tracks', async () => {
+  it('moves with the levels the call reports, without Web Audio to measure the tracks', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 
@@ -662,7 +667,8 @@ describe('VoiceState', () => {
     assert.equal(voice.audioLevel(), 0.6);
   });
 
-  it('hears only the agent as the agent, not somebody else speaking on the call', async () => {
+  it('hears only the agent as the agent, not somebody else speaking on the call', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);
 

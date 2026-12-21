@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 /** What shows while a reply's first surface is being written. */
 export const A2UIPlaceholder = () => {
@@ -11,7 +11,10 @@ export const A2UIPlaceholder = () => {
     <View accessibilityState={{ busy: true }} testID="a2ui-placeholder">
       <Shimmer>
         <View
-          style={[styles.placeholder, { backgroundColor: colors.white_smoke }]}
+          style={[
+            styles.placeholder,
+            { backgroundColor: colors.backgroundCoreSurfaceSubtle },
+          ]}
         />
       </Shimmer>
     </View>

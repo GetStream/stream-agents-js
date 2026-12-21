@@ -13,6 +13,7 @@ import {
 } from '../src/index.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { claimsOf, TestRouter, wsTokenOf } from './router.js';
+import { useFakeClock } from './clock.js';
 
 describe('Dispatch', () => {
   let router: TestRouter;
@@ -126,7 +127,8 @@ describe('Dispatch', () => {
   });
 
   describe('a connection that drops', () => {
-    it('is dialled again, and the work arriving on the new one is answered', async () => {
+    it('is dialled again, and the work arriving on the new one is answered', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const answered: InboundCall[] = [];
       const dispatch = new Dispatch({ client: api }).onCall((call) => {
         answered.push(call);
@@ -156,7 +158,8 @@ describe('Dispatch', () => {
       await running;
     });
 
-    it('tells the router again what it hosts, on the new connection', async () => {
+    it('tells the router again what it hosts, on the new connection', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       api.tools.register({
         name: 'lookup',
         description: 'Look up',
@@ -177,7 +180,8 @@ describe('Dispatch', () => {
       await running;
     });
 
-    it('ends run with the error that dropped it once the reconnects run out', async () => {
+    it('ends run with the error that dropped it once the reconnects run out', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const dispatch = new Dispatch({ client: api, maxReconnects: 1 }).onCall(
         () => undefined,
       );
@@ -615,6 +619,7 @@ describe('Dispatch', () => {
       type: 'tool_result',
       tool_call_id: 'call_1',
       id: 'call_1',
+      session_id: 'sess_1',
       output: 'read android',
     });
 
@@ -863,6 +868,80 @@ describe('Dispatch', () => {
     assert.deepEqual(tool?.['approval'], { title: 'Book flight {flight_id}?' });
     dispatch.stop();
     await running;
+  });
+
+  it('shares pending holds and runs a redelivered hosted call once per session', async () => {
+    const started: string[] = [];
+    api.tools.register({
+      name: 'write',
+      description: 'Write once',
+      run: async (_, call) => {
+        started.push(call.sessionId);
+        await Promise.all([
+          call.disallowInterruptions(),
+          call.disallowInterruptions(),
+        ]);
+        return call.sessionId;
+      },
+    });
+    const dispatch = new Dispatch({ client: api }).host(api);
+    const running = dispatch.run();
+    try {
+      const connection = await router.socket();
+      const call = { type: 'tool_call', name: 'write', id: 'x' };
+      for (const session_id of ['a', 'a', 'b'])
+        connection.send({ ...call, session_id });
+      for (const session_id of ['a', 'b']) {
+        assert.deepEqual(await connection.next(), {
+          type: 'tool_hold',
+          tool_call_id: 'x',
+          session_id,
+        });
+      }
+      connection.send({ type: 'tool_cancel', id: 'x', session_id: 'b' });
+      connection.send({ type: 'tool_held', id: 'x', session_id: 'a' });
+      assert.equal((await connection.next())['output'], 'a');
+      assert.deepEqual(started, ['a', 'b']);
+    } finally {
+      dispatch.stop({ graceMs: 0 });
+      await running;
+    }
+  });
+
+  it('accepts an unambiguous legacy hold but denies an ambiguous one', async () => {
+    api.tools.register({
+      name: 'write',
+      description: 'Write once',
+      run: async (_, call) => {
+        await call.disallowInterruptions();
+        return 'written';
+      },
+    });
+    const dispatch = new Dispatch({ client: api }).host(api);
+    const running = dispatch.run();
+    try {
+      const connection = await router.socket();
+      for (const ids of [['a'], ['a', 'b']]) {
+        for (const session_id of ids) {
+          connection.send({
+            type: 'tool_call',
+            name: 'write',
+            id: 'x',
+            session_id,
+          });
+          assert.equal((await connection.next())['type'], 'tool_hold');
+        }
+        connection.send({ type: 'tool_held', id: 'x' });
+        for (let i = 0; i < ids.length; i++) {
+          const result = await connection.next();
+          if (ids.length === 1) assert.equal(result['output'], 'written');
+          else assert.ok(result['error']);
+        }
+      }
+    } finally {
+      dispatch.stop({ graceMs: 0 });
+      await running;
+    }
   });
 
   it('stops a hosted call the router cancels, and answers nothing for it', async () => {

@@ -8,7 +8,7 @@ import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { VoiceGlow } from './VoiceGlow';
 import { VoiceWave } from './VoiceWave';
 
@@ -55,7 +55,7 @@ export const VoiceIndicator = ({
         // The line keeps its height, so the visual does not move as it changes.
         <Text
           accessibilityLiveRegion="polite"
-          style={[styles.label, { color: theme.colors.grey }]}
+          style={[styles.label, { color: theme.colors.textTertiary }]}
         >
           {label || ' '}
         </Text>

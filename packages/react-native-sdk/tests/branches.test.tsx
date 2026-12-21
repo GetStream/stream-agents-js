@@ -15,9 +15,16 @@ import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
 import type {
   BranchSwitch,
   UserMessageParams,
-} from '../src/session/AgentSessionComponentFactory';
-import { MessageList, type MessageListProps } from '../src/session/MessageList';
+} from '../src/session/component-factory/types';
+import {
+  MessageList,
+  type MessageListProps,
+} from '../src/session/message-list/MessageList';
 import { renderList, reply, update, user } from './list';
+
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
 
 const THINKING: ThinkingStatus = { kind: 'thinking', label: undefined };
 const IDLE: ThinkingStatus = { kind: 'idle' };

@@ -3,9 +3,9 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { type AIIcon, useAIIcons } from '../icons';
 import { setClipboardString } from '../internal/clipboard';
-import type { ReplyActionsParams } from '../session/AgentSessionComponentFactory';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import type { ReplyActionsParams } from '../session/component-factory/types';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
 
 type ActionProps = {
@@ -30,7 +30,7 @@ const Action = ({ Icon, label, onPress, selected }: ActionProps) => {
         styles?.button,
       ]}
     >
-      <Icon color={message?.messageAction ?? colors.grey_dark} size={18} />
+      <Icon color={message?.messageAction ?? colors.textSecondary} size={18} />
     </Pressable>
   );
 };
@@ -47,7 +47,7 @@ export const AIReplyActionsView = ({
   actions,
   text,
 }: AIReplyActionsViewProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { message } = useAgentTheme();
   const icons = useAIIcons();
   const { isCopied, markCopied } = useCopiedFlag(text);
@@ -79,7 +79,10 @@ export const AIReplyActionsView = ({
 
   return (
     <View
-      accessibilityLabel={strings.replyActions}
+      accessibilityLabel={t(
+        'message.actions.accessibilityLabel',
+        'Reply actions',
+      )}
       accessibilityRole="toolbar"
       style={[defaultStyles.container, message?.replyActions?.container]}
       testID="ai-reply-actions"
@@ -88,17 +91,25 @@ export const AIReplyActionsView = ({
       {copy ? (
         <Action
           Icon={isCopied ? icons.Copied : icons.Copy}
-          label={isCopied ? strings.copied : strings.copy}
+          label={
+            isCopied
+              ? t('common.copied.label', 'Copied')
+              : t('common.copy.label', 'Copy')
+          }
           onPress={copy}
         />
       ) : null}
       {hasText ? (
-        <Action Icon={icons.Share} label={strings.share} onPress={share} />
+        <Action
+          Icon={icons.Share}
+          label={t('common.share.label', 'Share')}
+          onPress={share}
+        />
       ) : null}
       {onRegenerate ? (
         <Action
           Icon={icons.Regenerate}
-          label={strings.regenerate}
+          label={t('message.actions.regenerate.label', 'Regenerate')}
           onPress={onRegenerate}
         />
       ) : null}
@@ -106,13 +117,13 @@ export const AIReplyActionsView = ({
         <>
           <Action
             Icon={positive ? icons.ThumbsUpFilled : icons.ThumbsUp}
-            label={strings.ratePositive}
+            label={t('message.actions.ratePositive.label', 'Good response')}
             onPress={() => onRate(positive ? null : 'positive')}
             selected={positive}
           />
           <Action
             Icon={negative ? icons.ThumbsDownFilled : icons.ThumbsDown}
-            label={strings.rateNegative}
+            label={t('message.actions.rateNegative.label', 'Bad response')}
             onPress={() => onRate(negative ? null : 'negative')}
             selected={negative}
           />

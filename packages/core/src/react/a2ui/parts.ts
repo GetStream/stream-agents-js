@@ -4,7 +4,7 @@ import type { ComponentContext } from '@a2ui/web_core';
 
 import type { AIUIComponentContext } from '../generative-ui/component.js';
 import type { AIUIHost } from '../generative-ui/host.js';
-import { isRecord } from '../internal/values.js';
+import { isRecord } from '../../internal/guards.js';
 
 /** A value the agent wrote as the text it shows: nothing for none. */
 export const textOf = (value: unknown) =>

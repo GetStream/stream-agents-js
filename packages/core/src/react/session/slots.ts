@@ -2,8 +2,8 @@
 // to, are each platform's own.
 import type { ReactNode } from 'react';
 
+import type { AgentSessionState } from '../../agent-session/state.js';
 import type {
-  AgentSessionState,
   AIMessage,
   AIToolAuthorization,
   AIToolCall,
@@ -12,7 +12,7 @@ import type {
   MessageRating,
   MessageRole,
   OtherPart,
-} from '../../agent-session-state.js';
+} from '../../agent-session/types.js';
 
 /** Which of a question's or a reply's versions shows, with how to show the others. */
 export type BranchSwitch = {

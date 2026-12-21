@@ -1,21 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Schemas } from '../src/client.js';
-import type { ConnectionState } from '../src/reconnect.js';
-import type { ToolApprovalRequest } from '../src/session.js';
-import {
-  isLive,
-  SessionFold,
-  type SessionInput,
-} from '../src/session-state.js';
-import type { SessionState } from '../src/state-types.js';
+import type { Schemas } from '../src/client/client.js';
+import type { ConnectionState } from '../src/socket/reconnect.js';
+import type { ToolApprovalRequest } from '../src/session/types.js';
+import { SessionFold } from '../src/session/fold/fold.js';
+import { isLive } from '../src/session/fold/is-live.js';
+import { type SessionInput } from '../src/session/fold/inputs.js';
+import type { SessionState } from '../src/session/state-types.js';
 
 type Frame = Record<string, unknown>;
 
 const CONNECTED: ConnectionState = Object.freeze({ kind: 'connected' });
 const ENDED: ConnectionState = Object.freeze({
-  kind: 'disconnected',
+  kind: 'closed',
   reason: 'ended',
 });
 /** A session with the agent on a call, the only place what was typed is heard back. */
@@ -999,7 +997,7 @@ describe('SessionFold', () => {
 
     it('says why a session stopped following its conversation', () => {
       const detached: ConnectionState = {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'detached',
       };
       const [state] = applied({ type: 'connection', connection: detached });
@@ -1354,7 +1352,7 @@ describe('SessionFold', () => {
       into.apply(
         {
           type: 'connection',
-          connection: { kind: 'disconnected', reason: 'closed' },
+          connection: { kind: 'closed', reason: 'user' },
         },
         11,
       );

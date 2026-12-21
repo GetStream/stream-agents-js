@@ -1,19 +1,19 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
+  sendSuggestion,
+  type SuggestionItem,
   useAgentSessionView,
 } from '@stream-io/stream-agents/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { MessageComposerState } from '../composer/MessageComposerState';
 import type { AIUIHost } from '../generative-ui/AIUIHost';
 import type { ReplyMarkdownOptions } from '../message/ReplyMarkdown';
-import {
-  type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
-  useComponentFactory,
-} from './AgentSessionComponentFactory';
+import { type AgentSessionComponentFactory } from './component-factory/types';
+import { ComponentFactoryProvider } from './component-factory/context';
+import { useComponentFactory } from './component-factory/defaults';
 
 export type AgentSessionViewProps = {
   /** The conversation it shows and writes in. */
@@ -24,11 +24,12 @@ export type AgentSessionViewProps = {
    */
   readonly ui?: AIUIHost | undefined;
   /**
-   * Starters offered above the composer, riding the keyboard with it, while the conversation is
-   * empty. Picking one asks it with the way to ask picked in the composer. A custom
-   * `MessageComposer` shows them where it puts its `header`.
+   * Starters offered under the greeting while the conversation is empty, as a stack of cards that
+   * opens into a list of them all. Picking one puts what it asks in the composer, to send or change,
+   * and raises the keyboard. A card's button, for its `actionTitle`, asks it at once instead, with
+   * the way to ask chosen in the composer. The `TopBar` closes the list.
    */
-  readonly suggestions?: readonly string[] | undefined;
+  readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
   readonly showToolCalls?: boolean | undefined;
   /** What the person can do with the messages, such as `["regenerate", "rate", "edit"]`: none by default. */
@@ -50,18 +51,35 @@ const SessionBody = ({
   ui,
 }: AgentSessionViewProps) => {
   const factory = useComponentFactory();
-  // One composer for the list and the composer: editing a question fills it, and a starter is
-  // asked with the way to ask picked there.
+  // One composer for the list and the composer: editing a question fills it, as does a starter.
   const [composerState] = useState(() => new MessageComposerState());
+  const pickedPrompt = useRef<string>(undefined);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const {
-    askSuggestion,
     body: shows,
     connecting,
     connection,
     hasMessages,
     isOffline,
     retry,
-  } = useAgentSessionView(state, composerState);
+  } = useAgentSessionView(state);
+  const pickSuggestion = (prompt: string) => {
+    pickedPrompt.current = prompt;
+    composerState.setText(prompt);
+    composerState.focus();
+  };
+  const sendPicked = (prompt: string) => {
+    setSuggestionsOpen(false);
+    pickedPrompt.current = undefined;
+    sendSuggestion(state, composerState, prompt);
+  };
+  const closeSuggestions = () => {
+    setSuggestionsOpen(false);
+    if (composerState.getSnapshot().text === pickedPrompt.current) {
+      composerState.setText('');
+    }
+    pickedPrompt.current = undefined;
+  };
   const body = (() => {
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
@@ -81,6 +99,17 @@ const SessionBody = ({
             markdown={markdown}
             showToolCalls={showToolCalls}
             state={state}
+            suggestionsView={
+              suggestions.length > 0 ? (
+                <factory.SuggestionsView
+                  isExpanded={suggestionsOpen}
+                  onExpandedChange={setSuggestionsOpen}
+                  onSuggestionSend={sendPicked}
+                  onSuggestionTap={pickSuggestion}
+                  suggestions={suggestions}
+                />
+              ) : undefined
+            }
             ui={ui}
           />
           {connecting ? (
@@ -89,25 +118,17 @@ const SessionBody = ({
             </View>
           ) : null}
         </View>
-        {/* In the composer's header, so they ride the keyboard with it rather than sit under it. */}
-        <factory.MessageComposer
-          composerState={composerState}
-          header={
-            suggestions.length > 0 && !hasMessages ? (
-              <factory.SuggestionsView
-                onSuggestionTap={askSuggestion}
-                suggestions={suggestions}
-              />
-            ) : undefined
-          }
-          state={state}
-        />
+        <factory.MessageComposer composerState={composerState} state={state} />
       </>
     );
   })();
   return (
     <View style={[styles.session, style]} testID="ai-session">
-      <factory.TopBar hasMessages={hasMessages} />
+      <factory.TopBar
+        closeSuggestions={closeSuggestions}
+        hasMessages={hasMessages}
+        suggestionsOpen={suggestionsOpen && !hasMessages}
+      />
       {body}
     </View>
   );
@@ -127,11 +148,19 @@ const SessionBody = ({
 export const AgentSessionView = ({
   componentFactory,
   ...props
-}: AgentSessionViewProps) => (
-  <ComponentFactoryProvider componentFactory={componentFactory}>
-    <SessionBody {...props} />
-  </ComponentFactoryProvider>
-);
+}: AgentSessionViewProps) => {
+  // A new state owns a fresh draft, dictation flow and row caches, including
+  // for previews and conversations that have no server id yet.
+  const [view, setView] = useState({ state: props.state, key: 0 });
+  if (view.state !== props.state) {
+    setView({ state: props.state, key: view.key + 1 });
+  }
+  return (
+    <ComponentFactoryProvider componentFactory={componentFactory}>
+      <SessionBody key={view.key} {...props} />
+    </ComponentFactoryProvider>
+  );
+};
 
 const styles = StyleSheet.create({
   content: { flex: 1 },

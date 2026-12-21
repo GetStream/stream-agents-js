@@ -36,7 +36,7 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { useAIIcons } from '../icons';
-import { deviceLocale } from '../internal/locale';
+import { FOLD_SPRING } from '../internal/motion';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
 import { AIMarkdown } from '../markdown/AIMarkdown';
@@ -44,13 +44,10 @@ import {
   useReplyLinkHandler,
   useReplyMarkdown,
 } from '../message/ReplyMarkdown';
-import { useAgentStrings } from '../strings';
-import {
-  type AgentTheme,
-  AgentThemeProvider,
-  type DeepPartial,
-  useAgentTheme,
-} from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { type AgentTheme } from '../theme/types';
+import { AgentThemeProvider, useAgentTheme } from '../theme/context';
+import { type DeepPartial } from '../internal/types';
 
 // Links open, and rules apply, as in the reply's text.
 const ReasoningParagraph = memo(({ text }: { text: string }) => {
@@ -121,8 +118,6 @@ export type StreamingReasoningViewProps = ReasoningStateProps & {
 
 // A spring with a response of 0.45 and a damping fraction of 0.95: a stiffness of
 // (2π / 0.45)² and a damping of 2 × 0.95 × √stiffness. With Reduce Motion it folds at once.
-const FOLD_SPRING = { damping: 26.5, mass: 1, stiffness: 195 };
-
 // The chevron turns with the fold.
 const FoldChevron = ({
   children,
@@ -193,7 +188,7 @@ export const StreamingReasoningView = ({
   maxExpandedHeight = 260,
   ...props
 }: StreamingReasoningViewProps) => {
-  const strings = useAgentStrings();
+  const { language, t } = useAgentTranslation();
   const theme = useAgentTheme();
   const { Chevron, Reasoning } = useAIIcons();
   const { colors, messageParts } = theme;
@@ -209,7 +204,7 @@ export const StreamingReasoningView = ({
     text,
     title,
     toggle,
-  } = useReasoningState(props, strings, deviceLocale());
+  } = useReasoningState(props, t, language);
 
   // The panel shrinks in place as it folds, so what is below it glides up rather than jumps, and
   // goes once folded. Live reasoning joins at no height and unfolds; a finished trace that opens
@@ -245,13 +240,13 @@ export const StreamingReasoningView = ({
       markdown: {
         paragraph: { marginBottom: 4, marginTop: 4 },
         text: {
-          color: colors.grey,
+          color: colors.textTertiary,
           fontSize: primitives.typographyFontSizeSm,
           lineHeight: primitives.typographyLineHeightNormal,
         },
       },
     }),
-    [colors.grey],
+    [colors.textTertiary],
   );
 
   return (
@@ -260,8 +255,8 @@ export const StreamingReasoningView = ({
         styles.container,
         {
           borderStartColor: isThinking
-            ? colors.accent_blue
-            : colors.grey_gainsboro,
+            ? colors.accentPrimary
+            : colors.borderCoreDefault,
         },
         reasoningStyle?.container,
       ]}
@@ -274,11 +269,11 @@ export const StreamingReasoningView = ({
         style={[styles.header, reasoningStyle?.header]}
       >
         <Shimmer active={isThinking} style={styles.lead}>
-          <Reasoning color={colors.black} />
+          <Reasoning color={colors.textPrimary} />
           <Text
             style={[
               styles.title,
-              { color: colors.black },
+              { color: colors.textPrimary },
               reasoningStyle?.title,
             ]}
           >
@@ -290,7 +285,7 @@ export const StreamingReasoningView = ({
             numberOfLines={1}
             style={[
               styles.summary,
-              { color: colors.grey },
+              { color: colors.textTertiary },
               reasoningStyle?.summary,
             ]}
           >
@@ -299,10 +294,10 @@ export const StreamingReasoningView = ({
         ) : null}
         {progress ? (
           <FoldChevron progress={progress}>
-            <Chevron color={colors.grey} size={12} />
+            <Chevron color={colors.textTertiary} size={12} />
           </FoldChevron>
         ) : (
-          <Chevron color={colors.grey} size={12} />
+          <Chevron color={colors.textTertiary} size={12} />
         )}
       </Pressable>
       {progress && mounted && text !== '' ? (

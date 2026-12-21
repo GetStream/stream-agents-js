@@ -1,7 +1,7 @@
-import type { Schemas } from '../src/client.js';
-import type { ConnectionState } from '../src/reconnect.js';
-import { SessionFold } from '../src/session-state.js';
-import type { SessionState } from '../src/state-types.js';
+import type { Schemas } from '../src/client/client.js';
+import type { ConnectionState } from '../src/socket/reconnect.js';
+import { SessionFold } from '../src/session/fold/fold.js';
+import type { SessionState } from '../src/session/state-types.js';
 
 /**
  * A session's state folded from frames handed over one at a time, with the time each arrived:
@@ -15,7 +15,7 @@ export class Folded {
   constructor(connected = true, session: Partial<Schemas['Session']> = {}) {
     const connection: ConnectionState = connected
       ? { kind: 'connected' }
-      : { kind: 'disconnected', reason: 'unwatched' };
+      : { kind: 'closed', reason: 'unwatched' };
     this.fold = new SessionFold({
       session: { id: 's1', ...session } as Schemas['Session'],
       connection,
@@ -42,7 +42,7 @@ export class Folded {
     this.fold.apply({
       type: 'connection',
       connection: {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'ended',
         ...(cause ? { cause } : {}),
       },

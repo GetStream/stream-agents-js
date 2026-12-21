@@ -1,3 +1,4 @@
+import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -13,11 +14,12 @@ import {
 } from '../src/index.js';
 import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
+import { useFakeClock } from './clock.js';
 
 const QUICK: ReconnectOptions = {
   baseDelayMs: 10,
   maxDelayMs: 40,
-  windowMs: 2_000,
+  giveUpAfterMs: 2_000,
   steadyMs: 60_000,
 };
 
@@ -232,7 +234,7 @@ describe('session.state', () => {
     assert.equal(seen.length, 1);
     const [ended] = seen;
     assert.deepEqual(ended?.connection, {
-      kind: 'disconnected',
+      kind: 'closed',
       reason: 'ended',
     });
     assert.deepEqual(
@@ -246,7 +248,7 @@ describe('session.state', () => {
     const [left] = await opened();
     await left.detach();
     assert.deepEqual(left.state.getLatestValue().connection, {
-      kind: 'disconnected',
+      kind: 'closed',
       reason: 'detached',
     });
     assert.equal(
@@ -259,15 +261,15 @@ describe('session.state', () => {
     await closed.close();
     assert.deepEqual(await connection.next(), { type: 'close' });
     assert.deepEqual(closed.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
 
     // Let go of first and ended after: it is closed now.
     await left.close();
     assert.deepEqual(left.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
   });
 
@@ -541,7 +543,7 @@ describe('session.state', () => {
     assert.equal(ended.length, 1);
     assert.equal(
       ended[0]?.connection.kind,
-      'disconnected',
+      'closed',
       'never ended beside a connection still coming back',
     );
   });
@@ -588,7 +590,7 @@ describe('session.state', () => {
         customerId: 'local',
         maxRetries: 0,
       });
-      await page.setUser({ id: user, name: 'John' }, `token-for-${user}`);
+      await page.setUser({ id: user, name: 'John' }, tokenFor(user));
       const opening = Session.open(page, {}, { reconnect: QUICK });
       const connection = await router.socket();
       return [page, await opening, connection];
@@ -605,14 +607,14 @@ describe('session.state', () => {
         ({ user }) => seen.push(user?.id),
       );
 
-      await page.setUser({ id: 'john', name: 'John' }, 'token-for-john');
+      await page.setUser({ id: 'john', name: 'John' }, tokenFor('john'));
       const john = page.state.getLatestValue().user;
       await page.setUser(
         { id: 'john', name: 'John' },
         'another-token-for-john',
       );
       // Changed on the backend itself, not through the client.
-      await page.backend.setUser('jane', 'token-for-jane');
+      await page.backend.setUser('jane', tokenFor('jane'));
       page.clearUser();
 
       assert.deepEqual(john, { id: 'john', name: 'John' });
@@ -647,7 +649,7 @@ describe('session.state', () => {
       await closed;
 
       assert.deepEqual(session.state.getLatestValue().connection, {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'signed_out',
       });
       assert.equal(isLive(session.state.getLatestValue()), false);
@@ -662,15 +664,15 @@ describe('session.state', () => {
       const [page, session] = await openedAs('john');
       const unwatched = await Session.open(page, {}, { watch: false });
 
-      await page.setUser({ id: 'jane' }, 'token-for-jane');
+      await page.setUser({ id: 'jane' }, tokenFor('jane'));
       await session.wait();
 
       assert.deepEqual(session.state.getLatestValue().connection, {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'signed_out',
       });
       assert.deepEqual(unwatched.state.getLatestValue().connection, {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'signed_out',
       });
     });
@@ -687,7 +689,7 @@ describe('session.state', () => {
       delete global.WeakRef;
       try {
         page.onUser({ followUser: (userId) => told.push(userId) });
-        await page.setUser({ id: 'john' }, 'token-for-john');
+        await page.setUser({ id: 'john' }, tokenFor('john'));
         page.clearUser();
       } finally {
         global.WeakRef = weakRef;
@@ -701,19 +703,19 @@ describe('session.state', () => {
         customerId: 'local',
         maxRetries: 0,
       });
-      await page.setUser({ id: 'john' }, 'token-for-john');
+      await page.setUser({ id: 'john' }, tokenFor('john'));
       const session = await Session.open(page, {}, { watch: false });
 
       await session.detach();
 
       assert.deepEqual(session.state.getLatestValue().connection, {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'detached',
       });
       // Signing out tells it nothing more: it has stopped following who is signed in.
       page.clearUser();
       assert.deepEqual(session.state.getLatestValue().connection, {
-        kind: 'disconnected',
+        kind: 'closed',
         reason: 'detached',
       });
     });
@@ -722,7 +724,7 @@ describe('session.state', () => {
       const [page, session] = await openedAs('john');
       await session.detach();
 
-      await page.setUser({ id: 'jane' }, 'token-for-jane');
+      await page.setUser({ id: 'jane' }, tokenFor('jane'));
 
       await assert.rejects(
         session.chat(),
@@ -755,7 +757,7 @@ describe('session.state', () => {
       await router.socket();
       const session = await opening;
 
-      await backend.setUser({ id: 'john' }, 'token-for-john');
+      await backend.setUser({ id: 'john' }, tokenFor('john'));
 
       assert.equal(isLive(session.state.getLatestValue()), true);
       await session.close();
@@ -835,7 +837,8 @@ describe('session.state', () => {
       await session.close();
     });
 
-    it('shows what it has after a moment when the last of what it missed never comes', async () => {
+    it('shows what it has after a moment when the last of what it missed never comes', async (t) => {
+      useFakeClock(t, { autoAdvance: true });
       const session = await dropped();
       const second = await router.socket();
       await until(

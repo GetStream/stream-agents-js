@@ -2,8 +2,8 @@ import type { AIToolCall } from '@stream-io/stream-agents/chat';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { AIToolCallView } from './AIToolCallView';
 
 export type ToolCallsPanelProps = {
@@ -20,7 +20,7 @@ export const ToolCallsPanel = ({
   showToolCalls = true,
   toolCalls,
 }: ToolCallsPanelProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   const shown = showToolCalls
     ? toolCalls
@@ -40,13 +40,13 @@ export const ToolCallsPanel = ({
               style={({ pressed }) => [
                 styles.retry,
                 {
-                  borderColor: colors.grey_gainsboro,
+                  borderColor: colors.borderCoreDefault,
                   opacity: pressed ? 0.7 : 1,
                 },
               ]}
             >
-              <Text style={[styles.retryText, { color: colors.black }]}>
-                {strings.tryAgain}
+              <Text style={[styles.retryText, { color: colors.textPrimary }]}>
+                {t('common.tryAgain.label', 'Try again')}
               </Text>
             </Pressable>
           ) : null}

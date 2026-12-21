@@ -10,10 +10,8 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -61,7 +59,6 @@ import { VoiceMemoBar, VoiceMemoButton } from './VoiceMemo';
 
 import { crewBackend } from '../agent/agents';
 import { type Conversation, withTitles } from '../agent/conversation';
-import { imagesOf } from '../agent/photos';
 import { VoiceMode } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
 import { type Flow, FLOWS } from '../flows';
@@ -103,20 +100,8 @@ const ComposerArea = ({
       ? connection.message
       : undefined;
 
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = useMemo(
-    () => ({
-      ...safeAreaInsets,
-      bottom:
-        safeAreaInsets.bottom +
-        (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) * 2 : 0),
-    }),
-    [safeAreaInsets],
-  );
-
   return (
     <MessageComposer
-      bottomSheetInsets={insets}
       composerFactory={COMPOSER}
       enableVoiceDictation={false}
       header={
@@ -131,7 +116,6 @@ const ComposerArea = ({
           ) : null}
         </>
       }
-      images={imagesOf}
       state={state}
     />
   );

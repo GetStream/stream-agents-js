@@ -12,15 +12,18 @@ import {
   within,
 } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 
 import { MessageComposerState } from '../src/composer/MessageComposerState';
 import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
 import type {
   AssistantMessageParams,
   UserMessageParams,
-} from '../src/session/AgentSessionComponentFactory';
-import { MessageList, type MessageListProps } from '../src/session/MessageList';
+} from '../src/session/component-factory/types';
+import {
+  MessageList,
+  type MessageListProps,
+} from '../src/session/message-list/MessageList';
 import { approval, toolCall } from './fixtures';
 import {
   layOut,
@@ -49,6 +52,17 @@ const listRowOf = (text: string): MessageListRow | undefined => {
   while (node && !(typeof node.type !== 'string' && node.props.row))
     node = node.parent;
   return node?.props.row;
+};
+
+// The opacity a text shows at: that of the nearest view around it that sets one.
+const opacityOf = (text: string) => {
+  let node = screen.getByText(text).parent;
+  while (node) {
+    const style = StyleSheet.flatten(node.props.style);
+    if (style && 'opacity' in style) return style.opacity;
+    node = node.parent;
+  }
+  return undefined;
 };
 
 const show = (
@@ -236,6 +250,38 @@ describe('MessageList', () => {
     expect(screen.getByText(/Here is your plan/)).toBeTruthy();
     // The row the question on its way showed in was never mounted again.
     expect(mounts.filter((text) => text === 'Plan my day')).toHaveLength(1);
+  });
+
+  it('rises a question just sent from the composer, but not those already in the conversation', async () => {
+    const history = [user('u1', 'Hello'), reply('a1', 'Hi!')];
+    const state = preview(history);
+    await show(state);
+    expect(opacityOf('Hello')).toBe(1);
+
+    await update(() =>
+      state.state.partialNext({
+        messages: [...history, pending('p', 'Plan my day')],
+        status: THINKING,
+      }),
+    );
+    expect(opacityOf('Plan my day')).toBe(0);
+  });
+
+  it('shows a question just sent at once under Reduce Motion', async () => {
+    jest
+      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+      .mockResolvedValue(true);
+    const history = [user('u1', 'Hello'), reply('a1', 'Hi!')];
+    const state = preview(history);
+    await show(state);
+
+    await update(() =>
+      state.state.partialNext({
+        messages: [...history, pending('p', 'Plan my day')],
+        status: THINKING,
+      }),
+    );
+    expect(opacityOf('Plan my day')).toBe(1);
   });
 
   it('stops showing the agent thinking once it is stopped, with the question still there', async () => {

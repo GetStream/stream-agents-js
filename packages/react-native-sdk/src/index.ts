@@ -4,11 +4,6 @@
 // Reads the device's network from `@react-native-community/netinfo` when the app has it, so a
 // conversation shows the device offline: React Native has no browser to say so.
 import './internal/network';
-import { registerCameraFrames } from './native/cameraFrames';
-
-// The agent can look through the call's camera wherever this package is loaded, with nothing for
-// the app to set up.
-registerCameraFrames();
 
 export {
   AgentSessionView,
@@ -16,12 +11,18 @@ export {
 } from './session/AgentSessionView';
 export {
   type AgentSessionComponentFactory,
-  ComponentFactoryProvider,
   type ConnectionFailedParams,
+  type TopBarProps,
+} from './session/component-factory/types';
+export { ComponentFactoryProvider } from './session/component-factory/context';
+export {
   DefaultAgentSessionComponentFactory,
   useComponentFactory,
-} from './session/AgentSessionComponentFactory';
-export { MessageList, type MessageListProps } from './session/MessageList';
+} from './session/component-factory/defaults';
+export {
+  MessageList,
+  type MessageListProps,
+} from './session/message-list/MessageList';
 export {
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
@@ -112,59 +113,88 @@ export {
 
 export {
   AddAttachmentsButton,
+  ComposerDictationButton,
+} from './composer/ComposerButtons';
+export {
   type ComposerInputParams,
   type ComposerInputTrailingParams,
-  DefaultMessageComposerFactory,
   type LeadingComposerParams,
-  MessageComposer,
   type MessageComposerFactory,
-  MessageComposerInputView,
-  type MessageComposerProps,
   type TrailingComposerParams,
+} from './composer/composer-factory/types';
+export { DefaultMessageComposerFactory } from './composer/composer-factory/defaults';
+export {
+  MessageComposer,
+  type MessageComposerProps,
 } from './composer/MessageComposer';
+export { MessageComposerInputView } from './composer/MessageComposerInputView';
 export {
   type ComposerAttachment,
+  type ComposerAttachmentStatus,
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState';
+export { ChatOptionsList } from './composer/chat-options/ChatOptionsList';
 export {
-  ChatOptionsList,
   type ComposerPickerParams,
   MessageComposerPickerView,
+} from './composer/chat-options/MessageComposerPickerView';
+export {
   SelectedChatOptionChip,
   type SelectedChatOptionChipProps,
-  thinkHarderChatOption,
-} from './composer/ChatOptions';
+} from './composer/chat-options/SelectedChatOptionChip';
+export { thinkHarderChatOption } from './composer/chat-options/thinkHarder';
 export {
   SelectedAttachmentsRow,
   type SelectedAttachmentsRowProps,
 } from './composer/SelectedAttachmentsRow';
-export { SuggestionsView } from './composer/SuggestionsView';
+export {
+  DictationView,
+  type DictationViewProps,
+} from './composer/DictationView';
+export {
+  VoiceWaveform,
+  type VoiceWaveformProps,
+} from './composer/VoiceWaveform';
 export {
   SpeechToTextButton,
   type SpeechToTextButtonProps,
 } from './composer/SpeechToTextButton';
+export {
+  type ComposerDictation,
+  useComposerDictation,
+} from './composer/useComposerDictation';
+export {
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from './composer/suggestions/SuggestionCardDeck';
+export {
+  SuggestionCardContent,
+  type SuggestionContentProps,
+} from './composer/suggestions/SuggestionCardContent';
+export {
+  type SuggestionCardState,
+  useSuggestionCard,
+} from './composer/suggestions/context';
 
 export * from './dictation';
 
 export * from './generative-ui/index';
 
+export * from './i18n';
 export {
-  type AgentStrings,
-  AgentStringsProvider,
-  type AgentStringsProviderProps,
-  defaultAgentStrings,
-  useAgentStrings,
-} from './strings';
-export {
+  type AgentColors,
+  type AgentShapes,
   type AgentTheme,
+} from './theme/types';
+export {
   AgentThemeProvider,
   type AgentThemeProviderProps,
-  type DeepPartial,
-  defaultAgentTheme,
-  mergeAgentTheme,
   useAgentTheme,
-} from './theme';
+} from './theme/context';
+export { darkAgentTheme, defaultAgentTheme } from './theme/create';
+export { type DeepPartial } from './internal/types';
+export { mergeAgentTheme } from './theme/merge';
 export {
   type AIIcon,
   type AIIconProps,
@@ -180,4 +210,11 @@ export * from './shared/message';
 export * from './shared/tools';
 export * from './shared/generative-ui';
 export * from './shared/composer';
-export { type NetworkSource, setNetworkSource } from '@stream-io/stream-agents';
+export {
+  network,
+  type ForegroundReporter,
+  type NetworkMonitor,
+  type NetworkState,
+  type NetworkStatusReporter,
+} from '@stream-io/stream-agents';
+export { appForeground, netInfoStatus } from './internal/network';

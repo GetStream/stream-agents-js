@@ -7,17 +7,26 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Image, Modal, Pressable, Text } from 'react-native';
+import { useEffect } from 'react';
+import { Image, Keyboard, Platform, Pressable, Text } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
-import { thinkHarderChatOption } from '../src/composer/ChatOptions';
+import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
   MessageComposer,
   type MessageComposerProps,
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
-import { SuggestionsView } from '../src/composer/SuggestionsView';
-import { defaultAgentStrings } from '../src/strings';
-import { question, reply } from './fixtures';
+import { type SuggestionContentProps } from '../src/composer/suggestions/SuggestionCardContent';
+import { useSuggestionCard } from '../src/composer/suggestions/context';
+import { SuggestionCardDeck } from '../src/composer/suggestions/SuggestionCardDeck';
+import { ComponentFactoryProvider } from '../src/session/component-factory/context';
+import { englishT, question, reply } from './fixtures';
+import { givePhotoFiles } from './photoFiles';
+
+// On Jest's fake clock: the waits these tests make (animations, debounces, `waitFor`'s
+// polling) pass as the clock moves rather than in real time.
+jest.useFakeTimers();
 
 const asked = (state: AgentSessionState) =>
   state.state
@@ -42,18 +51,20 @@ const setUp = (props: Partial<MessageComposerProps> = {}) => {
   return { ...utils, composer, state };
 };
 
-// The "+" opens the sheet once the keyboard has closed, which settles a moment later.
-const openSheet = async () => {
-  await act(async () => {
-    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
-  });
-};
+const openMenu = () =>
+  fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
 
-// The sheet slides away before its modal goes.
-const sheetClosed = () =>
+const menuClosed = () =>
   waitFor(() =>
-    expect(screen.UNSAFE_getByType(Modal).props.visible).toBe(false),
+    expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
   );
+
+const layOutSuggestions = () =>
+  fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
+    nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+  });
+
+const sendButton = () => screen.getByRole('button', { name: 'Send' });
 
 describe('MessageComposer', () => {
   // Defect: text sent untrimmed, or the draft left in the box after it was asked.
@@ -67,13 +78,20 @@ describe('MessageComposer', () => {
     expect(input().props.value).toBe('');
   });
 
-  // Defect: a send button for an empty or blank draft, which would ask nothing.
-  it('offers no send button while the text is empty or only spaces', () => {
-    setUp();
+  it('moves the entire composer with the keyboard so no stationary parent clips Send', () => {
+    const { root } = setUp();
+    expect(root.props.testID).toBe('ai-composer-sticky');
+  });
 
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+  // Defect: a send button for an empty or blank draft, which would ask nothing.
+  it("can't send while the text is empty or only spaces", () => {
+    const { state } = setUp();
+
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
     fireEvent.changeText(input(), '   \n  ');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(sendButton());
+    expect(asked(state)).toEqual([]);
   });
 
   // Defect: a question sent while the agent answers, or a stop button that doesn't stop it.
@@ -97,23 +115,19 @@ describe('MessageComposer', () => {
   });
 
   // Defect: the way to ask dropped after one question, or a chip that can't take it back.
-  it('keeps the way to ask picked across questions, closes the sheet on picking, and takes it back', async () => {
+  it('keeps the way to ask picked across questions, closes the menu on picking, and takes it back', async () => {
     const { composer, state } = setUp({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(englishT)],
     });
 
-    await openSheet();
+    openMenu();
     expect(
-      screen.getByText('Takes longer, for a more thorough answer.'),
+      screen.getByRole('radio', { checked: false, name: 'Think harder' }),
     ).toBeTruthy();
-    expect(screen.getByRole('radio', { checked: false })).toBeTruthy();
     fireEvent.press(screen.getByRole('radio'));
-    await sheetClosed();
+    await menuClosed();
 
     expect(composer.getSnapshot().pickerShown).toBe(false);
-    expect(
-      screen.queryByText('Takes longer, for a more thorough answer.'),
-    ).toBeNull();
     expect(screen.getByTestId('ai-selected-chat-option')).toBeTruthy();
 
     fireEvent.changeText(input(), 'Compare the two fares');
@@ -140,25 +154,25 @@ describe('MessageComposer', () => {
       chatOptions: [{ id: 'search', title: 'Web search' }],
     });
 
-    await openSheet();
+    openMenu();
     fireEvent.press(screen.getByRole('radio'));
-    await sheetClosed();
+    await menuClosed();
     // Without a short title, the chip shows the title.
     expect(
       screen.getByRole('button', { name: 'Remove Web search' }),
     ).toBeTruthy();
 
-    await openSheet();
+    openMenu();
     expect(screen.getByRole('radio', { checked: true })).toBeTruthy();
     fireEvent.press(screen.getByRole('radio'));
-    await sheetClosed();
+    await menuClosed();
 
     expect(composer.getSnapshot().selectedChatOption).toBeUndefined();
     expect(screen.queryByTestId('ai-selected-chat-option')).toBeNull();
   });
 
-  // Defect: a "+" that opens an empty sheet when the app has no photo picker and no ways to ask.
-  it('offers no sheet without a photo picker or a way to ask', () => {
+  // Defect: a "+" that opens an empty menu when the app has no photo picker and no ways to ask.
+  it('offers no menu without a photo picker or a way to ask', () => {
     setUp();
 
     expect(
@@ -183,7 +197,9 @@ describe('MessageComposer', () => {
     );
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(2);
 
-    fireEvent.press(screen.getByRole('button', { name: 'Remove pass.jpg' }));
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Remove photo 2 of 2' }),
+    );
     expect(composer.getSnapshot().attachments.map(({ name }) => name)).toEqual([
       'boarding.png',
     ]);
@@ -242,28 +258,89 @@ describe('MessageComposer', () => {
     );
   });
 
-  // Defect: a draft cleared for a photo that couldn't be read, losing what was written meanwhile.
-  it("keeps the draft when its photo can't be read, and asks the text once more is written, leaving the photo out", async () => {
-    const { composer, state } = setUp();
-    // A photo read without its bytes, at a URL the router can't reach.
+  it('keeps the draft on upload failure and retries the complete send', async () => {
+    const images = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([{ url: 'https://cdn.example/one' }]);
+    const { composer, state } = setUp({ images });
     act(() =>
-      composer.addAttachments([
-        { name: 'broken.png', uri: 'file:///broken.png' },
-      ]),
+      composer.addAttachments([{ name: 'one.jpg', uri: 'file:///one.jpg' }]),
     );
-
+    fireEvent.changeText(input(), 'Where?');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
-    // Written while the photo is read: a draft cleared for nothing would lose it.
-    fireEvent.changeText(input(), 'Never mind');
-    await waitFor(() => {
-      // Pressed again until the photo has been read, as a person would.
-      const send = screen.queryByRole('button', { name: 'Send' });
-      if (send) fireEvent.press(send);
-      expect(asked(state)).toEqual(['Never mind']);
-    });
-
-    expect(lastAttachmentUrls(state)).toEqual([]);
+    const retry = await screen.findByTestId('ai-composer-photos-failed-action');
+    expect(asked(state)).toEqual([]);
+    expect(composer.getSnapshot().text).toBe('Where?');
+    expect(composer.getSnapshot().attachments).toHaveLength(1);
+    fireEvent.press(retry);
+    await waitFor(() => expect(asked(state)).toEqual(['Where?']));
+    expect(lastAttachmentUrls(state)).toEqual(['https://cdn.example/one']);
     expect(composer.getSnapshot()).toMatchObject({ attachments: [], text: '' });
+  });
+
+  it('retries failed local reads before an overlapping upload failure', async () => {
+    const restore = givePhotoFiles({ 'file:///two.jpg': 'TWO' });
+    try {
+      let failUpload!: () => void;
+      const upload = new Promise<never>((_, reject) => {
+        failUpload = () => reject(new Error('offline'));
+      });
+      const images = jest
+        .fn()
+        .mockReturnValueOnce(upload)
+        .mockResolvedValueOnce([
+          { url: 'https://cdn.example/one' },
+          { url: 'https://cdn.example/two' },
+        ]);
+      const { composer, state } = setUp({ images });
+      act(() => composer.addAttachments([{ uri: 'https://cdn.example/one' }]));
+      fireEvent.changeText(input(), 'Both');
+      fireEvent.press(sendButton());
+      act(() =>
+        composer.addAttachments([{ uri: 'file:///two.jpg', status: 'failed' }]),
+      );
+      await act(async () => failUpload());
+      expect(composer.getSnapshot().conversionFailureCount).toBe(1);
+      fireEvent.press(screen.getByTestId('ai-composer-photos-failed-action'));
+      await waitFor(() =>
+        expect(composer.getSnapshot().attachments[1]?.base64).toBe('TWO'),
+      );
+      expect(asked(state)).toEqual([]);
+      expect(images).toHaveBeenCalledTimes(1);
+      fireEvent.press(sendButton());
+      await waitFor(() => expect(asked(state)).toEqual(['Both']));
+      expect(lastAttachmentUrls(state)).toHaveLength(2);
+    } finally {
+      restore();
+    }
+  });
+
+  it('hides conversion retry during an edit and restores it after cancelling', async () => {
+    const images = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([{ url: 'https://cdn.example/one' }]);
+    const { composer, state } = setUp({ images });
+    act(() =>
+      composer.addAttachments([{ name: 'one.jpg', uri: 'file:///one.jpg' }]),
+    );
+    fireEvent.changeText(input(), 'Caption');
+    fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    const retry = 'ai-composer-photos-failed-action';
+    await screen.findByTestId(retry);
+    const save = jest.fn();
+    act(() => composer.startEditing('Earlier question', save));
+    expect(screen.queryByTestId(retry)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel editing' }));
+    expect(input().props.value).toBe('Caption');
+    fireEvent.press(screen.getByTestId(retry));
+    await waitFor(() =>
+      expect(lastAttachmentUrls(state)).toEqual(['https://cdn.example/one']),
+    );
+    expect(asked(state)).toEqual(['Caption']);
+    expect(save).not.toHaveBeenCalled();
+    expect(images).toHaveBeenCalledTimes(2);
   });
 
   // Defect: the composer emptied once its photos were read, losing what was written and picked
@@ -298,7 +375,7 @@ describe('MessageComposer', () => {
   // or a cancel that leaves the old text in the box.
   it('says the person is editing, saves the edit on send, and cancels it', () => {
     const { composer, state } = setUp({
-      chatOptions: [thinkHarderChatOption(defaultAgentStrings)],
+      chatOptions: [thinkHarderChatOption(englishT)],
     });
     const saved: string[] = [];
     expect(screen.queryByTestId('ai-editing-message')).toBeNull();
@@ -349,7 +426,7 @@ describe('MessageComposer', () => {
 
     expect(input().props.editable).toBe(false);
     fireEvent.changeText(input(), 'Hello');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
 
     rerender(<MessageComposer disabled state={state} />);
     fireEvent.press(screen.getByRole('button', { name: 'Stop' }));
@@ -385,7 +462,7 @@ describe('MessageComposer', () => {
         <>
           <Text testID="length">{text.length}</Text>
           <MessageComposer
-            chatOptions={[thinkHarderChatOption(defaultAgentStrings)]}
+            chatOptions={[thinkHarderChatOption(englishT)]}
             composerState={composer}
             state={AgentSessionState.preview({ messages: [], reply: null })}
           />
@@ -400,7 +477,7 @@ describe('MessageComposer', () => {
     fireEvent.changeText(input(), 'Hi!');
     expect(renders - settled).toBeLessThanOrEqual(2);
 
-    await openSheet();
+    openMenu();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
   });
 
@@ -425,8 +502,8 @@ describe('MessageComposer', () => {
     expect(talks).toEqual(['talk']);
   });
 
-  // Defect: dictation and send shown together, or dictation shown when the app turned it off.
-  it("shows the dictation slot while there's nothing to send, the send button after, and none with dictation off", () => {
+  // Defect: the dictation slot gone once there is text, or shown when the app turned it off.
+  it('shows the dictation slot before the main button, and none with dictation off', () => {
     const Dictate = () => <Text>dictate</Text>;
     const { unmount } = setUp({
       composerFactory: { ComposerInputTrailingView: Dictate },
@@ -434,8 +511,8 @@ describe('MessageComposer', () => {
     expect(screen.getByText('dictate')).toBeTruthy();
 
     fireEvent.changeText(input(), 'Hello');
-    expect(screen.queryByText('dictate')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+    expect(screen.getByText('dictate')).toBeTruthy();
+    expect(sendButton().props.accessibilityState.disabled).toBe(false);
     unmount();
 
     setUp({
@@ -447,27 +524,348 @@ describe('MessageComposer', () => {
   });
 });
 
-describe('SuggestionsView', () => {
-  // Defect: another suggestion's text handed over, or an empty row taking room.
-  it('hands the picked suggestion over, and shows nothing without any', () => {
+describe('the attach menu and the main button', () => {
+  // Defect: a menu that can't be closed, or a plus that doesn't say it closes it.
+  it('opens above the plus, which turns to a close button, and closes from it or a tap outside', async () => {
+    setUp({ chatOptions: [{ id: 'search', title: 'Web search' }] });
+
+    openMenu();
+    expect(screen.getByTestId('ai-composer-attach-menu')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Add attachments' }),
+    ).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await menuClosed();
+
+    openMenu();
+    // The backdrop is no stop for a screen reader, which closes the menu with its close button.
+    fireEvent.press(
+      screen.getByTestId('ai-composer-attach-menu-backdrop', {
+        includeHiddenElements: true,
+      }),
+    );
+    await menuClosed();
+    expect(
+      screen.getByRole('button', { name: 'Add attachments' }),
+    ).toBeTruthy();
+  });
+
+  // Defect: voice mode offered over a draft, or a send button that can't be told from it.
+  it('offers voice mode while there is nothing to send, and send once there is', () => {
+    const voice: string[] = [];
+    setUp({ onStartVoice: () => voice.push('voice') });
+
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Start voice mode' }));
+    expect(voice).toEqual(['voice']);
+
+    fireEvent.changeText(input(), 'Hello');
+    expect(
+      screen.queryByRole('button', { name: 'Start voice mode' }),
+    ).toBeNull();
+    expect(sendButton().props.accessibilityState.disabled).toBe(false);
+  });
+
+  // Defect: the text losing its focus, and the keyboard, as the composer grows to two rows.
+  it('keeps one line until focused, then the same text over a row of buttons', () => {
+    setUp({ chatOptions: [{ id: 'search', title: 'Web search' }] });
+    const field = input();
+
+    fireEvent(field, 'focus');
+    fireEvent.changeText(field, 'Hello');
+
+    expect(input()).toBe(field);
+    expect(
+      screen.getByRole('button', { name: 'Add attachments' }),
+    ).toBeTruthy();
+    expect(sendButton().props.accessibilityState.disabled).toBe(false);
+  });
+
+  describe('growing to two rows on focus', () => {
+    const twoRows = () => {
+      let node = input().parent;
+      while (
+        node &&
+        (node.props.scrollEnabled === undefined || 'multiline' in node.props)
+      )
+        node = node.parent;
+      return node?.props.scrollEnabled;
+    };
+    let keyboard: Record<string, () => void>;
+    let frames: FrameRequestCallback[];
+    const nextFrame = () =>
+      act(() => {
+        frames.splice(0).forEach((callback) => callback(0));
+      });
+
+    beforeEach(() => {
+      keyboard = {};
+      frames = [];
+      const addListener = Keyboard.addListener.bind(Keyboard);
+      jest
+        .spyOn(Keyboard, 'addListener')
+        .mockImplementation((event, listener, context) => {
+          keyboard[event] = () => act(() => listener({} as never));
+          return addListener(event, listener, context);
+        });
+      jest
+        .spyOn(globalThis, 'requestAnimationFrame')
+        .mockImplementation((callback) => frames.push(callback));
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    // Defect: on iOS, a render on focus lands as the keyboard starts and makes the list jump.
+    it('on iOS, grows only in the frame after the keyboard starts to open', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      nextFrame();
+      expect(twoRows()).toBe(false);
+
+      keyboard.keyboardWillShow?.();
+      expect(twoRows()).toBe(false);
+      nextFrame();
+      expect(twoRows()).toBe(true);
+    });
+
+    // Defect: on iOS, a render on blur lands as the keyboard starts to close and makes the list jump.
+    it('on iOS, collapses in the frame after the text loses its focus once the keyboard is closing', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      keyboard.keyboardWillShow?.();
+      nextFrame();
+
+      keyboard.keyboardWillHide?.();
+      nextFrame();
+      expect(twoRows()).toBe(true);
+
+      fireEvent(input(), 'blur');
+      expect(twoRows()).toBe(true);
+      nextFrame();
+      expect(twoRows()).toBe(false);
+    });
+
+    it('on iOS, collapses once the keyboard starts to close after the text loses its focus', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      keyboard.keyboardWillShow?.();
+      nextFrame();
+
+      fireEvent(input(), 'blur');
+      nextFrame();
+      expect(twoRows()).toBe(true);
+
+      keyboard.keyboardWillHide?.();
+      expect(twoRows()).toBe(true);
+      nextFrame();
+      expect(twoRows()).toBe(false);
+    });
+
+    it('grows in the next frame when the keyboard is already open', () => {
+      jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+      setUp();
+      fireEvent(input(), 'focus');
+      expect(twoRows()).toBe(false);
+      nextFrame();
+      expect(twoRows()).toBe(true);
+    });
+
+    it('stays on one line when the text loses its focus before the keyboard starts', () => {
+      setUp();
+      fireEvent(input(), 'focus');
+      fireEvent(input(), 'blur');
+      nextFrame();
+
+      keyboard.keyboardWillShow?.();
+      nextFrame();
+      expect(twoRows()).toBe(false);
+    });
+
+    it('grows and collapses at once on Android', () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      setUp();
+      fireEvent(input(), 'focus');
+      expect(twoRows()).toBe(true);
+
+      fireEvent(input(), 'blur');
+      expect(twoRows()).toBe(false);
+    });
+  });
+});
+
+describe('SuggestionCardDeck', () => {
+  const starters = [
+    {
+      description: 'Two days of things to see',
+      prompt: 'Plan a weekend in Lisbon for me',
+      title: 'Plan a weekend in Lisbon',
+    },
+    'Cook',
+    'Remind me',
+  ];
+
+  // Defect: the stack asked its front card on a tap, another card's prompt handed over, the list
+  // staying over the conversation after a pick, or not stacking again once closed.
+  it('opens the stack into the list, hands the picked prompt over leaving only its card, and stacks again once closed', async () => {
+    const tapped: string[] = [];
+    const opened: boolean[] = [];
+    const props = {
+      onExpandedChange: (open: boolean) => opened.push(open),
+      onSuggestionTap: (prompt: string) => tapped.push(prompt),
+      suggestions: starters,
+    };
+    const { rerender } = render(<SuggestionCardDeck {...props} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: /^Plan a weekend in Lisbon/ }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Cook')).toBeNull();
+
+    fireEvent.press(screen.getByRole('button'));
+    expect(tapped).toEqual([]);
+    expect(opened).toEqual([true]);
+    rerender(<SuggestionCardDeck {...props} isExpanded />);
+    layOutSuggestions();
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+
+    fireEvent.press(screen.getByRole('button', { name: /^Cook/ }));
+    await waitFor(() => expect(tapped).toEqual(['Cook']));
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(
+      screen.getByText('Cook', { includeHiddenElements: false }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Plan a weekend in Lisbon', {
+        includeHiddenElements: false,
+      }),
+    ).toBeNull();
+
+    rerender(<SuggestionCardDeck {...props} isExpanded={false} />);
+    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
+  });
+
+  // Defect: a card's button filling the composer rather than asking, asking another card's prompt,
+  // or a button shown with nothing to send it.
+  it("asks a card's prompt at once from its button, and still hands it over from the card", async () => {
+    const tapped: string[] = [];
+    const sent: string[] = [];
+    const cards = [
+      {
+        actionTitle: 'Check my calendar',
+        description: "List today's meetings",
+        prompt: "What's on my calendar today?",
+        title: 'My calendar',
+      },
+      { actionTitle: 'Summarize inbox', title: 'Catch me up on my inbox' },
+      'Cook',
+    ];
+    const props = {
+      onSuggestionSend: (prompt: string) => sent.push(prompt),
+      onSuggestionTap: (prompt: string) => tapped.push(prompt),
+      isExpanded: true,
+      suggestions: cards,
+    };
+    const { rerender } = render(<SuggestionCardDeck {...props} />);
+    layOutSuggestions();
+
+    expect(
+      screen.getByRole('button', {
+        name: "My calendar, List today's meetings",
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cook' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Summarize inbox' }));
+    expect(sent).toEqual(['Catch me up on my inbox']);
+    expect(tapped).toEqual([]);
+
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: "My calendar, List today's meetings",
+      }),
+    );
+    await waitFor(() =>
+      expect(tapped).toEqual(["What's on my calendar today?"]),
+    );
+    expect(sent).toEqual(['Catch me up on my inbox']);
+    expect(
+      screen.queryByText('Check my calendar', { includeHiddenElements: false }),
+    ).toBeNull();
+    expect(
+      screen.getByText('Summarize inbox', { includeHiddenElements: true }),
+    ).toBeTruthy();
+
+    rerender(<SuggestionCardDeck {...props} onSuggestionSend={undefined} />);
+    expect(screen.queryByText('Check my calendar')).toBeNull();
+  });
+
+  // Defect: a lone starter opening a list of one, or the prompt lost for the title.
+  it('picks a lone starter from the stack, and shows nothing without any', async () => {
     const tapped: string[] = [];
     const { rerender } = render(
-      <SuggestionsView
-        onSuggestionTap={(suggestion) => tapped.push(suggestion)}
-        suggestions={['Plan a weekend in Lisbon', 'Cook']}
+      <SuggestionCardDeck
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
+        suggestions={[starters[0]!]}
       />,
     );
-    fireEvent.press(
-      screen.getByRole('button', { name: 'Plan a weekend in Lisbon' }),
+    fireEvent.press(screen.getByRole('button'));
+    await waitFor(() =>
+      expect(tapped).toEqual(['Plan a weekend in Lisbon for me']),
     );
-    expect(tapped).toEqual(['Plan a weekend in Lisbon']);
 
     rerender(
-      <SuggestionsView
-        onSuggestionTap={(suggestion) => tapped.push(suggestion)}
+      <SuggestionCardDeck
+        onSuggestionTap={(prompt) => tapped.push(prompt)}
         suggestions={[]}
       />,
     );
     expect(screen.queryByTestId('ai-suggestions')).toBeNull();
+  });
+
+  // Defect: a card's inside remounting as the card moves between the stack and the list, or not
+  // hearing where the card is.
+  it('keeps the inside of each card mounted from the stack to the list and back, and hands it where the card is', async () => {
+    const mounts: string[] = [];
+    const progress: Record<string, SharedValue<number>> = {};
+    const Inside = ({ card }: SuggestionContentProps) => {
+      const state = useSuggestionCard();
+      progress[card.title] = state.progress;
+      useEffect(() => {
+        mounts.push(card.title);
+      }, [card.title]);
+      return <Text testID={`inside ${card.title}`}>{card.title}</Text>;
+    };
+    const factory = { SuggestionContent: Inside };
+    const view = (open: boolean) => (
+      <ComponentFactoryProvider componentFactory={factory}>
+        <SuggestionCardDeck
+          onSuggestionTap={() => {}}
+          isExpanded={open}
+          suggestions={starters}
+        />
+      </ComponentFactoryProvider>
+    );
+    const { rerender } = render(view(false));
+    rerender(view(true));
+    layOutSuggestions();
+    for (const title of ['Plan a weekend in Lisbon', 'Cook', 'Remind me']) {
+      fireEvent(
+        screen.getByTestId(`inside ${title}`, { includeHiddenElements: true }),
+        'layout',
+        { nativeEvent: { layout: { height: 100, width: 368, x: 0, y: 0 } } },
+      );
+    }
+    await waitFor(() => expect(progress.Cook?.value).toBe(1), {
+      timeout: 3000,
+    });
+
+    rerender(view(false));
+    await waitFor(() => expect(progress.Cook?.value).toBe(0), {
+      timeout: 3000,
+    });
+    expect(mounts.sort()).toEqual([
+      'Cook',
+      'Plan a weekend in Lisbon',
+      'Remind me',
+    ]);
   });
 });

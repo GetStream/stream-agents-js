@@ -2,7 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import StreamAgentsShimmerView from '../native-specs/StreamAgentsShimmerViewNativeComponent';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 import { useReduceMotion } from './hooks/useReduceMotion';
 
 type ShimmerProps = PropsWithChildren<{
@@ -18,7 +18,7 @@ type ShimmerProps = PropsWithChildren<{
  */
 export const Shimmer = ({ active = true, children, style }: ShimmerProps) => {
   const {
-    colors: { shimmer },
+    colors: { backgroundCoreApp: shimmer },
   } = useAgentTheme();
   const reduceMotion = useReduceMotion();
 

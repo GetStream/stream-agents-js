@@ -1,6 +1,6 @@
 {
   "name": "@stream-io/stream-agents",
-  "version": "0.9.3",
+  "version": "0.9.7",
   "description": "Stream Agents for JavaScript: the client for agents that run on the Stream acceleration backend, and the conversations they hold.",
   "license": "Apache-2.0",
   "repository": {
@@ -43,6 +43,10 @@
       "types": "./dist/video.d.ts",
       "default": "./dist/video.js"
     },
+    "./voice": {
+      "types": "./dist/voice.d.ts",
+      "default": "./dist/voice.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
@@ -63,13 +67,19 @@
   ],
   "sideEffects": [
     "./dist/chat.js",
-    "./dist/video.js"
+    "./dist/video.js",
+    "./dist/voice.js"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build": "yarn build-translations && vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build-translations": "node scripts/generate-i18n-keys.mts && yarn run -T prettier --write --log-level warn src/react/i18n/keys.ts",
+    "validate-translations": "yarn build-translations && git diff --exit-code -- src/react/i18n/keys.ts tests/i18n/catalog.fixture.json",
+    "i18n:export": "node scripts/generate-i18n-keys.mts --json en.json",
+    "types:generate": "node scripts/generate-api.mts",
+    "sfu:sync": "node scripts/sync-sfu-protocol.mts",
     "dev": "yarn build && (vite build --watch --emptyOutDir false & tsc -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput)",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\"",
+    "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\" \"build/tests/call/*.test.js\" \"build/tests/call-client/*.test.js\" \"build/tests/voice-call/*.test.js\"",
     "test:local": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/local.test.js\"",
     "test:qa": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/hosted.test.js\"",
     "test:integration": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/integration.test.js\"",
@@ -79,31 +89,41 @@
     "clean": "rm -rf dist build"
   },
   "dependencies": {
+    "@protobuf-ts/runtime": "^2.11.1",
+    "@protobuf-ts/runtime-rpc": "^2.11.1",
+    "@protobuf-ts/twirp-transport": "^2.11.1",
+    "@stream-io/i18n": "^1.1.0",
     "@stream-io/logger": "^2.1.0",
-    "@stream-io/state-store": "^1.4.1"
+    "@stream-io/state-store": "^1.4.1",
+    "@stream-io/ws": "^0.6.0",
+    "sdp-transform": "^2.15.0"
   },
   "devDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
+    "@sinonjs/fake-timers": "^15.4.0",
     "@stream-io/node-sdk": "^0.9.9",
     "@stream-io/video-client": "^1.68.1",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/sdp-transform": "^2.15.0",
     "@types/ws": "^8.18.2",
     "happy-dom": "^21.0.4",
+    "openapi-typescript": "^7.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stream-chat": "^10.6.0",
+    "stream-chat-v9": "npm:stream-chat@^9",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@stream-io/video-client": "^1.0.0",
     "react": ">=18",
-    "stream-chat": "^10.0.2"
+    "stream-chat": "^9.0.0 || ^10.0.2"
   },
   "peerDependenciesMeta": {
     "@a2ui/web_core": {

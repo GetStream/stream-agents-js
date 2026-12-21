@@ -3,11 +3,9 @@ import { describe, it } from 'node:test';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 
-import {
-  AgentSessionState,
-  type AIMessage,
-  previewMessage,
-} from '../src/agent-session-state.js';
+import { AgentSessionState } from '../src/agent-session/state.js';
+import { type AIMessage } from '../src/agent-session/types.js';
+import { previewMessage } from '../src/agent-session/preview.js';
 import {
   AI_UI_ACTION_MAX_BYTES,
   type AIUIAction,
@@ -427,6 +425,34 @@ describe('AIUIHost', () => {
     assert.deepEqual(await results, [true, false, true]);
     assert.deepEqual(sent, ['first', 'third']);
     assert.deepEqual(failed, ['second']);
+  });
+
+  it('keeps sending after an error observer throws or rejects', async (t) => {
+    const log = t.mock.method(console, 'error', () => undefined);
+    const ui = hostOf([], {
+      send: ({ name }) => {
+        if (name === 'offline') throw new Error('offline');
+      },
+      onError: (_, failedAction) => {
+        if (failedAction.name === 'offline') throw new Error('observer threw');
+        return Promise.reject(new Error('observer rejected'));
+      },
+      onRenderError: () => {
+        throw new Error('render observer threw');
+      },
+    });
+
+    assert.deepEqual(
+      await Promise.all([
+        ui.send(action('offline')),
+        ui.send(action('invalid', '')),
+        ui.send(action('next')),
+      ]),
+      [false, false, true],
+    );
+    ui.fail('m', new Error('invalid document'));
+    assert.equal(ui.hasFailed('m'), true);
+    assert.equal(log.mock.callCount(), 3);
   });
 
   it("does not send an action the agent's backend would refuse", async () => {

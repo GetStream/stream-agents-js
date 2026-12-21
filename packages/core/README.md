@@ -14,7 +14,7 @@ npm install @stream-io/stream-agents
 
 It runs on Node 22 or newer and in any browser. `session.chat()` reads Stream Chat through a
 small client of this package's own, so an app needs no `stream-chat` for it. An app that shows
-Stream Chat itself hands its own `StreamChat` (stream-chat 10) to `client.use({ chat })`, so
+Stream Chat itself hands its own `StreamChat` (stream-chat 9 or 10) to `client.use({ chat })`, so
 there is one socket rather than two.
 
 ## Quick start
@@ -30,7 +30,8 @@ import { Agent, StreamAgents } from '@stream-io/stream-agents';
 const api = new StreamAgents();
 
 const agent = new Agent({
-  name: 'John',
+  client: api,
+  name: 'support',
   instructions: 'You are a friendly assistant. Keep replies short.',
   pipeline: { llm: 'llm-fast', stt: 'en-low-latency', tts: 'sonic_36' },
 });
@@ -56,25 +57,48 @@ for await (const event of session.events()) {
 
 ### In a browser
 
-A browser never holds the secret. It passes the API key and a token your backend minted for the
-user. The SDK calls the token function again before the token expires.
+Sign in before opening a conversation. Use the ID of the signed-in user, here `jlahey`.
+Your backend authenticates that user and returns a plain-text token for the same ID from
+`/api/token`. Keep the secret on the server. The SDK calls the token provider again on
+refresh.
 
 ```ts
 import { StreamAgents } from '@stream-io/stream-agents';
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
 
-const api = new StreamAgents({
-  apiKey: 'your_api_key',
-  token: () => fetch('/api/token').then((r) => r.text()),
+const api = new StreamAgents({ apiKey: 'your_api_key' });
+await api.setUser('jlahey', async () => {
+  const response = await fetch('/api/token');
+  if (!response.ok)
+    throw new Error(`Token request failed (${response.status})`);
+  const token = (await response.text()).trim();
+  if (!token) throw new Error('Empty user token');
+  return token;
 });
 
 const conversation = AgentSessionState.create(api.agent('support'));
-conversation.state.subscribeWithSelector(
-  ({ messages }) => ({ messages }),
-  ({ messages }) => render(messages),
+const output = document.createElement('pre');
+document.body.append(output);
+const unsubscribe = conversation.state.subscribe(
+  ({ messages, connection, status }) => {
+    const failed = connection.kind === 'failed' || status.kind === 'error';
+    output.textContent = failed
+      ? 'Could not send your message. Please try again.'
+      : messages.map((message) => message.text).join('\n');
+  },
 );
 conversation.createResponse('Where is my order?');
+
+// Call when this screen closes.
+async function dispose() {
+  unsubscribe();
+  output.remove();
+  await conversation.close();
+}
 ```
+
+Call `conversation.retry()` from your retry button. When the user signs out, call
+`api.clearUser()` to disconnect the Chat and Video clients the SDK opened for them.
 
 For voice, `VoiceSession` from `@stream-io/stream-agents/video` puts the agent and the page on
 the same call:
@@ -99,11 +123,34 @@ and
 | `@stream-io/stream-agents/node`              | Node-only helpers that need a filesystem, such as `loadFolder` for an agent kept as a directory.         |
 | `@stream-io/stream-agents/chat`              | `AgentChat`, and `AgentSessionState` for a conversation as a screen shows it.                            |
 | `@stream-io/stream-agents/video`             | Stream Video for `session.video()`, and `VoiceSession` for a page on the agent's call.                   |
+| `@stream-io/stream-agents/voice`             | `VoiceSession` and `VoiceState` on an audio-only call of this package's own, without Stream Video.       |
 | `@stream-io/stream-agents/react`             | React hooks over a session: `useStateStore`, `useTool`, `useToolCall`.                                   |
 | `@stream-io/stream-agents/react/a2ui`        | The A2UI runtime the React views share. Needs `@a2ui/web_core`.                                          |
 | `@stream-io/stream-agents/react/a2ui-engine` | The A2UI engine without `@a2ui/web_core`, for loading the A2UI core later.                               |
 
 `/video` loads `@stream-io/video-client`, so import it only where you use it.
+
+### Voice without Stream Video
+
+`@stream-io/stream-agents/voice` is voice for React Native. Its `VoiceSession` and `VoiceState`
+are `/video`'s, with the same methods and the same states, less the camera: the call is this
+package's own audio-only client rather than Stream Video's `Call`, and it never loads
+`@stream-io/video-client`.
+
+```ts
+import { VoiceSession } from '@stream-io/stream-agents/voice';
+
+const voice = await VoiceSession.start(api.agent('support'));
+await voice.join();
+```
+
+Importing it plugs the call client in. What the call runs on, WebRTC, the microphone, the network
+and the audio session, comes from `@stream-io/stream-agents-react-native/voice`, which hands it
+over with `registerMediaPlatform` as it loads; without it a join fails with a `ConfigurationError`.
+The call is audio only, and a fast reconnect is done as a rejoin. Setup, errors and moving from
+`/video` are in the
+[React Native SDK's README](https://github.com/GetStream/stream-agents-js/blob/main/packages/react-native-sdk/README.md#voice).
+Web apps stay on `/video`.
 
 `Message`, `User`, `Call` and `RequestOptions` share their names with types in `stream-chat` and
 `@stream-io/video-client`. If you import both, rename ours:

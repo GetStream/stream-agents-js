@@ -2,11 +2,10 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { IconEdit } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import {
-  useComponentFactory,
-  type UserMessageParams,
-} from '../session/AgentSessionComponentFactory.js';
-import { useAgentStrings } from '../strings.js';
+import { type UserMessageParams } from '../session/component-factory/types.js';
+import { useComponentOverrides } from '../session/component-factory/context.js';
+import { AIMessageAttachmentView } from './AIMessageAttachmentView.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import { AIBranchSwitcher } from './AIBranchSwitcher.js';
 
 const Editor = ({
@@ -18,7 +17,7 @@ const Editor = ({
   onSave: (text: string) => void;
   text: string;
 }) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [draft, setDraft] = useState(text);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -51,7 +50,7 @@ const Editor = ({
   return (
     <div className="str-agents__user-message__editor">
       <textarea
-        aria-label={strings.editMessage}
+        aria-label={t('message.edit.accessibilityLabel', 'Edit message')}
         className="str-agents__user-message__editor-input"
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={onKeyDown}
@@ -65,7 +64,7 @@ const Editor = ({
           onClick={onCancel}
           type="button"
         >
-          {strings.cancel}
+          {t('common.cancel.label', 'Cancel')}
         </button>
         <button
           className="str-agents__button str-agents__button--primary"
@@ -73,7 +72,7 @@ const Editor = ({
           onClick={save}
           type="button"
         >
-          {strings.save}
+          {t('common.save.label', 'Save')}
         </button>
       </div>
     </div>
@@ -85,7 +84,8 @@ export type UserMessageItemProps = UserMessageParams & {
 };
 
 /**
- * A message the person sent: its attachments, then its text in a bubble at the trailing side, and
+ * A message the person sent: its files, then its text in a bubble at the trailing side with the
+ * pictures sent with it inside, and
  * a ‹ i/n › switcher under it when it has several versions. With `onEdit`, it is edited in place.
  */
 export const UserMessageItem = ({
@@ -96,8 +96,8 @@ export const UserMessageItem = ({
   onEdit,
   text,
 }: UserMessageItemProps) => {
-  const strings = useAgentStrings();
-  const { Attachment } = useComponentFactory();
+  const { t } = useAgentTranslation();
+  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
   const [isEditing, setIsEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   // An editor left open on a version no longer shown would save over the wrong one, and one whose
@@ -107,6 +107,19 @@ export const UserMessageItem = ({
     setIsEditing(false);
   }, [text, branch?.index, canEdit]);
   const editing = isEditing && !!onEdit;
+  // Pictures go inside the bubble, above its text, while it shows; the rest, and pictures sent
+  // alone, above it.
+  const numbered = attachments.map((attachment, index) => ({
+    attachment,
+    index,
+  }));
+  const withText = !editing && text !== '';
+  const inside = withText
+    ? numbered.filter(({ attachment }) => attachment.kind === 'image')
+    : [];
+  const outside = withText
+    ? numbered.filter(({ attachment }) => attachment.kind !== 'image')
+    : numbered;
   const closeEditor = () => {
     setIsEditing(false);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -120,9 +133,9 @@ export const UserMessageItem = ({
         className,
       )}
     >
-      {attachments.length > 0 && (
+      {outside.length > 0 && (
         <div className="str-agents__user-message__attachments">
-          {attachments.map((attachment, index) => (
+          {outside.map(({ attachment, index }) => (
             <Attachment
               attachment={attachment}
               key={`${index}-${attachment.url ?? ''}`}
@@ -145,17 +158,40 @@ export const UserMessageItem = ({
           <div className="str-agents__user-message__row">
             {onEdit && (
               <button
-                aria-label={strings.edit}
+                aria-label={t('common.edit.label', 'Edit')}
                 className="str-agents__reply-actions__button str-agents__user-message__edit"
                 onClick={() => setIsEditing(true)}
                 ref={editButton}
-                title={strings.edit}
+                title={t('common.edit.label', 'Edit')}
                 type="button"
               >
                 <IconEdit />
               </button>
             )}
-            <div className="str-agents__user-message__bubble">{text}</div>
+            <div
+              className={cx(
+                'str-agents__user-message__bubble',
+                inside.length > 0 &&
+                  'str-agents__user-message__bubble--with-media',
+              )}
+            >
+              {inside.length > 0 && (
+                <div className="str-agents__user-message__media">
+                  {inside.map(({ attachment, index }) => (
+                    <Attachment
+                      attachment={attachment}
+                      key={`${index}-${attachment.url ?? ''}`}
+                      role="user"
+                    />
+                  ))}
+                </div>
+              )}
+              {inside.length > 0 ? (
+                <div className="str-agents__user-message__text">{text}</div>
+              ) : (
+                text
+              )}
+            </div>
           </div>
         )
       )}

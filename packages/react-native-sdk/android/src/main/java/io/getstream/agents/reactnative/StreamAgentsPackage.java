@@ -15,8 +15,8 @@ import java.util.Map;
 public class StreamAgentsPackage extends TurboReactPackage {
   private static final String DICTATION_MODULE = "StreamAgentsDictation";
   private static final String AGENT_MODULE = "StreamAgentsAgent";
-  // Compiled only when the app has Stream Video's WebRTC; null otherwise (see build.gradle).
-  private static final String CAMERA_FRAMES_MODULE = "StreamAgentsCameraFrames";
+  private static final String PHOTOS_MODULE = "StreamAgentsPhotos";
+  private static final String AUDIO_MODULE = "StreamAgentsAudio";
 
   @Nullable
   @Override
@@ -29,8 +29,12 @@ public class StreamAgentsPackage extends TurboReactPackage {
       return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsAgentModule", reactContext);
     }
 
-    if (name.equals(CAMERA_FRAMES_MODULE)) {
-      return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsCameraFramesModule", reactContext);
+    if (name.equals(PHOTOS_MODULE)) {
+      return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsPhotosModule", reactContext);
+    }
+
+    if (name.equals(AUDIO_MODULE)) {
+      return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsAudioModule", reactContext);
     }
 
     return null;
@@ -63,10 +67,21 @@ public class StreamAgentsPackage extends TurboReactPackage {
                       true // isTurboModule
               ));
       moduleInfos.put(
-              CAMERA_FRAMES_MODULE,
+              PHOTOS_MODULE,
               new ReactModuleInfo(
-                      CAMERA_FRAMES_MODULE,
-                      CAMERA_FRAMES_MODULE,
+                      PHOTOS_MODULE,
+                      PHOTOS_MODULE,
+                      false, // canOverrideExistingModule
+                      false, // needsEagerInit
+                      false, // hasConstants
+                      false, // isCxxModule
+                      true // isTurboModule
+              ));
+      moduleInfos.put(
+              AUDIO_MODULE,
+              new ReactModuleInfo(
+                      AUDIO_MODULE,
+                      AUDIO_MODULE,
                       false, // canOverrideExistingModule
                       false, // needsEagerInit
                       false, // hasConstants

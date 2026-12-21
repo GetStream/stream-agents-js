@@ -20,6 +20,10 @@ const REACT_NATIVE_FILES = [
 
 export default defineConfig(
   base,
+  {
+    // Copied from stream-video-js by packages/core/scripts/sync-sfu-protocol.mts
+    ignores: ['packages/core/src/generated/sfu/**'],
+  },
   react,
   reactNative.map((config) => ({ ...config, files: REACT_NATIVE_FILES })),
   jest({

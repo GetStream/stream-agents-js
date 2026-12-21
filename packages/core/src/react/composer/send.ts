@@ -1,10 +1,9 @@
 import { useRef } from 'react';
 
-import type {
-  AgentSessionState,
-  AgentSessionStateValue,
-} from '../../agent-session-state.js';
-import type { ImageSource } from '../../responses.js';
+import type { AgentSessionState } from '../../agent-session/state.js';
+import type { AgentSessionStateValue } from '../../agent-session/types.js';
+import type { ImageSource } from '../../session/responses/types.js';
+import { useIsomorphicLayoutEffect } from '../internal/hooks.js';
 import { isAnswering } from '../internal/status.js';
 import type { MessageComposerState } from './state.js';
 
@@ -19,8 +18,8 @@ export const statusShown = ({ status }: AgentSessionStateValue) => ({ status });
  *
  * Photos are read before they are sent, so the draft stays, and no second send starts, until
  * then. What is taken out of the composer is only what was sent: what the person writes or picks
- * while the photos are read stays for their next question. Nothing that could be read is not
- * sent, and the draft stays for the person to change.
+ * while the photos are read stays for their next question. Return one image per attachment.
+ * Failed or incomplete conversions preserve the entire draft for retry or removal.
  */
 export function useComposerSend<A extends { id: string }>(
   state: AgentSessionState,
@@ -28,21 +27,47 @@ export function useComposerSend<A extends { id: string }>(
   toImages: (attachments: readonly A[]) => Promise<ImageSource[]>,
   disabled = false,
 ): () => void {
-  const converting = useRef(false);
+  const active = useRef<{
+    state: AgentSessionState;
+    composer: MessageComposerState<A>;
+    converting: boolean;
+  }>(undefined);
+  useIsomorphicLayoutEffect(() => {
+    if (disabled) return;
+    active.current = { state, composer, converting: false };
+    return () => {
+      active.current = undefined;
+    };
+  }, [state, composer, disabled]);
   return () => {
+    const owner = active.current;
     if (
       disabled ||
-      converting.current ||
+      owner?.state !== state ||
+      owner.composer !== composer ||
+      owner.converting ||
       isAnswering(state.state.getLatestValue().status)
     ) {
       return;
     }
     const { attachments, editing, selectedChatOption, text } =
       composer.getSnapshot();
+    // Dictation, Enter and custom controls can bypass the button's disabled state.
+    if (
+      attachments.some(
+        (photo) =>
+          'status' in photo &&
+          (photo.status === 'loading' ||
+            photo.status === 'failed' ||
+            photo.status === 'expired'),
+      )
+    ) {
+      return;
+    }
     const trimmed = text.trim();
     if (editing) {
       if (trimmed) {
-        composer.clearAfterSending();
+        composer.cancelEditing();
         editing.onSave(trimmed);
       }
       return;
@@ -56,16 +81,40 @@ export function useComposerSend<A extends { id: string }>(
       state.createResponse(trimmed, { reasoningEffort });
       return;
     }
-    converting.current = true;
-    void toImages(attachments)
-      .then((images) => {
-        if (trimmed || images.length) {
-          composer.clearSent({ attachments, text });
-          state.createResponse(trimmed, { images, reasoningEffort });
-        }
-      })
-      .finally(() => {
-        converting.current = false;
-      });
+    owner.converting = true;
+    const convert = async () => {
+      let images: ImageSource[];
+      try {
+        images = await toImages(attachments);
+      } catch {
+        // A custom uploader can throw synchronously or return a rejected promise.
+        images = [];
+      } finally {
+        owner.converting = false;
+      }
+      if (
+        active.current !== owner ||
+        isAnswering(state.state.getLatestValue().status)
+      ) {
+        return;
+      }
+      const current = composer.getSnapshot();
+      // Extra photos belong to the next draft. A removed or replaced one cancels this send.
+      if (
+        current.editing ||
+        !attachments.every((photo) => current.attachments.includes(photo))
+      ) {
+        return;
+      }
+      if (images.length !== attachments.length) {
+        composer.conversionFailed(
+          Math.max(1, attachments.length - images.length),
+        );
+        return;
+      }
+      composer.clearSent({ attachments, text });
+      state.createResponse(trimmed, { images, reasoningEffort });
+    };
+    void convert();
   };
 }

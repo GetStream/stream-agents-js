@@ -1,255 +1,39 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type ChatOption,
-  type ComposerInputParams as CoreComposerInputParams,
-  type ComposerInputTrailingParams as CoreComposerInputTrailingParams,
-  type TrailingComposerParams as CoreTrailingComposerParams,
   isAnswering,
+  type SpeechToTextError,
   statusShown,
   useComposerSend,
-  useDictationDraft,
+  useDictationFlow,
   useIsomorphicLayoutEffect,
   useMessageComposerState,
   useStateStore,
 } from '@stream-io/stream-agents/react';
 import {
-  type ComponentType,
+  type ClipboardEvent,
   type CSSProperties,
+  type DragEvent,
   type FormEvent,
-  type KeyboardEvent,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-
-import { IconPlus, IconSend, IconStopFill } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
-import {
-  type ComposerPickerParams,
-  MessageComposerPickerView,
-  SelectedChatOptionChip,
-} from './ChatOptions.js';
+import { useAgentTranslation } from '../i18n/index.js';
 import {
   type ComposerAttachment,
   MessageComposerState,
 } from './MessageComposerState.js';
 import { photoSources } from './photos.js';
-import { SelectedAttachmentsRow } from './SelectedAttachmentsRow.js';
-import { SpeechToTextButton } from './SpeechToTextButton.js';
-
-/** What the `LeadingComposerView` slot renders: the button before the text, which opens the picker. */
-export type LeadingComposerParams = {
-  /** Opens the picker, or the browser's file picker when photos are all it would offer. */
-  readonly onTap: () => void;
-  /** Whether the picker is open. */
-  readonly expanded: boolean;
-  /** Whether tapping opens the picker's menu, rather than the browser's file picker. */
-  readonly opensMenu: boolean;
-  readonly disabled: boolean;
-};
-
-/** What the `ComposerInputView` slot renders: the text, with what goes in and beside it. */
-export type ComposerInputParams = CoreComposerInputParams<MessageComposerState>;
-
-/** What the `ComposerInputTrailingView` slot renders: the controls at the end of the text. */
-export type ComposerInputTrailingParams =
-  CoreComposerInputTrailingParams<MessageComposerState>;
-
-/** What the `TrailingComposerView` slot renders: anything after the text. */
-export type TrailingComposerParams =
-  CoreTrailingComposerParams<MessageComposerState>;
-
-/**
- * The views of a `MessageComposer`, one per slot: the counterpart of iOS's
- * `MessageComposerFactory`. Pass the slots to change as `composerFactory`; the rest are
- * `DefaultMessageComposerFactory`'s.
- */
-export type MessageComposerFactory = {
-  readonly LeadingComposerView: ComponentType<LeadingComposerParams>;
-  readonly ComposerInputView: ComponentType<ComposerInputParams>;
-  readonly ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>;
-  readonly TrailingComposerView: ComponentType<TrailingComposerParams>;
-  readonly ComposerPickerView: ComponentType<ComposerPickerParams>;
-};
-
-/** The button before the text: a plus that opens the picker. */
-export const AddAttachmentsButton = ({
-  disabled,
-  expanded,
-  onTap,
-  opensMenu,
-}: LeadingComposerParams) => {
-  const strings = useAgentStrings();
-  return (
-    <button
-      aria-expanded={opensMenu ? expanded : undefined}
-      aria-haspopup={opensMenu ? 'menu' : undefined}
-      aria-label={strings.addAttachments}
-      className="str-agents__message-composer__round-button"
-      disabled={disabled}
-      onClick={onTap}
-      title={strings.addAttachments}
-      type="button"
-    >
-      <IconPlus />
-    </button>
-  );
-};
-
-/** The tallest the text grows to, in pixels, before it scrolls. */
-const TEXT_INPUT_MAX_HEIGHT = 200;
-
-/** Makes a text input as tall as its lines, measured from one line so it shrinks again too. */
-const fitToLines = (element: HTMLTextAreaElement) => {
-  element.style.height = 'auto';
-  element.style.height = `${Math.min(element.scrollHeight, TEXT_INPUT_MAX_HEIGHT)}px`;
-};
-
-/**
- * Where the person writes, as tall as its lines up to a limit, with the files they picked above
- * it, the way to ask they chose, and the send button, which stops the agent while it answers.
- * Enter sends, Shift+Enter starts a new line, and Enter while an input method is still composing
- * a character does neither.
- */
-export const MessageComposerInputView = ({
-  composer,
-  disabled,
-  isAnswering: answering,
-  onSend,
-  onStop,
-  placeholder,
-  trailing,
-}: ComposerInputParams) => {
-  const strings = useAgentStrings();
-  const { attachments, selectedChatOption, text } =
-    useMessageComposerState(composer);
-  const input = useRef<HTMLTextAreaElement>(null);
-  const canSend = !disabled && (text.trim() !== '' || attachments.length > 0);
-
-  // Sized to its lines each time the text changes, and each time its width does, which wraps
-  // them differently.
-  useIsomorphicLayoutEffect(() => {
-    if (input.current) {
-      fitToLines(input.current);
-    }
-  }, [text]);
-  useEffect(() => {
-    const element = input.current;
-    if (!element || typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    let width = element.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth !== width) {
-        width = element.clientWidth;
-        fitToLines(element);
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      event.key !== 'Enter' ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing
-    ) {
-      return;
-    }
-    event.preventDefault();
-    onSend();
-  };
-
-  return (
-    <div className="str-agents__message-composer__input">
-      <SelectedAttachmentsRow
-        attachments={attachments}
-        onRemove={(id) => composer.removeAttachment(id)}
-      />
-      {selectedChatOption && (
-        <div className="str-agents__message-composer__chips">
-          <SelectedChatOptionChip
-            onRemove={() => composer.selectChatOption(undefined)}
-            option={selectedChatOption}
-          />
-        </div>
-      )}
-      <div className="str-agents__message-composer__input-row">
-        <textarea
-          aria-label={strings.composerInput}
-          autoComplete="off"
-          className="str-agents__message-composer__text-input"
-          disabled={disabled}
-          name="message"
-          onChange={(event) => composer.setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={placeholder}
-          ref={input}
-          rows={1}
-          value={text}
-        />
-        {trailing}
-        {answering ? (
-          <button
-            aria-label={strings.stopGenerating}
-            className="str-agents__message-composer__round-button str-agents__message-composer__round-button--stop"
-            onClick={onStop}
-            title={strings.stopGenerating}
-            type="button"
-          >
-            <IconStopFill />
-          </button>
-        ) : (
-          <button
-            aria-label={strings.send}
-            className={cx(
-              'str-agents__message-composer__round-button',
-              'str-agents__message-composer__send',
-              canSend && 'str-agents__message-composer__round-button--active',
-            )}
-            disabled={!canSend}
-            title={strings.send}
-            type="submit"
-          >
-            <IconSend />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-};
-
-/** The dictation button, which adds what the person says after what they typed. */
-const ComposerDictationButton = ({
-  composer,
-  disabled,
-}: ComposerInputTrailingParams) => (
-  <SpeechToTextButton disabled={disabled} {...useDictationDraft(composer)} />
-);
-
-const Nothing = () => null;
-
-// Defaults that name their views when they render: see DefaultAgentSessionComponentFactory.
-/** The views a `MessageComposer` shows unless told otherwise. */
-export const DefaultMessageComposerFactory: MessageComposerFactory =
-  Object.freeze({
-    LeadingComposerView: (props: LeadingComposerParams) => (
-      <AddAttachmentsButton {...props} />
-    ),
-    ComposerInputView: (props: ComposerInputParams) => (
-      <MessageComposerInputView {...props} />
-    ),
-    ComposerInputTrailingView: (props: ComposerInputTrailingParams) => (
-      <ComposerDictationButton {...props} />
-    ),
-    TrailingComposerView: Nothing,
-    ComposerPickerView: (props: ComposerPickerParams) => (
-      <MessageComposerPickerView {...props} />
-    ),
-  });
+import { useMicrophoneLevel } from '../internal/useMicrophoneLevel.js';
+import { DictationView } from './DictationView.js';
+import { useDictation } from './useDictation.js';
+import { DefaultMessageComposerFactory } from './composer-factory/defaults.js';
+import type { MessageComposerFactory } from './composer-factory/types.js';
+import { ComposerNotice } from './ComposerNotice.js';
+import { useCoarsePointer } from './useCoarsePointer.js';
 
 export type MessageComposerProps = {
   /** The conversation the person writes in. */
@@ -261,14 +45,26 @@ export type MessageComposerProps = {
   readonly composerState?: MessageComposerState | undefined;
   /** The composer's views to change. The rest are `DefaultMessageComposerFactory`'s. */
   readonly composerFactory?: Partial<MessageComposerFactory> | undefined;
-  /** The hint in the empty text. `strings.composerPlaceholder` by default. */
+  /** The hint in the empty text. "Ask anything", in the language shown, by default. */
   readonly placeholder?: string | undefined;
-  /** Whether the person can add photos. True by default. */
+  /**
+   * Whether the person can add photos: from the picker, by pasting them, or by dropping them on
+   * the composer. True by default.
+   */
   readonly enableAttachments?: boolean | undefined;
+  /** The most photos one question takes. Those picked past it are left out. No limit by default. */
+  readonly maxAttachments?: number | undefined;
   /** Whether the person can dictate, where the browser can listen. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
+  /** The language dictation listens for, such as `es-ES`. The page's, else `en-US`, by default. */
+  readonly dictationLanguage?: string | undefined;
   /**
-   * The ways to ask the picker offers, such as `thinkHarderChatOption(strings)`. Unless given,
+   * Starts voice mode: given, the main button offers it while there is nothing to send, as a
+   * waveform. Voice and text share the conversation, so what is said there shows here.
+   */
+  readonly onStartVoice?: (() => void) | undefined;
+  /**
+   * The ways to ask the picker offers, such as `thinkHarderChatOption(t)`. Unless given,
    * those of `composerState`, which has none of its own.
    */
   readonly chatOptions?: readonly ChatOption[] | undefined;
@@ -292,23 +88,44 @@ const hiddenFileInput: CSSProperties = {
   width: '1px',
 };
 
+/** Below this width, in pixels, the composer puts its buttons under the text once there is any. */
+const NARROW_WIDTH = 480;
+
+// Errors that need no word: dictation cancelled, or nothing said.
+const QUIET_ERRORS: readonly SpeechToTextError[] = ['aborted', 'no-speech'];
+
+const DENIED_ERRORS: readonly SpeechToTextError[] = [
+  'not-allowed',
+  'service-not-allowed',
+];
+
 /**
  * Where the person writes to the agent: the counterpart of iOS's `MessageComposer`. It asks what
  * they write, trimmed, with the photos they picked and the reasoning effort of the way to ask they
- * chose, and while the agent answers its send button stops it.
+ * chose, and while the agent answers its main button stops it. With `onStartVoice`, the main
+ * button starts voice mode while there is nothing to send.
+ *
+ * It sits on one line until there is more to show (files, a second line of text, or any text in
+ * a narrow composer), then puts the files above the text and the buttons below it. Photos can be
+ * picked, pasted into the text or dropped on the composer, up to `maxAttachments`. Dictating
+ * turns it into cancel, the microphone's level, stop and send, and what was said goes into the
+ * text once dictation stops. Escape in the empty text lets go of the composer.
  */
 export const MessageComposer = ({
   chatOptions,
   className,
   composerFactory,
   composerState,
+  dictationLanguage,
   disabled = false,
   enableAttachments = true,
   enableVoiceDictation = true,
+  maxAttachments,
+  onStartVoice,
   placeholder,
   state,
 }: MessageComposerProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const [own] = useState(() => new MessageComposerState());
   const composer = composerState ?? own;
   const factory = useMemo(
@@ -320,9 +137,18 @@ export const MessageComposer = ({
   );
   const { status } = useStateStore(state.state, statusShown);
   const answering = isAnswering(status);
-  const { chatOptions: offered, pickerShown } =
-    useMessageComposerState(composer);
+  const {
+    attachments,
+    chatOptions: offered,
+    conversionFailureCount,
+    pickerShown,
+    text,
+  } = useMessageComposerState(composer);
+  const form = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const coarsePointer = useCoarsePointer();
+  const camera = enableAttachments && coarsePointer;
 
   useIsomorphicLayoutEffect(() => {
     if (chatOptions) {
@@ -334,13 +160,106 @@ export const MessageComposer = ({
   // button is a stop button meanwhile.
   const send = useComposerSend(state, composer, filesAsPhotos, disabled);
 
+  // Dictation: what is said goes into the text once it stops, or is asked at once on send.
+  const { flow, value: dictation } = useDictationFlow(composer, send);
+  const speech = useDictation({
+    continuous: true,
+    language: dictationLanguage,
+    onEnd: () => flow.ended(),
+    onError: (error) => {
+      flow.failed(error);
+      if (!QUIET_ERRORS.includes(error) && !DENIED_ERRORS.includes(error)) {
+        console.error(`Dictation stopped: ${error}`);
+      }
+    },
+    onStart: () => flow.started(),
+    onTranscript: (heard) => flow.heard(heard),
+  });
+  // Support is known only in the browser: wait for mount so server and hydration markup match.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const canDictate =
+    enableVoiceDictation && mounted && speech.isSupported && !disabled;
+  const denied =
+    dictation.error !== undefined && DENIED_ERRORS.includes(dictation.error);
+
+  // The button pressed goes away as dictation starts, stops or ends: focus moves on to what
+  // replaced it (stop while dictating, cancel while transcribing, the text after), unless the
+  // person has moved it out of the composer meanwhile.
+  const microphoneLevel = useMicrophoneLevel(dictation.phase === 'dictating');
+  const shownPhase = useRef(dictation.phase);
+  useIsomorphicLayoutEffect(() => {
+    if (shownPhase.current === dictation.phase) {
+      return;
+    }
+    shownPhase.current = dictation.phase;
+    const element = form.current;
+    const active = document.activeElement;
+    if (
+      !element ||
+      (active && active !== document.body && !element.contains(active))
+    ) {
+      return;
+    }
+    const next =
+      dictation.phase === 'idle'
+        ? 'textarea'
+        : dictation.phase === 'dictating'
+          ? '.str-agents__dictation__stop'
+          : '.str-agents__dictation__cancel';
+    element.querySelector<HTMLElement>(next)?.focus();
+  }, [dictation.phase]);
+
+  // On one line, or the text across the composer with the buttons below it.
+  const [narrow, setNarrow] = useState(false);
+  const [wrapped, setWrapped] = useState(false);
+  useEffect(() => {
+    const element = form.current;
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(() =>
+      setNarrow(element.clientWidth > 0 && element.clientWidth < NARROW_WIDTH),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  // Once the text runs to a second line it stays across the composer until it is emptied, rather
+  // than going back to one line as the wider text fits again.
+  useIsomorphicLayoutEffect(() => {
+    if (text === '') {
+      setWrapped(false);
+      return;
+    }
+    const input = form.current?.querySelector<HTMLTextAreaElement>(
+      '.str-agents__message-composer__text-input',
+    );
+    if (!input || typeof getComputedStyle === 'undefined') {
+      return;
+    }
+    const style = getComputedStyle(input);
+    const line = parseFloat(style.lineHeight);
+    const padding =
+      (parseFloat(style.paddingTop) || 0) +
+      (parseFloat(style.paddingBottom) || 0);
+    if (line > 0 && input.scrollHeight - padding > line * 1.5) {
+      setWrapped(true);
+    }
+  }, [text]);
+  const stacked =
+    attachments.length > 0 ||
+    text.includes('\n') ||
+    (text !== '' && (narrow || wrapped));
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     send();
   };
 
   const pickPhotos = () => fileInput.current?.click();
+  const takePhoto = () => cameraInput.current?.click();
   const hasPicker = enableAttachments || offered.length > 0;
+  const opensMenu = offered.length > 0 || camera;
   const {
     ComposerInputTrailingView,
     ComposerInputView,
@@ -349,30 +268,146 @@ export const MessageComposer = ({
     TrailingComposerView,
   } = factory;
 
+  // Only pictures go with a question, and no more of them than it takes: the composer says so
+  // when some were left out.
+  const [leftOut, setLeftOut] = useState(false);
+  const full =
+    maxAttachments !== undefined && attachments.length >= maxAttachments;
+  if (leftOut && !full) {
+    setLeftOut(false);
+  }
+  const failedCount =
+    conversionFailureCount ??
+    attachments.filter((attachment) => attachment.status === 'failed').length;
+  const addPhotos = (files: Iterable<File>) => {
+    const room =
+      maxAttachments === undefined
+        ? Infinity
+        : Math.max(
+            0,
+            maxAttachments - composer.getSnapshot().attachments.length,
+          );
+    const photos = [...files].filter((file) => file.type.startsWith('image/'));
+    composer.addFiles(photos.slice(0, room));
+    if (photos.length > room) {
+      setLeftOut(true);
+    }
+  };
+  const addFiles = (input: HTMLInputElement) => {
+    addPhotos(input.files ?? []);
+    // So the same file can be picked again.
+    input.value = '';
+  };
+  const acceptsDrops =
+    enableAttachments && !disabled && dictation.phase === 'idle';
+  // Pictures pasted into the text are added; pasted text, but for the files' own names, goes in
+  // as text.
+  const onPaste = (event: ClipboardEvent<HTMLFormElement>) => {
+    const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
+      file.type.startsWith('image/'),
+    );
+    if (!acceptsDrops || !files.length) {
+      return;
+    }
+    // A file copied in a file manager comes with its name as text, which is no text to keep.
+    const names = new Set(files.map(({ name }) => name));
+    const onlyNames = event.clipboardData
+      .getData('text/plain')
+      .split(/[\r\n]+/)
+      .every((line) => !line.trim() || names.has(line.trim()));
+    if (onlyNames) {
+      event.preventDefault();
+    }
+    addPhotos(files);
+  };
+  // Files dragged over the composer: it shows it will take them, and adds the pictures dropped.
+  const [dragging, setDragging] = useState(false);
+  const draggingFiles = (event: DragEvent<HTMLFormElement>) =>
+    acceptsDrops && [...event.dataTransfer.types].includes('Files');
+  const onDragOver = (event: DragEvent<HTMLFormElement>) => {
+    if (draggingFiles(event)) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      setDragging(true);
+    }
+  };
+  const onDragLeave = (event: DragEvent<HTMLFormElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDragging(false);
+    }
+  };
+  const onDrop = (event: DragEvent<HTMLFormElement>) => {
+    setDragging(false);
+    if (draggingFiles(event)) {
+      event.preventDefault();
+      addPhotos(event.dataTransfer.files);
+    }
+  };
+
+  // Back from dictation to the text: the text fades in over it. Worked out as it renders, so the
+  // text is never painted whole before it fades in.
+  const [swap, setSwap] = useState(false);
+  const [lastPhase, setLastPhase] = useState(dictation.phase);
+  if (lastPhase !== dictation.phase) {
+    setLastPhase(dictation.phase);
+    setSwap(lastPhase !== 'idle' && dictation.phase === 'idle');
+  }
+  useEffect(() => {
+    if (!swap) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setSwap(false), 200);
+    return () => clearTimeout(timer);
+  }, [swap]);
+
   return (
     <form
       className={cx('str-agents__message-composer__form', className)}
+      data-dragging={dragging ? '' : undefined}
+      data-layout={dictation.phase === 'idle' && stacked ? 'stacked' : 'inline'}
+      data-swap={swap ? '' : undefined}
+      onDragLeave={onDragLeave}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onPaste={onPaste}
       onSubmit={onSubmit}
+      ref={form}
     >
-      {hasPicker && (
-        <div className="str-agents__chat-options">
-          <LeadingComposerView
-            disabled={disabled}
-            expanded={pickerShown}
-            onTap={() =>
-              offered.length
-                ? composer.setPickerShown(!pickerShown)
-                : pickPhotos()
-            }
-            opensMenu={offered.length > 0}
-          />
-          <ComposerPickerView
-            composer={composer}
-            enableAttachments={enableAttachments}
-            onPickPhotos={pickPhotos}
-          />
-        </div>
+      {denied && (
+        <ComposerNotice
+          onDismiss={() => flow.dismissError()}
+          text={t(
+            'composer.dictation.deniedBrowser.error',
+            "Speech recognition isn't allowed. Check the browser's permissions.",
+          )}
+        />
       )}
+      {failedCount > 0 ? (
+        <ComposerNotice
+          text={t('composer.photos.failed.error', {
+            count: failedCount,
+            defaultValue_one: 'One photo could not be added.',
+            defaultValue_other: '{{ count }} photos could not be added.',
+          })}
+        />
+      ) : leftOut && maxAttachments !== undefined ? (
+        <ComposerNotice
+          onDismiss={() => setLeftOut(false)}
+          text={t('composer.attachments.leftOut.error', {
+            count: maxAttachments,
+            defaultValue_one: 'Only one photo can go with a message.',
+            defaultValue_other:
+              'Only {{ count }} photos can go with a message. The rest were left out.',
+          })}
+        />
+      ) : full ? (
+        <ComposerNotice
+          text={t(
+            'composer.attachments.limitReached.error',
+            'Remove an attachment to add another.',
+          )}
+        />
+      ) : null}
       {enableAttachments && (
         <input
           accept="image/*"
@@ -380,34 +415,89 @@ export const MessageComposer = ({
           className="str-agents__message-composer__file-input"
           disabled={disabled}
           multiple
-          onChange={(event) => {
-            const input = event.currentTarget;
-            composer.addFiles(input.files ?? []);
-            // So the same file can be picked again.
-            input.value = '';
-          }}
+          onChange={(event) => addFiles(event.currentTarget)}
           ref={fileInput}
           style={hiddenFileInput}
           tabIndex={-1}
           type="file"
         />
       )}
-      <ComposerInputView
-        composer={composer}
-        disabled={disabled}
-        isAnswering={answering}
-        onSend={send}
-        onStop={() => state.interrupt()}
-        placeholder={placeholder ?? strings.composerPlaceholder}
-        trailing={
-          enableVoiceDictation ? (
-            <ComposerInputTrailingView
-              composer={composer}
-              disabled={disabled}
-            />
-          ) : null
-        }
-      />
+      {camera && (
+        <input
+          accept="image/*"
+          aria-hidden
+          capture="environment"
+          className="str-agents__message-composer__file-input"
+          disabled={disabled}
+          onChange={(event) => addFiles(event.currentTarget)}
+          ref={cameraInput}
+          style={hiddenFileInput}
+          tabIndex={-1}
+          type="file"
+        />
+      )}
+      {dictation.phase !== 'idle' ? (
+        <DictationView
+          onCancel={() => {
+            flow.cancel();
+            speech.cancel();
+          }}
+          onSend={() => {
+            flow.send();
+            speech.stop();
+          }}
+          onStop={() => {
+            flow.stop();
+            speech.stop();
+          }}
+          level={microphoneLevel}
+          phase={dictation.phase}
+        />
+      ) : (
+        <ComposerInputView
+          composer={composer}
+          disabled={disabled}
+          isAnswering={answering}
+          leading={
+            hasPicker ? (
+              <div className="str-agents__chat-options">
+                <LeadingComposerView
+                  // With photos all it offers, there is nothing to pick once no more fit.
+                  disabled={disabled || (full && offered.length === 0)}
+                  expanded={pickerShown}
+                  onTap={() =>
+                    opensMenu
+                      ? composer.setPickerShown(!pickerShown)
+                      : pickPhotos()
+                  }
+                  opensMenu={opensMenu}
+                />
+                <ComposerPickerView
+                  composer={composer}
+                  enableAttachments={enableAttachments && !full}
+                  onPickPhotos={pickPhotos}
+                  onTakePhoto={camera && !full ? takePhoto : undefined}
+                />
+              </div>
+            ) : null
+          }
+          onSend={send}
+          onStartVoice={onStartVoice}
+          onStop={() => state.interrupt()}
+          placeholder={
+            placeholder ?? t('composer.input.placeholder', 'Ask anything')
+          }
+          trailing={
+            enableVoiceDictation ? (
+              <ComposerInputTrailingView
+                composer={composer}
+                disabled={disabled}
+                onStartDictation={canDictate ? () => speech.start() : undefined}
+              />
+            ) : null
+          }
+        />
+      )}
       <div className="str-agents__message-composer__trailing">
         <TrailingComposerView composer={composer} />
       </div>

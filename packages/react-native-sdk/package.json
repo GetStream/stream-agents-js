@@ -1,6 +1,6 @@
 {
   "name": "@stream-io/stream-agents-react-native",
-  "version": "0.9.3",
+  "version": "0.9.7",
   "description": "Stream Agents for React Native: the views of a conversation with an agent, on the state of @stream-io/stream-agents.",
   "license": "Apache-2.0",
   "repository": {
@@ -58,8 +58,12 @@
     "!src/**/__tests__"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "yarn build-translations && tsc -p tsconfig.build.json",
+    "build-translations": "node scripts/generate-i18n-keys.mts && yarn run -T prettier --write --log-level warn src/i18n/keys.ts",
+    "validate-translations": "yarn build-translations && git diff --exit-code -- src/i18n/keys.ts tests/i18n/catalog.fixture.json",
+    "i18n:export": "node scripts/generate-i18n-keys.mts --json en.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "sync-tokens": "node scripts/sync-tokens.mjs",
     "test": "jest",
     "prepublishOnly": "yarn build",
     "test-ci": "yarn test",
@@ -67,19 +71,18 @@
   },
   "dependencies": {
     "@legendapp/list": "^3.9.2",
+    "@stream-io/i18n": "^1.1.0",
     "@stream-io/state-store": "^1.4.1",
     "linkifyjs": "^4.4.0",
     "simple-markdown": "^0.7.3"
   },
   "devDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@babel/core": "^7.29.17",
     "@react-native/babel-preset": "0.88.1",
     "@react-native/jest-preset": "0.88.1",
     "@shopify/react-native-skia": "^2.14.0",
     "@stream-io/stream-agents": "workspace:^",
-    "@stream-io/video-client": "^1.68.1",
-    "@stream-io/video-react-native-sdk": "1.48.0",
     "@testing-library/react-native": "13.3.3",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.3",
@@ -88,7 +91,7 @@
     "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.4.0",
-    "react-native-keyboard-controller": "1.22.9",
+    "react-native-keyboard-controller": "1.25.1",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-svg": "15.16.0",
@@ -99,12 +102,13 @@
     "victory-native": "^42.0.1"
   },
   "peerDependencies": {
-    "@a2ui/web_core": "~0.15.0",
+    "@a2ui/web_core": "~0.18.0",
     "@react-native-clipboard/clipboard": "*",
     "@react-native-community/netinfo": "*",
     "@shopify/react-native-skia": ">=2.0.0",
+    "@stream-io/react-native-webrtc": ">=156.0.0",
+    "@stream-io/react-native-webrtc-audio-only": "^156.0.2",
     "@stream-io/stream-agents": "workspace:^",
-    "@stream-io/video-react-native-sdk": "^1.48.0",
     "expo": ">=53.0.0",
     "expo-audio": "*",
     "expo-clipboard": "*",
@@ -135,7 +139,10 @@
     "@shopify/react-native-skia": {
       "optional": true
     },
-    "@stream-io/video-react-native-sdk": {
+    "@stream-io/react-native-webrtc": {
+      "optional": true
+    },
+    "@stream-io/react-native-webrtc-audio-only": {
       "optional": true
     },
     "expo": {
@@ -175,7 +182,8 @@
     },
     "ios": {
       "modulesProvider": {
-        "StreamAgentsAgent": "StreamAgentsAgent"
+        "StreamAgentsAgent": "StreamAgentsAgent",
+        "StreamAgentsPhotos": "StreamAgentsPhotos"
       },
       "componentProvider": {
         "StreamAgentsShimmerView": "StreamAgentsShimmerViewComponentView"

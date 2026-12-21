@@ -18,7 +18,8 @@ import {
 } from '../generative-ui/AIUIRuntimeLoader.js';
 import { OpenUIPlaceholder } from './OpenUIPlaceholder.js';
 // Types only: the runtime, with the OpenUI packages, loads when a reply first shows OpenUI.
-import type { OpenUILibrary, OpenUIRuntime } from './runtime.js';
+import type { OpenUILibrary } from './library.js';
+import type { OpenUIRuntime } from './runtime.js';
 
 // `@openuidev/react-lang` mounts OpenUI's inspector in development unless this is set first.
 const DEVTOOLS_MOUNTED = Symbol.for('openui.devtools.autoMount');

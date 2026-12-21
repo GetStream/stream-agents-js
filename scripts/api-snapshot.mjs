@@ -1,7 +1,7 @@
-// The public API of the React and React Native views, as their built declarations resolve it:
-// every export of every entry, with its kind and its type spelled out. Moving code into the
-// core's `./react` entry re-exports it from there, which changes the declaration files but not
-// what an app sees, so this is what tells a move from a change of API.
+// The public API of the core and of the React and React Native views, as their built
+// declarations resolve it: every export of every entry, with its kind and its type spelled out.
+// Moving code between files, or into the core's `./react` entry, changes the declaration files
+// but not what an app sees, so this is what tells a move from a change of API.
 //
 //   yarn api:snapshot   writes packages/<package>/api.snapshot.txt
 //   yarn api:check      fails, showing the difference, if one is out of date
@@ -9,12 +9,12 @@
 // Run after `yarn build:libs`: it reads each package's `dist`.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const sdks = join(dirname(fileURLToPath(import.meta.url)), '..', 'packages');
-const packages = ['react-sdk', 'react-native-sdk'];
+const packages = ['core', 'react-sdk', 'react-native-sdk'];
 const check = process.argv.includes('--check');
 
 const FORMAT =
@@ -202,7 +202,7 @@ function snapshot(name) {
       jsx: ts.JsxEmit.ReactJSX,
       strict: true,
       exactOptionalPropertyTypes: true,
-      skipLibCheck: true,
+      skipLibCheck: false,
       noEmit: true,
       lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
     },
@@ -219,6 +219,22 @@ function snapshot(name) {
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const symbol of exported) out.push(describe(checker, symbol, source));
     out.push('');
+  }
+  // stripInternal can leave dangling references even when the sources typecheck.
+  // Check the declarations we ship without making our peers' own declarations a CI gate.
+  const dist = join(root, 'dist') + sep;
+  const errors = program
+    .getSourceFiles()
+    .filter((source) => resolve(source.fileName).startsWith(dist))
+    .flatMap((source) => program.getSemanticDiagnostics(source));
+  if (errors.length) {
+    throw new Error(
+      ts.formatDiagnostics(errors, {
+        getCanonicalFileName: (file) => file,
+        getCurrentDirectory: process.cwd,
+        getNewLine: () => '\n',
+      }),
+    );
   }
   return out.join('\n');
 }

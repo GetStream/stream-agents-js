@@ -1,22 +1,27 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { AgentSessionState } from '../src/agent-session-state.js';
+import { AgentSessionState } from '../src/agent-session/state.js';
 import {
   type ChatOption,
+  chatOptionWords,
+  DictationFlow,
   fitWithin,
   LONGEST_PHOTO_SIDE,
   MessageComposerState,
+  suggestionCard,
   thinkHarderChatOptionWith,
   toggledChatOption,
   useComposerSend,
   useDictationDraft,
+  useDictationFlow,
   useMessageComposerState,
 } from '../src/react.js';
-import type { ImageSource } from '../src/responses.js';
+import type { ImageSource } from '../src/session/responses/types.js';
 import { afterDraft } from '../src/react/composer/dictation.js';
 import { sameChatOptions } from '../src/react/composer/state.js';
 import { hooked } from './hooked.js';
+import { english, translator } from './translate.js';
 
 /** A photo as a view holds it: a name in place of the platform's file. */
 type Photo = { readonly id: string; readonly name: string };
@@ -155,6 +160,23 @@ describe('MessageComposerState', () => {
     assert.equal(composer.getSnapshot().text, 'Unrelated');
   });
 
+  it('restores the original draft even when switching edits and forgets it on reset', () => {
+    const composer = new MessageComposerState<Photo>({
+      text: '  Unsent caption  ',
+    });
+    composer.startEditing('First', () => {});
+    composer.setText('Changed');
+    composer.startEditing('Second', () => {});
+    composer.cancelEditing();
+    assert.equal(composer.getSnapshot().text, '  Unsent caption  ');
+
+    composer.startEditing('Third', () => {});
+    composer.clearAfterSending();
+    composer.startEditing('Fourth', () => {});
+    composer.cancelEditing();
+    assert.equal(composer.getSnapshot().text, '');
+  });
+
   it('empties itself once a question is sent, keeping the way to ask picked', () => {
     const composer = new MessageComposerState<Photo>({
       selectedChatOption: think,
@@ -215,18 +237,35 @@ describe('MessageComposerState', () => {
 describe('thinkHarderChatOptionWith', () => {
   it("makes a view's Think harder, with its icon, high unless told otherwise", () => {
     const thinkHarder = thinkHarderChatOptionWith('bulb');
-    const strings = {
-      thinkHarder: 'Think harder',
-      thinkHarderDescription: 'Takes longer.',
-    };
-    assert.deepEqual(thinkHarder(strings), {
+    // Its own fields: the symbol it words itself again with is left out.
+    assert.deepEqual(Object.fromEntries(Object.entries(thinkHarder(english))), {
       id: 'think-harder',
       title: 'Think harder',
-      description: 'Takes longer.',
+      description: 'Takes longer, for a more thorough answer.',
       icon: 'bulb',
       reasoningEffort: 'high',
     });
-    assert.equal(thinkHarder(strings, 'medium').reasoningEffort, 'medium');
+    assert.equal(thinkHarder(english, 'medium').reasoningEffort, 'medium');
+  });
+
+  it('is worded again in the language shown, keeping what the app changed', async () => {
+    const german = await translator('de', {
+      'composer.chatOptions.thinkHarder.title': 'Gründlicher nachdenken',
+      'composer.chatOptions.thinkHarder.description': 'Dauert länger.',
+    });
+    const option = thinkHarderChatOptionWith('bulb')(english);
+
+    const shown = chatOptionWords(option, german);
+    assert.equal(shown.title, 'Gründlicher nachdenken');
+    assert.equal(shown.description, 'Dauert länger.');
+    assert.equal(shown.id, 'think-harder');
+
+    const renamed = chatOptionWords({ ...option, title: 'Ponder' }, german);
+    assert.equal(renamed.title, 'Ponder');
+    assert.equal(renamed.description, 'Dauert länger.');
+
+    const own: ChatOption = { id: 'web', title: 'Search the web' };
+    assert.equal(chatOptionWords(own, german), own);
   });
 });
 
@@ -274,6 +313,129 @@ describe('dictation into the draft', () => {
     view.current.onTranscript('tonight');
     assert.equal(composer.getSnapshot().text, 'Book a table for two tonight');
     await view.unmount();
+  });
+});
+
+describe('suggestionCard', () => {
+  it('makes a plain starter a card that asks its text, and a card ask its title unless it says otherwise', () => {
+    assert.deepEqual(suggestionCard('Plan my day'), {
+      title: 'Plan my day',
+      prompt: 'Plan my day',
+    });
+    assert.deepEqual(
+      suggestionCard({ title: 'Calendar', description: "Today's meetings" }),
+      {
+        title: 'Calendar',
+        description: "Today's meetings",
+        prompt: 'Calendar',
+      },
+    );
+    assert.equal(
+      suggestionCard({ title: 'Calendar', prompt: "What's on today?" }).prompt,
+      "What's on today?",
+    );
+  });
+});
+
+describe('useDictationFlow', () => {
+  it('writes into the composer it is given now, not the first one', async () => {
+    const first = new MessageComposerState<Photo>({ text: 'First' });
+    const second = new MessageComposerState<Photo>({ text: 'Second' });
+    const view = hooked(
+      (composer: MessageComposerState<Photo>) =>
+        useDictationFlow(composer, () => undefined),
+      first,
+    );
+    view.rerender(second);
+    const { flow } = view.current;
+    flow.started();
+    flow.heard('draft');
+    flow.stop();
+    flow.ended();
+    assert.equal(first.getSnapshot().text, 'First');
+    assert.equal(second.getSnapshot().text, 'Second draft');
+    await view.unmount();
+  });
+});
+
+describe('DictationFlow', () => {
+  const flowFor = (text = '') => {
+    const composer = new MessageComposerState<Photo>({ text });
+    const sent: string[] = [];
+    const flow = new DictationFlow(composer, () =>
+      sent.push(composer.getSnapshot().text),
+    );
+    return { composer, flow, sent };
+  };
+
+  it('keeps what was said out of the text until dictation ends, then puts it after what was typed', () => {
+    const { composer, flow } = flowFor('Remind me');
+    flow.started();
+    flow.heard('to call');
+    flow.heard('to call mum');
+    assert.equal(composer.getSnapshot().text, 'Remind me');
+    assert.equal(flow.getSnapshot().phase, 'dictating');
+    flow.stop();
+    assert.equal(flow.getSnapshot().phase, 'transcribing');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'Remind me to call mum');
+    assert.deepEqual(flow.getSnapshot(), {
+      phase: 'idle',
+      heard: '',
+      error: undefined,
+    });
+  });
+
+  it('keeps what was said when the recognizer stops on its own after a pause', () => {
+    const { composer, flow } = flowFor();
+    flow.started();
+    flow.heard('hello');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'hello');
+  });
+
+  it('drops what was said on cancel, keeping what was typed', () => {
+    const { composer, flow } = flowFor('Draft');
+    flow.started();
+    flow.heard('never mind');
+    flow.cancel();
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'Draft');
+    assert.equal(flow.getSnapshot().phase, 'idle');
+  });
+
+  it('asks once the last words are in when sent', () => {
+    const { flow, sent } = flowFor();
+    flow.started();
+    flow.heard('what is the weather');
+    flow.send();
+    assert.deepEqual(sent, []);
+    flow.ended();
+    assert.deepEqual(sent, ['what is the weather']);
+  });
+
+  it('keeps the error, writes and sends nothing when the recognizer is refused', () => {
+    const { composer, flow, sent } = flowFor('typed');
+    flow.started();
+    flow.send();
+    flow.failed('not-allowed');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'typed');
+    assert.deepEqual(sent, []);
+    assert.equal(flow.getSnapshot().error, 'not-allowed');
+    flow.started();
+    assert.equal(flow.getSnapshot().error, undefined);
+  });
+
+  it('keeps the words heard before an error cut dictation short, and sends nothing', () => {
+    const { composer, flow, sent } = flowFor('typed');
+    flow.started();
+    flow.heard('two whole sentences');
+    flow.send();
+    flow.failed('network');
+    flow.ended();
+    assert.equal(composer.getSnapshot().text, 'typed two whole sentences');
+    assert.deepEqual(sent, []);
   });
 });
 
@@ -361,6 +523,32 @@ describe('useComposerSend', () => {
     await view.unmount();
   });
 
+  it('blocks only known unsendable attachment statuses and allows custom status values', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<
+      Photo & { status: string | number }
+    >();
+    const view = hooked(() => useComposerSend(state, composer, urls), {});
+    for (const status of ['loading', 'expired', 'failed']) {
+      const [photo] = composer.addAttachments([{ name: 'one', status }]);
+      view.current();
+      await tick();
+      assert.deepEqual(asked(state), []);
+      composer.removeAttachment(photo!.id);
+    }
+    composer.addAttachments([
+      { name: 'one', status: 'ready' },
+      { name: 'two', status: 200 },
+    ]);
+    view.current();
+    await tick();
+    assert.deepEqual(lastImages(state), [
+      'https://cdn.example/one',
+      'https://cdn.example/two',
+    ]);
+    await view.unmount();
+  });
+
   it('asks with the pictures made of the photos, starting no second send while they are read', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const composer = new MessageComposerState<Photo>();
@@ -412,25 +600,67 @@ describe('useComposerSend', () => {
     await view.unmount();
   });
 
-  it('keeps the draft when no photo could be read and there is no text, and sends again once they are', async () => {
-    const state = AgentSessionState.preview({ messages: [], reply: null });
-    const composer = new MessageComposerState<Photo>();
-    const view = sending({
-      state,
-      composer,
-      toImages: () => Promise.resolve([]),
-    });
-    composer.addAttachments([{ name: 'broken.png' }]);
-    view.current();
-    await tick();
-    assert.deepEqual(asked(state), []);
-    assert.equal(composer.getSnapshot().attachments.length, 1);
+  it('ignores conversion after unmount, disabling, changing owners or removing an attachment', async () => {
+    for (const reason of [
+      'unmount',
+      'disabled',
+      'state',
+      'composer',
+      'removed',
+    ]) {
+      const state = AgentSessionState.preview({ messages: [], reply: null });
+      const composer = new MessageComposerState<Photo>({
+        text: 'Original draft',
+      });
+      const [photo] = composer.addAttachments([{ name: 'one' }]);
+      const read = deferred<ImageSource[]>();
+      const props = { state, composer, toImages: () => read.promise };
+      const view = sending(props);
+      view.current();
+      if (reason === 'unmount') await view.unmount();
+      if (reason === 'disabled') view.rerender({ ...props, disabled: true });
+      if (reason === 'state')
+        view.rerender({ ...props, state: AgentSessionState.preview() });
+      if (reason === 'composer')
+        view.rerender({
+          ...props,
+          composer: new MessageComposerState<Photo>(),
+        });
+      if (reason === 'removed') composer.removeAttachment(photo!.id);
+      read.resolve([{ url: 'https://cdn.example/one' }]);
+      await tick();
+      assert.deepEqual(asked(state), [], reason);
+      assert.equal(composer.getSnapshot().text, 'Original draft', reason);
+      if (reason !== 'unmount') await view.unmount();
+    }
+  });
 
-    composer.setText('Never mind');
+  it('preserves a partial or failed conversion with text and allows retry', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<Photo>({ text: 'Both photos' });
+    composer.addAttachments([{ name: 'one' }, { name: 'two' }]);
+    const view = sending({ state, composer, toImages: urls });
+    for (const toImages of [
+      () => {
+        throw new Error('sync');
+      },
+      () => Promise.reject(new Error('async')),
+      () => Promise.resolve([{ url: 'https://cdn.example/one' }]),
+    ]) {
+      view.rerender({ state, composer, toImages });
+      view.current();
+      await tick();
+      assert.deepEqual(asked(state), []);
+      assert.equal(composer.getSnapshot().text, 'Both photos');
+      assert.equal(composer.getSnapshot().attachments.length, 2);
+      assert.ok(composer.getSnapshot().conversionFailureCount);
+    }
+    view.rerender({ state, composer, toImages: urls });
     view.current();
     await tick();
-    assert.deepEqual(asked(state), ['Never mind']);
-    assert.deepEqual(lastImages(state), []);
+    assert.deepEqual(asked(state), ['Both photos']);
+    assert.equal(lastImages(state).length, 2);
+    assert.equal(composer.getSnapshot().conversionFailureCount, undefined);
     await view.unmount();
   });
 });

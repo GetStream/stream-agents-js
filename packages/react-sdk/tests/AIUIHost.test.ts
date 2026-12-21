@@ -1,5 +1,5 @@
 // What the web package adds to the core's AIUIHost: links opened in the browser, given to the
-// app as `URL`s. The host itself is tested in the core.
+// app as their text, as on React Native. The host itself is tested in the core.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -21,14 +21,14 @@ describe('AIUIHost', () => {
   it("opens a URL from where an app's component or renderer reaches the host, as it opens text", () => {
     const opened: string[] = [];
     const renderer: AIUIRenderer = {
-      // A renderer gets the host it opens links with, which takes a `URL` as the web has it.
+      // A renderer gets the host it opens links with, which also takes a `URL`.
       createEngine: (host) => {
         host.open(new URL('https://example.com/from-renderer'));
         return { view: () => null };
       },
       format: 'a2ui',
     };
-    const ui = hostOf([renderer], { open: (url) => opened.push(url.href) });
+    const ui = hostOf([renderer], { open: (url) => opened.push(url) });
     const context: AIUIComponentContext = {
       emit: () => undefined,
       host: ui,
@@ -48,7 +48,7 @@ describe('AIUIHost', () => {
 
   it("opens a link of a reply's UI on a click or a middle click, and leaves the menu's button alone", () => {
     const opened: string[] = [];
-    const ui = hostOf([], { open: (url) => opened.push(url.href) });
+    const ui = hostOf([], { open: (url) => opened.push(url) });
     const link = document.createElement('a');
     link.href = 'https://en.wikipedia.org/wiki/Ohrid';
     const inner = link.appendChild(document.createElement('span'));
@@ -85,15 +85,15 @@ describe('AIUIHost', () => {
   });
 
   it('opens only web and email links by default, as the agent writes them', () => {
-    expect(isWebOrEmailLink(new URL('https://example.com'))).toBe(true);
-    expect(isWebOrEmailLink(new URL('mailto:hi@example.com'))).toBe(true);
+    expect(isWebOrEmailLink('https://example.com')).toBe(true);
+    expect(isWebOrEmailLink('mailto:hi@example.com')).toBe(true);
     for (const link of [
       'tel:+123',
       'sms:+123',
       scriptLink,
       'file:///etc/passwd',
     ]) {
-      expect(isWebOrEmailLink(new URL(link))).toBe(false);
+      expect(isWebOrEmailLink(link)).toBe(false);
     }
     // The browser's window.open and console.warn, as fixtures that record what they were handed.
     const opened: unknown[][] = [];
@@ -137,7 +137,7 @@ describe('AIUIHost', () => {
 
   it("opens links the app's way when it says how", () => {
     const opened: string[] = [];
-    hostOf([], { open: (url) => opened.push(url.href) }).open('tel:+123');
+    hostOf([], { open: (url) => opened.push(url) }).open('tel:+123');
 
     expect(opened).toEqual(['tel:+123']);
   });

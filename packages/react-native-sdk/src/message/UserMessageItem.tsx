@@ -3,13 +3,12 @@ import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAIIcons } from '../icons';
 import { primitives } from '../internal/tokens';
-import {
-  useComponentFactory,
-  type UserMessageParams,
-} from '../session/AgentSessionComponentFactory';
+import { type UserMessageParams } from '../session/component-factory/types';
+import { useComponentOverrides } from '../session/component-factory/context';
+import { AIMessageAttachmentView } from './AIMessageAttachmentView';
 import { EditingComposerContext } from '../session/editing';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
 
 export type UserMessageItemProps = UserMessageParams;
@@ -25,9 +24,9 @@ export const UserMessageItem = ({
   onEdit,
   text,
 }: UserMessageItemProps) => {
-  const strings = useAgentStrings();
-  const { colors, message } = useAgentTheme();
-  const { Attachment } = useComponentFactory();
+  const { t } = useAgentTranslation();
+  const { colors, message, shapes } = useAgentTheme();
+  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
   const { Edit } = useAIIcons();
   const composer = useContext(EditingComposerContext);
   const styles = message?.userMessage;
@@ -54,7 +53,7 @@ export const UserMessageItem = ({
         <View style={defaultStyles.row}>
           {edit ? (
             <Pressable
-              accessibilityLabel={strings.edit}
+              accessibilityLabel={t('common.edit.label', 'Edit')}
               accessibilityRole="button"
               hitSlop={8}
               onPress={edit}
@@ -64,13 +63,14 @@ export const UserMessageItem = ({
                 styles?.editButton,
               ]}
             >
-              <Edit color={colors.grey} size={16} />
+              <Edit color={colors.textTertiary} size={16} />
             </Pressable>
           ) : null}
           <View
             style={[
               defaultStyles.bubble,
               {
+                borderRadius: shapes.userBubble,
                 backgroundColor:
                   message?.userMessageBackground ?? USER_MESSAGE_BACKGROUND,
               },
@@ -103,7 +103,6 @@ const defaultStyles = StyleSheet.create({
   // One under the other.
   attachments: { alignItems: 'flex-end', gap: 8 },
   bubble: {
-    borderRadius: 20,
     flexShrink: 1,
     paddingHorizontal: 16,
     paddingVertical: 10,

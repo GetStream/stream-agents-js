@@ -3,7 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type AITypingIndicatorViewProps = {
   /** What the agent is doing, such as "Working on your calendar". */
@@ -31,7 +31,7 @@ const useStyles = () => {
       StyleSheet.create({
         text: {
           fontSize: primitives.typographyFontSizeMd,
-          color: theme.colors.grey_dark,
+          color: theme.colors.textSecondary,
           ...theme.aiTypingIndicatorView.text,
         },
         wrapper: {

@@ -1,8 +1,9 @@
 import type { MessageAttachment } from '@stream-io/stream-agents/chat';
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { AIMessageAttachmentView } from '../src/index.js';
-import { render } from './render.js';
+import { AIMessageAttachmentView, AttachmentLightbox } from '../src/index.js';
+import { byLabel, click, render } from './render.js';
 
 const attachment = (
   fields: Partial<MessageAttachment> & Pick<MessageAttachment, 'kind'>,
@@ -191,5 +192,84 @@ describe('AIMessageAttachmentView', () => {
         'str-agents__message-attachment--user',
       ),
     ).toBe(true);
+  });
+});
+
+describe('AIMessageAttachmentView lightbox', () => {
+  it('opens a picture full size on a click, and closes it again, leaving a modified click to the browser', () => {
+    const { container } = render(
+      <AIMessageAttachmentView
+        attachment={attachment({
+          kind: 'image',
+          url: 'https://cdn.example.com/boarding.png',
+          name: 'boarding.png',
+        })}
+      />,
+    );
+    const link = container.querySelector('a')!;
+
+    const modified = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    // The browser would open the link in a new tab: the test page stays put.
+    document.addEventListener('click', (event) => event.preventDefault(), {
+      once: true,
+    });
+    act(() => {
+      link.dispatchEvent(modified);
+    });
+    expect(container.querySelector('dialog')).toBeNull();
+
+    click(link);
+    const dialog = container.querySelector('dialog')!;
+    expect(dialog.getAttribute('aria-label')).toBe('boarding.png');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.example.com/boarding.png',
+    );
+    expect(
+      dialog
+        .querySelector('.str-agents__lightbox__original')
+        ?.getAttribute('href'),
+    ).toBe('https://cdn.example.com/boarding.png');
+
+    click(byLabel(container, 'Close'));
+    expect(container.querySelector('dialog')).toBeNull();
+  });
+});
+
+describe('AttachmentLightbox', () => {
+  it('stays open, without moving focus, as its parent renders it again with a new onClose', () => {
+    const shown: string[] = [];
+    const { container, rerender } = render(
+      <AttachmentLightbox
+        name="boarding.png"
+        onClose={() => shown.push('first')}
+        url="https://cdn.example.com/boarding.png"
+      />,
+    );
+    const dialog = container.querySelector('dialog')!;
+    const close = byLabel(container, 'Close');
+    expect(document.activeElement).toBe(close);
+    let closes = 0;
+    const realClose = dialog.close.bind(dialog);
+    dialog.close = () => {
+      closes += 1;
+      realClose();
+    };
+
+    rerender(
+      <AttachmentLightbox
+        name="boarding.png"
+        onClose={() => shown.push('second')}
+        url="https://cdn.example.com/boarding.png"
+      />,
+    );
+    expect(closes).toBe(0);
+    expect(document.activeElement).toBe(close);
+
+    click(close);
+    expect(shown).toEqual(['second']);
   });
 });

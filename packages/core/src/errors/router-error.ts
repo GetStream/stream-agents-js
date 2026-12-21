@@ -1,5 +1,6 @@
 import type { components } from '../generated/api.js';
 import { StreamAgentsError } from './stream-agents-error.js';
+import { nonBlank, objectOf, stringOf } from '../internal/guards.js';
 
 /**
  * The kind of failure, which decides the status: one the spec names, or one a newer router
@@ -100,11 +101,9 @@ export class RouterError extends StreamAgentsError {
 /**
  * Turns a response that was not a success into the error it reports.
  *
- * Every failure the router answers is `{"error": {"message", "type", "code", "doc_url"}}`,
- * but a 502 from something in front of it, an empty body or an older router's
- * `{"error": "..."}` is not, so those keep their text as the message and leave the rest
- * undefined rather than fail to parse: a JSON error in place of the router's would hide
- * what went wrong. The request id is read either way, since a proxy may still pass it on.
+ * Prefer the router's error.message and metadata. Older routers and proxies can send
+ * a top-level message, a string error, or plain text. Never use an entire JSON object
+ * as the message shown in a conversation.
  */
 export async function errorOf(
   response: Response,
@@ -115,13 +114,20 @@ export async function errorOf(
   const requestId = response.headers.get('X-Request-Id') || undefined;
   const retryAfter = retryAfterMs(response);
   const text = await response.text().catch(() => '');
-  const error = envelopeOf(text);
-  const message = stringOf(error?.['message']);
+  const body = bodyOf(text);
+  const envelope = objectOf(body);
+  const error = objectOf(envelope?.['error']);
+  const message = nonBlank(stringOf(error?.['message']));
   if (!error || !message) {
+    const fallback =
+      nonBlank(stringOf(envelope?.['message'])) ??
+      nonBlank(stringOf(envelope?.['error'])) ??
+      stringOf(body);
     return new RouterError(
       response.status,
       operation,
-      clipped(text.trim()) || `${answeredBy} answered ${response.status}`,
+      clipped(fallback?.trim() ?? '') ||
+        `${answeredBy} answered ${response.status}`,
       { requestId, retryAfterMs: retryAfter, idempotent },
     );
   }
@@ -149,25 +155,12 @@ export function retryAfterMs(response: Response): number | undefined {
   return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
 }
 
-/** The envelope's `error` object, or undefined when the body is anything else. */
-function envelopeOf(text: string): Record<string, unknown> | undefined {
-  let parsed: unknown;
+function bodyOf(text: string): unknown {
   try {
-    parsed = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    return undefined;
+    return text;
   }
-  return objectOf(objectOf(parsed)?.['error']);
-}
-
-function objectOf(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-function stringOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value ? value : undefined;
 }
 
 /**

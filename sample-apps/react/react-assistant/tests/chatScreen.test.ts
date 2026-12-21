@@ -290,7 +290,7 @@ describe('ChatScreen', () => {
     expect(screen.get().isVoiceShown).toBe(true);
 
     sessions[0]!.state.partialNext({
-      connection: { kind: 'disconnected', reason: 'ended' },
+      connection: { kind: 'closed', reason: 'ended' },
     } as Partial<SessionState>);
 
     await until(() => !screen.get().isVoiceShown);
@@ -347,7 +347,7 @@ describe('ChatScreen', () => {
     session.voice.start = async () => {
       session.voiceStarted = true;
       session.state.partialNext({
-        connection: { kind: 'disconnected', reason: 'ended' },
+        connection: { kind: 'closed', reason: 'ended' },
       } as Partial<SessionState>);
     };
 
@@ -450,9 +450,7 @@ describe('ChatScreen', () => {
     ]);
     // Still carried on by the router: its socket waits for it.
     expect(conversationOf(screen).connection.kind).toBe('connecting');
-    expect(sessions[0]?.state.getLatestValue().connection.kind).toBe(
-      'disconnected',
-    );
+    expect(sessions[0]?.state.getLatestValue().connection.kind).toBe('closed');
   });
 
   it("lets go of the conversation StrictMode's first mount opened, and opens it afresh for the second", async () => {

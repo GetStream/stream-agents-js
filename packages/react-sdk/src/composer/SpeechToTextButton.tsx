@@ -6,8 +6,8 @@ import {
 
 import { IconMicrophoneSolid } from '../icons.js';
 import { cx } from '../internal/utils.js';
-import { useAgentStrings } from '../strings.js';
-import { useSpeechToText } from './useSpeechToText.js';
+import { useAgentTranslation } from '../i18n/index.js';
+import { useDictation } from './useDictation.js';
 
 export type SpeechToTextButtonProps = {
   /** Called with all that was heard so far, as the person speaks. */
@@ -34,7 +34,7 @@ export const SpeechToTextButton = ({
   onStart,
   onTranscript,
 }: SpeechToTextButtonProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   // Support is known only in the browser: wait for mount so server and hydration markup match.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -45,27 +45,29 @@ export const SpeechToTextButton = ({
       console.error(`Dictation stopped: ${error}`);
     }
   });
-  const { isListening, isSupported, start, stop } = useSpeechToText({
-    lang,
+  const { isRecording, isSupported, start, stop } = useDictation({
+    language: lang,
     onError: reportError,
     onTranscript,
   });
   if (!mounted || !isSupported) {
     return null;
   }
-  const label = isListening ? strings.stopDictation : strings.startDictation;
+  const label = isRecording
+    ? t('composer.dictation.stop.accessibilityLabel', 'Stop dictation')
+    : t('composer.dictation.start.accessibilityLabel', 'Start dictation');
   return (
     <button
       aria-label={label}
-      aria-pressed={isListening}
+      aria-pressed={isRecording}
       className={cx(
         'str-agents__message-composer__round-button',
-        isListening && 'str-agents__message-composer__round-button--active',
+        isRecording && 'str-agents__message-composer__round-button--active',
         className,
       )}
       disabled={disabled}
       onClick={
-        isListening
+        isRecording
           ? stop
           : () => {
               onStart?.();

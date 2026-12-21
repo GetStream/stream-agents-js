@@ -1,18 +1,41 @@
 import { AgentSessionState } from '@stream-io/stream-agents/chat';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   AgentSessionView,
   AIReplyActionsView,
-  defaultAgentStrings,
   MessageComposer,
   type MessageComposerProps,
   thinkHarderChatOption,
+  type TopBarProps,
 } from '../src/index.js';
 import { question, reply } from './fixtures.js';
-import { byLabel, click, queryByLabel, render, waitFor } from './render.js';
+import {
+  byLabel,
+  click,
+  keyDown,
+  queryByLabel,
+  render,
+  typeInto,
+  waitFor,
+} from './render.js';
+import { english } from './translate.js';
 
 describe('AgentSessionView', () => {
+  it('keeps a draft through rerenders but resets it when the conversation changes', () => {
+    const state = AgentSessionState.preview({ messages: [] });
+    const { container, rerender } = render(<AgentSessionView state={state} />);
+    const input = () => container.querySelector('textarea')!;
+    typeInto(input(), 'Only for A');
+    rerender(<AgentSessionView state={state} />);
+    expect(input().value).toBe('Only for A');
+    rerender(
+      <AgentSessionView state={AgentSessionState.preview({ messages: [] })} />,
+    );
+    expect(input().value).toBe('');
+  });
+
   it("shows the preview's conversation: the question, and the reply's markdown with its code", async () => {
     const { container } = render(
       <AgentSessionView state={AgentSessionState.preview({ reply: null })} />,
@@ -65,7 +88,7 @@ describe('AgentSessionView', () => {
     ).toBeNull();
   });
 
-  it('asks a suggestion the person picks, and offers suggestions only while the conversation is empty', () => {
+  it('puts a suggestion the person picks in the composer, with focus, and offers suggestions only while the conversation is empty', () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const { container } = render(
       <AgentSessionView state={state} suggestions={['Where is my order?']} />,
@@ -74,9 +97,21 @@ describe('AgentSessionView', () => {
     const suggestion = container.querySelector<HTMLButtonElement>(
       '.str-agents__suggestions__item',
     );
-    expect(suggestion?.textContent).toBe('Where is my order?');
+    expect(suggestion?.getAttribute('aria-label')).toBe('Where is my order?');
     click(suggestion!);
 
+    // Not asked yet: it waits in the composer, to send as it is or change first.
+    const input = container.querySelector('textarea')!;
+    expect(state.state.getLatestValue().messages).toEqual([]);
+    expect(input.value).toBe('Where is my order?');
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(input.value.length);
+    // Its card stays above it while the text is still its question.
+    expect(
+      container.querySelector('.str-agents__suggestions')?.textContent,
+    ).toBe('Where is my order?');
+
+    keyDown(input, { key: 'Enter' });
     expect(
       state.state
         .getLatestValue()
@@ -85,10 +120,110 @@ describe('AgentSessionView', () => {
     expect(container.querySelector('.str-agents__suggestions')).toBeNull();
   });
 
+  it('puts the suggestions away while a photo is attached, and back when it is removed', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const { container } = render(
+      <AgentSessionView state={state} suggestions={['Where is my order?']} />,
+    );
+    expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
+
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'receipt.png', { type: 'image/png' })],
+    });
+    act(() => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await waitFor(() =>
+      expect(container.querySelector('.str-agents__suggestions')).toBeNull(),
+    );
+
+    click(byLabel(container, 'Remove receipt.png'));
+    expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
+  });
+
+  it('keeps only the suggestion picked above the composer, until its text is changed', () => {
+    vi.useFakeTimers();
+    try {
+      const state = AgentSessionState.preview({ messages: [], reply: null });
+      const { container } = render(
+        <AgentSessionView
+          state={state}
+          suggestions={['Where is my order?', 'Track a parcel']}
+        />,
+      );
+      const cards = () => [
+        ...container.querySelectorAll<HTMLButtonElement>(
+          '.str-agents__suggestions__item',
+        ),
+      ];
+      click(cards()[0]!);
+      click(cards()[1]!);
+      act(() => vi.advanceTimersByTime(200));
+
+      const input = container.querySelector('textarea')!;
+      expect(input.value).toBe('Track a parcel');
+      expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
+        'Track a parcel',
+      ]);
+
+      typeInto(input, 'Track a parcel to Lisbon');
+      expect(container.querySelector('.str-agents__suggestions')).toBeNull();
+      typeInto(input, '');
+      expect(cards()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets its top bar close the starters while they are open as a list', () => {
+    const TopBar = ({ closeSuggestions, suggestionsOpen }: TopBarProps) =>
+      suggestionsOpen ? (
+        <button
+          aria-label="Close suggestions"
+          onClick={closeSuggestions}
+          type="button"
+        />
+      ) : null;
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const { container } = render(
+      <AgentSessionView
+        componentFactory={{ TopBar }}
+        state={state}
+        suggestions={['Where is my order?', 'Track a parcel']}
+      />,
+    );
+    const group = container.querySelector('.str-agents__suggestions')!;
+    expect(queryByLabel(container, 'Close suggestions')).toBeUndefined();
+    click(
+      container.querySelector<HTMLButtonElement>(
+        '.str-agents__suggestions__item',
+      )!,
+    );
+    expect(group.hasAttribute('data-open')).toBe(true);
+    click(byLabel(container, 'Close suggestions'));
+    expect(group.hasAttribute('data-open')).toBe(false);
+    expect(queryByLabel(container, 'Close suggestions')).toBeUndefined();
+  });
+
+  it('puts the suggestions away while there is text in the composer', () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const { container } = render(
+      <AgentSessionView state={state} suggestions={['Where is my order?']} />,
+    );
+    const input = container.querySelector('textarea')!;
+    typeInto(input, 'Hi');
+    expect(container.querySelector('.str-agents__suggestions')).toBeNull();
+    typeInto(input, '  ');
+    expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
+  });
+
   it('asks a suggestion with the reasoning effort of the way to ask picked in the composer', () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const createResponse = vi.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(defaultAgentStrings);
+    const option = thinkHarderChatOption(english);
     const WithOptions = (props: MessageComposerProps) => (
       <MessageComposer {...props} chatOptions={[option]} />
     );
@@ -111,6 +246,7 @@ describe('AgentSessionView', () => {
         '.str-agents__suggestions__item',
       )!,
     );
+    keyDown(container.querySelector('textarea')!, { key: 'Enter' });
 
     // A suggestion asked past the composer, as before, went without the effort the person picked.
     expect(option.reasoningEffort).toBeDefined();

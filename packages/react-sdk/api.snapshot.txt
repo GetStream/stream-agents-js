@@ -12,9 +12,11 @@ type AgentSessionComponentFactory = {…}
     OfflineBanner: ComponentType<OfflineBannerProps>
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
-    SuggestionsView: ComponentType<SuggestionsViewProps>
+    SuggestionContent: ComponentType<SuggestionContentProps>
+    SuggestionsView: ComponentType<SuggestionCardDeckProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
-    TopBar: ComponentType<{ readonly hasMessages: boolean; }>
+    ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
+    TopBar: ComponentType<TopBarProps>
     UserMessage: ComponentType<UserMessageParams>
 const AgentSessionView: ({ componentFactory, ...props }: AgentSessionViewProps) => JSX.Element
 type AgentSessionViewProps = {…}
@@ -23,106 +25,18 @@ type AgentSessionViewProps = {…}
     componentFactory?: Partial<AgentSessionComponentFactory> | undefined
     showToolCalls?: boolean | undefined
     state: AgentSessionState
-    suggestions?: ReadonlyArray<string> | undefined
+    suggestions?: ReadonlyArray<SuggestionItem> | undefined
     ui?: AIUIHost | undefined
-type AgentStrings = {…}
-    addAttachments: string
-    agentCantAnswer: string
-    agentCantHear: string
-    agentCantSpeak: string
-    agentFailed: string
-    allow: string
-    answerNotSent: string
-    cancel: string
-    cancelEditing: string
-    chart: (series: readonly string[]) => string
-    chartLoading: string
-    chatOptions: string
-    close: string
-    composerInput: string
-    composerPlaceholder: string
-    connect: string
-    connectedTo: (provider: string) => string
-    connecting: string
-    connectingAccount: string
-    connectionFailedTitle: string
-    copied: string
-    copy: string
-    dismiss: string
-    dontAllow: string
-    edit: string
-    editMessage: string
-    editing: string
-    emptyStateMessage: string
-    emptyStateTitle: string
-    file: string
-    footnoteBack: (label: string) => string
-    footnotes: string
-    hangUp: string
-    image: string
-    imageLink: (description: string) => string
-    loadingOlderMessages: string
-    muteMicrophone: string
-    nextVersion: string
-    notConnected: string
-    notNow: string
-    offlineBanner: string
-    offlineMessage: string
-    offlineTitle: string
-    photos: string
-    previousVersion: string
-    rateNegative: string
-    ratePositive: string
-    recognizerUnavailable: string
-    regenerate: string
-    removeAttachment: (name: string) => string
-    removeChatOption: (title: string) => string
-    replyActions: string
-    retry: string
-    retryVoiceCall: string
-    save: string
-    scrollToLatest: string
-    search: string
-    send: string
-    share: string
-    signInCouldntOpen: string
-    signInDidntComplete: string
-    signInExpired: string
-    sources: string
-    speechRecognitionDenied: string
-    startDictation: string
-    startVoiceCall: string
-    stopDictation: string
-    stopGenerating: string
-    suggestions: string
-    talk: string
-    thinkHarder: string
-    thinkHarderDescription: string
-    thinking: string
-    thinkingFor: (duration: string) => string
-    thought: string
-    thoughtFor: (duration: string) => string
-    thoughtProcess: string
-    toolCallAwaitingApproval: string
-    toolCallAwaitingAuthorization: string
-    toolCallCancelled: string
-    toolCallDeclined: string
-    toolCallFailed: string
-    tryAgain: string
-    unknownFileName: string
-    unmuteMicrophone: string
-    versionOf: (index: number, count: number) => string
-    voiceAgent: (state: string) => string
-    voiceConnecting: string
-    voiceListening: string
-    voiceReady: string
-    voiceSpeaking: string
-    voiceThinking: string
-    voiceWorkingOn: (skills: readonly string[]) => string
-const AgentStringsProvider: ({ children, strings, }: AgentStringsProviderProps) => JSX.Element
-type AgentStringsProviderProps = {…}
-    children?: ReactNode
-    strings: Partial<AgentStrings>
+const AgentTaskList: ({ className, items }: AgentTaskListProps) => JSX.Element
+type AgentTaskListProps = {…}
+    className?: string | undefined
+    items: ReadonlyArray<PlanItem>
+const AgentTranslationContext: Context<AgentTranslationContextValue>
+type AgentTranslationContextValue = {…}
+    language: string
+    t: StreamTFunction
+const AgentTranslationProvider: ({ children, ...params }: AgentTranslationProviderProps) => JSX.Element
+type AgentTranslationProviderProps = UseStreami18nParams & { children?: ReactNode; }
 const AI_UI_ACTION_MAX_BYTES: number
 const AIBranchSwitcher: ({ className, count, index, onNext, onPrevious, }: AIBranchSwitcherProps) => JSX.Element | null
 type AIBranchSwitcherProps = BranchSwitch & { readonly className?: string | undefined; }
@@ -251,7 +165,7 @@ const AIUIEntranceStage: ({ children, className, isStreaming, }: { children: Rea
 type AIUIFormat = 'a2ui' | 'openui' | (string & {})
 const AIUIGenerated: ({ children, isStreaming, onError, }: { children: ReactNode; isStreaming: boolean; onError: (error: unknown) => void; }) => JSX.Element
 class AIUIHost: typeof AIUIHost
-    new({ open, ...options }: AIUIHostOptions): AIUIHost
+    new(options: AIUIHostOptions): AIUIHost
     canShow: (document: AIUIDocument) => boolean
     capabilities: () => Promise<{ v: number; tools?: { inputSchema: Record<string, unknown>; name: string; description?: string; annotations: { readOnlyHint: boolean; }; }[]; components: { description: string; events: { parameters?: AIUIJSONSchema; description: string; name: string; }[]; name: string; parameters: AIUIJSONSchema; }[]; renderers: { format: AIUIFormat; }[]; }>
     component: (name: string) => AIUIComponent | undefined
@@ -287,13 +201,13 @@ type AIUIHostOptions = {…}
     components?: Array<AIUIComponent>
     onError?: (error: unknown, action: AIUIAction) => void
     onRenderError?: (error: unknown, messageId: string) => void
-    open?: (url: URL) => void
+    open?: (url: string) => void
     renderers: Array<AIUIRenderer>
     send: (action: AIUIAction) => Promise<unknown> | unknown
     tools?: Array<AIUIClientTool>
 type AIUIJSONSchema = {…}
 const aiUIMediaSource: (value: unknown, mediaURL?: AIUIMediaURL) => string | undefined
-type AIUIMediaURL = (url: URL) => URL | string | null | undefined
+type AIUIMediaURL = (url: string) => string | null | undefined
 type AIUIParameter = {…}
     description?: string | undefined
     isRequired: boolean
@@ -343,6 +257,7 @@ type AIUIViewProps = {…}
     document: AIUIDocument
     host: AIUIHost
     messageId: string
+const asDynamicKey: (key: string) => DynamicTranslationKey
 const AssistantMessageItem: ({ attachments, className, generatedUI, isGenerating, message, onConnectTool, onDecideTool, onDeclineAuthorization, onRetryAuthorization, onWritingChange, parts, showToolCalls, state, text, }: AssistantMessageItemProps) => JSX.Element
 type AssistantMessageItemProps = AssistantMessageParams & { readonly className?: string | undefined; }
 type AssistantMessageParams = {…}
@@ -359,6 +274,11 @@ type AssistantMessageParams = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState | undefined
     text: string
+const AttachmentLightbox: ({ name, onClose, url, }: AttachmentLightboxProps) => JSX.Element
+type AttachmentLightboxProps = {…}
+    name: string
+    onClose: () => void
+    url: string
 type AttachmentParams = {…}
     attachment: MessageAttachment
     role: MessageRole
@@ -367,6 +287,7 @@ type BranchSwitch = {…}
     index: number
     onNext: (() => void) | undefined
     onPrevious: (() => void) | undefined
+type BundledKey = never
 type ChatOption = {…}
     description?: string | undefined
     icon?: ReactNode
@@ -388,23 +309,25 @@ const ComponentFactoryProvider: ({ children, componentFactory, }: { children?: R
 type ComposerAttachment = {…}
     file: File
     id: string
+    status?: 'failed' | undefined
+type ComposerAttachmentStatus = 'failed'
+const ComposerDictationButton: ({ disabled, onStartDictation, }: ComposerInputTrailingParams) => JSX.Element | null
 type ComposerEditing = {…}
     onSave: (text: string) => void
-type ComposerInputParams = {…}
-    composer: MessageComposerState
-    disabled: boolean
-    isAnswering: boolean
-    onSend: () => void
-    onStop: () => void
-    placeholder: string
-    trailing: ReactNode
-type ComposerInputTrailingParams = {…}
-    composer: MessageComposerState
-    disabled: boolean
+type ComposerInputParams = ComposerInputParams<MessageComposerState> & { readonly leading: ReactNode; readonly onStartVoice?: (() => void) | undefined; }
+type ComposerInputTrailingParams = ComposerInputTrailingParams<MessageComposerState> & { readonly onStartDictation?: (() => void) | undefined; }
 type ComposerPickerParams = {…}
     composer: MessageComposerState
     enableAttachments: boolean
     onPickPhotos: () => void
+    onTakePhoto?: (() => void) | undefined
+const ComposerPrimaryButton: ({ canSend, disabled, isAnswering: answering, onStartVoice, onStop, }: ComposerPrimaryButtonProps) => JSX.Element
+type ComposerPrimaryButtonProps = {…}
+    canSend: boolean
+    disabled?: boolean | undefined
+    isAnswering: boolean
+    onStartVoice?: (() => void) | undefined
+    onStop: () => void
 type ConnectionFailedParams = {…}
     failed: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; }
     onRetry: () => void
@@ -420,6 +343,8 @@ type ConnectorSignInResult = {…}
     connectionId: string
     status: ConnectorSignInStatus
 type ConnectorSignInStatus = 'failed' | 'connected' | 'denied' | 'account_mismatch'
+type DateTimeParserModule = ((input?: TDateTimeParserInput) => DateTimeLike) & { duration?(input: number | string): DurationLike; extend?(plugin: unknown, option?: unknown): unknown; tz?: unknown; locale?(...args: never[]): unknown; }
+type DayjsLocaleConfig = Partial<ILocale> & { calendar?: CalendarFormats; }
 const decodeAIUIArguments: <Arguments = Record<string, unknown>>(args: Record<string, unknown>, parameters: AIUIParameter[]) => Arguments | undefined
 const DefaultAgentSessionComponentFactory: {…}
     AssistantMessage: ComponentType<AssistantMessageParams>
@@ -433,104 +358,12 @@ const DefaultAgentSessionComponentFactory: {…}
     OfflineBanner: ComponentType<OfflineBannerProps>
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
-    SuggestionsView: ComponentType<SuggestionsViewProps>
+    SuggestionContent: ComponentType<SuggestionContentProps>
+    SuggestionsView: ComponentType<SuggestionCardDeckProps>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
-    TopBar: ComponentType<{ readonly hasMessages: boolean; }>
+    ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
+    TopBar: ComponentType<TopBarProps>
     UserMessage: ComponentType<UserMessageParams>
-const defaultAgentStrings: {…}
-    addAttachments: string
-    agentCantAnswer: string
-    agentCantHear: string
-    agentCantSpeak: string
-    agentFailed: string
-    allow: string
-    answerNotSent: string
-    cancel: string
-    cancelEditing: string
-    chart: (series: readonly string[]) => string
-    chartLoading: string
-    chatOptions: string
-    close: string
-    composerInput: string
-    composerPlaceholder: string
-    connect: string
-    connectedTo: (provider: string) => string
-    connecting: string
-    connectingAccount: string
-    connectionFailedTitle: string
-    copied: string
-    copy: string
-    dismiss: string
-    dontAllow: string
-    edit: string
-    editMessage: string
-    editing: string
-    emptyStateMessage: string
-    emptyStateTitle: string
-    file: string
-    footnoteBack: (label: string) => string
-    footnotes: string
-    hangUp: string
-    image: string
-    imageLink: (description: string) => string
-    loadingOlderMessages: string
-    muteMicrophone: string
-    nextVersion: string
-    notConnected: string
-    notNow: string
-    offlineBanner: string
-    offlineMessage: string
-    offlineTitle: string
-    photos: string
-    previousVersion: string
-    rateNegative: string
-    ratePositive: string
-    recognizerUnavailable: string
-    regenerate: string
-    removeAttachment: (name: string) => string
-    removeChatOption: (title: string) => string
-    replyActions: string
-    retry: string
-    retryVoiceCall: string
-    save: string
-    scrollToLatest: string
-    search: string
-    send: string
-    share: string
-    signInCouldntOpen: string
-    signInDidntComplete: string
-    signInExpired: string
-    sources: string
-    speechRecognitionDenied: string
-    startDictation: string
-    startVoiceCall: string
-    stopDictation: string
-    stopGenerating: string
-    suggestions: string
-    talk: string
-    thinkHarder: string
-    thinkHarderDescription: string
-    thinking: string
-    thinkingFor: (duration: string) => string
-    thought: string
-    thoughtFor: (duration: string) => string
-    thoughtProcess: string
-    toolCallAwaitingApproval: string
-    toolCallAwaitingAuthorization: string
-    toolCallCancelled: string
-    toolCallDeclined: string
-    toolCallFailed: string
-    tryAgain: string
-    unknownFileName: string
-    unmuteMicrophone: string
-    versionOf: (index: number, count: number) => string
-    voiceAgent: (state: string) => string
-    voiceConnecting: string
-    voiceListening: string
-    voiceReady: string
-    voiceSpeaking: string
-    voiceThinking: string
-    voiceWorkingOn: (skills: readonly string[]) => string
 const DefaultMessageComposerFactory: {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
@@ -544,6 +377,14 @@ type DefaultSessionFooterProps = {…}
     showToolCalls?: boolean | undefined
     state: AgentSessionState
 const defineAIUIComponent: <Arguments>(definition: AIUIComponentDefinition, Component: ComponentType<AIUIComponentProps<Arguments>>) => AIUIComponent
+const DictationView: ({ level, onCancel, onSend, onStop, phase, }: DictationViewProps) => JSX.Element
+type DictationViewProps = {…}
+    level: () => number | null
+    onCancel: () => void
+    onSend: () => void
+    onStop: () => void
+    phase: 'dictating' | 'transcribing'
+type DynamicTranslationKey = string & { readonly __dynamicTranslationKey: true; }
 const IconAIDevice: ({ className, ...props }: IconProps) => JSX.Element
 const IconAIHandRaised: ({ className, ...props }: IconProps) => JSX.Element
 const IconAIKey: ({ className, ...props }: IconProps) => JSX.Element
@@ -558,6 +399,7 @@ const IconCamera: ({ className, ...props }: IconProps) => JSX.Element
 const IconCheckmark: ({ className, ...props }: IconProps) => JSX.Element
 const IconChevronLeft: ({ className, ...props }: IconProps) => JSX.Element
 const IconChevronRight: ({ className, ...props }: IconProps) => JSX.Element
+const IconCircleDashed: ({ className, ...props }: IconProps) => JSX.Element
 const IconCopy: ({ className, ...props }: IconProps) => JSX.Element
 const IconEdit: ({ className, ...props }: IconProps) => JSX.Element
 const IconExclamationCircleFill: ({ className, ...props }: IconProps) => JSX.Element
@@ -595,7 +437,7 @@ type IconProps = SVGProps<SVGSVGElement>
     aria-description?: string | undefined
     aria-details?: string | undefined
     aria-disabled?: (boolean | 'true' | 'false') | undefined
-    aria-dropeffect?: 'copy' | 'link' | 'none' | 'execute' | 'move' | 'popup' | undefined
+    aria-dropeffect?: 'link' | 'none' | 'copy' | 'execute' | 'move' | 'popup' | undefined
     aria-errormessage?: string | undefined
     aria-expanded?: (boolean | 'true' | 'false') | undefined
     aria-flowto?: string | undefined
@@ -1061,45 +903,54 @@ type IconProps = SVGProps<SVGSVGElement>
 const IconRefresh: ({ className, ...props }: IconProps) => JSX.Element
 const IconSend: ({ className, ...props }: IconProps) => JSX.Element
 const IconStopFill: ({ className, ...props }: IconProps) => JSX.Element
+const IconWaveform: ({ className, ...props }: IconProps) => JSX.Element
 const IconXmark: ({ className, ...props }: IconProps) => JSX.Element
 const IconXmarkSmall: ({ className, ...props }: IconProps) => JSX.Element
 function isAnswering: (status: ThinkingStatus) => boolean
+const isDictationAvailable: () => boolean
 const isPersonActing: () => boolean
-const isPublicWebURL: (url: URL) => boolean
-const isWebOrEmailLink: (url: URL) => boolean
+const isPublicWebURL: (url: string) => boolean
+const isWebOrEmailLink: (url: string) => boolean
 type LeadingComposerParams = {…}
     disabled: boolean
     expanded: boolean
     onTap: () => void
     opensMenu: boolean
-const MessageComposer: ({ chatOptions, className, composerFactory, composerState, disabled, enableAttachments, enableVoiceDictation, placeholder, state, }: MessageComposerProps) => JSX.Element
+type LooseTranslationDictionary = Partial<Record<CatalogKeyOf<TranslationCatalog>, string>> & Record<string, string>
+const MessageComposer: ({ chatOptions, className, composerFactory, composerState, dictationLanguage, disabled, enableAttachments, enableVoiceDictation, maxAttachments, onStartVoice, placeholder, state, }: MessageComposerProps) => JSX.Element
 type MessageComposerFactory = {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
     ComposerInputView: ComponentType<ComposerInputParams>
     ComposerPickerView: ComponentType<ComposerPickerParams>
     LeadingComposerView: ComponentType<LeadingComposerParams>
     TrailingComposerView: ComponentType<TrailingComposerParams>
-const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, onSend, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
-const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, }: ComposerPickerParams) => JSX.Element | null
+const MessageComposerInputView: ({ composer, disabled, isAnswering: answering, leading, onSend, onStartVoice, onStop, placeholder, trailing, }: ComposerInputParams) => JSX.Element
+const MessageComposerPickerView: ({ composer, enableAttachments, onPickPhotos, onTakePhoto, }: ComposerPickerParams) => JSX.Element | null
 type MessageComposerProps = {…}
     chatOptions?: ReadonlyArray<ChatOption> | undefined
     className?: string | undefined
     composerFactory?: Partial<MessageComposerFactory> | undefined
     composerState?: MessageComposerState | undefined
+    dictationLanguage?: string | undefined
     disabled?: boolean | undefined
     enableAttachments?: boolean | undefined
     enableVoiceDictation?: boolean | undefined
+    maxAttachments?: number | undefined
+    onStartVoice?: (() => void) | undefined
     placeholder?: string | undefined
     state: AgentSessionState
 class MessageComposerState: typeof MessageComposerState
-    new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'chatOptions' | 'text' | 'selectedChatOption'>> | undefined): MessageComposerState
-    addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => void
+    new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'text' | 'chatOptions' | 'selectedChatOption'>> | undefined): MessageComposerState
+    addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => ReadonlyArray<ComposerAttachment>
     addFiles: (files: Iterable<File>) => void
     cancelEditing: () => void
     clearAfterSending: () => void
     clearSent: (sent: Pick<MessageComposerStateValue<ComposerAttachment>, 'text' | 'attachments'>) => void
+    draftBeforeEditing: any
+    focus: () => void
     getSnapshot: () => MessageComposerStateValue<ComposerAttachment>
     listeners: any
+    onFocus: (listener: () => void) => () => void
     removeAttachment: (id: string) => void
     selectChatOption: (option: ChatOption | undefined) => void
     setChatOptions: (chatOptions: readonly ChatOption[]) => void
@@ -1108,16 +959,18 @@ class MessageComposerState: typeof MessageComposerState
     startEditing: (text: string, onSave: (text: string) => void) => void
     subscribe: (listener: () => void) => (() => void)
     update: any
+    updateAttachment: (id: string, change: Partial<Omit<ComposerAttachment, 'id'>>) => void
     value: any
 type MessageComposerStateValue = {…}
     attachments: ReadonlyArray<ComposerAttachment>
     chatOptions: ReadonlyArray<ChatOption>
+    conversionFailureCount?: number | undefined
     editing: ComposerEditing | undefined
     pickerShown: boolean
     selectedChatOption: ChatOption | undefined
     text: string
 const MessageList: (props: MessageListProps) => JSX.Element
-type MessageListAction = 'regenerate' | 'edit' | 'rate'
+type MessageListAction = 'regenerate' | 'rate' | 'edit'
 type MessageListActions = ReadonlyArray<MessageListAction>
 type MessageListProps = {…}
     actions?: MessageListActions | undefined
@@ -1126,7 +979,15 @@ type MessageListProps = {…}
     componentFactory?: Partial<AgentSessionComponentFactory> | undefined
     showToolCalls?: boolean | undefined
     state: AgentSessionState
+    suggestionsView?: ReactNode
     ui?: AIUIHost | undefined
+const NeedsInputCard: ({ answer, className, expired, onAnswer, question, }: NeedsInputCardProps) => JSX.Element
+type NeedsInputCardProps = {…}
+    answer?: UserAnswer | undefined
+    className?: string | undefined
+    expired?: boolean | undefined
+    onAnswer: (answer: UserAnswer) => void
+    question: UserQuestion
 const OfflineBanner: ({ onRetry }: OfflineBannerProps) => JSX.Element
 type OfflineBannerProps = {…}
     onRetry: () => void
@@ -1151,14 +1012,15 @@ type ReplyActionsParams = {…}
     text: string
 const requiredAIUIParameter: (name: string, type: AIUIJSONSchema, description?: string) => AIUIParameter
 const safeAttachmentUrl: (url: string | undefined) => string | undefined
-const SelectedAttachmentsRow: ({ attachments, className, onRemove, }: SelectedAttachmentsRowProps) => JSX.Element | null
+const SelectedAttachmentsRow: ({ attachments, className, onRemove, }: SelectedAttachmentsRowProps) => JSX.Element
 type SelectedAttachmentsRowProps = {…}
     attachments: ReadonlyArray<ComposerAttachment>
     className?: string | undefined
     onRemove: (id: string) => void
-const SelectedChatOptionChip: ({ className, onRemove, option, }: SelectedChatOptionChipProps) => JSX.Element
+const SelectedChatOptionChip: ({ className, disabled, onRemove, option, }: SelectedChatOptionChipProps) => JSX.Element
 type SelectedChatOptionChipProps = {…}
     className?: string | undefined
+    disabled?: boolean | undefined
     onRemove: () => void
     option: ChatOption
 const SessionErrorState: ({ failed, onRetry, }: SessionErrorStateProps) => JSX.Element
@@ -1183,6 +1045,65 @@ type SpeechToTextButtonProps = {…}
     onStart?: (() => void) | undefined
     onTranscript: (text: string) => void
 type SpeechToTextError = string
+type Starters = {…}
+    onSuggestionTap: (prompt: string) => void
+    suggestions: ReadonlyArray<SuggestionItem>
+class Streami18n: typeof Streami18n
+    new(options?: Streami18nOptions): Streami18n
+    DateTimeParser: DateTimeParserModule
+    addOrUpdateLocale: any
+    addResources: any
+    assertPluralRulesCoverage: any
+    createFormatterContext: any
+    currentLanguage: string
+    currentLanguageValue: any
+    dayjsLocales: any
+    disableDateTimeTranslations: any
+    ensureLanguage: any
+    formatters: PredefinedFormatters & CustomFormatters
+    i18nInstance: i18n
+    i18nextConfig: any
+    i18nextResources: any
+    init: () => Promise<Streami18nState<TranslationCatalog, never>>
+    initPromise?: any
+    initialized: boolean
+    localeExists: any
+    logger: (message?: string) => void
+    overrideTFunction: (t: StreamTFunctionFor<TranslationCatalog, never>) => void
+    registerFormatters: any
+    registerTranslation: (language: string, translation: TranslationDictionaryOf<TranslationCatalog>, dayjsLocaleConfig?: DayjsLocaleConfig) => void
+    registeredLanguages: ReadonlySet<string>
+    runInit: any
+    setLanguage: (language: string) => Promise<void>
+    state: StateStore<Streami18nState<TranslationCatalog, never>>
+    t: StreamTFunctionFor<TranslationCatalog, never>
+    tDateTimeParser: TDateTimeParser
+    tOverridden: any
+    timezone?: string
+    translate: any
+    translationBuilder: TranslationBuilder
+    translationBuilderTopics: any
+    translations: any
+    validateCurrentLanguage: any
+type Streami18nOptions = {…}
+    DateTimeParser?: DateTimeParserModule
+    dayjsLocaleConfigForLanguage?: DayjsLocaleConfig
+    debug?: boolean
+    disableDateTimeTranslations?: boolean
+    formatters?: Partial<PredefinedFormatters> & CustomFormatters
+    i18nextConfigOverrides?: Partial<InitOptions<object>>
+    language?: string
+    logger?: (message?: string) => void
+    parseMissingKeyHandler?: (key: string, defaultValue?: string) => string
+    runtimeDefaults?: Record<string, string>
+    timezone?: string
+    translationBuilderTopics?: Record<string, TranslationTopicConstructor>
+    translationsForLanguage?: TranslationDictionaryOf<TranslationCatalog>
+type Streami18nState = {…}
+    initialized: boolean
+    language: string
+    t: StreamTFunctionFor<TranslationCatalog, never>
+    tDateTimeParser: TDateTimeParser
 const StreamingMessageView: ({ className, codeBlocks, imageUrl, onWritingChange, text, }: StreamingMessageViewProps) => JSX.Element
 type StreamingMessageViewProps = {…}
     className?: string | undefined
@@ -1192,9 +1113,996 @@ type StreamingMessageViewProps = {…}
     text: string
 const StreamingReasoningView: ({ className, footnote, maxExpandedHeight, ...props }: StreamingReasoningViewProps) => JSX.Element
 type StreamingReasoningViewProps = Omit<ReasoningStateProps, 'stepKey'> & { readonly maxExpandedHeight?: number | undefined; readonly footnote?: ReactNode | undefined; readonly className?: string | undefined; }
-const SuggestionsView: ({ className, onSuggestionTap, suggestions, }: SuggestionsViewProps) => JSX.Element | null
-type SuggestionsViewProps = SuggestionsViewProps & { readonly className?: string | undefined; }
-const thinkHarderChatOption: (strings: AgentStrings, reasoningEffort?: string) => ChatOption
+type StreamTFunction = { <K extends 'composer.attachments.leftOut.error' | 'composer.photos.attached.accessibilityLabel' | 'composer.photos.failed.error' | 'relativeTime.daysAgo' | 'relativeTime.weeksAgo'>(key: K, options: TOptionsBase & $Dictionary & { count: number; } & ([CopyFor<TranslationCatalog, K> extends `${string}{{${infer V}}}${infer Rest}` ? (((V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : (V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R : R : R : R : R : R : R : R : R : V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends '' ? never : (V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : (V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R : R : R : R : R : R : R : R : R : V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) | (Rest extends `${string}{{${infer V}}}${infer Rest}` ? any : never) : never] extends [never] ? Record<never, never> : { [K in CopyFor<TranslationCatalog, K> extends `${string}{{${infer V}}}${infer Rest}` ? (((V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : (V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R : R : R : R : R : R : R : R : R : V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends '' ? never : (V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : (V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? R extends ` ${infer R}` | `
+${infer R}` | `\t${infer R}` ? any : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R extends `${infer R} ` | `${infer R}
+` | `${infer R}\t` ? any : R : R : R : R : R : R : R : R : R : R : V extends `${infer Name},${string}` ? Name : V extends `${infer Name}|${string}` ? Name : V) | (Rest extends `${string}{{${infer V}}}${infer Rest}` ? any : never) : never]: string | number; })): string; (key: FormatterExpressionKey, options?: TOptions & Record<string, unknown>): string; <K extends ProseKeyOf<TranslationCatalog, never>>(key: K, defaultValue: string, options?: TOptions & Record<string, unknown>): string; (key: DynamicTranslationKey, defaultValueOrOptions?: string | (TOptions & Record<string, unknown>), options?: TOptions & Record<string, unknown>): string; }
+type Suggestion = {…}
+    actionTitle?: string | undefined
+    description?: string | undefined
+    icon?: ReactNode
+    id?: string | undefined
+    prompt?: string | undefined
+    shortTitle?: string | undefined
+    title: string
+const suggestionCard: (item: SuggestionItem) => Suggestion & { readonly prompt: string; }
+const SuggestionCardContent: ({ card, onSend, }: SuggestionContentProps) => JSX.Element
+const SuggestionCardDeck: ({ className, isExpanded, onExpandedChange, onSuggestionSend, onSuggestionTap, suggestions, }: SuggestionCardDeckProps) => JSX.Element | null
+type SuggestionCardDeckProps = SuggestionsViewProps & { readonly isExpanded?: boolean | undefined; readonly onExpandedChange?: ((expanded: boolean) => void) | undefined; readonly onSuggestionSend?: ((prompt: string) => void) | undefined; readonly className?: string | undefined; }
+type SuggestionContentProps = {…}
+    card: Suggestion
+    index: number
+    onPick?: (() => void) | undefined
+    onSend?: (() => void) | undefined
+type SuggestionItem = string | Suggestion
+const taskPlanViews: (plans: TaskPlans, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
+type TDateTimeParser = (input?: TDateTimeParserInput) => TDateTimeParserOutput
+const thinkHarderChatOption: (t: StreamTFunction, reasoningEffort?: string) => ChatOption
 const ToolApprovalCard: ({ approval, className, onDecide, }: ToolApprovalCardProps) => JSX.Element
 type ToolApprovalCardProps = {…}
     approval: AIToolApproval
@@ -1217,13 +2125,31 @@ type ToolCallsPanelProps = {…}
     onRetryAuthorization?: ((call: AIToolCall) => void) | undefined
     showToolCalls?: boolean | undefined
     toolCalls: ReadonlyArray<AIToolCall>
+type ToolViewParams = {…}
+    actions: ToolCallActions
+    call: AIToolCall
+type TopBarProps = {…}
+    closeSuggestions: () => void
+    hasMessages: boolean
+    suggestionsOpen: boolean
 type TrailingComposerParams = {…}
     composer: MessageComposerState
+type TranslationCatalog = TranslationCatalog & TranslationCatalog & { readonly "relativeTime.daysAgo_one": '{{ count }}d ago'; readonly "relativeTime.daysAgo_other": '{{ count }}d ago'; readonly "relativeTime.today": 'Today'; readonly "relativeTime.weeksAgo_one": '{{ count }}w ago'; readonly "relativeTime.weeksAgo_other": '{{ count }}w ago'; readonly "relativeTime.yesterday": 'Yesterday'; }
+type TranslationDictionary = Partial<Record<CatalogKeyOf<TranslationCatalog>, string>> & Partial<Record<'composer.attachments.leftOut.error_one' | 'composer.attachments.leftOut.error_other' | 'composer.photos.attached.accessibilityLabel_one' | 'composer.photos.attached.accessibilityLabel_other' | 'composer.photos.failed.error_one' | 'composer.photos.failed.error_other' | 'relativeTime.daysAgo_one' | 'relativeTime.daysAgo_other' | 'relativeTime.weeksAgo_one' | 'relativeTime.weeksAgo_other' | 'composer.attachments.leftOut.error_zero' | 'composer.photos.attached.accessibilityLabel_zero' | 'composer.photos.failed.error_zero' | 'relativeTime.daysAgo_zero' | 'relativeTime.weeksAgo_zero' | 'composer.attachments.leftOut.error_two' | 'composer.photos.attached.accessibilityLabel_two' | 'composer.photos.failed.error_two' | 'relativeTime.daysAgo_two' | 'relativeTime.weeksAgo_two' | 'composer.attachments.leftOut.error_few' | 'composer.photos.attached.accessibilityLabel_few' | 'composer.photos.failed.error_few' | 'relativeTime.daysAgo_few' | 'relativeTime.weeksAgo_few' | 'composer.attachments.leftOut.error_many' | 'composer.photos.attached.accessibilityLabel_many' | 'composer.photos.failed.error_many' | 'relativeTime.daysAgo_many' | 'relativeTime.weeksAgo_many', string>>
+type TranslationKey = 'chart.accessibilityLabel' | 'chart.loading.label' | 'chart.withSeries.accessibilityLabel' | 'common.cancel.label' | 'common.close.label' | 'common.copied.label' | 'common.copy.label' | 'common.dismiss.label' | 'common.edit.label' | 'common.retry.label' | 'common.save.label' | 'common.search.label' | 'common.share.label' | 'common.tryAgain.label' | 'composer.addAttachments.accessibilityLabel' | 'composer.agentActions.accessibilityLabel' | 'composer.attachment.remove.accessibilityLabel' | 'composer.attachment.removed.accessibilityLabel' | 'composer.attachment.unknownFileName.label' | 'composer.attachments.limitReached.error' | 'composer.camera.label' | 'composer.chatOptions.accessibilityLabel' | 'composer.chatOptions.remove.accessibilityLabel' | 'composer.dictation.cancel.accessibilityLabel' | 'composer.dictation.deniedBrowser.error' | 'composer.dictation.start.accessibilityLabel' | 'composer.dictation.stop.accessibilityLabel' | 'composer.dictation.transcribing.label' | 'composer.input.accessibilityLabel' | 'composer.input.placeholder' | 'composer.photo.failed.accessibilityLabel' | 'composer.photos.label' | 'composer.send.accessibilityLabel' | 'composer.startVoice.accessibilityLabel' | 'composer.stop.accessibilityLabel' | 'composer.suggestions.label' | 'composer.suggestions.showAll.description' | 'message.actions.accessibilityLabel' | 'message.actions.rateNegative.label' | 'message.actions.ratePositive.label' | 'message.actions.regenerate.label' | 'message.attachment.image.label' | 'message.attachment.openOriginal.label' | 'message.branchSwitcher.next.accessibilityLabel' | 'message.branchSwitcher.previous.accessibilityLabel' | 'message.branchSwitcher.versionOf.accessibilityLabel' | 'message.edit.accessibilityLabel' | 'message.markdown.footnoteBack.accessibilityLabel' | 'message.markdown.footnotes.label' | 'message.markdown.imageLink.accessibilityLabel' | 'message.sources.label' | 'plan.header.title' | 'plan.progress.label' | 'plan.step.done.label' | 'plan.step.inProgress.label' | 'plan.step.notStarted.label' | 'plan.step.skipped.label' | 'question.answer.label' | 'question.answered.text' | 'question.expired.text' | 'question.needsInput.label' | 'question.skip.label' | 'question.skipped.text' | 'question.submit.label' | 'session.connecting.label' | 'session.emptyState.description' | 'session.emptyState.title' | 'session.messageList.loadingOlder.accessibilityLabel' | 'session.messageList.scrollToLatest.accessibilityLabel' | 'session.offlineBanner.text' | 'toolCall.approval.allow.label' | 'toolCall.approval.answerNotSent.error' | 'toolCall.approval.dontAllow.label' | 'toolCall.approval.whatItSends.label' | 'toolCall.authorization.connect.label' | 'toolCall.authorization.connecting.label' | 'toolCall.authorization.couldntOpen.error' | 'toolCall.authorization.notNow.label' | 'toolCall.failureDetails.label' | 'toolCall.status.failed.label' | 'voice.agent.accessibilityLabel' | 'voice.hangUp.accessibilityLabel' | 'voice.mute.accessibilityLabel' | 'voice.retryCall.accessibilityLabel' | 'voice.startCall.accessibilityLabel' | 'voice.talk.label' | 'voice.unmute.accessibilityLabel' | 'composer.chatOptions.thinkHarder.description' | 'composer.chatOptions.thinkHarder.title' | 'message.attachment.file.label' | 'reasoning.thinking.label' | 'reasoning.thinkingFor.label' | 'reasoning.thoughtFor.label' | 'reasoning.thoughtProcess.label' | 'session.connectionFailed.title' | 'session.offline.description' | 'session.offline.title' | 'session.outOfCredit.description' | 'session.outOfCredit.title' | 'toolCall.authorization.connectedTo.label' | 'toolCall.authorization.didntComplete.text' | 'toolCall.authorization.expired.text' | 'toolCall.authorization.notConnected.label' | 'toolCall.status.awaitingApproval.label' | 'toolCall.status.awaitingAuthorization.label' | 'toolCall.status.cancelled.label' | 'toolCall.status.declined.label' | 'voice.state.connecting.label' | 'voice.state.listening.label' | 'voice.state.ready.label' | 'voice.state.speaking.label' | 'voice.state.thinking.label' | 'voice.state.workingOn.label' | 'voice.trouble.cantAnswer.text' | 'voice.trouble.cantHear.text' | 'voice.trouble.cantSpeak.text' | 'voice.trouble.failed.text' | 'relativeTime.today' | 'relativeTime.yesterday' | 'composer.attachments.leftOut.error' | 'composer.photos.attached.accessibilityLabel' | 'composer.photos.failed.error' | 'relativeTime.daysAgo' | 'relativeTime.weeksAgo'
 function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
-const useAgentStrings: () => AgentStrings
+const useAgentTranslation: () => AgentTranslationContextValue
 const useAIUIEntrance: () => { props: { className: string; 'data-entrance': string; style: { transitionDelay: string; } | undefined; }; scope: (children: ReactNode) => JSX.Element; }
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 const useComponentFactory: () => AgentSessionComponentFactory
+const useDictation: ({ continuous, language: languageOption, onEnd, onError, onStart, onTranscript, }?: UseDictationOptions) => { readonly cancel: () => void; readonly isRecording: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; readonly toggle: () => void; }
+type UseDictationOptions = {…}
+    continuous?: boolean | undefined
+    language?: string | undefined
+    onEnd?: (() => void) | undefined
+    onError?: ((error: SpeechToTextError) => void) | undefined
+    onStart?: (() => void) | undefined
+    onTranscript?: ((text: string) => void) | undefined
 const useMessageComposerState: <A extends { id: string; }>(composer: MessageComposerState<A>) => MessageComposerStateValue<A>
 const UserMessageItem: ({ attachments, branch, className, message, onEdit, text, }: UserMessageItemProps) => JSX.Element
 type UserMessageItemProps = UserMessageParams & { readonly className?: string | undefined; }
@@ -1233,11 +2159,17 @@ type UserMessageParams = {…}
     message: AIMessage
     onEdit?: ((text: string) => void) | undefined
     text: string
-const useSpeechToText: ({ lang, onError, onTranscript, }?: UseSpeechToTextOptions) => { readonly isListening: boolean; readonly isSupported: boolean; readonly start: () => void; readonly stop: () => void; }
-type UseSpeechToTextOptions = {…}
-    lang?: string | undefined
-    onError?: ((error: SpeechToTextError) => void) | undefined
-    onTranscript?: ((text: string) => void) | undefined
+const userQuestionViews: (questions: UserQuestions, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
+const useStarters: (composer: MessageComposerState, suggestions: readonly SuggestionItem[]) => Starters
+function useStateStore: { <T extends Record<string, unknown>>(store: StateStore<T>): T; <T extends Record<string, unknown>>(store: StateStore<T> | undefined): T | undefined; <T extends Record<string, unknown>, O extends Readonly<Record<string, unknown> | readonly unknown[]>>(store: StateStore<T>, selector: (v: T) => O): O; <T extends Record<string, unknown>, O extends Readonly<Record<string, unknown> | readonly unknown[]>>(store: StateStore<T> | undefined, selector: (v: T) => O): O | undefined; }
+type UseStreami18nParams = {…}
+    i18nInstance?: Streami18n | undefined
+    language?: string | undefined
+    translations?: Record<string, LooseTranslationDictionary> | undefined
+const VoiceWaveform: ({ className, level: readLevel, }: VoiceWaveformProps) => JSX.Element
+type VoiceWaveformProps = {…}
+    className?: string | undefined
+    level?: (() => number | null) | undefined
 
 ## @stream-io/stream-agents-react/voice
 const CallAudio: ({ call }: { readonly call: Call; }) => JSX.Element
@@ -1246,14 +2178,15 @@ const DefaultVoiceViewFactory: {…}
     Captions: ComponentType<VoiceCaptionsProps>
     Controls: ComponentType<VoiceControlsProps>
     Indicator: ComponentType<VoiceIndicatorProps>
+    Question: ComponentType<NeedsInputCardProps>
     ToolApproval: ComponentType<VoiceToolApprovalCardProps>
     ToolCalls: ComponentType<ToolCallsPanelProps>
     TopBar: ComponentType
-function phaseLabel: (phase: VoicePhase, strings: { readonly voiceConnecting: string; readonly voiceReady: string; readonly voiceListening: string; readonly voiceThinking: string; readonly voiceSpeaking: string; readonly voiceWorkingOn: (skills: readonly string[]) => string; }) => string
-function troubleText: (context: string, strings: { readonly agentCantHear: string; readonly agentCantAnswer: string; readonly agentCantSpeak: string; readonly agentFailed: string; }) => string
+function phaseLabel: (phase: VoicePhase, t: CoreTFunction, language?: string) => string
+function troubleText: (context: string, t: CoreTFunction) => string
 const useAudioLevel: (stream: MediaStream | null | undefined) => () => number | null
 function visualizationState: (phase: VoicePhase) => VoiceAgentState
-type VoiceAgentState = 'connecting' | 'thinking' | 'idle' | 'listening' | 'speaking'
+type VoiceAgentState = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 const VoiceCaptions: ({ caption, className }: VoiceCaptionsProps) => JSX.Element
 type VoiceCaptionsProps = {…}
     caption: VoiceCaption | undefined
@@ -1287,11 +2220,12 @@ type VoiceToolApprovalCardProps = {…}
     approval: VoiceToolApproval
     className?: string | undefined
     onDecide: (allowed: boolean) => void
-const VoiceView: ({ autoStart, className, indicatorColors, listeningColors, onHangUp, viewFactory, visual, voice, }: VoiceViewProps) => JSX.Element
+const VoiceView: ({ autoStart, className, indicatorColors, listeningColors, onHangUp, questions, viewFactory, visual, voice, }: VoiceViewProps) => JSX.Element
 type VoiceViewFactory = {…}
     Captions: ComponentType<VoiceCaptionsProps>
     Controls: ComponentType<VoiceControlsProps>
     Indicator: ComponentType<VoiceIndicatorProps>
+    Question: ComponentType<NeedsInputCardProps>
     ToolApproval: ComponentType<VoiceToolApprovalCardProps>
     ToolCalls: ComponentType<ToolCallsPanelProps>
     TopBar: ComponentType
@@ -1301,6 +2235,7 @@ type VoiceViewProps = {…}
     indicatorColors?: ReadonlyArray<string> | undefined
     listeningColors?: ReadonlyArray<string> | undefined
     onHangUp?: (() => void) | undefined
+    questions?: UserQuestions | undefined
     viewFactory?: Partial<VoiceViewFactory> | undefined
     visual?: VoiceVisual | undefined
     voice: VoiceState
@@ -1344,7 +2279,7 @@ const A2UI_LEGACY_CATALOG_ID: 'stream-app-catalog'
 const A2UI_PROTOCOL_OVERVIEW: string
 const A2UI_VERSION: '1.0'
 type A2UIBasicComponent = ComponentClass<ReactA2uiComponentProps<Record<string, unknown>>, any> | FunctionComponent<ReactA2uiComponentProps<Record<string, unknown>>>
-type A2UIBasicComponentName = 'AudioPlayer' | 'Button' | 'Card' | 'CheckBox' | 'ChoicePicker' | 'Column' | 'DateTimeInput' | 'Divider' | 'Icon' | 'Image' | 'List' | 'Modal' | 'Row' | 'Slider' | 'Tabs' | 'Text' | 'TextField' | 'Video'
+type A2UIBasicComponentName = 'Image' | 'AudioPlayer' | 'Button' | 'Card' | 'CheckBox' | 'ChoicePicker' | 'Column' | 'DateTimeInput' | 'Divider' | 'Icon' | 'List' | 'Modal' | 'Row' | 'Slider' | 'Tabs' | 'Text' | 'TextField' | 'Video'
 type A2UIError = {…}
     code: string
     message: string
@@ -1388,5 +2323,5 @@ const aiChartsPlugin: () => AIMarkdownPlugin
 ## @stream-io/stream-agents-react/plugins/code
 const AICodeHighlighter: { (props: AICodeHighlighterProps): JSX.Element; displayName: string; }
 type AICodeHighlighterOptions = {…}
-    prism?: typeof import("prismjs") | undefined
+    languages?: ReadonlyArray<unknown> | undefined
 const aiCodePlugin: (options?: AICodeHighlighterOptions) => AIMarkdownPlugin

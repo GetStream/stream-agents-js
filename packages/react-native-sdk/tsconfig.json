@@ -17,7 +17,7 @@
       "@stream-io/stream-agents/chat": ["../core/src/chat.ts"],
       "@stream-io/stream-agents/react": ["../core/src/react.ts"],
       "@stream-io/stream-agents/react/a2ui": ["../core/src/react/a2ui.ts"],
-      "@stream-io/stream-agents/video": ["../core/src/video.ts"]
+      "@stream-io/stream-agents/voice": ["../core/src/voice.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"]

@@ -6,7 +6,9 @@ import { describe, it } from 'node:test';
 
 import { ConfigurationError } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
-import { parsePages, parseSimulations, parseSkill } from '../src/folder.js';
+import { parsePages } from '../src/folder/knowledge.js';
+import { parseSimulations } from '../src/folder/simulations.js';
+import { parseSkill } from '../src/folder/skills.js';
 
 /** Writes an agent directory, with an agent.yaml unless told otherwise, and hands back its path. */
 async function agentDir(
@@ -298,7 +300,7 @@ describe('loadFolder', () => {
       ['connectors:\n  - connector: linear\n', /a connector needs a name/],
       [
         'connectors:\n  - name: github\n    connection: ""\n',
-        /connector "github": connection must be a connection id or label/,
+        /connector "github": connection must be user, or an app connection's id or label/,
       ],
       [
         'connectors:\n  - name: github\n    tools: []\n',

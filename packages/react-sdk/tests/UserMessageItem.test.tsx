@@ -250,6 +250,42 @@ describe('UserMessageItem', () => {
     expect(queryByLabel(container, 'Edit')).toBeUndefined();
   });
 
+  it('puts the pictures sent with text inside its bubble, above the text, and other files above it', () => {
+    const { container } = render(
+      <UserMessageItem
+        attachments={[
+          ATTACHMENTS[0]!,
+          {
+            kind: 'file',
+            url: 'https://cdn.example.com/plan.pdf',
+            name: 'plan.pdf',
+            size: 1024,
+            mimeType: 'application/pdf',
+            extraData: {},
+          },
+        ]}
+        message={message}
+        text="What is in this?"
+      />,
+    );
+    const inBubble = container.querySelector(
+      '.str-agents__user-message__bubble',
+    )!;
+    expect(
+      inBubble.classList.contains(
+        'str-agents__user-message__bubble--with-media',
+      ),
+    ).toBe(true);
+    expect(inBubble.querySelector('img')?.getAttribute('alt')).toBe('a.png');
+    expect(
+      inBubble.querySelector('.str-agents__user-message__text')?.textContent,
+    ).toBe('What is in this?');
+    expect(
+      container.querySelector('.str-agents__user-message__attachments')
+        ?.textContent,
+    ).toContain('plan.pdf');
+  });
+
   it('shows the photos sent with the question', () => {
     const { container } = render(
       <UserMessageItem

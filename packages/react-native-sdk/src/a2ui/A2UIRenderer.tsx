@@ -23,12 +23,12 @@ import {
 } from '@stream-io/stream-agents/react/a2ui';
 
 import { A2UIPlaceholder } from './A2UIPlaceholder';
-import { A2UISurfaceView } from './A2UISurface';
-import { A2UI_BASIC_COMPONENTS } from './components/basicComponents';
+import { A2UISurfaceView } from './surface/A2UISurfaceView';
+import { A2UI_BASIC_COMPONENTS } from './components/registry';
 import type { A2UIComponents, A2UIIcons } from './components/types';
 
 import { primitives } from '../internal/tokens';
-import { useAgentTheme } from '../theme';
+import { useAgentTheme } from '../theme/context';
 
 export type A2UIRendererOptions = {
   /**

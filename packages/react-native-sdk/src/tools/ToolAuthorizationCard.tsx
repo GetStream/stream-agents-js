@@ -1,8 +1,8 @@
 import type { AIToolAuthorization } from '@stream-io/stream-agents/chat';
 import { toolAuthorizationOutcome } from '@stream-io/stream-agents/react';
 
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 import { ToolCard, ToolCardButton } from './ToolCard';
 
 export type ToolAuthorizationCardProps = {
@@ -21,7 +21,7 @@ export const ToolAuthorizationCard = ({
   onConnect,
   onDecline,
 }: ToolAuthorizationCardProps) => {
-  const strings = useAgentStrings();
+  const { t } = useAgentTranslation();
   const card = useAgentTheme().messageParts?.authorizationCard;
   const busy = authorization.isSending;
   return (
@@ -33,8 +33,9 @@ export const ToolAuthorizationCard = ({
               disabled={busy || !authorization.url}
               label={
                 busy
-                  ? strings.connectingAccount
-                  : (authorization.connectTitle ?? strings.connect)
+                  ? t('toolCall.authorization.connecting.label', 'Connecting…')
+                  : (authorization.connectTitle ??
+                    t('toolCall.authorization.connect.label', 'Connect'))
               }
               onPress={onConnect}
               primary
@@ -43,7 +44,10 @@ export const ToolAuthorizationCard = ({
             />
             <ToolCardButton
               disabled={busy}
-              label={authorization.declineTitle ?? strings.notNow}
+              label={
+                authorization.declineTitle ??
+                t('toolCall.authorization.notNow.label', 'Not now')
+              }
               onPress={onDecline}
               style={card?.declineButton}
               textStyle={card?.declineButtonText}
@@ -52,9 +56,16 @@ export const ToolAuthorizationCard = ({
         ) : null
       }
       busy={busy}
-      failure={authorization.failed ? strings.signInCouldntOpen : undefined}
+      failure={
+        authorization.failed
+          ? t(
+              'toolCall.authorization.couldntOpen.error',
+              "The sign-in couldn't be opened. Try again.",
+            )
+          : undefined
+      }
       lines={authorization.message ? [authorization.message] : []}
-      outcome={toolAuthorizationOutcome(authorization, strings)}
+      outcome={toolAuthorizationOutcome(authorization, t)}
       style={card}
       testID="ai-tool-authorization-card"
       title={authorization.title}

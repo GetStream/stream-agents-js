@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { getEventListeners, once } from 'node:events';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -20,9 +20,11 @@ import {
   StreamAgents,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
-import * as stream from '../src/stream.js';
+import * as stream from '../src/stream/credentials.js';
 import { TestRouter } from './router.js';
-import { parseDeclaration, parseSkill } from '../src/folder.js';
+import { parseDeclaration } from '../src/folder/declaration/declaration.js';
+import { parseSkill } from '../src/folder/skills.js';
+import { useFakeClock } from './clock.js';
 
 const row: Schemas['Session'] = {
   id: 'session-1',
@@ -125,8 +127,8 @@ describe('production hardening', () => {
     await session.close();
     assert.equal(isLive(session.state.getLatestValue()), false);
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
     const events = [];
     for await (const event of session.events()) {
@@ -150,8 +152,8 @@ describe('production hardening', () => {
     await session.close();
     assert.equal(isLive(session.state.getLatestValue()), false);
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
   });
 
@@ -170,8 +172,8 @@ describe('production hardening', () => {
     await session.close();
     assert.equal(isLive(session.state.getLatestValue()), false);
     assert.deepEqual(session.state.getLatestValue().connection, {
-      kind: 'disconnected',
-      reason: 'closed',
+      kind: 'closed',
+      reason: 'user',
     });
   });
 
@@ -325,7 +327,8 @@ describe('production hardening', () => {
     assert.equal(router.requestsTo('POST', '/v1/agents/sync').length, 2);
   });
 
-  it('retries a safe request whose response body was truncated', async () => {
+  it('retries a safe request whose response body was truncated', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const retrying = new StreamAgents({
       url: router.url,
       customerId: 'local',
@@ -406,6 +409,63 @@ describe('production hardening', () => {
     assert.equal(exported, text);
     router.serve('GET', '/v1/data/export', { text: '' });
     assert.equal(await api.get('/v1/data/export'), '');
+  });
+
+  it('releases reusable request signals without AbortSignal.any', async () => {
+    const { any } = AbortSignal;
+    const statics = AbortSignal as unknown as Record<string, unknown>;
+    statics['any'] = undefined;
+    const caller = new AbortController();
+    const signal = caller.signal;
+    try {
+      for (const timeoutMs of [0, 1000]) {
+        let fail = false;
+        const client = new StreamAgents({
+          customerId: 'local',
+          url: router.url,
+          timeoutMs,
+          maxRetries: 0,
+          fetch: async () => Response.json({}, { status: fail ? 400 : 200 }),
+        });
+        for (let i = 0; i < 3; i++) {
+          await client.get('/v1/agents/configs', { signal });
+          assert.equal(getEventListeners(signal, 'abort').length, 0);
+        }
+        fail = true;
+        await assert.rejects(
+          client.get('/v1/agents/configs', { signal }),
+          RouterError,
+        );
+        assert.equal(getEventListeners(signal, 'abort').length, 0);
+      }
+    } finally {
+      statics['any'] = any;
+    }
+  });
+
+  it('still lets the caller abort an event stream after receiving headers', async () => {
+    const caller = new AbortController();
+    let cancelled = false;
+    const client = new StreamAgents({
+      customerId: 'local',
+      url: router.url,
+      fetch: async () =>
+        new Response(
+          new ReadableStream({
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    });
+    const events = await client.get('/v1/agents/logs/stream', {
+      signal: caller.signal,
+    });
+    const read = events.getReader().read();
+    caller.abort();
+    await assert.rejects(read, { name: 'AbortError' });
+    assert.equal(cancelled, true);
   });
 
   it('returns an event stream as bytes instead of parsing it as JSON', async () => {

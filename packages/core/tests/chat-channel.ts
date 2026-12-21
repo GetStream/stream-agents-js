@@ -1,8 +1,10 @@
+import { StateStore } from '@stream-io/state-store';
+import { ChatChannel } from '../src/chat/connection/channel.js';
+import { type ChatConnection } from '../src/chat/connection/connection.js';
 import {
-  ChatChannel,
-  type ChatConnection,
+  type ChatConnectionState,
   type ChatEvent,
-} from '../src/chat-connection.js';
+} from '../src/chat/connection/types.js';
 
 type Message = { id: string; [field: string]: unknown };
 
@@ -25,6 +27,7 @@ export class TestChannel extends ChatChannel {
   constructor(cid = 'agent:kept') {
     const holder: { channel?: TestChannel } = {};
     const connection = {
+      state: new StateStore<ChatConnectionState>({ kind: 'idle' }),
       post: async (_path: string, body: Record<string, unknown>) =>
         holder.channel!.answer(body),
     };

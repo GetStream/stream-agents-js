@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 
-import type { AIToolApproval, AIToolCall } from '../../agent-session-state.js';
-import type { VoicePhase } from '../../voice-presence.js';
+import type { AIToolApproval, AIToolCall } from '../../agent-session/types.js';
+import type { VoicePhase } from '../../voice/presence.js';
 
 /**
  * What a `VoiceView` reads from `voice.state`, as `VoiceStateValue` has it. `call` is for a view
@@ -89,6 +89,8 @@ export function voiceToolApprovalOf(approval: {
   readonly request: {
     readonly id: string;
     readonly reason: string;
+    /** The call's arguments, a JSON object encoded as a string. */
+    readonly arguments?: string | undefined;
     readonly approval: {
       readonly title: string;
       readonly message?: string | undefined;
@@ -107,6 +109,7 @@ export function voiceToolApprovalOf(approval: {
     reason: request.reason || undefined,
     allowTitle: request.approval.allowTitle,
     declineTitle: request.approval.declineTitle,
+    arguments: request.arguments || undefined,
     decision: undefined,
     isSending,
     failed,

@@ -1,14 +1,10 @@
 import type { ReasoningPart } from '@stream-io/stream-agents/chat';
 import { render, screen } from '@testing-library/react-native';
 
+import { AgentTranslationProvider } from '../src/i18n';
 import { StreamingReasoningView } from '../src/reasoning/StreamingReasoningView';
 import { AIToolCallView } from '../src/tools/AIToolCallView';
 import { toolCall } from './fixtures';
-
-let mockDeviceLocale = 'en-US';
-jest.mock('../src/internal/locale', () => ({
-  deviceLocale: () => mockDeviceLocale,
-}));
 
 const round: ReasoningPart = {
   type: 'reasoning',
@@ -20,25 +16,23 @@ const round: ReasoningPart = {
 };
 
 describe('durations', () => {
-  it("are written in the device's language", () => {
-    mockDeviceLocale = 'de-DE';
-
+  it("are written in the views' language", async () => {
     render(
-      <AIToolCallView
-        part={toolCall({ status: 'completed', durationMs: 420 })}
-      />,
+      <AgentTranslationProvider language="de">
+        <AIToolCallView
+          part={toolCall({ status: 'completed', durationMs: 420 })}
+        />
+        <StreamingReasoningView part={round} />
+      </AgentTranslationProvider>,
     );
-    expect(screen.getByText('0,4 Sek.')).toBeTruthy();
 
-    render(<StreamingReasoningView part={round} />);
+    expect(await screen.findByText('0,4 Sek.')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Thought for 1 Min. 5 Sek.' }),
     ).toBeTruthy();
   });
 
-  it('are written in English on an English device', () => {
-    mockDeviceLocale = 'en-GB';
-
+  it("are written in the device's locale without a provider", () => {
     render(
       <AIToolCallView
         part={toolCall({ status: 'completed', durationMs: 65_000 })}
@@ -50,38 +44,5 @@ describe('durations', () => {
     expect(
       screen.getByRole('button', { name: 'Thought for 1m 5s' }),
     ).toBeTruthy();
-  });
-});
-
-describe('deviceLocale', () => {
-  const load = (): typeof import('../src/internal/locale') => {
-    let locale: typeof import('../src/internal/locale') | undefined;
-    jest.isolateModules(() => {
-      locale = jest.requireActual('../src/internal/locale');
-    });
-    return locale!;
-  };
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('is the locale the device formats in', () => {
-    jest
-      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
-      .mockReturnValue({
-        ...new Intl.DateTimeFormat('en-US').resolvedOptions(),
-        locale: 'fr-FR',
-      });
-
-    expect(load().deviceLocale()).toBe('fr-FR');
-  });
-
-  it('is US English where the device names none', () => {
-    jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
-      throw new RangeError('no locale');
-    });
-
-    expect(load().deviceLocale()).toBe('en-US');
   });
 });

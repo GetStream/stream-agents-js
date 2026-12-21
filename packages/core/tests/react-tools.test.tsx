@@ -5,18 +5,20 @@ import type {
   AIToolApproval,
   AIToolAuthorization,
   AIToolCall,
-} from '../src/agent-session-state.js';
+} from '../src/agent-session/types.js';
 import {
   approvalLines,
   ConnectorSignInError,
-  coreAgentStrings,
   isConnectorSignInStatus,
+  isLongToolArguments,
   readConnectorSignInResult,
+  toolArgumentsText,
   toolAuthorizationOutcome,
   toolCallDetail,
   useToolCallElapsed,
 } from '../src/react.js';
 import { hooked } from './hooked.js';
+import { english, translator } from './translate.js';
 
 const toolCall = (fields: Partial<AIToolCall> = {}): AIToolCall => ({
   id: 'call-1',
@@ -65,40 +67,31 @@ const signIn = (
 describe('toolCallDetail', () => {
   it('says what a call is waiting for or how it ended', () => {
     assert.equal(
-      toolCallDetail(
-        toolCall({ status: 'awaiting_approval' }),
-        coreAgentStrings,
-      ),
+      toolCallDetail(toolCall({ status: 'awaiting_approval' }), english),
       'Waiting for approval',
     );
     assert.equal(
-      toolCallDetail(
-        toolCall({ status: 'awaiting_authorization' }),
-        coreAgentStrings,
-      ),
+      toolCallDetail(toolCall({ status: 'awaiting_authorization' }), english),
       'Waiting for you to sign in',
     );
     assert.equal(
-      toolCallDetail(toolCall({ status: 'failed' }), coreAgentStrings),
+      toolCallDetail(toolCall({ status: 'failed' }), english),
       "Didn't complete",
     );
     assert.equal(
-      toolCallDetail(toolCall({ status: 'cancelled' }), coreAgentStrings),
+      toolCallDetail(toolCall({ status: 'cancelled' }), english),
       'Cancelled',
     );
   });
 
   it('says nothing of a running, completed or unknown call without a detail of its own', () => {
     for (const status of ['running', 'completed', 'queued']) {
-      assert.equal(
-        toolCallDetail(toolCall({ status }), coreAgentStrings),
-        undefined,
-      );
+      assert.equal(toolCallDetail(toolCall({ status }), english), undefined);
     }
     assert.equal(
       toolCallDetail(
         toolCall({ status: 'running', detail: 'Page 2' }),
-        coreAgentStrings,
+        english,
       ),
       'Page 2',
     );
@@ -108,7 +101,7 @@ describe('toolCallDetail', () => {
     assert.equal(
       toolCallDetail(
         toolCall({ status: 'failed', detail: 'No network' }),
-        coreAgentStrings,
+        english,
       ),
       'No network',
     );
@@ -116,20 +109,20 @@ describe('toolCallDetail', () => {
       status: 'cancelled',
       approval: approval({ decision: 'declined' }),
     });
-    assert.equal(toolCallDetail(declined, coreAgentStrings), 'Declined');
+    assert.equal(toolCallDetail(declined, english), 'Declined');
     assert.equal(
-      toolCallDetail({ ...declined, detail: 'Not today' }, coreAgentStrings),
+      toolCallDetail({ ...declined, detail: 'Not today' }, english),
       'Not today',
     );
   });
 
-  it("says it in an app's own words", () => {
+  it("says it in an app's own words", async () => {
+    const macedonian = await translator('mk', {
+      'toolCall.status.failed.label': 'Не успеа',
+    });
     assert.equal(
-      toolCallDetail(toolCall({ status: 'failed' }), {
-        ...coreAgentStrings,
-        toolCallFailed: 'Ne uspea',
-      }),
-      'Ne uspea',
+      toolCallDetail(toolCall({ status: 'failed' }), macedonian),
+      'Не успеа',
     );
   });
 });
@@ -212,32 +205,46 @@ describe('approvalLines', () => {
   });
 });
 
+describe('toolArgumentsText', () => {
+  it('shows what a call sends as indented JSON, from an object or the JSON string the model wrote', () => {
+    const indented = '{\n  "city": "Amsterdam",\n  "days": 3\n}';
+    assert.equal(toolArgumentsText({ city: 'Amsterdam', days: 3 }), indented);
+    assert.equal(toolArgumentsText('{"city":"Amsterdam","days":3}'), indented);
+  });
+
+  it('shows nothing for a call with no arguments, and text that is not JSON as it is', () => {
+    for (const none of [undefined, null, '', {}, '{}', 'null']) {
+      assert.equal(toolArgumentsText(none), undefined, JSON.stringify(none));
+    }
+    assert.equal(toolArgumentsText('rm -rf /tmp/cache'), 'rm -rf /tmp/cache');
+    assert.equal(toolArgumentsText([1, 2]), '[\n  1,\n  2\n]');
+  });
+
+  it('folds away arguments over 280 characters or 6 lines', () => {
+    assert.equal(isLongToolArguments('x'.repeat(280)), false);
+    assert.equal(isLongToolArguments('x'.repeat(281)), true);
+    assert.equal(isLongToolArguments('a\nb\nc\nd\ne\nf'), false);
+    assert.equal(isLongToolArguments('a\nb\nc\nd\ne\nf\ng'), true);
+  });
+});
+
 describe('toolAuthorizationOutcome', () => {
   it('says nothing while the sign-in is open, then how it ended', () => {
+    assert.equal(toolAuthorizationOutcome(signIn(), english), undefined);
     assert.equal(
-      toolAuthorizationOutcome(signIn(), coreAgentStrings),
-      undefined,
-    );
-    assert.equal(
-      toolAuthorizationOutcome(
-        signIn({ status: 'connected' }),
-        coreAgentStrings,
-      ),
+      toolAuthorizationOutcome(signIn({ status: 'connected' }), english),
       'Connected to Linear',
     );
     assert.equal(
-      toolAuthorizationOutcome(
-        signIn({ status: 'declined' }),
-        coreAgentStrings,
-      ),
+      toolAuthorizationOutcome(signIn({ status: 'declined' }), english),
       'Not connected',
     );
     assert.equal(
-      toolAuthorizationOutcome(signIn({ status: 'expired' }), coreAgentStrings),
+      toolAuthorizationOutcome(signIn({ status: 'expired' }), english),
       'This sign-in has expired.',
     );
     assert.equal(
-      toolAuthorizationOutcome(signIn({ status: 'failed' }), coreAgentStrings),
+      toolAuthorizationOutcome(signIn({ status: 'failed' }), english),
       "The sign-in didn't complete.",
     );
   });
@@ -246,12 +253,12 @@ describe('toolAuthorizationOutcome', () => {
     assert.equal(
       toolAuthorizationOutcome(
         signIn({ providerName: undefined, status: 'connected' }),
-        coreAgentStrings,
+        english,
       ),
       'Connected to Connect Linear',
     );
     assert.equal(
-      toolAuthorizationOutcome(signIn({ status: 'revoked' }), coreAgentStrings),
+      toolAuthorizationOutcome(signIn({ status: 'revoked' }), english),
       "The sign-in didn't complete.",
     );
   });

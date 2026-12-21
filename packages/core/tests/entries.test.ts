@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const source = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 const read = (file: string): string => readFileSync(join(source, file), 'utf8');
+/** The declaration the suite's build emitted for a source file, next to this test's own output. */
+const declarations = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const readDeclaration = (file: string): string =>
+  readFileSync(join(declarations, file.replace(/\.tsx?$/, '.d.ts')), 'utf8');
 
 /** `text` matched literally inside a regular expression. */
 const escaped = (text: string): string =>
@@ -65,6 +69,30 @@ function loaded(entry: string): Set<string> {
 
 const REACT_ENTRIES = ['react.ts', 'react/a2ui.ts', 'react/a2ui-engine.ts'];
 
+/** The package's build, which the tests read only where it was built first. */
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
+
+/** The files of the build that `entry` imports or declares, following relative imports. */
+function built(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const queue = [entry];
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, path] of readFileSync(join(dist, file), 'utf8').matchAll(
+      /from ["'](\.{1,2}\/[^"']+)["']/g,
+    )) {
+      // A declaration names the module it declares by its `.js`.
+      const next = join(dirname(file), path!);
+      queue.push(
+        file.endsWith('.d.ts') ? next.replace(/\.js$/, '.d.ts') : next,
+      );
+    }
+  }
+  return seen;
+}
+
 describe('the modules each entry reaches', () => {
   it('never reach the optional @stream-io/video-client, which only the /video entry needs', () => {
     for (const entry of ['index.ts', 'chat.ts', ...REACT_ENTRIES]) {
@@ -77,8 +105,66 @@ describe('the modules each entry reaches', () => {
     }
   });
 
+  it('keep the /voice entry free of Stream Video, in its sources and its declarations', () => {
+    const offending = importing('voice.ts', '@stream-io/video-client');
+    assert.deepEqual(
+      offending,
+      [],
+      `voice.ts reaches it through ${offending.join(', ')}`,
+    );
+    const pattern = new RegExp(
+      `from ["']${escaped('@stream-io/video-client')}(/[^"']*)?["']`,
+    );
+    const declaring = [...reached('voice.ts')].filter((file) =>
+      pattern.test(readDeclaration(file)),
+    );
+    assert.deepEqual(
+      declaring,
+      [],
+      `voice.ts declares it in ${declaring.join(', ')}`,
+    );
+  });
+
+  it("keep the /voice entry off the /video entry's call, whose code is its own", () => {
+    const offending = [...reached('voice.ts')].filter(
+      (file) =>
+        file === 'video.ts' ||
+        /^voice\/(session|state|state-types|camera-sampling)\.ts$/.test(file),
+    );
+    assert.deepEqual(offending, [], `voice.ts reaches ${offending.join(', ')}`);
+  });
+
+  it(
+    'build a /voice entry that neither imports nor declares Stream Video',
+    { skip: !existsSync(join(dist, 'voice.js')) && 'the package is not built' },
+    () => {
+      for (const entry of ['voice.js', 'voice.d.ts']) {
+        const offending = [...built(entry)].filter((file) =>
+          /["']@stream-io\/video-client(\/[^"']*)?["']/.test(
+            readFileSync(join(dist, file), 'utf8'),
+          ),
+        );
+        assert.deepEqual(
+          offending,
+          [],
+          `${entry} reaches it through ${offending.join(', ')}`,
+        );
+        assert.ok(
+          ![...built(entry)].some((file) => /^video\.(js|d\.ts)$/.test(file)),
+          `${entry} reaches the /video entry`,
+        );
+      }
+    },
+  );
+
   it('keep React behind the React entries', () => {
-    for (const entry of ['index.ts', 'chat.ts', 'node.ts', 'video.ts']) {
+    for (const entry of [
+      'index.ts',
+      'chat.ts',
+      'node.ts',
+      'video.ts',
+      'voice.ts',
+    ]) {
       const offending = [...reached(entry)].filter(
         (file) =>
           file.endsWith('.tsx') ||
@@ -94,12 +180,32 @@ describe('the modules each entry reaches', () => {
 
   it('keep the React entries free of Stream Chat, React Native and the side-effect entries', () => {
     for (const entry of REACT_ENTRIES) {
-      for (const name of ['stream-chat', 'react-native']) {
-        const offending = importing(entry, name);
+      const offending = importing(entry, 'react-native');
+      assert.deepEqual(
+        offending,
+        [],
+        `${entry} reaches react-native through ${offending.join(', ')}`,
+      );
+      // Stream Chat's types are read where no declaration names them (the readers of an app's own
+      // channel, checked against stream-chat 9 and 10): nothing loads it, and no declaration
+      // these entries publish imports it.
+      for (const name of ['stream-chat', 'stream-chat-v9']) {
+        const loading = [...loaded(entry)].filter((file) =>
+          VALUE_IMPORT(name).test(read(file)),
+        );
         assert.deepEqual(
-          offending,
+          loading,
           [],
-          `${entry} reaches ${name} through ${offending.join(', ')}`,
+          `${entry} loads ${name} through ${loading.join(', ')}`,
+        );
+        const pattern = new RegExp(`from ["']${escaped(name)}(/[^"']*)?["']`);
+        const declaring = [...reached(entry)].filter((file) =>
+          pattern.test(readDeclaration(file)),
+        );
+        assert.deepEqual(
+          declaring,
+          [],
+          `${entry} declares ${name} in ${declaring.join(', ')}`,
         );
       }
       const sideEffects = [...reached(entry)].filter(

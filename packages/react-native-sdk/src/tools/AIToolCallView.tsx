@@ -8,11 +8,10 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { useAIIcons } from '../icons';
-import { deviceLocale } from '../internal/locale';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
-import { useAgentStrings } from '../strings';
-import { useAgentTheme } from '../theme';
+import { useAgentTranslation } from '../i18n';
+import { useAgentTheme } from '../theme/context';
 
 export type AIToolCallViewProps = {
   readonly part: AIToolCall;
@@ -23,34 +22,34 @@ export type AIToolCallViewProps = {
  * while it runs and fixed once it is done.
  */
 export const AIToolCallView = ({ part }: AIToolCallViewProps) => {
-  const strings = useAgentStrings();
+  const { language, t } = useAgentTranslation();
   const { colors, messageParts } = useAgentTheme();
   const { Cancelled, Check, Failed, HandRaised, Key } = useAIIcons();
   const detail =
     part.authorization?.status === 'declined'
-      ? (part.detail ?? strings.toolCallDeclined)
-      : toolCallDetail(part, strings);
+      ? (part.detail ?? t('toolCall.status.declined.label', 'Declined'))
+      : toolCallDetail(part, t);
   const elapsedMs = useToolCallElapsed(part);
 
   // A status this package doesn't know reads as still in progress.
   const icon = (() => {
     switch (part.status) {
       case 'awaiting_approval':
-        return <HandRaised color={colors.accent_blue} />;
+        return <HandRaised color={colors.accentPrimary} />;
       case 'awaiting_authorization':
-        return <Key color={colors.accent_blue} />;
+        return <Key color={colors.accentPrimary} />;
       case 'completed':
         return (
-          <Check color={messageParts?.successColor ?? colors.accent_blue} />
+          <Check color={messageParts?.successColor ?? colors.accentPrimary} />
         );
       case 'failed':
-        return <Failed color={colors.accent_red} />;
+        return <Failed color={colors.accentError} />;
       case 'cancelled':
-        return <Cancelled color={colors.grey} />;
+        return <Cancelled color={colors.textTertiary} />;
       default:
         return (
           <ActivityIndicator
-            color={colors.accent_blue}
+            color={colors.accentPrimary}
             size="small"
             style={styles.spinner}
           />
@@ -69,7 +68,7 @@ export const AIToolCallView = ({ part }: AIToolCallViewProps) => {
           <Text
             style={[
               styles.title,
-              { color: colors.black },
+              { color: colors.textPrimary },
               messageParts?.toolCall?.title,
             ]}
           >
@@ -81,7 +80,7 @@ export const AIToolCallView = ({ part }: AIToolCallViewProps) => {
             numberOfLines={2}
             style={[
               styles.detail,
-              { color: colors.grey },
+              { color: colors.textTertiary },
               messageParts?.toolCall?.detail,
             ]}
           >
@@ -93,11 +92,11 @@ export const AIToolCallView = ({ part }: AIToolCallViewProps) => {
         <Text
           style={[
             styles.duration,
-            { color: colors.grey },
+            { color: colors.textTertiary },
             messageParts?.toolCall?.duration,
           ]}
         >
-          {formatCallDuration(elapsedMs / 1000, deviceLocale())}
+          {formatCallDuration(elapsedMs / 1000, language)}
         </Text>
       ) : null}
     </View>
