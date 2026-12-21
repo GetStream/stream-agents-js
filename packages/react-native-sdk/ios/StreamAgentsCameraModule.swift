@@ -229,7 +229,7 @@ public final class StreamAgentsCameraModule: NSObject, AVCaptureVideoDataOutputS
   /// session fails or is taken.
   private func observe(_ session: AVCaptureSession) {
     let center = NotificationCenter.default
-    observers = [
+    observers += [
       center.addObserver(
         forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
       ) { [weak self] _ in
