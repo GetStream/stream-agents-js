@@ -270,10 +270,10 @@ const styles = StyleSheet.create({
   camera: {
     borderRadius: primitives.radiusLg,
     bottom: primitives.spacingMd,
+    end: primitives.spacingMd,
     height: 160,
     overflow: 'hidden',
     position: 'absolute',
-    right: primitives.spacingMd,
     width: 120,
   },
   container: { flex: 1 },
