@@ -240,11 +240,14 @@ export class VoiceSession {
       }
       return Promise.reject(cause);
     }
-    if (phase.kind === 'joining') {
-      return phase.done;
-    }
-    if (phase.kind === 'joined') {
-      return Promise.resolve();
+    if (phase.kind === 'joining' || phase.kind === 'joined') {
+      const joined = phase.kind === 'joining' ? phase.done : Promise.resolve();
+      if (options.camera !== true) {
+        return joined;
+      }
+      return joined.then(() => {
+        void this.setCameraEnabled(true).catch(() => undefined);
+      });
     }
     // A join left while it was dialling may still be landing, and it hangs up what it lands on.
     // Dialling again before it has would have two of this device on the same call at once.

@@ -102,6 +102,16 @@ describe('VoiceSession camera on the audio-only call', () => {
     await voice.end();
   });
 
+  it('turns the camera on for a join that asks for it while another is under way', async () => {
+    const [voice] = await started();
+    await Promise.all([voice.join(), voice.join({ camera: true })]);
+    await until(() => enabled(voice));
+
+    assert.equal(log.filter((each) => each.startsWith('join')).length, 1);
+    assert.equal(log.filter((each) => each === 'camera.start').length, 1);
+    await voice.end();
+  });
+
   it('leaves the camera off on a join that does not ask for it', async () => {
     const [voice] = await started();
     await voice.join();

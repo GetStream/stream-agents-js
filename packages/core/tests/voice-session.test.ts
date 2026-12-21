@@ -229,6 +229,18 @@ describe('VoiceSession', () => {
     assert.equal(framesOf(voice.session), undefined);
   });
 
+  it('turns the camera on for a join that asks for it while another is under way', async () => {
+    const [voice] = await started();
+    await Promise.all([voice.join(), voice.join({ camera: true })]);
+
+    assert.equal(log.filter((each) => each.startsWith('join')).length, 1);
+    assert.deepEqual(log.slice(-2), ['camera.back', 'camera.on']);
+    assert.equal(voice.state.getLatestValue().isCameraEnabled, true);
+    await voice.join({ camera: true });
+    assert.equal(log.filter((each) => each === 'camera.on').length, 1);
+    await voice.end();
+  });
+
   it('joins once however many times it is asked', async () => {
     const [voice] = await started();
     await Promise.all([voice.join(), voice.join()]);
