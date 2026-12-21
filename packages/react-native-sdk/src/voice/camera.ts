@@ -16,7 +16,6 @@ import {
 
 import type { Spec } from '../native-specs/NativeStreamAgentsCamera';
 
-/** What a camera the app did not opt into fails with, saying how to. */
 /**
  * How many frames past `CameraFrames.keep` the device keeps. JS picks frames by id and loads each
  * one after, while the device goes on sampling: these cover two seconds of that, so a frame JS
@@ -24,6 +23,7 @@ import type { Spec } from '../native-specs/NativeStreamAgentsCamera';
  */
 export const SPARE_FRAMES = 4;
 
+/** What a camera the app did not opt into fails with, saying how to. */
 const notOptedIn = (): ConfigurationError =>
   new ConfigurationError(
     'the camera was not opted into: set camera: true in the config plugin of ' +
