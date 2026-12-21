@@ -23,17 +23,17 @@ Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/chat.png" alt="Chat UI with collapsible reasoning, a Markdown table, and a syntax-highlighted code block" width="260" /><br />
+      <img src="docs/images/chat.png" alt="Chat UI with a short answer, a Markdown table, and a syntax-highlighted TypeScript block" width="260" /><br />
       <strong>Chat, Reasoning & Markdown</strong><br />
       <sub>Streaming text, collapsible reasoning, tables, highlighted code, dictation & attachments</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/tools.png" alt="Tool calls, a connector sign-in card for Linear, and a human-in-the-loop approval card for sending an email" width="260" /><br />
+      <img src="docs/images/tools.png" alt="A table picked in the chat, and a human-in-the-loop approval card asking to reserve it" width="260" /><br />
       <strong>Tools, Approvals & OAuth</strong><br />
       <sub>Browser tools, human-in-the-loop approval cards, and in-chat connector sign-in</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/voice.png" alt="VoiceView speaking, with the WebGL VoiceGlow, a tool call, live captions, and call controls" width="260" /><br />
+      <img src="docs/images/voice.png" alt="VoiceView speaking, with the WebGL VoiceGlow, a live caption, and call controls" width="260" /><br />
       <strong>Real-Time Voice & Vision</strong><br />
       <sub>WebGL <code>VoiceGlow</code>, canvas <code>VoiceWave</code>, live captions, tool activity & camera vision</sub>
     </td>
@@ -49,9 +49,9 @@ With `@stream-io/stream-agents-react/openui` and `/a2ui`, agents can reply with 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/genui-openui.png" alt="OpenUI card with a bar chart, a callout, region chips, a button, and follow-up actions" width="280" /><br />
+      <img src="docs/images/genui-openui.png" alt="OpenUI weekend plan with a summary, a map, a calendar check, and day tabs" width="280" /><br />
       <strong>Built-in OpenUI Components</strong><br />
-      <sub>Charts, callouts, interactive forms, chips, and follow-up actions with zero custom view code</sub>
+      <sub>Cards, tabs, timelines and follow-ups from the built-in set, around your own map and calendar views</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/genui-custom.png" alt="Custom React components inside an OpenUI card: restaurant cards, an availability gauge, and a table selector" width="280" /><br />
@@ -69,23 +69,30 @@ import {
   AgentSessionView,
   AIUIHost,
   aiUIActionJSON,
+  useAgentSessionState,
 } from '@stream-io/stream-agents-react';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
+import { api } from './api';
+import { myComponents } from './components';
 
-const ui = useMemo(
-  () =>
-    new AIUIHost({
-      components: myComponents,
-      renderers: [createOpenUIRenderer()],
-      send: (action) =>
-        state.createResponse(action.label, {
-          uiAction: aiUIActionJSON(action),
-        }),
-    }),
-  [state],
-);
-
-<AgentSessionView state={state} ui={ui} />;
+export function Chat() {
+  const state = useAgentSessionState(api.agent('my-agent'));
+  const ui = useMemo(
+    () =>
+      state &&
+      new AIUIHost({
+        components: myComponents,
+        renderers: [createOpenUIRenderer()],
+        send: (action) =>
+          state.createResponse(action.label, {
+            uiAction: aiUIActionJSON(action),
+          }),
+      }),
+    [state],
+  );
+  if (!state) return null;
+  return <AgentSessionView state={state} ui={ui} />;
+}
 ```
 
 Your own components are made with `defineAIUIComponent`. React Native renders A2UI, from `@stream-io/stream-agents-react-native/a2ui`. Each renderer's peer dependencies are in [Generative UI](https://getstream.io/agents/docs/ui/?client=react#show-it-in-your-app).
@@ -142,9 +149,10 @@ For React Native, the views need gesture, keyboard, animation and SVG libraries,
 
 Create `StreamAgents` with your Stream API key and set the user. In development, paste a token from `getstream token jlahey --ttl 2h`. In production, pass a function that fetches the token from your backend; it is called again before the token expires.
 
-A session is one conversation with an agent, which you name by what it does rather than by its model. `responses.create` asks it something, and the answer streams in on the session's events:
+A session is one conversation with an agent, which you name by what it does rather than by its model. `responses.create` asks it something, and the answer streams in on the session's events. The later steps import this file as `./api`:
 
 ```ts
+// api.ts
 import { StreamAgents } from '@stream-io/stream-agents';
 
 export const api = new StreamAgents({ apiKey: 'your_api_key' });
@@ -175,6 +183,7 @@ import {
   useAgentSessionState,
 } from '@stream-io/stream-agents-react';
 import '@stream-io/stream-agents-react/styles.css';
+import { api } from './api';
 
 export function Chat() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -197,7 +206,12 @@ Render it once `signIn()` has resolved. To carry on an earlier conversation, pas
 ```tsx
 import { useState } from 'react';
 import { VoiceState } from '@stream-io/stream-agents/video';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react';
 import { VoiceView } from '@stream-io/stream-agents-react/voice';
+import { api } from './api';
 
 export function ChatWithVoice() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -228,11 +242,17 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 
 ### 4. Run tools in the browser
 
-A tool you register in the app runs in the browser or on the phone, so it can use what only the app knows. The agent only sees what the tool returns. Its parameters here are a zod schema (`npm install zod`); a JSON Schema object works too:
+A tool you register in the app runs in the browser or on the phone, so it can use what only the app knows. The agent only sees what the tool returns. Its parameters here are a Zod 4 schema (`npm install zod`); a JSON Schema object works too:
 
 ```tsx
 import { Tools } from '@stream-io/stream-agents';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react';
 import { z } from 'zod';
+import { api } from './api';
+import { orders } from './orders'; // your app's own data
 
 const tools = new Tools().register({
   name: 'lookup_order',
@@ -242,7 +262,11 @@ const tools = new Tools().register({
   run: async ({ order_id }) => orders.find(order_id),
 });
 
-const state = useAgentSessionState(api.agent('my-agent'), { tools });
+export function Chat() {
+  const state = useAgentSessionState(api.agent('my-agent'), { tools });
+  if (!state) return null;
+  return <AgentSessionView state={state} />;
+}
 ```
 
 The agent's `agent.yaml` names the tool in a tool group and defines it with the same description and arguments:
