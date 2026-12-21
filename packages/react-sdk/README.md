@@ -45,7 +45,7 @@ With `@stream-io/stream-agents-react/openui` and `/a2ui`, agents can reply with 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/genui-openui.png" alt="OpenUI weekend plan with a map, a calendar check, day tabs, and a timeline" width="280" /><br />
+      <img src="https://raw.githubusercontent.com/GetStream/stream-agents-js/main/docs/images/genui-openui.png" alt="OpenUI weekend plan with a summary, a map, a calendar check, and day tabs" width="280" /><br />
       <strong>Built-in OpenUI Components</strong><br />
       <sub>Cards, tabs, timelines and follow-ups from the built-in set, around your own map and calendar views</sub>
     </td>
