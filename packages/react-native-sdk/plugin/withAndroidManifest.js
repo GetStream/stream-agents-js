@@ -26,6 +26,22 @@ const withStreamAndroidManifest = (
     }
     if (camera) {
       add('android.permission.CAMERA');
+      if (!Array.isArray(manifest['uses-feature'])) {
+        manifest['uses-feature'] = [];
+      }
+      const features = manifest['uses-feature'];
+      if (
+        !features.some(
+          (item) => item.$?.['android:name'] === 'android.hardware.camera.any',
+        )
+      ) {
+        features.push({
+          $: {
+            'android:name': 'android.hardware.camera.any',
+            'android:required': 'false',
+          },
+        });
+      }
     }
 
     return config;

@@ -60,6 +60,7 @@ describe('the microphone entries', () => {
     infoPlist: Record<string, unknown>;
     manifest: {
       'uses-permission'?: { $: Record<string, string> }[];
+      'uses-feature'?: { $: Record<string, string> }[];
       application: { service?: { $: Record<string, string> }[] }[];
     };
     podfileProperties: Record<string, string>;
@@ -237,6 +238,7 @@ describe('the camera entries', () => {
     const app = configure({ enableVoice: true });
     expect(app.infoPlist.NSCameraUsageDescription).toBeUndefined();
     expect(permissions(app)).not.toContain('android.permission.CAMERA');
+    expect(app.manifest['uses-feature']).toBeUndefined();
     expect(app.podfileProperties['stream-agents.enableCamera']).toBeUndefined();
   });
 
@@ -250,6 +252,18 @@ describe('the camera entries', () => {
       'android.permission.CAMERA',
     ]);
     expect(app.podfileProperties['stream-agents.enableCamera']).toBe('true');
+  });
+
+  it('keeps the app installable on devices without a camera', () => {
+    const app = configure({ camera: true });
+    expect(app.manifest['uses-feature']).toEqual([
+      {
+        $: {
+          'android:name': 'android.hardware.camera.any',
+          'android:required': 'false',
+        },
+      },
+    ]);
   });
 
   it('keeps the camera description the app has, unless it passes its own', () => {
