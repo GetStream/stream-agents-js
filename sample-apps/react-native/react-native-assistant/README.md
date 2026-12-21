@@ -60,6 +60,29 @@ adb reverse tcp:8080 tcp:8080
 adb reverse tcp:8098 tcp:8098
 ```
 
+### On a physical iPhone
+
+An iPhone has no `adb reverse`, so it reaches the Mac over the network. The simulator reaches the
+Mac's `localhost` and needs none of this, but it has no camera.
+
+1. In `.env.local`, use the Mac's address on the network (`ipconfig getifaddr en0`) in place of
+   `localhost`, for example `http://192.168.1.20:8080` and `http://192.168.1.20:8098`. Expo
+   inlines `.env.local` when it bundles the app, so a Release build needs building again after a
+   change.
+2. The router's Docker Compose publishes it on `127.0.0.1` only. A `noauth` router also accepts a
+   session's socket only from a page on the Mac itself, and the iPhone's socket names the Mac's
+   network address as its origin, so the router answers it with a 403. Either run the router with
+   authentication, which takes a socket from any origin, or keep it on `127.0.0.1` and put a
+   reverse proxy on the Mac's network address that forwards to it without the `Origin` header.
+   Both let anyone on the network use the router, which with `noauth` spends your provider keys:
+   do this on a network you trust, and stop it when you are done.
+3. Set `ios.appleTeamId` in `app.json` to your own team, so Xcode can sign the app, and build for
+   the phone, unlocked and connected:
+
+```bash
+yarn expo run:ios --device
+```
+
 Then build and run the app. `expo run` generates the native `ios` and `android` folders, which
 git ignores:
 
