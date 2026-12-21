@@ -60,7 +60,6 @@ describe('the microphone entries', () => {
     infoPlist: Record<string, unknown>;
     manifest: {
       'uses-permission'?: { $: Record<string, string> }[];
-      'uses-feature'?: { $: Record<string, string> }[];
       application: { service?: { $: Record<string, string> }[] }[];
     };
     podfileProperties: Record<string, string>;
@@ -174,7 +173,10 @@ describe('the camera entries', () => {
     name: string;
     slug: string;
     infoPlist: Record<string, unknown>;
-    manifest: { 'uses-permission'?: { $: Record<string, string> }[] };
+    manifest: {
+      'uses-permission'?: { $: Record<string, string> }[];
+      'uses-feature'?: { $: Record<string, string> }[];
+    };
     podfileProperties: Record<string, string>;
   };
 
