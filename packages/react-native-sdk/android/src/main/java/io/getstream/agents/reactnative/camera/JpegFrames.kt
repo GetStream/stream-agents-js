@@ -1,94 +1,98 @@
 package io.getstream.agents.reactnative.camera
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
-import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
 import android.media.Image
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import kotlin.math.max
-import kotlin.math.min
 
 /** A frame from the camera's stream, made into the picture the agent is shown. */
 internal object JpegFrames {
-  /** The quality a frame is first encoded at, before it is scaled and turned. */
-  private const val FIRST_PASS_QUALITY = 95
-
-  /** A frame copied out of the camera's buffer, so the buffer can go back at once. */
-  class Nv21(val bytes: ByteArray, val width: Int, val height: Int)
-
-  /** [image], a `YUV_420_888` frame, copied as NV21 whatever its strides. */
-  fun copy(image: Image): Nv21 {
-    val width = image.width
-    val height = image.height
-    val out = ByteArray(width * height * 3 / 2)
-    val y = image.planes[0]
-    val luma = y.buffer.duplicate()
-    var at = 0
-    for (row in 0 until height) {
-      val start = row * y.rowStride
-      if (y.pixelStride == 1) {
-        luma.position(start)
-        luma.get(out, at, width)
-        at += width
-      } else {
-        for (column in 0 until width) out[at++] = luma.get(start + column * y.pixelStride)
+  /** A picture in the NV21 layout `YuvImage` encodes: the luma plane, then V and U interleaved. */
+  class Nv21(val bytes: ByteArray, val width: Int, val height: Int) {
+    /** This picture as a JPEG at [quality]. Null if it could not be encoded. */
+    fun jpeg(quality: Int): ByteArray? =
+      try {
+        val out = ByteArrayOutputStream()
+        val yuv = YuvImage(bytes, ImageFormat.NV21, width, height, null)
+        if (yuv.compressToJpeg(Rect(0, 0, width, height), quality, out)) out.toByteArray()
+        else null
+      } catch (e: RuntimeException) {
+        null
       }
-    }
-    val u = image.planes[1]
-    val v = image.planes[2]
-    for (row in 0 until height / 2) {
-      for (column in 0 until width / 2) {
-        out[at++] = v.buffer.get(row * v.rowStride + column * v.pixelStride)
-        out[at++] = u.buffer.get(row * u.rowStride + column * u.pixelStride)
-      }
-    }
-    return Nv21(out, width, height)
   }
 
   /**
-   * [frame] turned [turn] degrees clockwise to stand upright, at most [longest] on its longest
-   * side, as a JPEG at [quality]. Null if it could not be encoded: that frame is skipped.
+   * [image], a `YUV_420_888` frame, turned [turn] degrees clockwise to stand upright and scaled
+   * down so its longest side is at most [longest], as NV21. Both sides are even, which NV21 needs;
+   * null for a frame too small to have any.
+   *
+   * Each output pixel is the nearest source pixel, which is enough for a model to look at and
+   * costs one read per pixel.
    */
-  fun encode(frame: Nv21, turn: Int, longest: Int, quality: Int): ByteArray? =
-    try {
-      encodeOrNull(frame, turn, longest, quality)
-    } catch (e: RuntimeException) {
-      null
-    }
+  fun upright(image: Image, turn: Int, longest: Int): Nv21? {
+    val width = image.width
+    val height = image.height
+    val turned = turn.mod(360)
+    val sideways = turned == 90 || turned == 270
+    val uprightWidth = if (sideways) height else width
+    val uprightHeight = if (sideways) width else height
+    val side = max(uprightWidth, uprightHeight)
+    fun scaled(length: Int) =
+      if (side <= longest) length else (length.toLong() * longest / side).toInt()
+    val outWidth = scaled(uprightWidth) and 1.inv()
+    val outHeight = scaled(uprightHeight) and 1.inv()
+    if (outWidth < 2 || outHeight < 2) return null
 
-  private fun encodeOrNull(frame: Nv21, turn: Int, longest: Int, quality: Int): ByteArray? {
-    val first = ByteArrayOutputStream()
-    val yuv = YuvImage(frame.bytes, ImageFormat.NV21, frame.width, frame.height, null)
-    if (!yuv.compressToJpeg(Rect(0, 0, frame.width, frame.height), FIRST_PASS_QUALITY, first)) {
-      return null
-    }
-    val jpeg = first.toByteArray()
-    val decoded = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) ?: return null
+    val (yPlane, uPlane, vPlane) = image.planes
+    val luma = bytes(yPlane.buffer)
+    val u = bytes(uPlane.buffer)
+    val v = bytes(vPlane.buffer)
 
-    val scale = min(1f, longest.toFloat() / max(decoded.width, decoded.height))
-    val transform =
-      Matrix().apply {
-        setScale(scale, scale)
-        postRotate(turn.toFloat())
-      }
-    val upright =
-      if (transform.isIdentity) {
-        decoded
+    // Turning swaps which source axis an output row and column walk along, so each output pixel's
+    // source offset is one term from its row and one from its column.
+    fun sourceRow(y: Int) = if (turned == 180 || turned == 90) height - 1 - y else y
+    fun sourceColumn(x: Int) = if (turned == 180 || turned == 270) width - 1 - x else x
+    fun along(count: Int, length: Int) = IntArray(count) { (it.toLong() * length / count).toInt() }
+    val down = along(outHeight, uprightHeight)
+    val across = along(outWidth, uprightWidth)
+    fun offsets(rowStride: Int, pixelStride: Int, shift: Int): Pair<IntArray, IntArray> {
+      val forRow = IntArray(outHeight)
+      val forColumn = IntArray(outWidth)
+      if (sideways) {
+        for (r in 0 until outHeight) forRow[r] = (sourceColumn(down[r]) shr shift) * pixelStride
+        for (c in 0 until outWidth) forColumn[c] = (sourceRow(across[c]) shr shift) * rowStride
       } else {
-        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, transform, true).also {
-          if (it !== decoded) decoded.recycle()
-        }
+        for (r in 0 until outHeight) forRow[r] = (sourceRow(down[r]) shr shift) * rowStride
+        for (c in 0 until outWidth) forColumn[c] = (sourceColumn(across[c]) shr shift) * pixelStride
       }
-
-    val out = ByteArrayOutputStream()
-    try {
-      if (!upright.compress(Bitmap.CompressFormat.JPEG, quality, out)) return null
-    } finally {
-      upright.recycle()
+      return forRow to forColumn
     }
-    return out.toByteArray()
+
+    val out = ByteArray(outWidth * outHeight * 3 / 2)
+    var i = 0
+    val (lumaRow, lumaColumn) = offsets(yPlane.rowStride, yPlane.pixelStride, 0)
+    for (r in 0 until outHeight) {
+      val base = lumaRow[r]
+      for (c in 0 until outWidth) out[i++] = luma[base + lumaColumn[c]]
+    }
+    val (uRow, uColumn) = offsets(uPlane.rowStride, uPlane.pixelStride, 1)
+    val (vRow, vColumn) = offsets(vPlane.rowStride, vPlane.pixelStride, 1)
+    for (r in 0 until outHeight step 2) {
+      val uBase = uRow[r]
+      val vBase = vRow[r]
+      for (c in 0 until outWidth step 2) {
+        out[i++] = v[vBase + vColumn[c]]
+        out[i++] = u[uBase + uColumn[c]]
+      }
+    }
+    return Nv21(out, outWidth, outHeight)
+  }
+
+  private fun bytes(buffer: ByteBuffer): ByteArray {
+    val from = buffer.duplicate().apply { rewind() }
+    return ByteArray(from.remaining()).also { from.get(it) }
   }
 }

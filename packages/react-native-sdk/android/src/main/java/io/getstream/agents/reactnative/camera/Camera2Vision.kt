@@ -495,17 +495,18 @@ internal class Camera2Vision(context: Context, private val listener: Listener) {
       val kept = frames ?: return
       val chosen = spec ?: return
       val due = kept.due() ?: return
-      val frame =
-        try {
-          JpegFrames.copy(image)
-        } catch (e: RuntimeException) {
-          return
-        }
       val turn = JpegOrientation.degrees(chosen.sensorOrientation, displayRotation(), chosen.lens)
+      val picture =
+        try {
+          JpegFrames.upright(image, turn, how.longestSide)
+        } catch (e: RuntimeException) {
+          null
+        } ?: return
       encoding.set(true)
       encoder.execute {
         try {
-          JpegFrames.encode(frame, turn, how.longestSide, how.quality)
+          picture
+            .jpeg(how.quality)
             ?.let { kept.keep(due, it) }
             ?.let(listener::onFrame)
         } finally {
