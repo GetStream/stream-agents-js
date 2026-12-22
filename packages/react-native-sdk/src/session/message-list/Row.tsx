@@ -105,7 +105,7 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
               <Tail>
                 <View />
                 {row.isThinking ? (
-                  <Animated.View entering={thinkingIn}>
+                  <Animated.View entering={thinkingIn} style={styles.thinking}>
                     <AIThinkingView />
                   </Animated.View>
                 ) : null}
@@ -146,4 +146,5 @@ export const renderRow = ({
 const styles = StyleSheet.create({
   row: { paddingHorizontal: primitives.spacingMd },
   tail: { gap: primitives.spacingMd },
+  thinking: { marginTop: primitives.spacingXs },
 });

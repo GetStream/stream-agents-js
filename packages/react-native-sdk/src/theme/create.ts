@@ -105,7 +105,6 @@ const createAgentTheme = (colors: AgentColors): AgentTheme => {
       url: {},
       noMargin: {},
       paragraph: {},
-      paragraphCenter: {},
       del: {},
       text: {},
       table: {},
