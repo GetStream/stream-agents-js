@@ -4563,8 +4563,11 @@ function formatFileSize: (bytes: number) => string
 function formatList: (items: readonly string[], locale?: string | undefined) => string
 const hasOtherReplyVersions: (message: AIMessage) => boolean
 function headingsAsBold: (paragraph: string) => string
+type HistoryGroup = {…}
+    items: ReadonlyArray<AgentHistoryItem>
+    key: HistoryGroupKey
 type HistoryGroupKey = 'pinned' | 'today' | 'previous7Days' | 'earlier'
-function historyGroups: (items: readonly AgentHistoryItem[], now?: Date) => readonly { readonly key: HistoryGroupKey; readonly items: readonly AgentHistoryItem[]; }[]
+function historyGroups: (items: readonly AgentHistoryItem[], now?: Date) => readonly HistoryGroup[]
 function hostOf: (url: string) => string
 function isAnswering: (status: ThinkingStatus) => boolean
 function isConnectorSignInStatus: (value: unknown) => value is ConnectorSignInStatus

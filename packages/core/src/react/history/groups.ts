@@ -3,6 +3,12 @@ import type { AgentHistoryItem } from '../../agent-history/types.js';
 /** A part of the history list, which the view names. */
 export type HistoryGroupKey = 'pinned' | 'today' | 'previous7Days' | 'earlier';
 
+/** The conversations of one part of the list, in the order they are shown. */
+export type HistoryGroup = {
+  readonly key: HistoryGroupKey;
+  readonly items: readonly AgentHistoryItem[];
+};
+
 const KEYS: readonly HistoryGroupKey[] = [
   'pinned',
   'today',
@@ -19,10 +25,7 @@ const KEYS: readonly HistoryGroupKey[] = [
 export function historyGroups(
   items: readonly AgentHistoryItem[],
   now: Date = new Date(),
-): readonly {
-  readonly key: HistoryGroupKey;
-  readonly items: readonly AgentHistoryItem[];
-}[] {
+): readonly HistoryGroup[] {
   const today = dayOf(now);
   const keyOf = (item: AgentHistoryItem): HistoryGroupKey => {
     if (item.isPinned) {
