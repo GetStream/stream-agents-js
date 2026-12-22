@@ -238,6 +238,7 @@ describe('useAgentHistoryState', () => {
       queries: number;
       /** The title it has given conversation `a` by now. */
       title: string | undefined;
+      isDown: boolean;
     };
     type Shown = { conversation: AgentSessionState | undefined };
 
@@ -258,17 +259,18 @@ describe('useAgentHistoryState', () => {
     }
 
     /**
-     * The history of a router that has `a`, untitled, which only a search for "trip" leaves out,
+     * The history of a router that has `a`, untitled, which a search for "trip" leaves out,
      * with `conversation` on screen.
      */
     async function showing(t: TestContext, conversation = answered('a')) {
-      const router: Router = { queries: 0, title: undefined };
+      const router: Router = { queries: 0, title: undefined, isDown: false };
       const api = new StreamAgents({
         apiKey: 'test',
         userId: 'john',
         token: 'a',
         fetch: async (_, init) => {
           router.queries += 1;
+          if (router.isDown) return new Response('no', { status: 400 });
           const a = {
             id: 'a',
             conversation_id: 'agent:a',
@@ -462,6 +464,39 @@ describe('useAgentHistoryState', () => {
       view.current?.setSearch('');
       assert.equal(await queriesAfter(0), 7);
       assert.equal(title(), 'Weekend in Lisbon');
+      await view.unmount();
+    });
+
+    it('has the title once a search that found the conversation by it is cleared', async (t) => {
+      const { become, queriesAfter, router, title, view } = await showing(t);
+      await become(idle);
+      router.title = 'Weekend in Lisbon';
+      view.current?.setSearch('Lisbon');
+      assert.equal(await queriesAfter(1000), 2);
+      assert.equal(title(), 'Weekend in Lisbon');
+      await queriesAfter(60_000);
+
+      view.current?.setSearch('');
+      await queriesAfter(0);
+      assert.equal(title(), 'Weekend in Lisbon');
+      await view.unmount();
+    });
+
+    it('reads again after a read that failed as the reply of one not listed yet ended', async (t) => {
+      const { become, queriesAfter, router, view } = await showing(
+        t,
+        answered('new'),
+      );
+      router.isDown = true;
+      await become(idle);
+      assert.ok(view.current?.state.getLatestValue().error);
+      assert.equal(await queriesAfter(2000), 2);
+      router.isDown = false;
+      assert.equal(await queriesAfter(3000), 3);
+      assert.equal(view.current?.state.getLatestValue().error, undefined);
+
+      // Read since, and not listed: an incognito one.
+      assert.equal(await queriesAfter(60_000), 3);
       await view.unmount();
     });
 

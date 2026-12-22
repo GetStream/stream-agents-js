@@ -468,7 +468,51 @@ describe('the agent history', () => {
     await history.loadMore();
     await history.reload();
 
-    assert.deepEqual(limits(), [200, 200, 200]);
+    assert.deepEqual(limits(), [200, 200, 200, 200]);
+  });
+
+  it('keeps every loaded conversation as it rereads more than 200', async () => {
+    const all = Array.from({ length: 260 }, (_, i) => session(`s${i}`));
+    router.serve('POST', QUERY, (request) => {
+      const { cursor, limit } = request.body as {
+        cursor?: string;
+        limit: number;
+      };
+      const from = Number(cursor ?? 0);
+      const to = from + limit;
+      return page(
+        all.slice(from, to),
+        to < all.length ? String(to) : undefined,
+      );
+    });
+    await read({ pageSize: 120 });
+    await history.loadMore();
+    assert.equal(ids().length, 240);
+
+    all.unshift(session('new', 2));
+    await history.reload();
+
+    assert.deepEqual(limits(), [120, 120, 200, 120]);
+    assert.equal(ids()[0], 'new');
+    assert.equal(ids().length, 261);
+    assert.equal(value().hasMore, false);
+  });
+
+  it('shows a conversation once that moved between the pages of a reread', async () => {
+    const all = Array.from({ length: 400 }, (_, i) => session(`s${i}`));
+    router.serve('POST', QUERY, (request, calls) => {
+      const from = Number((request.body as { cursor?: string }).cursor ?? 0);
+      // Between the two pages of the reread, the last row of the first one goes down.
+      const shift = calls === 3 ? 1 : 0;
+      return page(all.slice(from - shift, from + 200), String(from + 200));
+    });
+    await read({ pageSize: 200 });
+    await history.loadMore();
+
+    await history.reload();
+
+    assert.equal(ids().length, 400);
+    assert.equal(new Set(ids()).size, 400);
   });
 
   it('keeps the list and its next page when loading more fails', async () => {

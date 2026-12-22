@@ -220,7 +220,10 @@ export class AgentHistoryState {
     }
   }
 
-  /** Reads the list for `query` from the start, replacing what is shown once answered. */
+  /**
+   * Reads the list for `query` from the start, as many rows as are loaded, replacing what is
+   * shown once answered.
+   */
   private async read(): Promise<void> {
     const ticket = this.startRead();
     const query = this.query;
@@ -232,11 +235,7 @@ export class AgentHistoryState {
       status: status === 'failed' ? 'loading' : status,
     });
     try {
-      const listed = await this.fetch(
-        ticket,
-        query,
-        Math.min(MAX_LIMIT, Math.max(this.pageSize, loaded)),
-      );
+      const listed = await this.fetch(ticket, query, loaded);
       if (listed) {
         this.replacing = false;
         // Only a whole read catches `unsearched` up, not a page added by `loadMore`.
@@ -258,17 +257,10 @@ export class AgentHistoryState {
     const query = this.shownQuery;
     this.publish({ isLoadingMore: true });
     try {
-      const listed = await this.fetch(ticket, query, this.pageSize, cursor);
+      const listed = await this.fetch(ticket, query, 0, cursor);
       if (listed) {
-        // By id, so a conversation that moved between pages is not shown twice.
-        const byId = new Map(
-          [...(this.listed?.items ?? []), ...listed.items].map((item) => [
-            item.id,
-            item,
-          ]),
-        );
         this.show(query, {
-          items: [...byId.values()],
+          items: joined(this.listed?.items ?? [], listed.items),
           rows: (this.listed?.rows ?? 0) + listed.rows,
           cursor: listed.cursor,
         });
@@ -311,19 +303,22 @@ export class AgentHistoryState {
   }
 
   /**
-   * The next conversations that can be opened, from `cursor` on, reading past pages that have
-   * none. Undefined once a later read has replaced this one.
+   * The next conversations that can be opened, from `cursor` on: a page of them, or as many as
+   * take `wanted` rows, which may be more than the router answers at once. It reads past pages
+   * that have none. Undefined once a later read has replaced this one.
    */
   private async fetch(
     ticket: number,
     query: string,
-    limit: number,
+    wanted: number,
     cursor?: string,
   ): Promise<Listed | undefined> {
     const { sessions } = this.agent!;
+    let items: readonly AgentHistoryItem[] = [];
     let next = cursor;
     let rows = 0;
     for (;;) {
+      const limit = Math.min(MAX_LIMIT, Math.max(this.pageSize, wanted - rows));
       const from = next ? { limit, cursor: next } : { limit };
       const page = query
         ? await sessions.search(query, from)
@@ -332,9 +327,9 @@ export class AgentHistoryState {
         return undefined;
       }
       rows += page.items.length;
-      const items = page.items.flatMap(itemsOf);
+      items = joined(items, page.items.flatMap(itemsOf));
       next = page.has_more ? page.next_cursor : undefined;
-      if (items.length > 0 || !next) {
+      if ((items.length > 0 && rows >= wanted) || !next) {
         return { items, rows, cursor: next };
       }
     }
@@ -497,6 +492,16 @@ function changed(
         : now.filter((item) => item.id !== id),
     items,
   );
+}
+
+/** `items` with the `next` page of them, by id: one that moved between pages is there once. */
+function joined(
+  items: readonly AgentHistoryItem[],
+  next: readonly AgentHistoryItem[],
+): readonly AgentHistoryItem[] {
+  return [
+    ...new Map([...items, ...next].map((item) => [item.id, item])).values(),
+  ];
 }
 
 function sorted(

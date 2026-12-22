@@ -1906,6 +1906,29 @@ describe('AgentSessionState', () => {
       assert.equal(router.requestsTo('POST', SESSIONS).length, 1);
     });
 
+    it('shows the conversation moved to at once with open(), without startsImmediately', async () => {
+      await channelOf([]);
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([question('q5', 5)]));
+      const conversation = AgentSessionState.create(api.agent('support'), {
+        startsImmediately: false,
+      });
+      const value = held(conversation);
+
+      void conversation.switchTo('sess_2');
+      conversation.open();
+      await router.socket();
+
+      await until(
+        () =>
+          value()
+            .messages.map((message) => message.id)
+            .join() === 'q5',
+        'the other conversation never showed',
+      );
+      assert.equal(router.requestsTo('POST', SESSIONS).length, 0);
+    });
+
     it('carries on another conversation by its id, detaching the one before', async () => {
       const { conversation, frames, value } = await opened([question('q0', 1)]);
       router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });

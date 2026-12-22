@@ -14,9 +14,12 @@ import { titleWaits, type TitleWaits } from './titleWaits.js';
  * effect and closed when the component goes. Undefined until it is made, and while `agent` is.
  *
  * ```tsx
- * const conversation = useAgentSessionState(agent);
+ * const conversation = useAgentSessionState(agent, { startsImmediately: false });
  * const history = useAgentHistoryState(agent, { conversation });
  * ```
+ *
+ * With `startsImmediately` false a visit that asks nothing leaves no empty conversation in the
+ * list. Call `conversation.open()` after a `switchTo`, to show what was said in it at once.
  *
  * The state is the same one for as long as `agent` and its signed-in user are, as with
  * `useAgentSessionState`. `pageSize` is read when it is made. `conversation`, the one on screen,

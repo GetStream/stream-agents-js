@@ -72,7 +72,7 @@ AgentHistoryState.preview({ items }); // for stories and tests
   is a search. Sessions without a `conversation_id` can't be reopened and are left out. A page left
   empty by that reads the next one.
 - **Races.** Only the latest read's answer shows. Items are kept by id, so none shows twice.
-- **Refreshing** keeps what is shown and rereads as many rows as are loaded, up to the API's 200.
+- **Refreshing** keeps what is shown and rereads as many rows as are loaded, 200 at a time at most.
 - **Changes** show at once and resolve `false` when they fail: the row goes back and `error` says why. A
   blank title is not sent. They never throw, as `AgentSessionState`'s actions don't.
 - **Search** is the server's, which also reads descriptions, project and agent names. Figma says titles;
@@ -129,8 +129,8 @@ In `packages/react-sdk/src/history/`.
 - **Delete:** a dialog, focus on Cancel. Deleting the open conversation calls `onNewChat`.
 - **Search:** the button becomes a field with focus. Down goes to the first result. Cancel or Escape clears.
 - **States:** loading placeholders after 300ms; "No conversations yet", with search disabled; "No
-  conversations found", announced; a failure with Retry when nothing could be loaded, and a short notice
-  over the list when a change failed.
+  conversations found", announced; a failure with Retry when nothing could be loaded, a Retry under
+  the list when its next page could not, and a short notice over it when a change failed.
 - An untitled conversation reads "New conversation".
 
 **`AgentHistoryLayout`**: the sidebar beside its children.
