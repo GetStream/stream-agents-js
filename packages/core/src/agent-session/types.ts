@@ -392,6 +392,8 @@ export type AgentSessionPreviewOptions = {
 
 /** @internal What answers an `AgentSessionState`'s actions: a session, or for a preview, a script. */
 export interface Driver {
+  /** The conversation it follows: another object once `reset` moved it to another one. */
+  readonly conversation: object;
   send(text: string, options: AgentSessionResponseOptions): void;
   open(): void;
   interrupt(): void;
@@ -415,7 +417,10 @@ export interface Driver {
   switchBranch(message: AIMessage, to: 'previous' | 'next'): void;
   sessionOnCall(): Promise<Session>;
   callLeft(): Promise<void>;
-  /** Follows the conversation `sessionId` names, or a new one, in place of this one. */
+  /**
+   * Follows the conversation `sessionId` names, or a new one, in place of this one. The one it
+   * follows already it stays in.
+   */
   reset(sessionId?: string): Promise<void>;
   close(): Promise<void>;
 }

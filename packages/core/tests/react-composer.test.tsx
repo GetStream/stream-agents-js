@@ -679,6 +679,77 @@ describe('useComposerSend', () => {
     }
   });
 
+  // Regression: the same state and composer carry on over a switch, so what was picked for one
+  // conversation went to the next.
+  it('never sends what was picked for one conversation to the one moved to meanwhile', async () => {
+    const live = () =>
+      AgentSessionState.create(() => new Promise<never>(() => {}), {
+        startsImmediately: false,
+      });
+    for (const [moved, state, move] of [
+      [
+        'a preview reset',
+        AgentSessionState.preview({ messages: [], reply: null }),
+        (from: AgentSessionState) => from.reset(),
+      ],
+      ['a reset', live(), (from: AgentSessionState) => from.reset()],
+      [
+        'a switch',
+        live(),
+        (from: AgentSessionState) => from.switchTo('sess_2'),
+      ],
+    ] as const) {
+      const composer = new MessageComposerState<Photo>({ text: 'What is it?' });
+      composer.addAttachments([{ name: 'plan.pdf' }]);
+      const read = deferred<ImageSource[]>();
+      const image = [{ url: 'https://cdn.example/plan' }];
+      const view = sending({ state, composer, toImages: () => read.promise });
+      view.current();
+      await move(state);
+      read.resolve(image);
+      await tick();
+      assert.deepEqual(asked(state), [], moved);
+      assert.equal(composer.getSnapshot().text, 'What is it?', moved);
+      assert.equal(composer.getSnapshot().attachments.length, 1, moved);
+
+      view.current();
+      await tick();
+      assert.deepEqual(asked(state), ['What is it?'], `${moved}, then sent`);
+      await view.unmount();
+      // Not waited for: the live ones' session never opens.
+      void state.close();
+    }
+  });
+
+  it('sends to the conversation moved to while the one before is still being read', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<Photo>({ text: 'First' });
+    composer.addAttachments([{ name: 'plan.pdf' }]);
+    const reads = [deferred<ImageSource[]>(), deferred<ImageSource[]>()];
+    let started = 0;
+    const view = sending({
+      state,
+      composer,
+      toImages: () => reads[started++]!.promise,
+    });
+    view.current();
+    await state.reset();
+    composer.setText('Second');
+    view.current();
+    assert.equal(started, 2, 'the send in the next conversation was ignored');
+
+    // The first is read while the second still is: the second goes out once, on its own.
+    reads[0]!.resolve([{ url: 'https://cdn.example/first' }]);
+    await tick();
+    view.current();
+    assert.equal(started, 2, 'the second question was sent twice');
+    reads[1]!.resolve([{ url: 'https://cdn.example/second' }]);
+    await tick();
+    assert.deepEqual(asked(state), ['Second']);
+    assert.deepEqual(lastImages(state), ['https://cdn.example/second']);
+    await view.unmount();
+  });
+
   it('preserves a partial or failed conversion with text and allows retry', async () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const composer = new MessageComposerState<Photo>({ text: 'Both photos' });

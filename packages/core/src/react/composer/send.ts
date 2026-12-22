@@ -26,7 +26,8 @@ export type ComposerSources = {
  * Photos are read before they are sent, so the draft stays, and no second send starts, until
  * then. What is taken out of the composer is only what was sent: what the person writes or picks
  * while the photos are read stays for their next question. Return one image, or one file, per
- * attachment. Failed or incomplete conversions preserve the entire draft for retry or removal.
+ * attachment. Failed or incomplete conversions preserve the entire draft for retry or removal,
+ * and so does moving `state` to another conversation meanwhile: nothing is sent there unasked.
  */
 export function useComposerSend<A extends { id: string }>(
   state: AgentSessionState,
@@ -39,22 +40,25 @@ export function useComposerSend<A extends { id: string }>(
   const active = useRef<{
     state: AgentSessionState;
     composer: MessageComposerState<A>;
-    converting: boolean;
+    /** The conversation the photos being read are for, while they are. */
+    converting: object | undefined;
   }>(undefined);
   useIsomorphicLayoutEffect(() => {
     if (disabled) return;
-    active.current = { state, composer, converting: false };
+    active.current = { state, composer, converting: undefined };
     return () => {
       active.current = undefined;
     };
   }, [state, composer, disabled]);
   return () => {
     const owner = active.current;
+    // The state and the composer stay the same as the state moves to another conversation.
+    const { conversation } = state;
     if (
       disabled ||
       owner?.state !== state ||
       owner.composer !== composer ||
-      owner.converting ||
+      owner.converting === conversation ||
       isAnswering(state.state.getLatestValue().status)
     ) {
       return;
@@ -90,7 +94,7 @@ export function useComposerSend<A extends { id: string }>(
       state.createResponse(trimmed, { reasoningEffort });
       return;
     }
-    owner.converting = true;
+    owner.converting = conversation;
     const convert = async () => {
       let images: ImageSource[] = [];
       let files: FileSource[] = [];
@@ -104,10 +108,13 @@ export function useComposerSend<A extends { id: string }>(
       } catch {
         // A custom uploader can throw synchronously or return a rejected promise.
       } finally {
-        owner.converting = false;
+        if (owner.converting === conversation) {
+          owner.converting = undefined;
+        }
       }
       if (
         active.current !== owner ||
+        state.conversation !== conversation ||
         isAnswering(state.state.getLatestValue().status)
       ) {
         return;

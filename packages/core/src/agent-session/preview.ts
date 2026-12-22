@@ -58,6 +58,7 @@ const PREVIEW_WORD_MS = 28;
 
 /** @internal An `AgentSessionState` with no session behind it: what the person asks shows, and `reply` answers it. */
 export class PreviewDriver implements Driver {
+  conversation: object = {};
   private replying: AbortController | undefined;
   private lastQuestion: string | undefined;
   private count = 0;
@@ -157,6 +158,7 @@ export class PreviewDriver implements Driver {
     this.replying?.abort();
     this.replying = undefined;
     this.lastQuestion = undefined;
+    this.conversation = {};
     this.state.partialNext({
       messages: Object.freeze([]),
       hasMessages: false,

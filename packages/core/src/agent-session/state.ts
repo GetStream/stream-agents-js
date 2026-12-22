@@ -327,6 +327,10 @@ export class AgentSessionState {
    * which is at once unless the state was made with `startsImmediately` false. Resolves once the
    * one before is detached.
    *
+   * The id of the conversation it is in already, as an app that keeps it in its URL hands back,
+   * replaces nothing: the conversation goes on, a call on it too, and is opened again if it could
+   * not be. From then on it is kept as one carried on by its id is, even with nothing said in it.
+   *
    * Rejects for a state made with `fromSession` and for a preview, which have no other
    * conversation to carry on.
    */
@@ -354,11 +358,22 @@ export class AgentSessionState {
    * The call on the one before is hung up meanwhile, and the agent taken off it as it is let go of.
    */
   private async follow(sessionId: string | undefined): Promise<void> {
+    const before = this.conversation;
     const following = this.driver.reset(sessionId);
     await Promise.all([
-      this.voiceSlot?.hangUp().catch(() => undefined),
+      this.conversation === before
+        ? undefined
+        : this.voiceSlot?.hangUp().catch(() => undefined),
       following,
     ]);
+  }
+
+  /**
+   * @internal The conversation it follows: another object once `reset` or `switchTo` moved it to
+   * another one, so what was made ready for the one before isn't asked in the next.
+   */
+  get conversation(): object {
+    return this.driver.conversation;
   }
 
   /**

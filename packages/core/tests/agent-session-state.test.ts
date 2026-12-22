@@ -1995,6 +1995,87 @@ describe('AgentSessionState', () => {
       );
     });
 
+    // Regression: an app that puts a new conversation's id in its URL hands it back, which
+    // deleted the conversation, unused so far, and hung up a call on it.
+    it('stays in the conversation whose id it is handed, and keeps it from then on', async () => {
+      const { conversation, connection, frames, value } = await opened();
+      const before = value().session;
+      assert.equal(before?.id, 'sess_1');
+      let hungUp = 0;
+      conversation.voiceSlot = {
+        voice: {},
+        hangUp: async () => void hungUp++,
+        close: async () => {},
+      };
+
+      await conversation.switchTo('sess_1');
+
+      // Compared here: a failing `equal` would print both sessions whole.
+      assert.ok(value().session === before, 'the conversation was replaced');
+      assert.equal(value().connection.kind, 'ready');
+      assert.equal(hungUp, 0, 'the call was hung up');
+      assert.equal(router.requestsTo('GET', `${SESSIONS}/sess_1`).length, 0);
+
+      // Somebody holds its id now, so moving on leaves it to come back to.
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+      const closed = new Promise((resolve) =>
+        connection.socket.once('close', resolve),
+      );
+      const switching = conversation.switchTo('sess_2');
+      await router.socket();
+      await switching;
+      await closed;
+      assert.equal(hungUp, 1);
+      assert.equal(router.requestsTo('DELETE', `${SESSIONS}/sess_1`).length, 0);
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'close'),
+        false,
+      );
+    });
+
+    it('detaches on close a new conversation whose id it was handed', async () => {
+      const { conversation, connection, frames } = await opened();
+      const closed = new Promise((resolve) =>
+        connection.socket.once('close', resolve),
+      );
+      await conversation.switchTo('sess_1');
+
+      await conversation.close();
+
+      await closed;
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'close'),
+        false,
+        'the conversation was ended',
+      );
+    });
+
+    it('opens the conversation it is in again when handed its id after it could not be opened', async () => {
+      await channelOf([question('q0', 1)]);
+      router.serve('GET', `${SESSIONS}/sess_1`, {
+        status: 403,
+        body: { error: { message: 'no' } },
+      });
+      const conversation = AgentSessionState.create(api.agent('support'), {
+        sessionId: 'sess_1',
+      });
+      const value = held(conversation);
+      await until(
+        () => value().connection.kind === 'failed',
+        'opening never failed',
+      );
+
+      router.serve('GET', `${SESSIONS}/sess_1`, { body: KEPT });
+      const switching = conversation.switchTo('sess_1');
+      await router.socket();
+      await switching;
+      await until(
+        () => value().connection.kind === 'ready',
+        'the conversation was never opened again',
+      );
+    });
+
     it('follows the conversation asked for last when one move follows another at once', async () => {
       const { conversation, value } = await opened();
       router.serve('POST', SESSIONS, {
