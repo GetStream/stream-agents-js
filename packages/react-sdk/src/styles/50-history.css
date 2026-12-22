@@ -219,15 +219,21 @@
 }
 /* Not on touch, where a row would stay hovered after a tap. */
 @media (hover: hover) {
-  .str-agents__history__open:hover:not([aria-current]) {
+  .str-agents__history__open:hover:not([aria-current], :focus-visible) {
     background-color: var(--str-agents__background-utility-hover);
   }
 }
 .str-agents__history__open:active:not([aria-current]) {
   background-color: var(--str-agents__background-utility-pressed);
 }
-/* Inside the row, whose edges the list would cut off. */
+/* Inside the row, whose edges the list would cut off, and with no fill, which would hide it. */
 .str-agents__history__open:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: -2px;
+  background-color: transparent;
+}
+/* In focus once Retry is pressed. */
+.str-agents__history__list:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: -2px;
 }

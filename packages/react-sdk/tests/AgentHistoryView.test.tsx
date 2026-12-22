@@ -256,6 +256,23 @@ describe('AgentHistoryView', () => {
       expect(document.activeElement).toBe(byLabel(container, 'Search'));
     });
 
+    it('goes to New chat when search is disabled as it closes or while in focus', () => {
+      const { container, state } = show({ status: 'loading' });
+      openSearch(container);
+      publish(state, { status: 'ready' });
+      click(buttonsNamed(container, 'Cancel')[0]!);
+      expect(document.activeElement).toBe(
+        buttonsNamed(container, 'New chat')[0],
+      );
+
+      const { container: other, state: loading } = show({ status: 'loading' });
+      openSearch(other);
+      click(buttonsNamed(other, 'Cancel')[0]!);
+      expect(document.activeElement).toBe(byLabel(other, 'Search'));
+      publish(loading, { status: 'ready' });
+      expect(document.activeElement).toBe(buttonsNamed(other, 'New chat')[0]);
+    });
+
     it('empties the field with its clear button, keeping the search open', () => {
       const { container, state } = show();
       const field = openSearch(container);
@@ -363,8 +380,60 @@ describe('AgentHistoryView', () => {
       );
       expect(container.textContent).not.toContain('No conversations');
 
-      click(buttonsNamed(container, 'Retry')[0]!);
+      // The button goes as the read starts, and focus stays in the sidebar.
+      reload.mockImplementation(async () =>
+        state.state.partialNext({ status: 'loading' }),
+      );
+      const retry = buttonsNamed(container, 'Retry')[0]!;
+      act(() => retry.focus());
+      click(retry);
       expect(reload).toHaveBeenCalledTimes(1);
+      expect(retry.isConnected).toBe(false);
+      expect(document.activeElement).toBe(
+        container.querySelector('.str-agents__history__list'),
+      );
+    });
+
+    it('shows a search that failed in place of the list there was', () => {
+      vi.useFakeTimers();
+      const { container, state } = show();
+      publish(state, {
+        error: new Error('down'),
+        search: 'refund',
+        status: 'failed',
+      });
+      expect(titles(container)).toEqual([]);
+      expect(buttonsNamed(container, 'Retry')).toHaveLength(1);
+
+      publish(state, { status: 'loading' });
+      act(() => vi.advanceTimersByTime(300));
+      expect(titles(container)).toEqual([]);
+      expect(placeholders(container)).toHaveLength(11);
+
+      publish(state, {
+        error: undefined,
+        items: [item('refund', 1)],
+        searched: 'refund',
+        status: 'ready',
+      });
+      expect(titles(container)).toEqual(['Chat refund']);
+    });
+
+    it('gives no focus back to a row that a failed search took away', () => {
+      const { container, state } = show();
+      act(() => rows(container)[2]!.focus());
+      publish(state, { search: 'refund', status: 'failed' });
+      expect(rows(container)).toHaveLength(0);
+
+      publish(state, { items: [...ITEMS], search: '', status: 'ready' });
+      expect(rows(container)).toHaveLength(4);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("says there are none after a refused change's error", () => {
+      const { container } = show({ error: new Error('refused'), items: [] });
+      expect(container.textContent).toContain('No conversations yet');
+      expect(buttonsNamed(container, 'Retry')).toHaveLength(0);
     });
 
     it('keeps the list over a failed refresh', () => {
@@ -389,8 +458,14 @@ describe('AgentHistoryView', () => {
               entries: { isIntersecting: boolean }[],
             ) => void,
           ) {}
-          notify = () => this.seen([{ isIntersecting: endInView }]);
+          private said: boolean | undefined;
           // As the browser's: it says where a target is once observed, then only as that changes.
+          notify = () => {
+            if (this.said !== endInView) {
+              this.said = endInView;
+              this.seen([{ isIntersecting: endInView }]);
+            }
+          };
           observe() {
             observers.push(this);
             this.notify();
@@ -451,6 +526,29 @@ describe('AgentHistoryView', () => {
       expect(loadMore).toHaveBeenCalledTimes(2);
     });
 
+    it('does not ask again for a page that failed while the end stays in view', () => {
+      const { container, state } = show({ hasMore: true, items: ITEMS });
+      const loadMore = vi.spyOn(state, 'loadMore').mockResolvedValue();
+      // A placeholder over the end pushes it out of view, and back into it as it goes.
+      const lay = () => {
+        const end = container.querySelector('.str-agents__history__end')!;
+        scrollTo(
+          ![...placeholders(container)].some(
+            (each) =>
+              each.compareDocumentPosition(end) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        );
+      };
+      lay();
+      publish(state, { isLoadingMore: true });
+      expect(placeholders(container)).toHaveLength(1);
+      lay();
+      publish(state, { error: new Error('down'), isLoadingMore: false });
+      lay();
+      expect(loadMore).toHaveBeenCalledTimes(1);
+    });
+
     it('loads more when every loaded row is gone, and never says there are none', () => {
       vi.useFakeTimers();
       const { container, state } = show({ hasMore: true, items: ITEMS });
@@ -462,7 +560,11 @@ describe('AgentHistoryView', () => {
       act(() => vi.advanceTimersByTime(300));
       expect(placeholders(container)).toHaveLength(11);
 
-      publish(state, { error: new Error('down'), isLoadingMore: false });
+      publish(state, {
+        error: new Error('down'),
+        isLoadingMore: false,
+        status: 'failed',
+      });
       expect(container.textContent).not.toContain('No conversations');
       expect(buttonsNamed(container, 'Retry')).toHaveLength(1);
       expect(loadMore).toHaveBeenCalledTimes(1);

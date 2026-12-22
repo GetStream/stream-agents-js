@@ -12,7 +12,6 @@ import {
 import {
   type KeyboardEvent,
   type ReactNode,
-  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -24,12 +23,14 @@ import {
   IconEdit,
   IconExclamationCircleFill,
   IconSearch,
-  IconXmarkSmall,
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { HistoryRow } from './HistoryRow.js';
+import { SearchField } from './SearchField.js';
+import { useLoadMore } from './useLoadMore.js';
+import { rowsIn, useTabStop } from './useTabStop.js';
 
 export type AgentHistoryViewProps = {
   /** The conversations it lists, such as `useAgentHistoryState`'s. */
@@ -47,24 +48,22 @@ export type AgentHistoryViewProps = {
 const PLACEHOLDERS_AFTER_MS = 300;
 /** As many as fill the list's room in the design. */
 const PLACEHOLDER_ROWS = 11;
+const NO_ROWS: readonly AgentHistoryItem[] = [];
 
 /** What the list's room shows. */
 const bodyOf = ({
-  error,
   hasMore,
   items,
   search,
   searched,
   status,
 }: AgentHistoryStateValue) => {
+  // Rows left from before a search that failed answer something else than what is typed.
+  if (status !== 'ready') {
+    return status;
+  }
   if (items.length > 0) {
     return 'list';
-  }
-  if (status === 'loading') {
-    return 'loading';
-  }
-  if (status === 'failed' || error !== undefined) {
-    return 'failed';
   }
   // Every loaded row was deleted: the next page is on its way.
   if (hasMore) {
@@ -75,87 +74,6 @@ const bodyOf = ({
     return 'searching';
   }
   return search.trim() ? 'noResults' : 'empty';
-};
-
-const rowsIn = (list: HTMLElement | null) => [
-  ...(list?.querySelectorAll<HTMLButtonElement>('.str-agents__history__open') ??
-    []),
-];
-
-/**
- * Which row Tab stops at: the one last in focus, else the open conversation's, else the first.
- * Also keeps focus on a row the list draws anew, as when a refresh moves it to another group.
- */
-const useTabStop = (
-  list: RefObject<HTMLElement | null>,
-  items: readonly AgentHistoryItem[],
-  selectedId: string | undefined,
-) => {
-  const [lastFocused, setLastFocused] = useState<string>();
-  const inFocus = useRef<string>(undefined);
-  const stop =
-    [lastFocused, selectedId].find((id) =>
-      items.some((item) => item.id === id),
-    ) ?? items[0]?.id;
-  useIsomorphicLayoutEffect(() => {
-    if (
-      inFocus.current === undefined ||
-      document.activeElement !== document.body
-    ) {
-      return;
-    }
-    const row = rowsIn(list.current).find(
-      ({ dataset }) => dataset.id === inFocus.current,
-    );
-    inFocus.current = row?.dataset.id;
-    row?.focus({ preventScroll: true });
-  }, [items, list]);
-  return {
-    onBlur: () => {
-      inFocus.current = undefined;
-    },
-    onFocus: ({ target }: { readonly target: HTMLElement }) => {
-      const { id } = target.dataset;
-      if (id !== undefined) {
-        inFocus.current = id;
-        setLastFocused(id);
-      }
-    },
-    stop,
-  };
-};
-
-/**
- * Loads the next page as the end of the list comes into view. It is observed anew with each
- * change of the list, since an observer says nothing of an end that stayed in view. A page that
- * failed changes no list, so it waits for a scroll.
- */
-const useLoadMore = (
-  state: AgentHistoryState,
-  { hasMore, items }: AgentHistoryStateValue,
-  scroller: RefObject<HTMLElement | null>,
-) => {
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (
-      !hasMore ||
-      !end.current ||
-      typeof IntersectionObserver === 'undefined'
-    ) {
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.at(-1)?.isIntersecting) {
-          void state.loadMore();
-        }
-      },
-      { root: scroller.current },
-    );
-    observer.observe(end.current);
-    return () => observer.disconnect();
-  }, [hasMore, items, scroller, state]);
-  return end;
 };
 
 const Placeholder = () => (
@@ -195,75 +113,6 @@ const Note = ({ children, description, icon, title }: NoteProps) => (
     {children}
   </div>
 );
-
-type SearchFieldProps = {
-  readonly search: string;
-  readonly takesFocus: boolean;
-  readonly onSearch: (text: string) => void;
-  readonly onCancel: () => void;
-  /** Goes to the first result. */
-  readonly onDown: () => void;
-};
-
-const SearchField = ({
-  onCancel,
-  onDown,
-  onSearch,
-  search,
-  takesFocus,
-}: SearchFieldProps) => {
-  const { t } = useAgentTranslation();
-  const input = useRef<HTMLInputElement>(null);
-  const label = t('history.search.label', 'Search');
-  return (
-    <div className="str-agents__history__search" role="search">
-      <div className="str-agents__history__search-field">
-        <IconSearch />
-        <input
-          aria-label={label}
-          autoComplete="off"
-          autoFocus={takesFocus}
-          className="str-agents__history__search-input"
-          onChange={(event) => onSearch(event.target.value)}
-          onKeyDown={(event) => {
-            // The keys of an input method choosing a word are its own.
-            if (event.key === 'ArrowDown' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              onDown();
-            }
-          }}
-          placeholder={label}
-          ref={input}
-          type="search"
-          value={search}
-        />
-        {search && (
-          <button
-            aria-label={t(
-              'history.search.clear.accessibilityLabel',
-              'Clear search',
-            )}
-            className="str-agents__history__search-clear"
-            onClick={() => {
-              onSearch('');
-              input.current?.focus();
-            }}
-            type="button"
-          >
-            <IconXmarkSmall />
-          </button>
-        )}
-      </div>
-      <button
-        className="str-agents__history__search-cancel"
-        onClick={onCancel}
-        type="button"
-      >
-        {t('history.search.cancel.label', 'Cancel')}
-      </button>
-    </div>
-  );
-};
 
 type HistoryGroupsProps = {
   readonly items: readonly AgentHistoryItem[];
@@ -336,13 +185,14 @@ export const AgentHistoryView = ({
 }: AgentHistoryViewProps) => {
   const { t } = useAgentTranslation();
   const value = useStateStore(state.state);
-  const { isLoadingMore, items, search } = value;
+  const { isLoadingMore, search } = value;
   const body = bodyOf(value);
+  const rows = body === 'list' ? value.items : NO_ROWS;
 
   const scroller = useRef<HTMLDivElement>(null);
   const { onScroll, start: isScrolled } = useOverflowEdges(scroller, 'y');
   const end = useLoadMore(state, value, scroller);
-  const { stop, ...rowFocus } = useTabStop(scroller, items, selectedId);
+  const { stop, ...rowFocus } = useTabStop(scroller, rows, selectedId);
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   // One made before this showed has its field too: the list is not whole.
@@ -350,14 +200,18 @@ export const AgentHistoryView = ({
   const searchButton = useRef<HTMLButtonElement>(null);
   const newChatButton = useRef<HTMLButtonElement>(null);
   const returnsFocus = useRef(false);
-  useEffect(() => {
-    if (!isSearching && returnsFocus.current) {
-      returnsFocus.current = false;
-      const button = searchButton.current;
-      // Disabled when there turn out to be no conversations.
-      (button?.disabled ? newChatButton.current : button)?.focus();
+  useIsomorphicLayoutEffect(() => {
+    const button = searchButton.current;
+    if (!button) {
+      return;
     }
-  }, [isSearching]);
+    const hasFocus = returnsFocus.current || document.activeElement === button;
+    returnsFocus.current = false;
+    if (hasFocus) {
+      // Disabled, as when there turn out to be no conversations, it would lose focus.
+      (button.disabled ? newChatButton.current : button)?.focus();
+    }
+  }, [body, isSearching]);
   const cancelSearch = () => {
     returnsFocus.current = true;
     setIsSearchOpen(false);
@@ -377,11 +231,11 @@ export const AgentHistoryView = ({
   const onListKeyDown = (event: KeyboardEvent) => {
     cancelOnEscape(event);
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    const rows = rowsIn(scroller.current);
-    const at = rows.indexOf(event.target as HTMLButtonElement);
+    const buttons = rowsIn(scroller.current);
+    const at = buttons.indexOf(event.target as HTMLButtonElement);
     if (step && at >= 0) {
       event.preventDefault();
-      rows[at + step]?.focus();
+      buttons[at + step]?.focus();
     }
   };
 
@@ -435,17 +289,19 @@ export const AgentHistoryView = ({
         onKeyDown={onListKeyDown}
         onScroll={onScroll}
         ref={scroller}
+        tabIndex={-1}
         {...rowFocus}
       >
         <HistoryGroups
-          items={items}
+          items={rows}
           onOpen={onOpen}
           selectedId={selectedId}
           tabStop={stop}
         />
-        {items.length > 0 && isLoadingMore && <Placeholder />}
-        {/* Above the placeholders, which would push it out of a short list's view. */}
+        {/* Above the placeholders: pushed out of view by one, it would come back into it as a
+            page fails, and ask for that page again. */}
         <div className="str-agents__history__end" ref={end} />
+        {body === 'list' && isLoadingMore && <Placeholder />}
         {body === 'loading' && <Placeholders />}
         {body === 'failed' && (
           <div className="str-agents__history__message" role="alert">
@@ -455,7 +311,11 @@ export const AgentHistoryView = ({
             >
               <button
                 className="str-agents__button str-agents__button--primary"
-                onClick={() => void state.reload()}
+                onClick={() => {
+                  void state.reload();
+                  // The button goes as the read starts. The rows are the next Tab from here.
+                  scroller.current?.focus();
+                }}
                 type="button"
               >
                 {t('common.retry.label', 'Retry')}
