@@ -8,6 +8,11 @@ export type SuggestionContentProps = {
   readonly index: number;
   /** Asks the card's prompt at once, for its `actionTitle` button. Only in the open list. */
   readonly onSend?: (() => void) | undefined;
+  /**
+   * For its `actionTitle` button: out of the Tab order but on the card the arrow keys are on, so Tab
+   * goes on to the composer.
+   */
+  readonly tabIndex?: number | undefined;
   /** Picks the card, as a press anywhere on it but its button does. Not given once a card is picked. */
   readonly onPick?: (() => void) | undefined;
 };
@@ -23,6 +28,7 @@ export const cardLabel = (card: Suggestion) =>
 export const SuggestionCardContent = ({
   card,
   onSend,
+  tabIndex,
 }: SuggestionContentProps) => {
   const listed = onSend !== undefined;
   return (
@@ -45,6 +51,7 @@ export const SuggestionCardContent = ({
         <button
           className="str-agents__suggestions__action"
           onClick={onSend}
+          tabIndex={tabIndex}
           type="button"
         >
           {card.actionTitle}

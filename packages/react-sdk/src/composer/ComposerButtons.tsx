@@ -22,15 +22,14 @@ export const AddAttachmentsButton = ({
 }: LeadingComposerParams) => {
   const { t } = useAgentTranslation();
   const closes = opensMenu && expanded;
+  const label = closes
+    ? t('common.close.label', 'Close')
+    : t('composer.addAttachments.accessibilityLabel', 'Add files');
   return (
     <button
       aria-expanded={opensMenu ? expanded : undefined}
       aria-haspopup={opensMenu ? 'menu' : undefined}
-      aria-label={
-        closes
-          ? t('common.close.label', 'Close')
-          : t('composer.addAttachments.accessibilityLabel', 'Add attachments')
-      }
+      aria-label={label}
       className={cx(
         'str-agents__message-composer__round-button',
         'str-agents__message-composer__add',
@@ -38,14 +37,16 @@ export const AddAttachmentsButton = ({
       )}
       disabled={disabled}
       onClick={onTap}
-      title={
-        closes
-          ? t('common.close.label', 'Close')
-          : t('composer.addAttachments.accessibilityLabel', 'Add attachments')
-      }
+      // The plus shows its own tooltip, the browser's would show over it.
+      title={closes ? label : undefined}
       type="button"
     >
       {closes ? <IconXmark /> : <IconPlus />}
+      {!closes && (
+        <span aria-hidden className="str-agents__message-composer__tooltip">
+          {label}
+        </span>
+      )}
     </button>
   );
 };

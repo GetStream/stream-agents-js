@@ -105,7 +105,7 @@ const setUp = (enableAttachments?: boolean) => {
 };
 
 const openMenu = () =>
-  fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
 
 // The menu closes as the picker opens; what it gives comes once the picker has closed.
 const pick = async (item: 'Camera' | 'Photos') => {
@@ -188,8 +188,6 @@ describe('MessageComposer with a photo picker', () => {
   it('offers no photos with attachments off', () => {
     setUp(false);
 
-    expect(
-      screen.queryByRole('button', { name: 'Add attachments' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
   });
 });

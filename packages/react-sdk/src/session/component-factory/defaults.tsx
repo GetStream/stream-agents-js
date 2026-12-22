@@ -5,6 +5,7 @@ import { SuggestionCardContent } from '../../composer/suggestions/SuggestionCard
 import { SuggestionCardDeck } from '../../composer/suggestions/SuggestionCardDeck.js';
 import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView.js';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem.js';
+import { MessageMediaView } from '../../message/MessageMediaView.js';
 import { UserMessageItem } from '../../message/UserMessageItem.js';
 import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard.js';
 import { MessageList } from '../message-list/MessageList.js';
@@ -34,6 +35,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     UserMessage: UserMessageItem,
     AssistantMessage: AssistantMessageItem,
     Attachment: AIMessageAttachmentView,
+    MessageMedia: MessageMediaView,
     ReplyActions: Nothing,
     ToolAuthorization: ToolAuthorizationCard,
     OtherPart: Nothing,

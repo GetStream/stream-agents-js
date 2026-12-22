@@ -1,5 +1,6 @@
 import type {
   AudioSource,
+  FileSource,
   ImageSource,
   UIAction,
 } from '../../session/responses/types.js';
@@ -59,6 +60,8 @@ export interface AgentChatSendOptions {
   images?: ImageSource[];
   /** A voice note to answer, which the text may then leave empty. */
   audio?: AudioSource;
+  /** A PDF or a Word document to read. One per question, and none beside `audio`. */
+  files?: FileSource[];
   reasoningEffort?: string;
   /** What the person did in a reply's generated UI, which the text says in their words. */
   uiAction?: UIAction;

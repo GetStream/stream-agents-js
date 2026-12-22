@@ -22,7 +22,7 @@ import { Conversations, displayTitle, type SessionRow } from './conversations';
 import { messageOf } from './errors';
 import { cardsInNewConversations, ReplyFormatMenu } from './ReplyFormatMenu';
 import { deviceTools } from './deviceTools';
-import { CloseIcon, IncognitoIcon, MenuIcon, NewChatIcon } from './icons';
+import { IncognitoIcon, MenuIcon, NewChatIcon } from './icons';
 import { useMediaQuery, useStoredFlag, useTheme, WIDE } from './layout';
 import { scheduleReminders } from './reminders';
 import { useStore } from './store';
@@ -98,7 +98,6 @@ function Assistant_() {
   );
   const [isMenuOpen, setMenuOpen] = useState(false);
   // Whether the starters are open as a list: the top bar's leading button closes them then.
-  const [startersOpen, setStartersOpen] = useState(false);
   const isListShown = isWide ? !isCollapsed : isMenuOpen;
   const [theme, setTheme] = useTheme();
   /** The conversation open, or undefined for a new one. A link to one opens it. */
@@ -253,29 +252,15 @@ function Assistant_() {
       )}
       <div className="main">
         <header className="top-bar">
-          {/* While the starters are open as a list, the leading button closes them. */}
-          {startersOpen ? (
+          {!isWide && (
             <button
-              aria-label="Close suggestions"
+              aria-label="Open sidebar"
               className="icon-button"
-              key="close-starters"
-              onClick={() => setStartersOpen(false)}
+              onClick={() => setMenuOpen(true)}
               type="button"
             >
-              <CloseIcon />
+              <MenuIcon />
             </button>
-          ) : (
-            !isWide && (
-              <button
-                aria-label="Open sidebar"
-                className="icon-button"
-                key="open-sidebar"
-                onClick={() => setMenuOpen(true)}
-                type="button"
-              >
-                <MenuIcon />
-              </button>
-            )
           )}
           <h1>
             {isIncognito
@@ -319,8 +304,6 @@ function Assistant_() {
             key={opening.key}
             onAnswered={answered}
             onStarted={isIncognito ? () => undefined : started}
-            onStartersOpenChange={setStartersOpen}
-            startersOpen={startersOpen}
             sessionId={selected}
           />
         </main>
@@ -338,17 +321,12 @@ function ConversationPane({
   deps,
   onStarted,
   onAnswered,
-  onStartersOpenChange,
-  startersOpen,
 }: {
   sessionId: string | undefined;
   deps: ChatScreenDeps;
   onStarted: (sessionId: string) => void;
   /** Told each time a reply is written. */
   onAnswered: () => void;
-  /** Whether the starters are open as a list, and what hears them open and close. */
-  startersOpen: boolean;
-  onStartersOpenChange: (open: boolean) => void;
 }) {
   const screen = useChatScreen({ sessionId, deps, onStarted });
   const latest = useRef(onAnswered);
@@ -370,33 +348,15 @@ function ConversationPane({
     };
   }, [screen]);
 
-  return screen ? (
-    <OpenConversation
-      onStartersOpenChange={onStartersOpenChange}
-      screen={screen}
-      startersOpen={startersOpen}
-    />
-  ) : null;
+  return screen ? <OpenConversation screen={screen} /> : null;
 }
 
-function OpenConversation({
-  screen,
-  onStartersOpenChange,
-  startersOpen,
-}: {
-  screen: ChatScreen;
-  startersOpen: boolean;
-  onStartersOpenChange: (open: boolean) => void;
-}) {
+function OpenConversation({ screen }: { screen: ChatScreen }) {
   const { session, isVoiceShown } = useStore(screen);
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.
     <ChatScreenContext value={screen}>
-      <ChatView
-        onStartersOpenChange={onStartersOpenChange}
-        screen={screen}
-        startersOpen={startersOpen}
-      />
+      <ChatView screen={screen} />
       {/* Over the conversation in this pane on a wide window, over everything on a narrow one.
           Picking another conversation in the sidebar hangs up, as leaving this one does. */}
       {isVoiceShown && <VoiceMode session={session} screen={screen} />}

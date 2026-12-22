@@ -2084,6 +2084,28 @@ describe('responses', () => {
     assert.match(String(body['request_id']), /^[0-9a-f-]{36}$/);
   });
 
+  it('sends a file for the agent to read, and none unasked', async () => {
+    router.serve('POST', '/v1/agents/sessions/session-1/responses', {
+      status: 202,
+      body: {
+        id: 'response-1',
+        session_id: 'session-1',
+        status: 'running',
+        created_at: new Date().toISOString(),
+      },
+    });
+    const files = [{ url: 'https://example.com/a.pdf', name: 'a.pdf' }];
+
+    await held.responses.create('What does it say?', { files });
+    assert.deepEqual(
+      (router.last.body as Record<string, unknown>)['files'],
+      files,
+    );
+
+    await held.responses.create('And now?', { files: [] });
+    assert.equal('files' in (router.last.body as object), false);
+  });
+
   it('caps one answer and sets how long it thinks, and sends neither unasked', async () => {
     router.serve('POST', '/v1/agents/sessions/session-1/responses', {
       status: 202,

@@ -77,7 +77,7 @@ const lastAsked = (state: AgentSessionState) =>
   state.state.getLatestValue().messages.at(-1);
 
 const pickPhotos = async () => {
-  fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
   await act(async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Photos' }));
   });
@@ -243,7 +243,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
       screen.getByText('Remove an attachment to add another.'),
     ).toBeTruthy();
 
-    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
     expect(screen.queryByRole('button', { name: 'Photos' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Camera' })).toBeNull();
     expect(screen.getByRole('radio')).toBeTruthy();
@@ -258,9 +258,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
       ]);
     });
 
-    expect(
-      screen.getByRole('button', { name: 'Add attachments' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeDisabled();
   });
 });
 

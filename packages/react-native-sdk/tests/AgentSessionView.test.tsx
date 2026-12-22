@@ -241,7 +241,7 @@ describe('AgentSessionView', () => {
       suggestions: ['Plan my trip'],
     });
 
-    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
     fireEvent.press(screen.getByRole('radio'));
     await waitFor(() =>
       expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
@@ -283,7 +283,7 @@ describe('AgentSessionView', () => {
         'Track a parcel',
       ],
     });
-    fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
     fireEvent.press(screen.getByRole('radio'));
     await waitFor(() =>
       expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),

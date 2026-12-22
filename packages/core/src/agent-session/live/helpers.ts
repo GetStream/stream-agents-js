@@ -4,6 +4,8 @@ import type {
   AudioSource,
   ImageSource,
 } from '../../session/responses/types.js';
+import { filesOf } from '../../chat/transport/request.js';
+import { sentAttachments } from '../sent-attachments.js';
 import type { Session } from '../../session/session.js';
 import type { SessionState } from '../../session/state-types.js';
 import type { Request } from './types.js';
@@ -57,32 +59,14 @@ export function isRewritten(message: AIMessage, original: AIMessage): boolean {
   );
 }
 
-/** The photos and voice note a question goes out with, as its message shows them. */
+/** The photos, voice note and files a question goes out with, as its message shows them. */
 export function attachmentsOf(request: Request): MessageAttachment[] {
-  const images = (request.attachments as readonly ImageSource[]).map((image) =>
-    Object.freeze({
-      kind: 'image' as const,
-      url: image.url,
-      name: undefined,
-      size: undefined,
-      mimeType: undefined,
-      extraData: {},
-    }),
-  );
   const audio = request.custom?.['audio'] as AudioSource | undefined;
-  return audio
-    ? [
-        ...images,
-        Object.freeze({
-          kind: 'audio' as const,
-          url: audio.url,
-          name: undefined,
-          size: undefined,
-          mimeType: undefined,
-          extraData: {},
-        }),
-      ]
-    : images;
+  return sentAttachments({
+    images: request.attachments as readonly ImageSource[],
+    audio,
+    files: filesOf(request.custom),
+  });
 }
 
 /** The composer option a reasoning effort travels as. */

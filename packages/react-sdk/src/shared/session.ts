@@ -7,6 +7,7 @@ export {
   isAnswering,
   type MessageListAction,
   type MessageListActions,
+  type MessageMediaParams,
   type OtherPartParams,
   type ReplyActionsParams,
   type SessionFailure,

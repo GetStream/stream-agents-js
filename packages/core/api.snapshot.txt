@@ -361,6 +361,7 @@ class Conversations: typeof Conversations
     client: any
 interface CreateResponseOptions
     audio?: { readonly url: string; }
+    files?: Array<{ readonly name?: string; readonly url: string; }>
     images?: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
     maxOutputTokens?: number
     reasoningEffort?: string
@@ -528,6 +529,9 @@ class EventsOverrunError: typeof EventsOverrunError
     name: string
     retryable: boolean
     stack?: string
+type FileSource = {…}
+    name?: string
+    url: string
 interface FinalResponse
     blocked: boolean
     interrupted: boolean
@@ -2578,6 +2582,7 @@ interface AgentChatOptions
     sessionId?: string | undefined
 interface AgentChatSendOptions
     audio?: { readonly url: string; }
+    files?: Array<{ readonly name?: string; readonly url: string; }>
     images?: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
     reasoningEffort?: string
     requestId?: string
@@ -2607,6 +2612,7 @@ type AgentSessionPreviewOptions = {…}
     status?: ThinkingStatus | undefined
 type AgentSessionResponseOptions = {…}
     audio?: { readonly url: string; } | undefined
+    files?: ReadonlyArray<{ readonly name?: string; readonly url: string; }> | undefined
     images?: ReadonlyArray<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }> | undefined
     reasoningEffort?: string | undefined
     uiAction?: { readonly [key: string]: unknown; } | undefined
@@ -2745,12 +2751,16 @@ class LiveUI: typeof LiveUI
     overlay: <M extends { readonly id: string; }>(messages: readonly M[]) => readonly M[]
     withUI: any
 type MessageAttachment = {…}
+    duration?: number | undefined
     extraData: Readonly<Record<string, unknown>>
+    height?: number | undefined
     kind: 'video' | 'audio' | 'image' | 'file'
     mimeType: string | undefined
     name: string | undefined
     size: number | undefined
+    thumbnailUrl?: string | undefined
     url: string | undefined
+    width?: number | undefined
 type MessageBranch = {…}
     count: number
     index: number
@@ -3447,6 +3457,9 @@ type ComposerInputParams<Composer> = {…}
 type ComposerInputTrailingParams<Composer> = {…}
     composer: Composer
     disabled: boolean
+type ComposerSources = {…}
+    files: Array<{ readonly name?: string; readonly url: string; }>
+    images: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
 class ConnectorSignInError: typeof ConnectorSignInError
     new(reason: ConnectorSignInError['reason'], message?: string): ConnectorSignInError
     cause?: unknown
@@ -4505,10 +4518,12 @@ type EntryRow = {…}
 const FALLBACK_COLOR: '#005fff'
 function fileTypeIcon: (attachment: MessageAttachment) => FileTypeIcon
 type FileTypeIcon = 'File' | 'Image' | 'Archive' | 'Audio' | 'Pdf' | 'Video'
+function fitMedia: (natural: MediaSize | undefined, { maxWidth, maxHeight }: MediaBox) => MediaSize
 const fitWithin: (width: number, height: number, longest: number) => { width: number; height: number; }
 function formatCallDuration: (durationSeconds: number, locale?: string | undefined) => string
 function formatFileSize: (bytes: number) => string
 function formatList: (items: readonly string[], locale?: string | undefined) => string
+function formatMediaDuration: (seconds: number) => string
 const hasOtherReplyVersions: (message: AIMessage) => boolean
 function headingsAsBold: (paragraph: string) => string
 function hostOf: (url: string) => string
@@ -4516,6 +4531,7 @@ function isAnswering: (status: ThinkingStatus) => boolean
 function isConnectorSignInStatus: (value: unknown) => value is ConnectorSignInStatus
 function isImageAttachment: (mimeType: string | undefined) => boolean
 function isLongToolArguments: (text: string) => boolean
+function isMediaAttachment: (attachment: MessageAttachment) => boolean
 const isPublicWebURL: (url: string) => boolean
 function isRecord: (value: unknown) => value is Record<string, unknown>
 function isToolCallFinished: (call: AIToolCall) => boolean
@@ -4532,6 +4548,13 @@ const LONGEST_PHOTO_SIDE: 1280
 type LooseTranslateFunction = (key: any, defaultValueOrOptions?: any, options?: any) => string
 type LooseTranslationDictionaryOf<C> = Partial<Record<CatalogKeyOf<C>, string>> & Record<string, string>
 const MAXIMUM_COLORS: 5
+type MediaBox = {…}
+    maxHeight: number
+    maxWidth: number
+type MediaSize = {…}
+    height: number
+    width: number
+function mediaSizeOf: (attachment: MessageAttachment) => MediaSize | undefined
 interface MergedContext<T>
     Context: Context<T>
     Provider: (props: { value: Partial<T> | undefined; children?: ReactNode; }) => ReactNode
@@ -4591,6 +4614,9 @@ type MessageListTurnRows = {…}
     id: string
     rows: ReadonlyArray<EntryRow>
     tail: TailRow | undefined
+type MessageMediaParams = {…}
+    attachments: ReadonlyArray<MessageAttachment>
+    role: MessageRole
 const NO_MESSAGE_LIST_ACTIONS: MessageListActions
 const optionalAIUIParameter: (name: string, type: AIUIJSONSchema, description?: string) => AIUIParameter
 type OtherPartParams = {…}
@@ -5692,7 +5718,7 @@ function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
 const useAIThinkingTurn: () => AIThinkingTurn | undefined
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 function useAutoStartOnce: (voice: { start(): unknown; }, autoStart: boolean) => void
-function useComposerSend: <A extends { id: string; }>(state: AgentSessionState, composer: MessageComposerState<A>, toImages: (attachments: readonly A[]) => Promise<ImageSource[]>, disabled?: boolean) => () => void
+function useComposerSend: <A extends { id: string; }>(state: AgentSessionState, composer: MessageComposerState<A>, toImages: (attachments: readonly A[]) => Promise<ImageSource[] | ComposerSources>, disabled?: boolean) => () => void
 function useCopiedFlag: (text: string, ms?: number) => CopiedFlag
 function useDictationDraft: <A extends { id: string; }>(composer: MessageComposerState<A>) => { readonly onStart: () => void; readonly onTranscript: (heard: string) => void; }
 function useDictationFlow: <A extends { id: string; }>(composer: MessageComposerState<A>, onSend: () => void) => { readonly flow: DictationFlow<A>; readonly value: DictationFlowValue; }
