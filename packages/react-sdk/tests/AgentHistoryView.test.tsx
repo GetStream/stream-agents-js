@@ -170,6 +170,22 @@ describe('AgentHistoryView', () => {
       expect(onOpen.mock.calls[0]?.[0]).toMatchObject({ id: 'today' });
     });
 
+    it('opens nothing for the conversation already open, which that would restart', () => {
+      const { container, onOpen, select } = show({ items: ITEMS }, 'today');
+      const [, today, week] = rows(container);
+      click(today!);
+      expect(onOpen).not.toHaveBeenCalled();
+
+      click(week!);
+      select('week');
+      click(week!);
+      click(today!);
+      expect(onOpen.mock.calls.map(([{ id }]) => id)).toEqual([
+        'week',
+        'today',
+      ]);
+    });
+
     it('starts a new chat, and shows the footer only when there is one', () => {
       const { container, onNewChat, state } = show();
       click(buttonsNamed(container, 'New chat')[0]!);

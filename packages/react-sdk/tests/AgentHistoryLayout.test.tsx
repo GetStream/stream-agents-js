@@ -334,6 +334,14 @@ describe('AgentHistoryLayout', () => {
       }
     });
 
+    it('closes on the conversation already open, without opening it again', () => {
+      const { container, layout, onOpen } = showOverlay();
+      click(rowOf(container, 'one'));
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(layout()?.isOpen).toBe(false);
+      expect(document.activeElement).toBe(toggleOf(container));
+    });
+
     it('stays open for those when wide, all but its close button', () => {
       const { container, layout, onNewChat, onOpen, scrim } = show();
       click(scrim);

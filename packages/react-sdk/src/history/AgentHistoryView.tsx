@@ -41,6 +41,10 @@ export type AgentHistoryViewProps = {
   readonly state: AgentHistoryState;
   /** The id of the conversation on screen, whose row is marked. */
   readonly selectedId?: string | undefined;
+  /**
+   * Called for a pick, but not of the conversation that `selectedId` says is on screen: that only
+   * closes a sidebar over it.
+   */
   readonly onOpen: (item: AgentHistoryItem) => void;
   /** Called for New chat, and once the conversation on screen has been deleted. */
   readonly onNewChat: () => void;
@@ -280,7 +284,10 @@ export const AgentHistoryView = ({
           menuOf={rowOf('menu')}
           onMenu={actions.toggleMenu}
           onOpen={(item) => {
-            onOpen(item);
+            // Opened again it would start over, hanging up a call on it.
+            if (item.id !== selectedId) {
+              onOpen(item);
+            }
             around?.closeOverlay();
           }}
           onRenamed={actions.endRename}
