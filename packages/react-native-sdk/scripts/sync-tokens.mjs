@@ -33,10 +33,12 @@ const COLORS = [
   'accentPrimary',
   'accentPrimarySubtle',
   'accentError',
+  'accentSuccess',
   'accentWarning',
   'borderCoreDefault',
   'borderCoreSubtle',
   'borderCoreOpacitySubtle',
+  'borderCoreStrong',
   'backgroundCoreApp',
   'backgroundCoreElevation1',
   'backgroundCoreSurfaceSubtle',
@@ -53,6 +55,8 @@ const COLORS = [
   'controlRemoveControlBg',
   'controlRemoveControlBorder',
   'controlRemoveControlIcon',
+  'messageBubbleBgOutgoing',
+  'messageBubbleTextOutgoing',
   'systemCaret',
 ];
 
