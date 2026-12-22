@@ -24,7 +24,7 @@
   height: 72px;
   padding-inline: var(--str-agents__spacing-md);
 }
-.str-agents__history__search-button {
+.str-agents__history__icon-button {
   all: unset;
   display: inline-flex;
   flex-shrink: 0;
@@ -32,23 +32,26 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  margin-inline-start: auto;
   border-radius: var(--str-agents__radius-full);
+  color: var(--str-agents__text-primary);
   cursor: pointer;
 }
-.str-agents__history__search-button svg {
+.str-agents__history__icon-button svg {
   width: var(--str-agents__icon-size-md);
   height: var(--str-agents__icon-size-md);
 }
-.str-agents__history__search-button:hover:not(:disabled) {
+.str-agents__history__icon-button:hover:not(:disabled) {
   background-color: var(--str-agents__background-utility-hover);
 }
-.str-agents__history__search-button:active:not(:disabled) {
+.str-agents__history__icon-button:active:not(:disabled) {
   background-color: var(--str-agents__background-utility-pressed);
 }
-.str-agents__history__search-button:disabled {
+.str-agents__history__icon-button:disabled {
   color: var(--str-agents__text-disabled);
   cursor: not-allowed;
+}
+.str-agents__history__search-button {
+  margin-inline-start: auto;
 }
 
 /* The search, in the place of its button. */
@@ -154,7 +157,7 @@
 .str-agents__history__new-chat-button:active {
   background-color: var(--str-agents__background-utility-pressed);
 }
-.str-agents__history__search-button:focus-visible,
+.str-agents__history__icon-button:focus-visible,
 .str-agents__history__search-clear:focus-visible,
 .str-agents__history__search-cancel:focus-visible,
 .str-agents__history__new-chat-button:focus-visible {
@@ -518,4 +521,86 @@
   box-shadow: var(--str-agents__shadow-elevation-2);
   animation: str-agents__fade-in 150ms ease;
   pointer-events: none;
+}
+
+/* The sidebar beside the conversation, or over it in a narrow layout. */
+.str-agents__history-layout {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  /* Not `hidden`, which could still be scrolled, as to a row in the closed sidebar. */
+  overflow: clip;
+}
+.str-agents__history-layout__sidebar {
+  flex-shrink: 0;
+  width: 320px;
+  max-width: 100%;
+  outline: none;
+}
+/* Hidden once it is out, and not only moved: nothing in it is reached or read. */
+.str-agents__history-layout:not([data-open])
+  > .str-agents__history-layout__sidebar {
+  margin-inline-start: -320px;
+  visibility: hidden;
+}
+/* Under the sidebar and its scrim whatever is raised in it, such as the composer. */
+.str-agents__history-layout__content {
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+/* The room left by a header over it, which its own height would take a part of. */
+.str-agents__history-layout__content > .str-agents__session {
+  flex: 1;
+}
+.str-agents__history-layout__scrim {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background-color: rgba(26, 27, 37, 0.5);
+}
+.str-agents__theme-dark .str-agents__history-layout__scrim {
+  background-color: rgba(0, 0, 0, 0.75);
+}
+.str-agents__history-layout[data-overlay] > .str-agents__history-layout__scrim {
+  display: block;
+}
+.str-agents__history-layout:not([data-open])
+  > .str-agents__history-layout__scrim {
+  opacity: 0;
+  visibility: hidden;
+}
+.str-agents__history-layout[data-overlay]
+  > .str-agents__history-layout__sidebar {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: 0;
+}
+/* Only as it is opened or closed, not as a change of width does. Closing, it is hidden at the
+   end; opening, it shows at once, so that it can take focus. */
+@media (prefers-reduced-motion: no-preference) {
+  .str-agents__history-layout[data-slides]
+    > :is(
+      .str-agents__history-layout__sidebar,
+      .str-agents__history-layout__scrim
+    ) {
+    transition:
+      margin-inline-start 240ms ease-out,
+      opacity 240ms ease-out,
+      visibility 0s 240ms;
+  }
+  .str-agents__history-layout[data-slides][data-open]
+    > :is(
+      .str-agents__history-layout__sidebar,
+      .str-agents__history-layout__scrim
+    ) {
+    transition-delay: 0s;
+  }
 }

@@ -4,6 +4,8 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import {
+  AgentHistoryLayout,
+  AgentHistoryToggle,
   AIUIHost,
   AIUIView,
   AssistantMessageItem,
@@ -101,6 +103,26 @@ describe('server rendering', () => {
     expect(html).toContain('Thought for 2s');
     expect(html).toContain('Book the flight?');
     expect(html).toContain('<strong>sunny</strong>');
+  });
+
+  it('renders the history layout as a wide one, open as `defaultOpen` says', () => {
+    const layout = (defaultOpen: boolean) =>
+      renderToString(
+        <AgentHistoryLayout
+          defaultOpen={defaultOpen}
+          sidebar={<p>Past chats</p>}
+        >
+          <AgentHistoryToggle />
+          <p>Conversation</p>
+        </AgentHistoryLayout>,
+      );
+
+    expect(layout(true)).toContain('Past chats');
+    expect(layout(true)).toContain('Conversation');
+    expect(layout(true)).toContain('data-open');
+    expect(layout(true)).not.toContain('Open sidebar');
+    expect(layout(false)).not.toContain('data-open');
+    expect(layout(false)).toContain('Open sidebar');
   });
 
   it('renders no dictation button, since only the browser knows whether it can listen', () => {

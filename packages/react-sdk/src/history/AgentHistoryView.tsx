@@ -20,10 +20,12 @@ import {
   IconEdit,
   IconExclamationCircleFill,
   IconSearch,
+  IconSidebar,
 } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { useLayoutContext } from './AgentHistoryLayout.js';
 import { DeleteConversationDialog } from './DeleteConversationDialog.js';
 import { HistoryGroups } from './HistoryGroups.js';
 import { HistoryNote } from './HistoryNote.js';
@@ -102,6 +104,7 @@ const Placeholders = () => {
  * An agent's past conversations as a sidebar: a new chat, a search, and the conversations by
  * day, with `footer` under them. Each can be pinned, renamed and deleted from the menu of its row,
  * which Right or a long press reaches. Up and Down move between the rows, one stop for Tab.
+ * In an `AgentHistoryLayout` it has a button that closes it.
  *
  * ```tsx
  * const history = useAgentHistoryState(agent, { conversation });
@@ -127,10 +130,12 @@ export const AgentHistoryView = ({
   const value = useStateStore(state.state);
   const { isLoadingMore, search } = value;
   const body = bodyOf(value);
+  const around = useLayoutContext();
 
   const scroller = useRef<HTMLDivElement>(null);
   const newChatButton = useRef<HTMLButtonElement>(null);
   const { action, refused, rows, ...actions } = useRowActions({
+    isShown: around?.layout.isOpen ?? true,
     items: body === 'list' ? value.items : NO_ROWS,
     list: scroller,
     newChatButton,
@@ -202,10 +207,22 @@ export const AgentHistoryView = ({
     }
   };
 
+  const closeLabel = t('history.close.label', 'Close sidebar');
   const searchLabel = t('history.search.label', 'Search');
   return (
     <div className={cx('str-agents', 'str-agents__history', className)}>
       <div className="str-agents__history__header" onKeyDown={cancelOnEscape}>
+        {around && (
+          <button
+            aria-label={closeLabel}
+            className="str-agents__history__icon-button str-agents__history__close"
+            onClick={around.layout.toggle}
+            title={closeLabel}
+            type="button"
+          >
+            <IconSidebar />
+          </button>
+        )}
         {isSearching ? (
           <SearchField
             onCancel={cancelSearch}
@@ -221,7 +238,7 @@ export const AgentHistoryView = ({
         ) : (
           <button
             aria-label={searchLabel}
-            className="str-agents__history__search-button"
+            className="str-agents__history__icon-button str-agents__history__search-button"
             disabled={body === 'empty'}
             onClick={() => setIsSearchOpen(true)}
             ref={searchButton}
@@ -238,7 +255,10 @@ export const AgentHistoryView = ({
       >
         <button
           className="str-agents__history__new-chat-button"
-          onClick={onNewChat}
+          onClick={() => {
+            onNewChat();
+            around?.closeOverlay();
+          }}
           ref={newChatButton}
           type="button"
         >
@@ -259,7 +279,10 @@ export const AgentHistoryView = ({
           items={rows}
           menuOf={rowOf('menu')}
           onMenu={actions.toggleMenu}
-          onOpen={onOpen}
+          onOpen={(item) => {
+            onOpen(item);
+            around?.closeOverlay();
+          }}
           onRenamed={actions.endRename}
           renaming={rowOf('rename')}
           selectedId={selectedId}

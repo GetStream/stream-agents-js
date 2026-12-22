@@ -32,6 +32,14 @@ export {
 } from './session/SessionStates.js';
 
 export {
+  AgentHistoryLayout,
+  type AgentHistoryLayoutProps,
+  type AgentHistoryLayoutValue,
+  AgentHistoryToggle,
+  type AgentHistoryToggleProps,
+  useAgentHistoryLayout,
+} from './history/AgentHistoryLayout.js';
+export {
   AgentHistoryView,
   type AgentHistoryViewProps,
 } from './history/AgentHistoryView.js';

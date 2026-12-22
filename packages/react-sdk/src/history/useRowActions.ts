@@ -23,6 +23,8 @@ type RowAction = {
 };
 
 export type RowActionsOptions = {
+  /** Whether the history is on screen, and not in a sidebar that is closed. */
+  readonly isShown: boolean;
   readonly items: readonly AgentHistoryItem[];
   readonly list: RefObject<HTMLElement | null>;
   readonly newChatButton: RefObject<HTMLElement | null>;
@@ -36,6 +38,7 @@ export type RowActionsOptions = {
  * here and not in the row, which a refresh may draw anew.
  */
 export const useRowActions = ({
+  isShown,
   items,
   list,
   newChatButton,
@@ -44,7 +47,14 @@ export const useRowActions = ({
   state,
 }: RowActionsOptions) => {
   const [begun, setBegun] = useState<RowAction>();
-  const action = begun?.state === state ? begun : undefined;
+  // Over as the sidebar closes: the menu and the dialog are over the page, not in it. In the
+  // same render, for a dialog keeps focus from going anywhere else.
+  const action = isShown && begun?.state === state ? begun : undefined;
+  useIsomorphicLayoutEffect(() => {
+    if (!isShown) {
+      setBegun(undefined);
+    }
+  }, [isShown]);
   const begin = (kind: RowAction['kind'], item: AgentHistoryItem) =>
     setBegun({ item, kind, state });
 
