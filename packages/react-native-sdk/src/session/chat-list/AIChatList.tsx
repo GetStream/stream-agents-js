@@ -91,7 +91,7 @@ const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
         'Scroll to bottom',
       )}
       accessibilityRole="button"
-      hitSlop={4}
+      hitSlop={2}
       onPress={onPress}
       style={({ pressed }) => [
         styles.scrollButton,
@@ -262,16 +262,16 @@ const styles = StyleSheet.create({
   loadingOlder: { alignItems: 'center', paddingTop: primitives.spacingMd },
   scrollButton: {
     alignItems: 'center',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     elevation: 2,
-    height: 40,
+    height: 44,
     justifyContent: 'center',
     shadowColor: '#000000',
     shadowOffset: { height: 2, width: 0 },
     shadowOpacity: 0.14,
     shadowRadius: 3,
-    width: 40,
+    width: 44,
   },
   scrollButtonContainer: {
     alignItems: 'center',
