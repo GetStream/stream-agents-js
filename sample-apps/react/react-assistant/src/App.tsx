@@ -203,6 +203,8 @@ function Assistant_() {
       onOpenChange={(isOpen, { isOverlay }) => {
         // One over the conversation starts closed each time, so there is nothing to remember.
         if (!isOverlay) setCollapsed(!isOpen);
+        // Conversations may have been started on another device since.
+        if (isOpen) refresh();
       }}
       sidebar={
         history && (

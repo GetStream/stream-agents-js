@@ -175,6 +175,17 @@ describe('the sidebar', () => {
     expect(isSidebarOpen()).toBe(false);
   });
 
+  it('lists what was started on another device once it is opened again', async () => {
+    await show();
+    listed = [row('tokyo', 'Ten days in Tokyo'), ...listed];
+    shortcut({ metaKey: true });
+    await act(settle);
+    expect(button('Ten days in Tokyo')).toBeUndefined();
+
+    shortcut({ metaKey: true });
+    await found(() => button('Ten days in Tokyo'));
+  });
+
   it('remembers nothing of one over the conversation', async () => {
     width = 800;
     await show();
