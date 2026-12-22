@@ -13,8 +13,8 @@ export type HistoryRowMenuProps = {
   /** The more button of its row, looked up each time: a refresh may draw the row anew. */
   readonly button: () => HTMLElement | undefined;
   readonly isPinned: boolean;
-  /** Closes it, with focus on its row. */
-  readonly onClose: () => void;
+  /** Closes it, with focus on its row: for a key, or for a scroll or a press elsewhere. */
+  readonly onClose: (withKey: boolean) => void;
   readonly onDelete: () => void;
   readonly onPin: () => void;
   readonly onRename: () => void;
@@ -85,7 +85,7 @@ export const HistoryRowMenu = ({
         !menu.current?.contains(target) &&
         !buttonNow()?.contains(target)
       ) {
-        close();
+        close(false);
       }
     };
     const onScroll = ({ target }: Event) => {
@@ -97,7 +97,7 @@ export const HistoryRowMenu = ({
       // A list that a refresh made shorter scrolls too, with the menu beside its row already.
       const now = row.getBoundingClientRect();
       if (Math.hypot(now.left - was.left, now.top - was.top) > 1) {
-        close();
+        close(false);
       }
     };
     document.addEventListener('pointerdown', onPointer);
@@ -116,10 +116,10 @@ export const HistoryRowMenu = ({
       // Its own: around it, Escape cancels a search or closes the sidebar.
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      onClose(true);
     } else if (event.key === 'Tab') {
       // Goes on from the row, which has focus by the time the browser moves it.
-      onClose();
+      onClose(true);
     }
   };
   const items = [

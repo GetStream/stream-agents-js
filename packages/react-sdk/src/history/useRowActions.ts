@@ -8,7 +8,7 @@ import {
 } from '@stream-io/stream-agents/react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-import { rowIn, rowsIn } from './rows.js';
+import { revealFocus, rowIn, rowsIn } from './rows.js';
 
 /** How long it says that a change was refused. */
 const NOTICE_MS = 5000;
@@ -71,17 +71,20 @@ export const useRowActions = ({
     }
   }, [isGone, list]);
 
-  const focusRow = (id: string | undefined) =>
-    (rowIn(list.current, id) ?? newChatButton.current)?.focus({
-      preventScroll: true,
-    });
+  const focusRow = (id: string | undefined) => {
+    const button = rowIn(list.current, id) ?? newChatButton.current;
+    button?.focus({ preventScroll: true });
+    return button;
+  };
   /** The row that takes focus once this has rendered: until then a field or dialog is there. */
   const focusNext = useRef<{ readonly id: string | undefined }>(undefined);
   useIsomorphicLayoutEffect(() => {
     const next = focusNext.current;
     focusNext.current = undefined;
-    if (next) {
-      focusRow(next.id);
+    const button = next && focusRow(next.id);
+    if (button) {
+      // It may be far from where it was, such as at the top once pinned.
+      revealFocus(button);
     }
   });
   /** Ends it, with focus on the row of `id`, or on New chat without one. */
@@ -101,6 +104,13 @@ export const useRowActions = ({
     const timer = setTimeout(() => setRefused(undefined), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [refused]);
+  // The notice takes room at the end of the list, where the row in focus may be.
+  useIsomorphicLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (refused && focused && list.current?.contains(focused)) {
+      revealFocus(focused);
+    }
+  }, [list, refused]);
   /** Follows a change just asked for: the notice of the one before goes. */
   const follow = async (change: Promise<boolean>) => {
     setRefused(undefined);
@@ -146,10 +156,14 @@ export const useRowActions = ({
         begin('menu', item);
       }
     },
-    closeMenu: () => {
+    closeMenu: (withKey: boolean) => {
       setBegun(undefined);
       // At once, for the Tab that closes it goes on from here.
-      focusRow(action?.item.id);
+      const button = focusRow(action?.item.id);
+      // A scroll or a press that closes it must not scroll the list back.
+      if (button && withKey) {
+        revealFocus(button);
+      }
     },
     pin: ({ id, isPinned }: AgentHistoryItem) => {
       endAt(id);

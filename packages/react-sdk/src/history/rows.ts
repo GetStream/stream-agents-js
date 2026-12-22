@@ -16,3 +16,13 @@ export const moreButtonIn = (
   rowIn(list, id)?.parentElement?.querySelector<HTMLButtonElement>(
     '.str-agents__history__more',
   ) ?? undefined;
+
+/**
+ * Scrolls the list to `element`, in focus, if focus shows on it, as for a keyboard. For a mouse
+ * or a finger the list stays where it is.
+ */
+export const revealFocus = (element: Element) => {
+  if (element.matches(':focus-visible')) {
+    element.scrollIntoView({ block: 'nearest' });
+  }
+};

@@ -57,13 +57,14 @@ const show = (
       state={state}
     />
   );
-  const { container, rerender } = render(view());
+  const { container, rerender, unmount } = render(view());
   return {
     container,
     onNewChat,
     onOpen,
     select: (id: string) => rerender(view(id)),
     state,
+    unmount,
   };
 };
 
@@ -125,6 +126,7 @@ const scroll = (element: Element) =>
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -654,6 +656,44 @@ describe('AgentHistoryView', () => {
       expect(menuOf(container)).not.toBeNull();
     });
 
+    it('takes no press from the finger that opened the menu as it lifts', () => {
+      vi.useFakeTimers();
+      const { container } = show();
+      const row = rows(container)[1]!;
+      // Stopped, the browser makes no mouse events of it, which would take focus from the menu.
+      const isStopped = () => {
+        const event = new Event('touchend', {
+          bubbles: true,
+          cancelable: true,
+        });
+        act(() => row.dispatchEvent(event));
+        return event.defaultPrevented;
+      };
+      pointer(row, 'pointerdown');
+      expect(isStopped()).toBe(false);
+      act(() => vi.advanceTimersByTime(500));
+      expect(isStopped()).toBe(true);
+    });
+
+    it('ends a long press as the view goes', () => {
+      vi.useFakeTimers();
+      const removed = vi.spyOn(document, 'removeEventListener');
+      const errors = vi.spyOn(console, 'error');
+      const { container, unmount } = show();
+      const before = vi.getTimerCount();
+      pointer(rows(container)[1]!, 'pointerdown');
+      expect(vi.getTimerCount()).toBe(before + 1);
+      unmount();
+      expect(vi.getTimerCount()).toBe(before);
+      expect(removed).toHaveBeenCalledWith(
+        'scroll',
+        expect.any(Function),
+        true,
+      );
+      act(() => vi.advanceTimersByTime(500));
+      expect(errors).not.toHaveBeenCalled();
+    });
+
     it('swaps Left and Right in a right-to-left page', () => {
       const state = AgentHistoryState.preview({ items: ITEMS });
       const { container } = render(
@@ -840,6 +880,94 @@ describe('AgentHistoryView', () => {
     });
   });
 
+  describe('the list, as focus goes to a row', () => {
+    const scrolled = () => {
+      const into = vi
+        .spyOn(Element.prototype, 'scrollIntoView')
+        .mockImplementation(() => undefined);
+      return {
+        into,
+        /** The conversations it scrolled to. */
+        to: () =>
+          into.mock.contexts.map((row) => (row as HTMLElement).dataset.id),
+      };
+    };
+    /** As for a mouse, whose focus the browser doesn't show: happy-dom always does. */
+    const hideFocus = () => {
+      const { matches } = Element.prototype;
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector !== ':focus-visible' && matches.call(this, selector);
+      });
+    };
+
+    it('scrolls to a row pinned with the keyboard, not with a mouse', () => {
+      const { container } = show();
+      const { into, to } = scrolled();
+      choose(container, 'week', 'Pin');
+      expect(document.activeElement).toBe(rows(container)[0]);
+      expect(to()).toEqual(['week']);
+      expect(into).toHaveBeenCalledWith({ block: 'nearest' });
+
+      into.mockClear();
+      hideFocus();
+      choose(container, 'today', 'Pin');
+      expect(document.activeElement?.textContent).toBe('Chat today');
+      expect(into).not.toHaveBeenCalled();
+    });
+
+    it('scrolls to a renamed row that a refresh had moved', () => {
+      const { container, state } = show();
+      const { to } = scrolled();
+      choose(container, 'week', 'Rename');
+      publish(state, { items: moved('week') });
+      expect(to()).toEqual([]);
+      keyDown(document.activeElement!, { key: 'Enter' });
+      expect(to()).toEqual(['week']);
+    });
+
+    it('scrolls to a row in focus that a refresh moves', () => {
+      const { container, state } = show();
+      const { to } = scrolled();
+      act(() => rows(container)[2]!.focus());
+      publish(state, { items: moved('week') });
+      expect(to()).toEqual(['week']);
+    });
+
+    it('scrolls back to no row whose menu a scroll or a press closes', () => {
+      const { container } = show();
+      const { to } = scrolled();
+      const more = moreOf(rows(container)[1]!);
+      click(more);
+      pointer(document.body, 'pointerdown', { pointerType: 'mouse' });
+      click(more);
+      vi.spyOn(more, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, -400, 24, 24),
+      );
+      scroll(container.querySelector('.str-agents__history__list')!);
+      expect(menuOf(container)).toBeNull();
+      expect(to()).toEqual([]);
+
+      click(more);
+      keyDown(document.activeElement!, { key: 'Escape' });
+      expect(to()).toEqual(['today']);
+    });
+
+    it('scrolls the row in focus clear of the notice', async () => {
+      const { container, state } = show();
+      const { into, to } = scrolled();
+      const answer = deferred();
+      vi.spyOn(state, 'setPinned').mockReturnValueOnce(answer.promise);
+      choose(container, 'old', 'Pin');
+      into.mockClear();
+      await act(async () => answer.resolve(false));
+      expect(container.querySelector('[role="alert"]')).not.toBeNull();
+      expect(to()).toEqual(['old']);
+    });
+  });
+
   describe('rename', () => {
     const rename = (container: HTMLElement, id: string) => {
       choose(container, id, 'Rename');
@@ -869,6 +997,27 @@ describe('AgentHistoryView', () => {
       expect(titles(container)).toContain('Flight');
       // The person is somewhere else by then.
       expect(document.activeElement).toBe(document.body);
+    });
+
+    it('saves nothing as the field loses focus after Escape, and once after Enter', () => {
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'rename');
+      // Both before the field goes, which is when some browsers say it lost focus.
+      const pressAndLeave = (key: string) => {
+        const field = rename(container, 'week');
+        typeInto(field, 'Trip');
+        act(() => {
+          field.dispatchEvent(
+            new KeyboardEvent('keydown', { bubbles: true, key }),
+          );
+          field.blur();
+        });
+        expect(field.isConnected).toBe(false);
+      };
+      pressAndLeave('Escape');
+      expect(sent).not.toHaveBeenCalled();
+      pressAndLeave('Enter');
+      expect(sent).toHaveBeenCalledTimes(1);
     });
 
     it('saves as a long press on another row takes its place', () => {
@@ -1055,6 +1204,18 @@ describe('AgentHistoryView', () => {
       expect(onNewChat).not.toHaveBeenCalled();
       await act(async () => answer.resolve(true));
       expect(onNewChat).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts no new chat once the view has gone', async () => {
+      const errors = vi.spyOn(console, 'error');
+      const { container, onNewChat, state, unmount } = show(undefined, 'week');
+      const answer = deferred();
+      vi.spyOn(state, 'delete').mockReturnValueOnce(answer.promise);
+      await confirm(ask(container, 'week'));
+      unmount();
+      await act(async () => answer.resolve(true));
+      expect(onNewChat).not.toHaveBeenCalled();
+      expect(errors).not.toHaveBeenCalled();
     });
 
     it('stays where the person is after a refused delete, or once they opened another', async () => {

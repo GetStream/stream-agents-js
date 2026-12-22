@@ -299,6 +299,14 @@
   overflow-anchor: none;
 }
 
+/* Room for the notice over its end, so that the last row can be scrolled clear of it. */
+.str-agents__history__list:has(
+  + .str-agents__history__notice-place > .str-agents__history__notice
+) {
+  padding-bottom: 52px;
+  scroll-padding-bottom: 52px;
+}
+
 /* The title as a field, in the place of the row. */
 .str-agents__history__rename {
   box-sizing: border-box;
@@ -495,7 +503,7 @@
   color: var(--str-agents__base-white);
 }
 
-/* Says that a change was refused, over the end of the list and taking no room from it. */
+/* Says that a change was refused, over the end of the list. */
 .str-agents__history__notice-place {
   position: relative;
 }

@@ -4,8 +4,6 @@ import type {
   AgentHistoryStateValue,
 } from '@stream-io/stream-agents';
 import {
-  historyGroups,
-  type HistoryGroupKey,
   useIsomorphicLayoutEffect,
   useStateStore,
 } from '@stream-io/stream-agents/react';
@@ -13,7 +11,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
   useEffect,
-  useId,
   useRef,
   useState,
 } from 'react';
@@ -28,7 +25,8 @@ import { cx } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { DeleteConversationDialog } from './DeleteConversationDialog.js';
-import { HistoryRow, type HistoryRowProps } from './HistoryRow.js';
+import { HistoryGroups } from './HistoryGroups.js';
+import { HistoryNote } from './HistoryNote.js';
 import { HistoryRowMenu } from './HistoryRowMenu.js';
 import { moreButtonIn, rowIn, rowsIn } from './rows.js';
 import { SearchField } from './SearchField.js';
@@ -98,80 +96,6 @@ const Placeholders = () => {
         <Placeholder key={at} />
       ))
     : null;
-};
-
-type NoteProps = {
-  readonly icon: ReactNode;
-  readonly title: string;
-  readonly description?: string;
-  readonly children?: ReactNode;
-};
-
-/** What the list's room says when it has no rows. */
-const Note = ({ children, description, icon, title }: NoteProps) => (
-  <div className="str-agents__history__note">
-    <span className="str-agents__history__note-icon">{icon}</span>
-    <div className="str-agents__history__note-title">{title}</div>
-    {description && (
-      <div className="str-agents__history__note-description">{description}</div>
-    )}
-    {children}
-  </div>
-);
-
-type HistoryGroupsProps = Pick<
-  HistoryRowProps,
-  'onMenu' | 'onOpen' | 'onRenamed'
-> & {
-  readonly items: readonly AgentHistoryItem[];
-  readonly selectedId: string | undefined;
-  /** The id of the row Tab stops at. */
-  readonly tabStop: string | undefined;
-  /** The id of the row whose menu is open. */
-  readonly menuOf: string | undefined;
-  /** The id of the row being renamed. */
-  readonly renaming: string | undefined;
-};
-
-const HistoryGroups = ({
-  items,
-  menuOf,
-  renaming,
-  selectedId,
-  tabStop,
-  ...handlers
-}: HistoryGroupsProps) => {
-  const { t } = useAgentTranslation();
-  const id = useId();
-  const titles: Record<HistoryGroupKey, string> = {
-    pinned: t('history.group.pinned', 'Pinned'),
-    today: t('history.group.today', 'Today'),
-    previous7Days: t('history.group.previous7Days', 'Previous 7 Days'),
-    earlier: t('history.group.earlier', 'Earlier'),
-  };
-  return historyGroups(items).map((group) => (
-    <section key={group.key}>
-      <h3 className="str-agents__history__group" id={`${id}${group.key}`}>
-        {titles[group.key]}
-      </h3>
-      <ul
-        aria-labelledby={`${id}${group.key}`}
-        className="str-agents__history__rows"
-      >
-        {group.items.map((item) => (
-          <HistoryRow
-            isMenuOpen={item.id === menuOf}
-            isRenaming={item.id === renaming}
-            isSelected={item.id === selectedId}
-            isTabStop={item.id === tabStop}
-            item={item}
-            key={item.id}
-            {...handlers}
-          />
-        ))}
-      </ul>
-    </section>
-  ));
 };
 
 /**
@@ -348,7 +272,7 @@ export const AgentHistoryView = ({
         {body === 'loading' && <Placeholders />}
         {body === 'failed' && (
           <div className="str-agents__history__message" role="alert">
-            <Note
+            <HistoryNote
               icon={<IconExclamationCircleFill />}
               title={t('history.failed.title', "Couldn't load conversations")}
             >
@@ -363,12 +287,12 @@ export const AgentHistoryView = ({
               >
                 {t('common.retry.label', 'Retry')}
               </button>
-            </Note>
+            </HistoryNote>
           </div>
         )}
         {body === 'empty' && (
           <div className="str-agents__history__message">
-            <Note
+            <HistoryNote
               description={t(
                 'history.empty.description',
                 'Start a chat and it will show up here',
@@ -381,7 +305,7 @@ export const AgentHistoryView = ({
         {/* Always there: a screen reader announces only what changes in it. */}
         <div className="str-agents__history__message" role="status">
           {body === 'noResults' && (
-            <Note
+            <HistoryNote
               description={t(
                 'history.noResults.description',
                 'Try another word or check the spelling',

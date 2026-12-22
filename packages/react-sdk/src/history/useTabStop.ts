@@ -2,7 +2,7 @@ import type { AgentHistoryItem } from '@stream-io/stream-agents';
 import { useIsomorphicLayoutEffect } from '@stream-io/stream-agents/react';
 import { type RefObject, useRef, useState } from 'react';
 
-import { moreButtonIn, rowIn } from './rows.js';
+import { moreButtonIn, revealFocus, rowIn } from './rows.js';
 
 /**
  * Which row Tab stops at: the one last in focus, else the open conversation's, else the first.
@@ -31,8 +31,10 @@ export const useTabStop = (
     const button = (isMore ? moreButtonIn : rowIn)(list.current, id);
     if (!button) {
       inFocus.current = undefined;
+      return;
     }
-    button?.focus({ preventScroll: true });
+    button.focus({ preventScroll: true });
+    revealFocus(button);
   }, [items, list]);
   return {
     onBlur: () => {
