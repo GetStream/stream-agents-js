@@ -2,6 +2,7 @@ import { StateStore } from '@stream-io/state-store';
 
 import type { Schemas } from '../client/client.js';
 import type { AgentHandle } from '../resources/handle.js';
+import type { Sessions } from '../resources/sessions/sessions.js';
 import type { SessionSort } from '../resources/sessions/types.js';
 import type {
   AgentHistoryItem,
@@ -35,14 +36,25 @@ type Listed = {
   readonly cursor: string | undefined;
 };
 
+/** A change of one conversation, shown before the server has answered it. */
+type Change = {
+  readonly id: string;
+  /** What it sets, or undefined for a conversation deleted. */
+  readonly to:
+    Partial<Pick<AgentHistoryItem, 'title' | 'isPinned'>> | undefined;
+  /** Whether the server has made it. */
+  done: boolean;
+};
+
 /**
  * An agent's past conversations as a history list shows them: read a page at a time, searched
- * by the server, and refreshed with `reload()`.
+ * by the server, refreshed with `reload()`, and renamed, pinned or deleted.
  *
  * ```ts
  * const history = AgentHistoryState.create(client.agent("support"));
  * const { items, status } = history.state.getLatestValue();
  * history.setSearch("refund");
+ * await history.rename(items[0]!.id, "Refund for March");
  * history.close();
  * ```
  *
@@ -64,13 +76,16 @@ export class AgentHistoryState {
   private query = '';
   /** The search the list shown answers, `''` for none or a blank one. */
   private shownQuery = '';
-  /** How many rows the list shown took to read. */
-  private rows = 0;
-  /** Where the next page of the list shown starts. */
-  private cursor: string | undefined;
   /** The list without a search, shown again as the search is cleared. */
   private unsearched: Listed | undefined;
-  /** Whether a refresh was asked for while searching, so `unsearched` is behind. */
+  /** What the search shown found. */
+  private found: Listed | undefined;
+  /**
+   * The changes laid over both lists as they are shown, oldest first. The lists themselves hold
+   * only what the server said, so a refused change is undone by leaving it out.
+   */
+  private changes: readonly Change[] = [];
+  /** Whether a refresh was asked for that `unsearched` does not have yet. */
   private stale = false;
   private pause: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
@@ -128,11 +143,12 @@ export class AgentHistoryState {
     if (this.state.getLatestValue().isLoadingMore) {
       return this.loadingMore ?? Promise.resolve();
     }
+    const cursor = this.listed?.cursor;
     const behind = this.replacing || this.query !== this.shownQuery;
-    if (!this.agent || this.closed || behind || !this.cursor) {
+    if (!this.agent || this.closed || behind || !cursor) {
       return Promise.resolve();
     }
-    this.loadingMore = this.readMore(this.cursor);
+    this.loadingMore = this.readMore(cursor);
     return this.loadingMore;
   }
 
@@ -158,7 +174,33 @@ export class AgentHistoryState {
     }
   }
 
-  /** Stops following. Answers under way are ignored. */
+  /**
+   * Gives a conversation another title, trimmed; a blank one is not sent. Like every change it
+   * shows at once and is undone if refused. True once the server has made it.
+   */
+  async rename(id: string, title: string): Promise<boolean> {
+    const trimmed = title.trim();
+    return (
+      trimmed !== '' &&
+      this.change(id, { title: trimmed }, (sessions) =>
+        sessions.update(id, { title: trimmed }),
+      )
+    );
+  }
+
+  /** Pins a conversation to the top, or unpins it. True once the server has made it. */
+  setPinned(id: string, pinned: boolean): Promise<boolean> {
+    return this.change(id, { isPinned: pinned }, (sessions) =>
+      pinned ? sessions.pin(id) : sessions.unpin(id),
+    );
+  }
+
+  /** Deletes a conversation for good. True once the server has done so. */
+  delete(id: string): Promise<boolean> {
+    return this.change(id, undefined, (sessions) => sessions.delete(id));
+  }
+
+  /** Stops following. Answers under way are ignored, and no change is sent any more. */
   close(): void {
     this.closed = true;
     this.reads += 1;
@@ -170,10 +212,10 @@ export class AgentHistoryState {
 
   /** Reads the list for `query` from the start, replacing what is shown once answered. */
   private async read(): Promise<void> {
-    const ticket = ++this.reads;
+    const ticket = this.startRead();
     const query = this.query;
     const { status } = this.state.getLatestValue();
-    const loaded = query === this.shownQuery ? this.rows : 0;
+    const loaded = query === this.shownQuery ? (this.listed?.rows ?? 0) : 0;
     this.replacing = true;
     this.publish({
       isLoadingMore: false,
@@ -203,7 +245,7 @@ export class AgentHistoryState {
   }
 
   private async readMore(cursor: string): Promise<void> {
-    const ticket = ++this.reads;
+    const ticket = this.startRead();
     const query = this.shownQuery;
     this.publish({ isLoadingMore: true });
     try {
@@ -211,13 +253,14 @@ export class AgentHistoryState {
       if (listed) {
         // By id, so a conversation that moved between pages is not shown twice.
         const byId = new Map(
-          [...this.state.getLatestValue().items, ...listed.items].map(
-            (item) => [item.id, item],
-          ),
+          [...(this.listed?.items ?? []), ...listed.items].map((item) => [
+            item.id,
+            item,
+          ]),
         );
         this.show(query, {
           items: [...byId.values()],
-          rows: this.rows + listed.rows,
+          rows: (this.listed?.rows ?? 0) + listed.rows,
           cursor: listed.cursor,
         });
       }
@@ -226,6 +269,22 @@ export class AgentHistoryState {
         this.publish({ isLoadingMore: false, error });
       }
     }
+  }
+
+  /**
+   * The ticket of a new read, after which no earlier one shows. Changes already made are in its
+   * answer, so they are forgotten. One is kept while an earlier change of the same conversation
+   * is still unanswered, which would otherwise show over it.
+   */
+  private startRead(): number {
+    this.changes = this.changes.filter(
+      (change, at) =>
+        !change.done ||
+        this.changes
+          .slice(0, at)
+          .some((earlier) => earlier.id === change.id && !earlier.done),
+    );
+    return ++this.reads;
   }
 
   /**
@@ -261,14 +320,15 @@ export class AgentHistoryState {
   /** Publishes what was read for `query`. */
   private show(query: string, listed: Listed): void {
     this.shownQuery = query;
-    this.rows = listed.rows;
-    this.cursor = listed.cursor;
-    if (!query) {
+    if (query) {
+      this.found = listed;
+    } else {
       this.unsearched = listed;
     }
+    this.applyDone();
     const { search } = this.state.getLatestValue();
     this.publish({
-      items: listed.items,
+      items: this.items(),
       // A blank search typed since is answered by the whole list.
       searched: query || (search.trim() ? '' : search),
       status: 'ready',
@@ -276,6 +336,63 @@ export class AgentHistoryState {
       hasMore: listed.cursor !== undefined,
       isLoadingMore: false,
     });
+  }
+
+  /** The list shown, as the server said it. */
+  private get listed(): Listed | undefined {
+    return this.shownQuery ? this.found : this.unsearched;
+  }
+
+  /** The items to show: those of the list shown, with the changes laid over them. */
+  private items(): readonly AgentHistoryItem[] {
+    return changed(this.listed?.items ?? [], this.changes);
+  }
+
+  /** Shows a change, then sends it: kept once made, undone once refused. */
+  private async change(
+    id: string,
+    to: Change['to'],
+    send: (sessions: Sessions) => Promise<unknown>,
+  ): Promise<boolean> {
+    if (this.closed) {
+      return false;
+    }
+    const change: Change = { id, to, done: false };
+    this.changes = [...this.changes, change];
+    this.publish({ items: this.items() });
+    try {
+      if (this.agent) {
+        await send(this.agent.sessions);
+      }
+    } catch (error) {
+      this.changes = this.changes.filter((one) => one !== change);
+      this.publishAnswer({ error });
+      return false;
+    }
+    change.done = true;
+    this.applyDone();
+    // A failed list goes on saying why.
+    const { status } = this.state.getLatestValue();
+    this.publishAnswer(status === 'failed' ? {} : { error: undefined });
+    return true;
+  }
+
+  private publishAnswer(changes: { error?: unknown }): void {
+    if (!this.closed) {
+      this.publish({ items: this.items(), ...changes });
+    }
+  }
+
+  /**
+   * Writes the changes made into both lists. All of them, in order: a read under way may bring
+   * the conversations as they were, and an earlier change may be answered after a later one.
+   */
+  private applyDone(): void {
+    const done = this.changes.filter((change) => change.done);
+    const apply = (listed: Listed | undefined) =>
+      listed && { ...listed, items: changed(listed.items, done) };
+    this.unsearched = apply(this.unsearched);
+    this.found = apply(this.found);
   }
 
   private clearSearch(text: string): void {
@@ -287,12 +404,10 @@ export class AgentHistoryState {
     this.query = '';
     this.reads += 1;
     this.replacing = false;
-    const listed = this.unsearched;
     this.shownQuery = '';
-    this.rows = listed?.rows ?? 0;
-    this.cursor = listed?.cursor;
+    const listed = this.unsearched;
     this.publish({
-      items: listed?.items ?? [],
+      items: this.items(),
       searched: text,
       status: listed ? 'ready' : 'loading',
       hasMore: listed?.cursor !== undefined,
@@ -307,12 +422,13 @@ export class AgentHistoryState {
   private filter(text: string): void {
     const wanted = text.trim().length > 0 ? text.toLowerCase() : '';
     const items = this.unsearched?.items ?? [];
-    this.publish({
-      items: wanted
-        ? items.filter((item) => item.title?.toLowerCase().includes(wanted))
-        : items,
-      searched: text,
-    });
+    this.shownQuery = wanted;
+    this.found = {
+      items: items.filter((item) => item.title?.toLowerCase().includes(wanted)),
+      rows: items.length,
+      cursor: undefined,
+    };
+    this.publish({ items: this.items(), searched: text });
   }
 
   private publish(changes: Partial<AgentHistoryStateValue>): void {
@@ -324,6 +440,22 @@ export class AgentHistoryState {
       }),
     );
   }
+}
+
+/** `items` with `changes` made to them, in order. */
+function changed(
+  items: readonly AgentHistoryItem[],
+  changes: readonly Change[],
+): readonly AgentHistoryItem[] {
+  return changes.reduce(
+    (now, { id, to }) =>
+      to
+        ? now.map((item) =>
+            item.id === id ? Object.freeze({ ...item, ...to }) : item,
+          )
+        : now.filter((item) => item.id !== id),
+    items,
+  );
 }
 
 function sorted(

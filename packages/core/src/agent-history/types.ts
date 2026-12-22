@@ -14,7 +14,10 @@ export type AgentHistoryStateValue = {
   readonly items: readonly AgentHistoryItem[];
   /** How the list shown was read. It stays `ready` while being refreshed. */
   readonly status: 'loading' | 'ready' | 'failed';
-  /** The last failed read's error, until a read succeeds. */
+  /**
+   * The last failure, of a read or of a change. A read that succeeds clears it, and so does a
+   * change unless `status` is `failed`.
+   */
   readonly error: unknown;
   /** What is typed in the search. */
   readonly search: string;

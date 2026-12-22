@@ -623,4 +623,291 @@ describe('the agent history', () => {
     await history.reload();
     await history.loadMore();
   });
+
+  describe('changed', () => {
+    const refusal: Reply = { ...failure, status: 500 };
+    const done: Reply = { status: 204 };
+    const titles = () => value().items.map((item) => item.title);
+    const path = (id: string) => `/v1/agents/sessions/${id}`;
+    const patches = (id: string) =>
+      router.requestsTo('PATCH', path(id)).map((one) => one.body);
+
+    it('renames at once, and puts the title back when refused', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, page([session('a')]));
+      router.serve('PATCH', path('a'), () => slow.reply);
+      await read();
+
+      const renaming = history.rename('a', 'Refunds');
+      assert.deepEqual(titles(), ['Refunds']);
+      slow.answer(refusal);
+
+      assert.equal(await renaming, false);
+      assert.deepEqual(titles(), ['a']);
+      assert.ok(value().error);
+      assert.equal(value().status, 'ready');
+    });
+
+    it('trims a title, and sends no blank one', async () => {
+      router.serve('POST', QUERY, page([session('a')]));
+      router.serve('PATCH', path('a'), { body: session('a') });
+      await read();
+
+      assert.equal(await history.rename('a', '  '), false);
+      assert.deepEqual(patches('a'), []);
+      assert.deepEqual(titles(), ['a']);
+      assert.equal(await history.rename('a', ' Refunds '), true);
+
+      assert.deepEqual(patches('a'), [{ title: 'Refunds' }]);
+      assert.deepEqual(titles(), ['Refunds']);
+    });
+
+    it('moves a pinned conversation to the top, and back when refused', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, page([session('a', 2), session('b', 1)]));
+      router.serve('PATCH', path('b'), (_, calls) =>
+        calls === 0 ? slow.reply : { body: session('b') },
+      );
+      await read();
+
+      const pinning = history.setPinned('b', true);
+      assert.deepEqual(ids(), ['b', 'a']);
+      assert.equal(value().items[0]?.isPinned, true);
+      slow.answer(refusal);
+      assert.equal(await pinning, false);
+      assert.deepEqual(ids(), ['a', 'b']);
+
+      assert.equal(await history.setPinned('b', true), true);
+      assert.deepEqual(ids(), ['b', 'a']);
+      assert.equal(await history.setPinned('b', false), true);
+      assert.deepEqual(ids(), ['a', 'b']);
+      assert.deepEqual(patches('b'), [
+        { pinned: true },
+        { pinned: true },
+        { pinned: false },
+      ]);
+    });
+
+    it('deletes at once, and puts it back in its place when refused', async () => {
+      const slow = held();
+      router.serve(
+        'POST',
+        QUERY,
+        page([session('a', 3), session('b', 2), session('c', 1)]),
+      );
+      router.serve('DELETE', path('b'), (_, calls) =>
+        calls === 0 ? slow.reply : done,
+      );
+      await read();
+
+      const deleting = history.delete('b');
+      assert.deepEqual(ids(), ['a', 'c']);
+      slow.answer(refusal);
+      assert.equal(await deleting, false);
+      assert.deepEqual(ids(), ['a', 'b', 'c']);
+
+      assert.equal(await history.delete('b'), true);
+      assert.deepEqual(ids(), ['a', 'c']);
+    });
+
+    it('keeps a change over a refresh that began before it', async () => {
+      const slow = held();
+      const rows = [session('a', 3), session('b', 2)];
+      router.serve('POST', QUERY, (_, calls) => {
+        if (calls === 1) {
+          return slow.reply;
+        }
+        return calls === 0
+          ? page(rows)
+          : page([session('b', 2, { title: 'elsewhere' })]);
+      });
+      router.serve('DELETE', path('a'), done);
+      router.serve('PATCH', path('b'), { body: session('b') });
+      await read();
+
+      const refreshing = history.reload();
+      await until(() => bodies().length === 2);
+      assert.equal(await history.delete('a'), true);
+      assert.equal(await history.rename('b', 'Refunds'), true);
+      slow.answer(page(rows));
+      await refreshing;
+      assert.deepEqual(titles(), ['Refunds']);
+
+      await history.reload();
+      assert.deepEqual(titles(), ['elsewhere']);
+    });
+
+    it('keeps a change under way over a page added meanwhile', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, (_, calls) =>
+        calls === 0
+          ? page([session('a', 3), session('b', 2)], 'c2')
+          : page([session('b', 2), session('c', 1)]),
+      );
+      router.serve('PATCH', path('b'), () => slow.reply);
+      await read();
+
+      const renaming = history.rename('b', 'Refunds');
+      await history.loadMore();
+      assert.deepEqual(titles(), ['a', 'Refunds', 'c']);
+      slow.answer(refusal);
+      await renaming;
+
+      assert.deepEqual(titles(), ['a', 'b', 'c']);
+    });
+
+    it('shows what a later read said once a change is refused', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, (_, calls) =>
+        page([session('a', 1, { title: calls === 0 ? 'old' : 'newer' })]),
+      );
+      router.serve('PATCH', path('a'), () => slow.reply);
+      await read();
+
+      const renaming = history.rename('a', 'Refunds');
+      await history.reload();
+      assert.deepEqual(titles(), ['Refunds']);
+      slow.answer(refusal);
+      await renaming;
+
+      assert.deepEqual(titles(), ['newer']);
+    });
+
+    it('keeps a later change of the same conversation when the first is refused', async () => {
+      const first = held();
+      const second = held();
+      router.serve('POST', QUERY, page([session('a', 2), session('b', 1)]));
+      router.serve('PATCH', path('b'), (_, calls) =>
+        calls === 0 ? first.reply : second.reply,
+      );
+      await read();
+
+      const renaming = history.rename('b', 'first');
+      await until(() => patches('b').length === 1);
+      const again = history.rename('b', 'second');
+      const pinning = history.setPinned('b', true);
+      first.answer(refusal);
+      assert.equal(await renaming, false);
+      assert.deepEqual(titles(), ['second', 'a']);
+      second.answer({ body: session('b') });
+
+      assert.deepEqual(await Promise.all([again, pinning]), [true, true]);
+      assert.deepEqual(titles(), ['second', 'a']);
+      assert.equal(value().error, undefined);
+    });
+
+    it('ends at the later of two titles, though the first is answered last', async () => {
+      const first = held();
+      router.serve('POST', QUERY, (_, calls) =>
+        page([session('a', 1, { title: calls === 0 ? 'a' : 'second' })]),
+      );
+      router.serve('PATCH', path('a'), (_, calls) =>
+        calls === 0 ? first.reply : { body: session('a') },
+      );
+      await read();
+
+      const renaming = history.rename('a', 'first');
+      await until(() => patches('a').length === 1);
+      await history.rename('a', 'second');
+      await history.reload();
+      assert.deepEqual(titles(), ['second']);
+      first.answer({ body: session('a') });
+
+      assert.equal(await renaming, true);
+      assert.deepEqual(titles(), ['second']);
+    });
+
+    it('keeps a change made during a search once it is cleared', async (t) => {
+      const slow = held();
+      router.serve('POST', QUERY, (request) =>
+        searchedFor(request.body)
+          ? page([session('b', 2), session('c', 1)])
+          : page([session('a', 3), session('b', 2), session('c', 1)]),
+      );
+      router.serve('PATCH', path('b'), { body: session('b') });
+      router.serve('DELETE', path('c'), () => slow.reply);
+      await read();
+      const clock = useFakeClock(t);
+      history.setSearch('f');
+      await clock.advance(300);
+      await until(() => value().searched === 'f');
+
+      assert.equal(await history.rename('b', 'Refunds'), true);
+      const deleting = history.delete('c');
+      assert.deepEqual(titles(), ['Refunds']);
+      history.setSearch('');
+      assert.deepEqual(titles(), ['a', 'Refunds']);
+      slow.answer(refusal);
+      await deleting;
+
+      assert.deepEqual(titles(), ['a', 'Refunds', 'c']);
+      assert.equal(bodies().length, 2);
+    });
+
+    it('clears a refused change’s error with one that succeeds, not a failed read’s', async () => {
+      router.serve('POST', QUERY, (_, calls) =>
+        calls === 0 ? page([session('a')]) : failure,
+      );
+      router.serve('PATCH', path('a'), (_, calls) =>
+        calls === 0 ? refusal : { body: session('a') },
+      );
+      await read();
+      await history.rename('a', 'Refunds');
+      assert.ok(value().error);
+      await history.rename('a', 'Refunds');
+      assert.equal(value().error, undefined);
+
+      history.close();
+      await read();
+      assert.equal(value().status, 'failed');
+      assert.equal(await history.rename('a', 'Refunds'), true);
+      assert.ok(value().error);
+    });
+
+    it('changes nothing once closed, and publishes no answer', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, page([session('a')]));
+      router.serve('PATCH', path('a'), () => slow.reply);
+      await read();
+      const renaming = history.rename('a', 'Refunds');
+      await until(() => patches('a').length === 1);
+
+      history.close();
+      const before = value();
+      assert.equal(await history.setPinned('a', true), false);
+      assert.equal(await history.delete('a'), false);
+      slow.answer({ body: session('a') });
+
+      assert.equal(await renaming, true);
+      assert.equal(value(), before);
+      assert.equal(patches('a').length, 1);
+      assert.equal(router.requestsTo('DELETE', path('a')).length, 0);
+    });
+
+    it('changes a preview with nothing behind it', async () => {
+      const item = (id: string, title: string, day: number) => ({
+        id,
+        title,
+        isPinned: false,
+        lastActiveAt: new Date(Date.UTC(2026, 0, day)),
+      });
+      history = AgentHistoryState.preview({
+        items: [item('1', 'Billing', 3), item('2', 'Bills', 2)],
+      });
+
+      history.setSearch('bill');
+      assert.equal(await history.setPinned('2', true), true);
+      assert.deepEqual(ids(), ['2', '1']);
+      assert.equal(await history.delete('1'), true);
+      assert.deepEqual(ids(), ['2']);
+      history.setSearch('');
+      assert.equal(await history.rename('2', 'Refunds'), true);
+      assert.deepEqual(titles(), ['Refunds']);
+      history.setSearch('ref');
+
+      assert.deepEqual(titles(), ['Refunds']);
+      assert.equal(value().items[0]?.isPinned, true);
+      assert.equal(router.received.length, 0);
+    });
+  });
 });
