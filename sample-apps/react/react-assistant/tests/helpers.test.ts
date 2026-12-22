@@ -3,7 +3,7 @@ import { troubleText } from '@stream-io/stream-agents-react/voice';
 import { describe, expect, it } from 'vitest';
 
 import { isoDay, parseDay } from '../src/dates';
-import { daySections, dayTitle } from '../src/sections';
+import { seenNow } from '../src/openConversation';
 import coreCatalog from '../../../../packages/core/tests/i18n/catalog.fixture.json';
 import viewsCatalog from '../../../../packages/react-sdk/tests/i18n/catalog.fixture.json';
 import { JUNO_ENGLISH, JUNO_ITALIAN, pageLanguage } from '../src/strings';
@@ -83,32 +83,33 @@ describe('days', () => {
     expect(parseDay('2026-02-30')).toBeUndefined();
     expect(parseDay('tomorrow')).toBeUndefined();
   });
+});
 
-  it("titles a conversation's day as Today, Yesterday, This week, or its month", () => {
-    const now = new Date(2026, 10, 2, 15);
-    expect(dayTitle(new Date(2026, 10, 2, 9), now)).toBe('Today');
-    expect(dayTitle(new Date(2026, 10, 1, 23), now)).toBe('Yesterday');
-    expect(dayTitle(new Date(2026, 9, 29), now)).toBe('This week');
-    expect(dayTitle(new Date(2026, 8, 3), now)).toContain('2026');
+describe('the open conversation, as the history lists it', () => {
+  const item = {
+    id: 'dinner',
+    title: 'Dinner ideas',
+    isPinned: false,
+    lastActiveAt: new Date(2026, 11, 22),
+  };
+  const all = { items: [item], searched: '' };
+  const seen = seenNow(undefined, 'dinner', all);
+
+  it('is gone once the list it was in has it no more, not as a search leaves it out', () => {
+    expect(seenNow(seen, 'dinner', all)).toBe(seen);
+    const searched = { items: [], searched: 'Lisbon' };
+    expect(seenNow(seen, 'dinner', searched)).toBe(seen);
+
+    const gone = seenNow(seen, 'dinner', { items: [], searched: '' });
+    expect(gone).toMatchObject({ item, isGone: true });
+    // Still so once something else is searched for, until a refused delete brings it back.
+    expect(seenNow(gone, 'dinner', searched)).toBe(gone);
+    expect(seenNow(gone, 'dinner', all)?.isGone).toBe(false);
   });
 
-  it("groups conversations by day in the list's order, a day twice when the order says so", () => {
-    const now = new Date(2026, 10, 2, 15);
-    const items = [
-      new Date(2026, 10, 2),
-      new Date(2026, 10, 1),
-      new Date(2026, 10, 2),
-    ];
-
-    expect(
-      daySections(items, (each) => each, now).map((day) => [
-        day.title,
-        day.items.length,
-      ]),
-    ).toEqual([
-      ['Today', 1],
-      ['Yesterday', 1],
-      ['Today', 1],
-    ]);
+  it('is not known until it is listed, nor taken for the one before', () => {
+    expect(seenNow(undefined, 'lisbon', all)).toBeUndefined();
+    expect(seenNow(seen, 'lisbon', all)).toBeUndefined();
+    expect(seenNow(seen, undefined, all)).toBeUndefined();
   });
 });

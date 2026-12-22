@@ -111,13 +111,13 @@ React 18 or later. The views render in the browser only: in a server-rendered ap
 
 Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs Stream Video or a chart library.
 
-| Package                                                          | What it provides                                                                                                                                     | Needs                                                 |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI. | `@stream-io/video-client`, only for `/video`          |
-| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.   | `@stream-io/stream-agents`                            |
-| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`.                                                                                  | `@stream-io/video-client`                             |
-| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. See [Generative UI](#generative-ui).                                                   | The OpenUI or A2UI packages                           |
-| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. See [Charts and code](#charts-and-code).                        | `chart.js`, and `prism-react-renderer` with `prismjs` |
+| Package                                                          | What it provides                                                                                                                                                                               | Needs                                                 |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), past conversations (`AgentHistoryState`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI. | `@stream-io/video-client`, only for `/video`          |
+| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `AgentHistoryView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                         | `@stream-io/stream-agents`                            |
+| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`.                                                                                                                            | `@stream-io/video-client`                             |
+| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. See [Generative UI](#generative-ui).                                                                                             | The OpenUI or A2UI packages                           |
+| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. See [Charts and code](#charts-and-code).                                                                  | `chart.js`, and `prism-react-renderer` with `prismjs` |
 
 ## Installation
 
@@ -270,7 +270,7 @@ The app only does what a browser may: configuring agents, switching models, mint
 
 - **Images in replies stay links** until you allow their hosts with `AIMarkdownImageUrlProvider`, since loading one sends a request wherever the model pointed it.
 - **Connector sign-ins** open in a popup with `popupSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react).
-- **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.
+- **Conversation history.** `AgentHistoryView` lists an agent's past conversations, with a search, and pins, renames and deletes them; `AgentHistoryLayout` puts it beside the conversation. The view shows an `AgentHistoryState`, from `useAgentHistoryState`. Or query, search, pin, rename and fork sessions yourself, and keep a guest's history before they sign up.
 
 ## Sample apps
 

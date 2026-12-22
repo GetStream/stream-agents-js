@@ -31,16 +31,16 @@ Node 22 or later, or any browser.
 
 ## Entry points
 
-| Import                                       | What it is for                                                                                           |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                   | The client (`StreamAgents`), agents, sessions, tools and the REST resources. Works in Node and browsers. |
-| `@stream-io/stream-agents/node`              | Node-only helpers that need a filesystem, such as `loadFolder` for an agent kept as a directory.         |
-| `@stream-io/stream-agents/chat`              | `AgentChat`, and `AgentSessionState` for a conversation as a screen shows it.                            |
-| `@stream-io/stream-agents/video`             | Stream Video for `session.video()`, and `VoiceSession` for a page on the agent's call.                   |
-| `@stream-io/stream-agents/voice`             | `VoiceSession` and `VoiceState` on an audio-only call of this package's own, without Stream Video.       |
-| `@stream-io/stream-agents/react`             | React hooks over a session: `useStateStore`, `useTool`, `useToolCall`.                                   |
-| `@stream-io/stream-agents/react/a2ui`        | The A2UI runtime the React views share. Needs `@a2ui/web_core`.                                          |
-| `@stream-io/stream-agents/react/a2ui-engine` | The A2UI engine without `@a2ui/web_core`, for loading the A2UI core later.                               |
+| Import                                       | What it is for                                                                                                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@stream-io/stream-agents`                   | The client (`StreamAgents`), agents, sessions, tools and the REST resources, and `AgentHistoryState` for a history list. Works in Node and browsers. |
+| `@stream-io/stream-agents/node`              | Node-only helpers that need a filesystem, such as `loadFolder` for an agent kept as a directory.                                                     |
+| `@stream-io/stream-agents/chat`              | `AgentChat`, and `AgentSessionState` for a conversation as a screen shows it.                                                                        |
+| `@stream-io/stream-agents/video`             | Stream Video for `session.video()`, and `VoiceSession` for a page on the agent's call.                                                               |
+| `@stream-io/stream-agents/voice`             | `VoiceSession` and `VoiceState` on an audio-only call of this package's own, without Stream Video.                                                   |
+| `@stream-io/stream-agents/react`             | React hooks over a session and an agent's history: `useAgentHistoryState`, `useStateStore`, `useTool`, `useToolCall`.                                |
+| `@stream-io/stream-agents/react/a2ui`        | The A2UI runtime the React views share. Needs `@a2ui/web_core`.                                                                                      |
+| `@stream-io/stream-agents/react/a2ui-engine` | The A2UI engine without `@a2ui/web_core`, for loading the A2UI core later.                                                                           |
 
 `/video` loads `@stream-io/video-client`, so import it only where you use it.
 

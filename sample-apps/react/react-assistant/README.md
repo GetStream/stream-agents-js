@@ -10,8 +10,9 @@ package.json     React and Vite over @stream-io/stream-agents (this repository's
                  reads Stream Chat itself) and @stream-io/stream-agents-react (its packages/react-sdk), the views
 connected.html   where a connector's sign-in comes back to
 src/             the page
-tests/           its pure parts (days, the trip components, the table tool), and the chat screen
-                 and its view over a fake channel and session (fakes.ts)
+tests/           its pure parts (days, the trip components, the table tool), the chat screen
+                 and its view over a fake channel and session (fakes.ts), and the whole page over
+                 a fake history
 ```
 
 Each conversation is the SDK's `AgentSessionState` (`@stream-io/stream-agents/chat`): it opens the session, reads its channel, and holds the question on its way, whether Juno thinks or writes, errors and Try again, and the tool calls' questions and sign-ins. `src/chatScreen.ts` makes one for each conversation picked, in an effect, and closes it when another is. A listed conversation is carried on with `sessions.attach(id, { start: false })`, so its channel shows while the router carries the session on and the state starts its socket. The page keeps only what is its own: voice mode, the tools a card brings, naming a new conversation to the list once it is used, and deleting one that was opened while its first message was written but never sent, as the Swift app does. Regenerating a reply or editing a question asks again beside the earlier version, which the router keeps; the state offers neither in an incognito chat, which keeps nothing to branch from. Answering a tool's question goes through `decideTool`, which reads the call from the loaded messages, so a question asked before a reload or on another device is answered too.
@@ -60,7 +61,7 @@ and open <http://localhost:5173>. The page is served on `localhost` and nowhere 
 connector's sign-in comes back only to the origin a conversation named, and the router takes an
 `http` one only on a loopback host. `VITE_ROUTER_URL` points it at another router.
 
-The views it uses (`MessageList`, the reply's steps, the approval and sign-in cards,
+The views it uses (`AgentHistoryView` in an `AgentHistoryLayout`, `MessageList`, the reply's steps, the approval and sign-in cards,
 `SuggestionCardDeck`, `AIReplyActionsView` and `MessageComposer` with its chat options) come from
 `@stream-io/stream-agents-react`, voice mode's `VoiceView` from its `/voice` entry, and the
 generated UI it shows from its `/a2ui` and `/openui` entries. Its stylesheet is imported once,
@@ -82,19 +83,21 @@ yarn build        # types, then the bundle
 
 ## What the page shows
 
-- **Conversations** are the router's, in a sidebar beside the chat that folds to a rail, or on a
-  window narrower than 768 px in the drawer the menu button opens: `sessions.query()` lists this
-  user's, `sessions.search` finds them by title, and the router titles each one as it goes. They
-  are under Today, Yesterday, This week and then their month, by when they started, with who is
-  signed in and a light or dark switch at the bottom, which follows the system until it is used.
-  The list is read again when it is shown, when a new chat gets its session and after each
-  reply. A new chat has no session until its first message is written, and one opened but never
-  sent is deleted again on leaving it. One that ended carries on when it is next asked
-  something. Picking one shows its messages from Stream at once, while its session comes back on
+- **Conversations** are the router's, in Stream's history sidebar (`AgentHistoryView`) beside the
+  chat, or over it on a window narrower than 1024 px: pinned ones first, then by when Juno last
+  answered, with a search, and a menu on each to pin, rename or delete it. The router titles each
+  one as it goes. The list is an `AgentHistoryState` (`useAgentHistoryState`), which reads it
+  again as each reply of the open conversation ends; the page asks for it itself only as a new
+  chat is first used and as a call is over. The rest is the page's own: the sidebar's footer, with
+  who is signed in and a light or dark switch that follows the system until it is used; Cmd+. or
+  Ctrl+., which opens and closes the sidebar; and remembering, in the browser, whether a wide
+  window's was left closed (`App.tsx`). A new chat has no session until its first message is
+  written, and one opened but never sent is deleted again on leaving it. One that ended carries
+  on when it is next asked something. Picking one shows its messages from Stream at once, while its session comes back on
   the router, which takes a couple of seconds: a question asked meanwhile shows straight away
   and is sent when the session is ready. The open conversation is in the URL, as
   `?conversation=<id>`, so a link or a bookmark opens it again, and Back and Forward go between
-  the conversations opened.
+  the conversations opened. One deleted while it is open is replaced there by the new chat.
 - **Chat** is Stream's views (`@stream-io/stream-agents-react`) over the conversation's
   `AgentSessionState`. `MessageList` lays it out in turns: a question moves to the top and shows at once,
   and its reply writes itself out below it, with the model's reasoning as it thinks
