@@ -1,5 +1,6 @@
 import type {
   AudioSource,
+  FileSource,
   ImageSource,
   UIAction,
 } from '../session/responses/types.js';
@@ -364,6 +365,11 @@ export type AgentSessionResponseOptions = {
   images?: readonly ImageSource[] | undefined;
   /** A voice note for the model to answer, such as a data URI of a recording: the text may then be empty. */
   audio?: AudioSource | undefined;
+  /**
+   * A file for the agent to read, a PDF or a Word document: the text may then be empty. One per
+   * question, and none beside `audio`.
+   */
+  files?: readonly FileSource[] | undefined;
   /** How long the model may think first, one of the efforts the session's model accepts. */
   reasoningEffort?: string | undefined;
   /** What the person did in the UI an earlier reply showed, which the text says in their words. */

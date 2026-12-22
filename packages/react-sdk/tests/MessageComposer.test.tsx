@@ -247,7 +247,8 @@ describe('MessageComposer', () => {
     expect(container.querySelector('[role="menu"]')).toBeNull();
     const picker =
       container.querySelector<HTMLInputElement>('input[type="file"]');
-    expect(picker?.accept).toBe('image/*');
+    expect(picker?.accept).toContain('image/*');
+    expect(picker?.multiple).toBe(true);
 
     const photo = new File(['x'], 'boarding.png', { type: 'image/png' });
     const pass = new File(['y'], 'pass.png', { type: 'image/png' });
@@ -459,6 +460,26 @@ describe('MessageComposer', () => {
 
 describe('MessageComposer files', () => {
   const png = (name: string) => new File(['x'], name, { type: 'image/png' });
+  const pdf = (name: string, size?: number) => {
+    const file = new File(['%PDF'], name, { type: 'application/pdf' });
+    if (size !== undefined) {
+      Object.defineProperty(file, 'size', { value: size });
+    }
+    return file;
+  };
+  const drop = (container: HTMLElement, files: File[]) =>
+    act(() => {
+      container.querySelector('form')!.dispatchEvent(
+        withData('drop', 'dataTransfer', {
+          types: ['Files'],
+          files,
+          dropEffect: 'none',
+        }),
+      );
+    });
+  const noticeOf = (container: HTMLElement) =>
+    container.querySelector('.str-agents__message-composer__notice > span')
+      ?.textContent;
   const withData = (type: string, key: string, data: object) => {
     const event = new Event(type, { bubbles: true, cancelable: true });
     Object.defineProperty(event, key, { value: data });
@@ -522,15 +543,106 @@ describe('MessageComposer files', () => {
         withData(
           'drop',
           'dataTransfer',
-          transfer([
-            png('a.png'),
-            new File(['x'], 'b.pdf', { type: 'application/pdf' }),
-          ]),
+          transfer([png('a.png'), pdf('b.pdf')]),
         ),
       );
     });
     expect(form.hasAttribute('data-dragging')).toBe(false);
-    expect(names(composer)).toEqual(['a.png']);
+    expect(names(composer)).toEqual(['a.png', 'b.pdf']);
+  });
+
+  it('asks with the PDF or Word file picked, by its name', async () => {
+    const composer = new MessageComposerState();
+    const { container, state } = setUp(undefined, composer);
+    // A system without Word knows the file by its name alone.
+    drop(container, [new File(['PK'], 'Plan.DOCX', { type: '' })]);
+    expect(names(composer)).toEqual(['Plan.DOCX']);
+
+    click(byLabel(container, 'Send'));
+    await vi.waitFor(() => expect(asked(state)).toEqual(['']));
+
+    expect(
+      state.state
+        .getLatestValue()
+        .messages.at(-1)
+        ?.attachments.map(({ kind, name, url }) => [kind, name, url]),
+    ).toEqual([
+      ['file', 'Plan.DOCX', 'data:application/octet-stream;base64,UEs='],
+    ]);
+    expect(names(composer)).toEqual([]);
+  });
+
+  it('takes one file per question, and says so of another', () => {
+    const composer = new MessageComposerState();
+    const { container } = setUp(undefined, composer);
+    drop(container, [pdf('a.pdf'), pdf('b.pdf'), png('c.png')]);
+    expect(names(composer)).toEqual(['a.pdf', 'c.png']);
+    expect(noticeOf(container)).toBe(
+      'Only one PDF or Word file can go with a message.',
+    );
+
+    click(byLabel(container, 'Remove a.pdf'));
+    expect(noticeOf(container)).toBeUndefined();
+    drop(container, [pdf('b.pdf')]);
+    expect(names(composer)).toEqual(['c.png', 'b.pdf']);
+  });
+
+  it('leaves out a file too large to send, or of a kind the agent cannot read, and says why', () => {
+    const composer = new MessageComposerState();
+    const { container } = setUp(undefined, composer);
+    drop(container, [pdf('atlas.pdf', 8 * 1024 * 1024 + 1)]);
+    expect(noticeOf(container)).toBe(
+      'atlas.pdf is too large. A file can be up to 8 MB.',
+    );
+    drop(container, [new File(['x'], 'song.mp3', { type: 'audio/mpeg' })]);
+    expect(noticeOf(container)).toBe(
+      'Only photos, PDF and Word files can be added.',
+    );
+    expect(names(composer)).toEqual([]);
+
+    // Gone once it is dismissed, or something that fits is added.
+    click(byLabel(container, 'Dismiss'));
+    expect(noticeOf(container)).toBeUndefined();
+    drop(container, [pdf('atlas.pdf', 8 * 1024 * 1024 + 1)]);
+    drop(container, [pdf('plan.pdf', 8 * 1024 * 1024)]);
+    expect(noticeOf(container)).toBeUndefined();
+    expect(names(composer)).toEqual(['plan.pdf']);
+  });
+
+  it('takes photos alone where files are off', () => {
+    const composer = new MessageComposerState();
+    const { container } = render(
+      <MessageComposer
+        chatOptions={[thinkHarderChatOption(english)]}
+        composerState={composer}
+        enableFiles={false}
+        state={AgentSessionState.preview({ messages: [], reply: null })}
+      />,
+    );
+    drop(container, [pdf('a.pdf'), png('b.png')]);
+    expect(names(composer)).toEqual(['b.png']);
+    expect(noticeOf(container)).toBe('Only photos can be added.');
+    click(byLabel(container, 'Add files'));
+    expect(buttonsNamed(container, 'Photos')).toHaveLength(1);
+    expect(buttonsNamed(container, 'Files')).toEqual([]);
+  });
+
+  it('opens the file picker straight away for photos and files, and for photos alone once it has a file', () => {
+    const composer = new MessageComposerState();
+    const { container } = setUp(undefined, composer);
+    const opened: string[] = [];
+    const picker =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    picker.addEventListener('click', (event) => {
+      event.preventDefault();
+      opened.push(picker.accept);
+    });
+    click(byLabel(container, 'Add files'));
+    act(() => composer.addFiles([pdf('a.pdf')]));
+    click(byLabel(container, 'Add files'));
+    expect(opened).toHaveLength(2);
+    expect(opened[0]).toMatch(/^image\/\*,.*\.pdf,\.doc,\.docx$/);
+    expect(opened[1]).toBe('image/*');
   });
 
   it('takes the pictures dropped anywhere on the page, but where something else takes them', () => {
@@ -651,7 +763,7 @@ describe('MessageComposer files', () => {
     const notice = () =>
       container.querySelector('.str-agents__message-composer__notice');
     expect(notice()?.textContent).toBe(
-      'Only 2 photos can go with a message. The rest were left out.',
+      'Only 2 attachments can go with a message. The rest were left out.',
     );
     click(byLabel(container, 'Remove b.png'));
     expect(notice()).toBeNull();
@@ -779,15 +891,16 @@ describe('MessageComposer files', () => {
         '[role="menuitem"], [role="menuitemradio"]',
       ),
     ];
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(document.activeElement).toBe(items[0]);
     keyDown(items[0]!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(items[1]);
-    keyDown(items[1]!, { key: 'ArrowDown' });
+    keyDown(items[1]!, { key: 'End' });
+    expect(document.activeElement).toBe(items[2]);
+    keyDown(items[2]!, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(items[0]);
     keyDown(items[0]!, { key: 'End' });
-    expect(document.activeElement).toBe(items[1]);
-    keyDown(items[1]!, { key: 'Home' });
+    keyDown(items[2]!, { key: 'Home' });
     expect(document.activeElement).toBe(items[0]);
     // From the menu itself, up goes to the last item.
     const menu = container.querySelector<HTMLElement>('[role="menu"]')!;
@@ -796,7 +909,7 @@ describe('MessageComposer files', () => {
       menu.focus();
     });
     keyDown(menu, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(items[1]);
+    expect(document.activeElement).toBe(items[2]);
   });
 
   it('keeps its menu a moment as it closes, out of reach, to shrink away', () => {
@@ -1001,11 +1114,42 @@ describe('MessageComposer on a phone', () => {
     const items = [...container.querySelectorAll('[role="menuitem"]')].map(
       (item) => item.textContent,
     );
-    expect(items).toEqual(['Camera', 'Photos']);
+    expect(items).toEqual(['Camera', 'Photos', 'Files']);
 
     click(buttonsNamed(container, 'Camera')[0]!);
     expect(opened).toEqual(['camera']);
     expect(container.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it("opens the phone's files for one PDF or Word file, and its photos for photos", () => {
+    const composer = new MessageComposerState();
+    const { container } = setUp(undefined, composer);
+    const picker = container.querySelector<HTMLInputElement>(
+      'input[type="file"]:not([capture])',
+    )!;
+    const opened: [string, boolean][] = [];
+    picker.addEventListener('click', (event) => {
+      event.preventDefault();
+      opened.push([picker.accept, picker.multiple]);
+    });
+    for (const name of ['Files', 'Photos']) {
+      click(byLabel(container, 'Add files'));
+      click(buttonsNamed(container, name)[0]!);
+    }
+    // Asked for pictures too, a phone offers its photos and camera again.
+    expect(opened[0]![0]).not.toContain('image');
+    expect(opened[0]![0]).toContain('application/pdf');
+    expect(opened.map(([, multiple]) => multiple)).toEqual([false, true]);
+    expect(opened[1]![0]).toBe('image/*');
+
+    act(() =>
+      composer.addFiles([
+        new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }),
+      ]),
+    );
+    click(byLabel(container, 'Add files'));
+    expect(buttonsNamed(container, 'Files')).toEqual([]);
+    expect(buttonsNamed(container, 'Photos')).toHaveLength(1);
   });
 });
 

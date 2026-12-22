@@ -14,6 +14,7 @@ import { IconFile, IconXmark } from '../icons.js';
 import { cx, isRtl } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { isPicture } from './files.js';
 import type { ComposerAttachment } from './MessageComposerState.js';
 
 // An object URL per picked picture, made once and revoked once it is removed or the row goes.
@@ -84,11 +85,17 @@ const useArrivals = (
     if (added.length) {
       setArrivals(new Map(added.map(({ id }, index) => [id, index])));
       announce(
-        t('composer.photos.attached.accessibilityLabel', {
-          count: attachments.length,
-          defaultValue_one: '{{ count }} photo attached',
-          defaultValue_other: '{{ count }} photos attached',
-        }),
+        attachments.every(({ file }) => isPicture(file))
+          ? t('composer.photos.attached.accessibilityLabel', {
+              count: attachments.length,
+              defaultValue_one: '{{ count }} photo attached',
+              defaultValue_other: '{{ count }} photos attached',
+            })
+          : t('composer.files.attached.accessibilityLabel', {
+              count: attachments.length,
+              defaultValue_one: '{{ count }} file attached',
+              defaultValue_other: '{{ count }} files attached',
+            }),
       );
     } else if (removed.length === 1) {
       announce(

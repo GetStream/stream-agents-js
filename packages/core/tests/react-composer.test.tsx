@@ -17,7 +17,10 @@ import {
   useDictationFlow,
   useMessageComposerState,
 } from '../src/react.js';
-import type { ImageSource } from '../src/session/responses/types.js';
+import type {
+  FileSource,
+  ImageSource,
+} from '../src/session/responses/types.js';
 import { afterDraft } from '../src/react/composer/dictation.js';
 import { sameChatOptions } from '../src/react/composer/state.js';
 import { hooked } from './hooked.js';
@@ -443,7 +446,11 @@ describe('useComposerSend', () => {
   type Props = {
     readonly state: AgentSessionState;
     readonly composer: MessageComposerState<Photo>;
-    readonly toImages: (photos: readonly Photo[]) => Promise<ImageSource[]>;
+    readonly toImages: (
+      photos: readonly Photo[],
+    ) => Promise<
+      ImageSource[] | { images: ImageSource[]; files: FileSource[] }
+    >;
     readonly disabled?: boolean;
   };
   const sending = (props: Props) =>
@@ -571,6 +578,43 @@ describe('useComposerSend', () => {
     await tick();
     assert.deepEqual(asked(state), ['']);
     assert.deepEqual(lastImages(state), ['https://cdn.example/ohrid.jpg']);
+    assert.deepEqual(composer.getSnapshot().attachments, []);
+    await view.unmount();
+  });
+
+  it('asks with the files beside the photos, and counts both as what was read', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<Photo>();
+    composer.addAttachments([{ name: 'ohrid.jpg' }, { name: 'plan.pdf' }]);
+    const images = [{ url: 'https://cdn.example/ohrid.jpg' }];
+    const files = [{ url: 'https://cdn.example/plan', name: 'plan.pdf' }];
+    const view = sending({
+      state,
+      composer,
+      toImages: () => Promise.resolve({ images, files: [] }),
+    });
+    view.current();
+    await tick();
+    assert.deepEqual(asked(state), [], 'the file could not be read');
+    assert.equal(composer.getSnapshot().conversionFailureCount, 1);
+
+    view.rerender({
+      state,
+      composer,
+      toImages: () => Promise.resolve({ images, files }),
+    });
+    view.current();
+    await tick();
+    assert.deepEqual(
+      state.state
+        .getLatestValue()
+        .messages.at(-1)
+        ?.attachments.map(({ kind, name, url }) => [kind, name, url]),
+      [
+        ['image', undefined, 'https://cdn.example/ohrid.jpg'],
+        ['file', 'plan.pdf', 'https://cdn.example/plan'],
+      ],
+    );
     assert.deepEqual(composer.getSnapshot().attachments, []);
     await view.unmount();
   });

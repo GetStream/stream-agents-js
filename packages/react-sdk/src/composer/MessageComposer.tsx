@@ -26,7 +26,15 @@ import {
   type ComposerAttachment,
   MessageComposerState,
 } from './MessageComposerState.js';
-import { photoSources } from './photos.js';
+import {
+  attachmentSources,
+  DOCUMENTS,
+  fitting,
+  isPicture,
+  MAX_FILE_MEGABYTES,
+  PICTURES,
+  type Refusal,
+} from './files.js';
 import { useMicrophoneLevel } from '../internal/useMicrophoneLevel.js';
 import { DictationView } from './DictationView.js';
 import { useDictation } from './useDictation.js';
@@ -48,11 +56,20 @@ export type MessageComposerProps = {
   /** The hint in the empty text. "Ask anything", in the language shown, by default. */
   readonly placeholder?: string | undefined;
   /**
-   * Whether the person can add photos: from the picker, by pasting them, or by dropping them
-   * anywhere on the page. True by default.
+   * Whether the person can add photos and files: from the picker, by pasting them, or by dropping
+   * them anywhere on the page. True by default.
    */
   readonly enableAttachments?: boolean | undefined;
-  /** The most photos one question takes. Those picked past it are left out. No limit by default. */
+  /**
+   * Whether they can add a file for the agent to read beside photos: one PDF or Word document per
+   * question, up to 8 MB. Turn it off where the router takes none, such as for a guest, whose
+   * token may not send files, or a speech-to-speech agent. True by default.
+   */
+  readonly enableFiles?: boolean | undefined;
+  /**
+   * The most photos and files one question takes. Those picked past it are left out. No limit by
+   * default.
+   */
   readonly maxAttachments?: number | undefined;
   /** Whether the person can dictate, where the browser can listen. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
@@ -72,8 +89,8 @@ export type MessageComposerProps = {
   readonly className?: string | undefined;
 };
 
-const filesAsPhotos = (attachments: readonly ComposerAttachment[]) =>
-  photoSources(attachments.map(({ file }) => file));
+const sourcesOf = (attachments: readonly ComposerAttachment[]) =>
+  attachmentSources(attachments.map(({ file }) => file));
 
 // Visually hidden but still in the page: the leading button opens it.
 const hiddenFileInput: CSSProperties = {
@@ -101,15 +118,16 @@ const DENIED_ERRORS: readonly SpeechToTextError[] = [
 
 /**
  * Where the person writes to the agent: the counterpart of iOS's `MessageComposer`. It asks what
- * they write, trimmed, with the photos they picked and the reasoning effort of the way to ask they
- * chose, and while the agent answers its main button stops it. With `onStartVoice`, the main
- * button starts voice mode while there is nothing to send.
+ * they write, trimmed, with the photos and the file they picked and the reasoning effort of the
+ * way to ask they chose, and while the agent answers its main button stops it. With
+ * `onStartVoice`, the main button starts voice mode while there is nothing to send.
  *
  * It sits on one line until there is more to show (files, a second line of text, or any text in
- * a narrow composer), then puts the files above the text and the buttons below it. Photos can be
- * picked, pasted into the text or dropped on the composer, up to `maxAttachments`. Dictating
- * turns it into cancel, the microphone's level, stop and send, and what was said goes into the
- * text once dictation stops. Escape in the empty text lets go of the composer.
+ * a narrow composer), then puts the files above the text and the buttons below it. Photos, and
+ * one PDF or Word file, can be picked, pasted into the text or dropped on the composer, up to
+ * `maxAttachments`; it says why it left one out. Dictating turns it into cancel, the
+ * microphone's level, stop and send, and what was said goes into the text once dictation stops.
+ * Escape in the empty text lets go of the composer.
  */
 export const MessageComposer = ({
   chatOptions,
@@ -119,6 +137,7 @@ export const MessageComposer = ({
   dictationLanguage,
   disabled = false,
   enableAttachments = true,
+  enableFiles = true,
   enableVoiceDictation = true,
   maxAttachments,
   onStartVoice,
@@ -158,7 +177,12 @@ export const MessageComposer = ({
 
   // Photos are shrunk before they are sent. Enter while the agent answers doesn't send: the send
   // button is a stop button meanwhile.
-  const send = useComposerSend(state, composer, filesAsPhotos, disabled);
+  const ask = useComposerSend(state, composer, sourcesOf, disabled);
+  const [refusal, setRefusal] = useState<Refusal>();
+  const send = () => {
+    setRefusal(undefined);
+    ask();
+  };
 
   // Dictation: what is said goes into the text once it stops, or is asked at once on send.
   const { flow, value: dictation } = useDictationFlow(composer, send);
@@ -256,7 +280,19 @@ export const MessageComposer = ({
     send();
   };
 
-  const pickPhotos = () => fileInput.current?.click();
+  // One picker for photos and files alike, which offers what it is opened for.
+  const pick = (accept: string) => {
+    const input = fileInput.current;
+    if (input) {
+      input.accept = accept;
+      input.multiple = accept !== DOCUMENTS;
+      input.click();
+    }
+  };
+  const pickPhotos = () => pick(PICTURES);
+  // One file goes with a question: with it picked, only photos can be added.
+  const hasFile = attachments.some(({ file }) => !isPicture(file));
+  const takesFile = enableFiles && !hasFile;
   const takePhoto = () => cameraInput.current?.click();
   const hasPicker = enableAttachments || offered.length > 0;
   const opensMenu = offered.length > 0 || camera;
@@ -268,44 +304,68 @@ export const MessageComposer = ({
     TrailingComposerView,
   } = factory;
 
-  // Only pictures go with a question, and no more of them than it takes: the composer says so
-  // when some were left out.
-  const [leftOut, setLeftOut] = useState(false);
+  // Only what the agent can take goes with a question, and no more than it takes: the composer
+  // says why it left something out, until there is room for it.
   const full =
     maxAttachments !== undefined && attachments.length >= maxAttachments;
-  if (leftOut && !full) {
-    setLeftOut(false);
+  if (
+    (refusal?.reason === 'count' && !full) ||
+    (refusal?.reason === 'file' && !hasFile)
+  ) {
+    setRefusal(undefined);
   }
+  const refusalText = (refused: Refusal) => {
+    switch (refused.reason) {
+      case 'count':
+        return t('composer.attachments.leftOut.error', {
+          count: maxAttachments ?? 0,
+          defaultValue_one: 'Only one attachment can go with a message.',
+          defaultValue_other:
+            'Only {{ count }} attachments can go with a message. The rest were left out.',
+        });
+      case 'file':
+        return t(
+          'composer.files.onlyOne.error',
+          'Only one PDF or Word file can go with a message.',
+        );
+      case 'size':
+        return t(
+          'composer.files.tooLarge.error',
+          '{{ name }} is too large. A file can be up to {{ megabytes }} MB.',
+          { megabytes: MAX_FILE_MEGABYTES, name: refused.name },
+        );
+      case 'kind':
+        return enableFiles
+          ? t(
+              'composer.files.unsupported.error',
+              'Only photos, PDF and Word files can be added.',
+            )
+          : t('composer.photos.unsupported.error', 'Only photos can be added.');
+    }
+  };
   const failedCount =
     conversionFailureCount ??
     attachments.filter((attachment) => attachment.status === 'failed').length;
-  const addPhotos = (files: Iterable<File>) => {
-    const room =
-      maxAttachments === undefined
-        ? Infinity
-        : Math.max(
-            0,
-            maxAttachments - composer.getSnapshot().attachments.length,
-          );
-    const photos = [...files].filter((file) => file.type.startsWith('image/'));
-    composer.addFiles(photos.slice(0, room));
-    if (photos.length > room) {
-      setLeftOut(true);
-    }
+  const addFiles = (picked: Iterable<File>) => {
+    const { files, refusal: refused } = fitting(
+      picked,
+      composer.getSnapshot().attachments.map(({ file }) => file),
+      { enableFiles, maxAttachments },
+    );
+    composer.addFiles(files);
+    setRefusal(refused);
   };
-  const addFiles = (input: HTMLInputElement) => {
-    addPhotos(input.files ?? []);
+  const addPicked = (input: HTMLInputElement) => {
+    addFiles(input.files ?? []);
     // So the same file can be picked again.
     input.value = '';
   };
   const acceptsDrops =
     enableAttachments && !disabled && dictation.phase === 'idle';
-  // Pictures pasted into the text are added; pasted text, but for the files' own names, goes in
+  // Files pasted into the text are added; pasted text, but for the files' own names, goes in
   // as text.
   const onPaste = (event: ClipboardEvent<HTMLFormElement>) => {
-    const files = [...(event.clipboardData?.files ?? [])].filter((file) =>
-      file.type.startsWith('image/'),
-    );
+    const files = [...(event.clipboardData?.files ?? [])];
     if (!acceptsDrops || !files.length) {
       return;
     }
@@ -318,11 +378,11 @@ export const MessageComposer = ({
     if (onlyNames) {
       event.preventDefault();
     }
-    addPhotos(files);
+    addFiles(files);
   };
-  // Files dragged over the page: the composer shows it will take them, and adds the pictures
-  // dropped. Another composer, a place of the app's own for files, and a dialog over the page keep
-  // what is dropped on them.
+  // Files dragged over the page: the composer shows it will take them, and adds those dropped
+  // that it takes. Another composer, a place of the app's own for files, and a dialog over the
+  // page keep what is dropped on them.
   const [dragging, setDragging] = useState(false);
   const takesDrop = (event: globalThis.DragEvent) => {
     const element = form.current;
@@ -355,7 +415,7 @@ export const MessageComposer = ({
     setDragging(false);
     if (takesDrop(event) && event.dataTransfer) {
       event.preventDefault();
-      addPhotos(event.dataTransfer.files);
+      addFiles(event.dataTransfer.files);
     }
   });
   useEffect(() => {
@@ -406,21 +466,25 @@ export const MessageComposer = ({
       )}
       {failedCount > 0 ? (
         <ComposerNotice
-          text={t('composer.photos.failed.error', {
-            count: failedCount,
-            defaultValue_one: 'One photo could not be added.',
-            defaultValue_other: '{{ count }} photos could not be added.',
-          })}
+          text={
+            hasFile
+              ? t('composer.attachments.failed.error', {
+                  count: failedCount,
+                  defaultValue_one: 'One attachment could not be added.',
+                  defaultValue_other:
+                    '{{ count }} attachments could not be added.',
+                })
+              : t('composer.photos.failed.error', {
+                  count: failedCount,
+                  defaultValue_one: 'One photo could not be added.',
+                  defaultValue_other: '{{ count }} photos could not be added.',
+                })
+          }
         />
-      ) : leftOut && maxAttachments !== undefined ? (
+      ) : refusal ? (
         <ComposerNotice
-          onDismiss={() => setLeftOut(false)}
-          text={t('composer.attachments.leftOut.error', {
-            count: maxAttachments,
-            defaultValue_one: 'Only one photo can go with a message.',
-            defaultValue_other:
-              'Only {{ count }} photos can go with a message. The rest were left out.',
-          })}
+          onDismiss={() => setRefusal(undefined)}
+          text={refusalText(refusal)}
         />
       ) : full ? (
         <ComposerNotice
@@ -432,12 +496,10 @@ export const MessageComposer = ({
       ) : null}
       {enableAttachments && (
         <input
-          accept="image/*"
           aria-hidden
           className="str-agents__message-composer__file-input"
           disabled={disabled}
-          multiple
-          onChange={(event) => addFiles(event.currentTarget)}
+          onChange={(event) => addPicked(event.currentTarget)}
           ref={fileInput}
           style={hiddenFileInput}
           tabIndex={-1}
@@ -446,12 +508,12 @@ export const MessageComposer = ({
       )}
       {camera && (
         <input
-          accept="image/*"
+          accept={PICTURES}
           aria-hidden
           capture="environment"
           className="str-agents__message-composer__file-input"
           disabled={disabled}
-          onChange={(event) => addFiles(event.currentTarget)}
+          onChange={(event) => addPicked(event.currentTarget)}
           ref={cameraInput}
           style={hiddenFileInput}
           tabIndex={-1}
@@ -484,19 +546,24 @@ export const MessageComposer = ({
             hasPicker ? (
               <div className="str-agents__chat-options">
                 <LeadingComposerView
-                  // With photos all it offers, there is nothing to pick once no more fit.
+                  // With attachments all it offers, there is nothing to pick once no more fit.
                   disabled={disabled || (full && offered.length === 0)}
                   expanded={pickerShown}
                   onTap={() =>
                     opensMenu
                       ? composer.setPickerShown(!pickerShown)
-                      : pickPhotos()
+                      : pick(takesFile ? `${PICTURES},${DOCUMENTS}` : PICTURES)
                   }
                   opensMenu={opensMenu}
                 />
                 <ComposerPickerView
                   composer={composer}
                   enableAttachments={enableAttachments && !full}
+                  onPickFiles={
+                    enableAttachments && takesFile && !full
+                      ? () => pick(DOCUMENTS)
+                      : undefined
+                  }
                   onPickPhotos={pickPhotos}
                   onTakePhoto={camera && !full ? takePhoto : undefined}
                 />

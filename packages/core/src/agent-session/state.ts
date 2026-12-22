@@ -172,7 +172,12 @@ export class AgentSessionState {
     options: AgentSessionResponseOptions = {},
   ): void {
     const trimmed = text.trim();
-    if (!trimmed && !options.images?.length && !options.audio) {
+    if (
+      !trimmed &&
+      !options.images?.length &&
+      !options.audio &&
+      !options.files?.length
+    ) {
       return;
     }
     this.driver.send(trimmed, options);

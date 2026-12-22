@@ -711,7 +711,28 @@ describe('AgentSessionState', () => {
     );
   });
 
-  it('asks a question the agent could not answer again under a new request id, with its photos, UI action and effort', async () => {
+  it('asks with a file alone, showing it by name at once', async () => {
+    const { conversation, value } = await opened();
+    const file = { url: 'data:application/pdf;base64,AAAA', name: 'plan.pdf' };
+
+    conversation.createResponse('', { files: [file] });
+    await until(() => asked().length === 1, 'the question was never asked');
+
+    assert.deepEqual(
+      value().messages[0]?.attachments.map(({ kind, name, url }) => [
+        kind,
+        name,
+        url,
+      ]),
+      [['file', file.name, file.url]],
+    );
+    assert.deepEqual(
+      [asked()[0]?.['text'], asked()[0]?.['files'], asked()[0]?.['images']],
+      ['', [file], undefined],
+    );
+  });
+
+  it('asks a question the agent could not answer again under a new request id, with its photos, file, UI action and effort', async () => {
     const { streamChat, conversation, connection, value } = await opened();
     const uiAction = {
       message_id: 'r0',
@@ -722,6 +743,7 @@ describe('AgentSessionState', () => {
 
     conversation.createResponse('Plan it', {
       images: [{ url: 'data:image/png;base64,AA' }],
+      files: [{ url: 'data:application/pdf;base64,AA', name: 'plan.pdf' }],
       uiAction,
       reasoningEffort: 'high',
     });
@@ -764,11 +786,19 @@ describe('AgentSessionState', () => {
       [
         second['text'],
         second['images'],
+        second['files'],
         second['ui_action'],
         second['reasoning_effort'],
         second['replaces'],
       ],
-      ['Plan it', first['images'], uiAction, 'high', undefined],
+      [
+        'Plan it',
+        first['images'],
+        [{ url: 'data:application/pdf;base64,AA', name: 'plan.pdf' }],
+        uiAction,
+        'high',
+        undefined,
+      ],
     );
   });
 

@@ -2,6 +2,7 @@ import type { StateStore } from '@stream-io/state-store';
 import { ConfigurationError } from '../errors/index.js';
 import type { Session } from '../session/session.js';
 import { wait } from '../internal/abort.js';
+import { sentAttachments } from './sent-attachments.js';
 import { IDLE, STREAMING } from './statuses.js';
 import type {
   AgentSessionResponseOptions,
@@ -67,22 +68,12 @@ export class PreviewDriver implements Driver {
   ) {}
 
   send(text: string, options: AgentSessionResponseOptions): void {
-    const images = options.images ?? [];
     this.append(
       previewMessage({
         id: this.nextId(),
         role: 'user',
         text,
-        attachments: images.map((image) =>
-          Object.freeze({
-            kind: 'image' as const,
-            url: image.url,
-            name: undefined,
-            size: undefined,
-            mimeType: 'image/*',
-            extraData: {},
-          }),
-        ),
+        attachments: sentAttachments(options),
       }),
     );
     this.state.partialNext({ status: IDLE });

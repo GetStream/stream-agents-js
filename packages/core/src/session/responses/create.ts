@@ -42,6 +42,7 @@ export async function createResponse(
       text,
       ...(options.images?.length ? { images: options.images } : {}),
       ...(options.audio ? { audio: options.audio } : {}),
+      ...(options.files?.length ? { files: options.files } : {}),
       ...(options.maxOutputTokens !== undefined
         ? { max_output_tokens: options.maxOutputTokens }
         : {}),

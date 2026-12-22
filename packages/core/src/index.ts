@@ -117,6 +117,7 @@ export {
   type BranchResponseOptions,
   type Branching,
   type CreateResponseOptions,
+  type FileSource,
   type ImageSource,
   type ResponseRef,
   type UIAction,

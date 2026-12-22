@@ -422,6 +422,7 @@ class LiveConversation {
     const custom = {
       ...(options.uiAction ? { uiAction: options.uiAction } : {}),
       ...(options.audio ? { audio: options.audio } : {}),
+      ...(options.files?.length ? { files: options.files } : {}),
     };
     this.start({
       kind: 'message',

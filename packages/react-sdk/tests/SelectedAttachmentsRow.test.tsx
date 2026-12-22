@@ -218,6 +218,25 @@ describe('SelectedAttachmentsRow', () => {
     expect(first4).not.toBe(line);
   });
 
+  it('counts files, not photos, once there is a file among them', () => {
+    const { container, rerender } = render(
+      <SelectedAttachmentsRow
+        attachments={[picture('p1')]}
+        onRemove={() => undefined}
+      />,
+    );
+    const file = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' });
+    rerender(
+      <SelectedAttachmentsRow
+        attachments={[picture('p1'), { id: 'f1', file }]}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      '2 files attached',
+    );
+  });
+
   it('moves between the remove buttons with the arrow keys', () => {
     const { container } = render(
       <SelectedAttachmentsRow

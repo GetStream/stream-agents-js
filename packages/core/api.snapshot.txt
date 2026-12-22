@@ -361,6 +361,7 @@ class Conversations: typeof Conversations
     client: any
 interface CreateResponseOptions
     audio?: { readonly url: string; }
+    files?: Array<{ readonly name?: string; readonly url: string; }>
     images?: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
     maxOutputTokens?: number
     reasoningEffort?: string
@@ -528,6 +529,9 @@ class EventsOverrunError: typeof EventsOverrunError
     name: string
     retryable: boolean
     stack?: string
+type FileSource = {…}
+    name?: string
+    url: string
 interface FinalResponse
     blocked: boolean
     interrupted: boolean
@@ -2578,6 +2582,7 @@ interface AgentChatOptions
     sessionId?: string | undefined
 interface AgentChatSendOptions
     audio?: { readonly url: string; }
+    files?: Array<{ readonly name?: string; readonly url: string; }>
     images?: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
     reasoningEffort?: string
     requestId?: string
@@ -2607,6 +2612,7 @@ type AgentSessionPreviewOptions = {…}
     status?: ThinkingStatus | undefined
 type AgentSessionResponseOptions = {…}
     audio?: { readonly url: string; } | undefined
+    files?: ReadonlyArray<{ readonly name?: string; readonly url: string; }> | undefined
     images?: ReadonlyArray<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }> | undefined
     reasoningEffort?: string | undefined
     uiAction?: { readonly [key: string]: unknown; } | undefined
@@ -3433,6 +3439,9 @@ type ComposerInputParams<Composer> = {…}
 type ComposerInputTrailingParams<Composer> = {…}
     composer: Composer
     disabled: boolean
+type ComposerSources = {…}
+    files: Array<{ readonly name?: string; readonly url: string; }>
+    images: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
 class ConnectorSignInError: typeof ConnectorSignInError
     new(reason: ConnectorSignInError['reason'], message?: string): ConnectorSignInError
     cause?: unknown
@@ -5691,7 +5700,7 @@ function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
 const useAIThinkingTurn: () => AIThinkingTurn | undefined
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 function useAutoStartOnce: (voice: { start(): unknown; }, autoStart: boolean) => void
-function useComposerSend: <A extends { id: string; }>(state: AgentSessionState, composer: MessageComposerState<A>, toImages: (attachments: readonly A[]) => Promise<ImageSource[]>, disabled?: boolean) => () => void
+function useComposerSend: <A extends { id: string; }>(state: AgentSessionState, composer: MessageComposerState<A>, toImages: (attachments: readonly A[]) => Promise<ImageSource[] | ComposerSources>, disabled?: boolean) => () => void
 function useCopiedFlag: (text: string, ms?: number) => CopiedFlag
 function useDictationDraft: <A extends { id: string; }>(composer: MessageComposerState<A>) => { readonly onStart: () => void; readonly onTranscript: (heard: string) => void; }
 function useDictationFlow: <A extends { id: string; }>(composer: MessageComposerState<A>, onSend: () => void) => { readonly flow: DictationFlow<A>; readonly value: DictationFlowValue; }

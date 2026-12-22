@@ -59,6 +59,7 @@ export const JUNO_ITALIAN = {
   'composer.addAttachments.accessibilityLabel': 'Aggiungi allegati',
   'composer.camera.label': 'Fotocamera',
   'composer.photos.label': 'Foto',
+  'composer.files.label': 'File',
   'composer.agentActions.accessibilityLabel': 'Azioni di Juno',
   'composer.chatOptions.accessibilityLabel': 'Opzioni della chat',
   'composer.chatOptions.remove.accessibilityLabel': 'Rimuovi {{ title }}',
@@ -71,9 +72,23 @@ export const JUNO_ITALIAN = {
   'composer.attachments.limitReached.error':
     'Rimuovi un allegato per aggiungerne un altro.',
   'composer.attachments.leftOut.error_one':
-    'A un messaggio si può allegare una sola foto.',
+    'A un messaggio si può aggiungere un solo allegato.',
   'composer.attachments.leftOut.error_other':
-    'A un messaggio si possono allegare al massimo {{ count }} foto. Le altre sono state escluse.',
+    'A un messaggio si possono aggiungere al massimo {{ count }} allegati. Gli altri sono stati esclusi.',
+  'composer.attachments.failed.error_one':
+    'Non è stato possibile aggiungere un allegato.',
+  'composer.attachments.failed.error_other':
+    'Non è stato possibile aggiungere {{ count }} allegati.',
+  'composer.files.attached.accessibilityLabel_one': '{{ count }} file allegato',
+  'composer.files.attached.accessibilityLabel_other':
+    '{{ count }} file allegati',
+  'composer.files.onlyOne.error':
+    'A un messaggio si può allegare un solo file PDF o Word.',
+  'composer.files.tooLarge.error':
+    '{{ name }} è troppo grande. Un file può pesare al massimo {{ megabytes }} MB.',
+  'composer.files.unsupported.error':
+    'Si possono aggiungere solo foto, PDF e file Word.',
+  'composer.photos.unsupported.error': 'Si possono aggiungere solo foto.',
   'composer.photo.failed.accessibilityLabel':
     'Impossibile caricare la foto {{ position }} di {{ total }}',
   'composer.photos.attached.accessibilityLabel_one':
