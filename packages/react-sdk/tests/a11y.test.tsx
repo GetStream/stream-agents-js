@@ -434,8 +434,7 @@ describe('accessibility', () => {
     choose('Delete');
     keyDown(document.activeElement!, { key: 'Escape' });
 
-    click(byLabel(container, 'Search'));
-    typeInto(container.querySelector('input')!, 'r');
+    typeInto(byLabel(container, 'Search') as HTMLInputElement, 'r');
     expect(byLabel(container, 'Clear search')).toBeDefined();
     expect(problemsIn(container)).toEqual([]);
   });

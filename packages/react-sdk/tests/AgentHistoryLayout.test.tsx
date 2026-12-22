@@ -385,7 +385,7 @@ describe('AgentHistoryLayout', () => {
 
       choose('Rename');
       escape();
-      expect(container.querySelector('input')).toBeNull();
+      expect(queryByLabel(container, 'Conversation title')).toBeUndefined();
       expect(layout()?.isOpen).toBe(true);
 
       choose('Delete');
@@ -393,10 +393,11 @@ describe('AgentHistoryLayout', () => {
       expect(container.querySelector('dialog')).toBeNull();
       expect(layout()?.isOpen).toBe(true);
 
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'two');
+      const field = byLabel(container, 'Search') as HTMLInputElement;
+      typeInto(field, 'two');
+      act(() => field.focus());
       escape();
-      expect(container.querySelector('input')).toBeNull();
+      expect(field.value).toBe('');
       expect(layout()?.isOpen).toBe(true);
 
       escape();
@@ -405,13 +406,13 @@ describe('AgentHistoryLayout', () => {
 
     it('leaves the Escape of an input method alone', () => {
       const { container, layout } = showOverlay();
-      click(byLabel(container, 'Search'));
-      const field = container.querySelector('input')!;
-      keyDown(field, { isComposing: true, key: 'Escape' });
+      keyDown(byLabel(container, 'Search'), {
+        isComposing: true,
+        key: 'Escape',
+      });
       expect(layout()?.isOpen).toBe(true);
 
       // Safari's, sent once the composition is over.
-      click(buttonsNamed(container, 'Cancel')[0]!);
       keyDown(closeOf(container), { key: 'Escape', keyCode: 229 });
       expect(layout()?.isOpen).toBe(true);
     });
@@ -444,8 +445,7 @@ describe('AgentHistoryLayout', () => {
   describe('a closed sidebar', () => {
     it('is out of reach, and still there', () => {
       const { container, layout, sidebar } = show();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'two');
+      typeInto(byLabel(container, 'Search') as HTMLInputElement, 'two');
       const list = container.querySelector('.str-agents__history__list')!;
       expect(isInert(sidebar)).toBe(false);
 
@@ -479,10 +479,13 @@ describe('AgentHistoryLayout', () => {
 
       click(byLabel(container, 'More options'));
       click(buttonsNamed(menu()!, 'Rename')[0]!);
-      typeInto(container.querySelector('input')!, 'Ohrid');
+      typeInto(
+        byLabel(container, 'Conversation title') as HTMLInputElement,
+        'Ohrid',
+      );
       toggleTwice();
       expect(rename.mock.calls).toEqual([['one', 'Ohrid']]);
-      expect(container.querySelector('input')).toBeNull();
+      expect(queryByLabel(container, 'Conversation title')).toBeUndefined();
     });
   });
 

@@ -73,6 +73,7 @@ export type TranslationCatalog = {
   'history.group.pinned': 'Pinned';
   'history.group.previous7Days': 'Previous 7 Days';
   'history.group.today': 'Today';
+  'history.header.title': 'Chats';
   'history.newChat.label': 'New chat';
   'history.noResults.description': 'Try another word or check the spelling';
   'history.noResults.title': 'No conversations found';
@@ -83,7 +84,6 @@ export type TranslationCatalog = {
   'history.row.pin.label': 'Pin';
   'history.row.rename.label': 'Rename';
   'history.row.unpin.label': 'Unpin';
-  'history.search.cancel.label': 'Cancel';
   'history.search.clear.accessibilityLabel': 'Clear search';
   'history.search.label': 'Search';
   'history.sidebar.label': 'Conversations';
@@ -144,6 +144,7 @@ export type TranslationCatalog = {
   'voice.agent.accessibilityLabel': 'Voice agent: {{ state }}';
   'voice.hangUp.accessibilityLabel': 'Hang up';
   'voice.mute.accessibilityLabel': 'Mute microphone';
+  'voice.muted.text': "You're muted";
   'voice.retryCall.accessibilityLabel': 'Retry voice call';
   'voice.startCall.accessibilityLabel': 'Start voice call';
   'voice.talk.label': 'Talk';

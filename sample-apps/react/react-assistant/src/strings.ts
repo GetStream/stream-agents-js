@@ -112,9 +112,9 @@ export const JUNO_ITALIAN = {
   'history.open.label': 'Apri la barra laterale',
   'history.close.label': 'Chiudi la barra laterale',
   'history.sidebar.label': 'Conversazioni',
+  'history.header.title': 'Chat',
   'history.newChat.label': 'Nuova chat',
   'history.search.label': 'Cerca',
-  'history.search.cancel.label': 'Annulla',
   'history.search.clear.accessibilityLabel': 'Cancella la ricerca',
   'history.group.pinned': 'In evidenza',
   'history.group.today': 'Oggi',
@@ -233,6 +233,7 @@ export const JUNO_ITALIAN = {
   'voice.mute.accessibilityLabel': 'Disattiva il microfono',
   'voice.unmute.accessibilityLabel': 'Attiva il microfono',
   'voice.hangUp.accessibilityLabel': 'Riaggancia',
+  'voice.muted.text': 'Il tuo microfono è disattivato',
   'voice.trouble.cantHear.text':
     'Juno non riesce a sentirti: il riconoscimento vocale non funziona.',
   'voice.trouble.cantAnswer.text':

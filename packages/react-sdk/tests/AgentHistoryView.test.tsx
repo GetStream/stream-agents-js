@@ -91,9 +91,15 @@ function publish(
 ) {
   act(() => state.partialNext(value));
 }
-/** What is typed in the search, or undefined while it is closed. */
+/** What is typed in the search, or undefined without one. */
 const typedIn = (container: HTMLElement) =>
   container.querySelector<HTMLInputElement>('input[type="search"]')?.value;
+
+const fieldOf = (container: HTMLElement) =>
+  byLabel(container, 'Search') as HTMLInputElement;
+
+const search = (container: HTMLElement, text: string) =>
+  typeInto(fieldOf(container), text);
 
 const rows = (container: HTMLElement) => [
   ...container.querySelectorAll<HTMLButtonElement>(
@@ -302,15 +308,14 @@ describe('AgentHistoryView', () => {
   });
 
   describe('search', () => {
-    const openSearch = (container: HTMLElement) => {
-      click(byLabel(container, 'Search'));
-      return container.querySelector('input')!;
-    };
-
-    it('searches from its button', () => {
+    it('searches as one types, under New chat', () => {
       const { container, state } = show();
-      const field = openSearch(container);
-      expect(document.activeElement).toBe(field);
+      const field = fieldOf(container);
+      expect(
+        buttonsNamed(container, 'New chat')[0]!.compareDocumentPosition(field) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(document.activeElement).not.toBe(field);
 
       typeInto(field, 'week');
       expect(titles(container)).toEqual(['Chat week']);
@@ -318,50 +323,50 @@ describe('AgentHistoryView', () => {
       expect(state.state.getLatestValue().items).toHaveLength(4);
       keyDown(field, { key: 'ArrowDown' });
       expect(document.activeElement?.textContent).toBe('Chat week');
-
-      act(() => field.focus());
-      keyDown(field, { key: 'Escape' });
-      expect(typedIn(container)).toBeUndefined();
-      expect(titles(container)).toHaveLength(4);
-      expect(document.activeElement).toBe(byLabel(container, 'Search'));
-
-      typeInto(openSearch(container), 'week');
-      click(buttonsNamed(container, 'Cancel')[0]!);
-      expect(titles(container)).toHaveLength(4);
-      expect(document.activeElement).toBe(byLabel(container, 'Search'));
     });
 
-    it('cancels with Escape from a result too', () => {
+    it('ends with Escape, from a result too', () => {
       const { container } = show();
-      const field = openSearch(container);
+      const field = fieldOf(container);
+      typeInto(field, 'week');
+      act(() => field.focus());
+      keyDown(field, { key: 'Escape' });
+      expect(typedIn(container)).toBe('');
+      expect(titles(container)).toHaveLength(4);
+      expect(document.activeElement).toBe(field);
+
       typeInto(field, 'week');
       keyDown(field, { key: 'ArrowDown' });
       keyDown(document.activeElement!, { key: 'Escape' });
-
-      expect(typedIn(container)).toBeUndefined();
-      expect(document.activeElement).toBe(byLabel(container, 'Search'));
+      expect(typedIn(container)).toBe('');
+      expect(document.activeElement).toBe(field);
     });
 
-    it('goes to New chat when search is disabled as it closes or while in focus', () => {
+    it('leaves Escape to what is around while nothing is typed', () => {
+      const { container } = show();
+      const taken: boolean[] = [];
+      const outer = (event: Event) => taken.push(event.defaultPrevented);
+      document.addEventListener('keydown', outer);
+      keyDown(fieldOf(container), { key: 'Escape' });
+      typeInto(fieldOf(container), 'week');
+      keyDown(fieldOf(container), { key: 'Escape' });
+      document.removeEventListener('keydown', outer);
+      expect(taken).toEqual([false, true]);
+    });
+
+    it('goes to New chat when search is disabled while in focus', () => {
       const { container, state } = show({ status: 'loading' });
-      openSearch(container);
+      act(() => fieldOf(container).focus());
       publish(state, { status: 'ready' });
-      click(buttonsNamed(container, 'Cancel')[0]!);
+      expect(fieldOf(container).disabled).toBe(true);
       expect(document.activeElement).toBe(
         buttonsNamed(container, 'New chat')[0],
       );
-
-      const { container: other, state: loading } = show({ status: 'loading' });
-      openSearch(other);
-      click(buttonsNamed(other, 'Cancel')[0]!);
-      expect(document.activeElement).toBe(byLabel(other, 'Search'));
-      publish(loading, { status: 'ready' });
-      expect(document.activeElement).toBe(buttonsNamed(other, 'New chat')[0]);
     });
 
-    it('empties the field with its clear button, keeping the search open', () => {
+    it('empties the field with its clear button', () => {
       const { container } = show();
-      const field = openSearch(container);
+      const field = fieldOf(container);
       expect(queryByLabel(container, 'Clear search')).toBeUndefined();
 
       typeInto(field, 'week');
@@ -369,6 +374,7 @@ describe('AgentHistoryView', () => {
       expect(typedIn(container)).toBe('');
       expect(titles(container)).toHaveLength(4);
       expect(document.activeElement).toBe(field);
+      expect(queryByLabel(container, 'Clear search')).toBeUndefined();
     });
 
     it('is read again with the history, for what the search finds by then', () => {
@@ -380,8 +386,9 @@ describe('AgentHistoryView', () => {
 
     it('leaves the keys of an input method alone', () => {
       const { container } = show();
-      const field = openSearch(container);
+      const field = fieldOf(container);
       typeInto(field, 'week');
+      act(() => field.focus());
       keyDown(field, { isComposing: true, key: 'ArrowDown' });
       keyDown(field, { isComposing: true, key: 'Escape' });
       // Safari sends the last one once the choice is made, with this code.
@@ -394,11 +401,6 @@ describe('AgentHistoryView', () => {
   });
 
   describe('a list given to it', () => {
-    const search = (container: HTMLElement, text: string) => {
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, text);
-    };
-
     it('shows it in place of every conversation, and those while it is idle', () => {
       const { container, showList, state } = show();
       const list = state.createList({ query: 'week' });
@@ -440,7 +442,7 @@ describe('AgentHistoryView', () => {
       expect(searchList()).toMatchObject({ filter, query: 'week' });
       expect(list.state.getLatestValue().query).toBe('');
 
-      click(buttonsNamed(container, 'Cancel')[0]!);
+      click(byLabel(container, 'Clear search'));
       expect(searchList()).toMatchObject({ filter: undefined, status: 'idle' });
     });
 
@@ -451,13 +453,11 @@ describe('AgentHistoryView', () => {
       search(container, 'week');
       act(() => list.setQuery('chat'));
       expect(typedIn(container)).toBeUndefined();
-      expect(queryByLabel(container, 'Search')).toBeUndefined();
       expect(titles(container)).toHaveLength(3);
 
       // Over for good.
       act(() => list.setQuery(' '));
-      expect(typedIn(container)).toBeUndefined();
-      expect(queryByLabel(container, 'Search')).toBeDefined();
+      expect(typedIn(container)).toBe('');
     });
 
     it('starts at the top, as a search and the list after it do', () => {
@@ -474,7 +474,7 @@ describe('AgentHistoryView', () => {
       search(container, 'week');
       expect(scroller.scrollTop).toBe(0);
       scroller.scrollTop = 500;
-      click(buttonsNamed(container, 'Cancel')[0]!);
+      click(byLabel(container, 'Clear search'));
       expect(scroller.scrollTop).toBe(0);
     });
 
@@ -488,7 +488,7 @@ describe('AgentHistoryView', () => {
 
       // Over for good, not only while the other one shows.
       showList(undefined);
-      expect(typedIn(container)).toBeUndefined();
+      expect(typedIn(container)).toBe('');
       expect(titles(container)).toHaveLength(4);
     });
 
@@ -514,9 +514,7 @@ describe('AgentHistoryView', () => {
       expect(container.textContent).toContain(
         'Start a chat and it will show up here',
       );
-      expect((byLabel(container, 'Search') as HTMLButtonElement).disabled).toBe(
-        true,
-      );
+      expect(fieldOf(container).disabled).toBe(true);
       expect(buttonsNamed(container, 'New chat')[0]?.disabled).toBe(false);
     });
 
@@ -526,8 +524,7 @@ describe('AgentHistoryView', () => {
       const status = container.querySelector('[role="status"]');
       expect(status?.textContent).toBe('');
 
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'refund');
+      search(container, 'refund');
       expect(container.querySelector('[role="status"]')).toBe(status);
       expect(status?.textContent).toBe(
         'No conversations foundTry another word or check the spelling',
@@ -536,8 +533,7 @@ describe('AgentHistoryView', () => {
 
     it('says no results only for what is typed now, showing the list there was meanwhile', () => {
       const { container, found } = show();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'refund');
+      search(container, 'refund');
       publish(found(), { isSearching: true, status: 'loading' });
       expect(titles(container)).toHaveLength(4);
       expect(container.textContent).not.toContain('No conversations found');
@@ -552,8 +548,7 @@ describe('AgentHistoryView', () => {
 
     it('says there are none for a blank search, not no results', () => {
       const { container, state } = show({ status: 'loading' });
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, ' ');
+      search(container, ' ');
       publish(state, { status: 'ready' });
       expect(container.textContent).toContain('No conversations yet');
       expect(container.textContent).not.toContain('No conversations found');
@@ -603,8 +598,7 @@ describe('AgentHistoryView', () => {
     it('shows a search that failed in place of the list there was', () => {
       vi.useFakeTimers();
       const { container, found, state } = show();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'refund');
+      search(container, 'refund');
       publish(found(), { error: new Error('down'), status: 'failed' });
       expect(titles(container)).toEqual([]);
 
@@ -629,8 +623,7 @@ describe('AgentHistoryView', () => {
 
     it('gives no focus back to a row that a failed search took away', () => {
       const { container, found } = show();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'chat');
+      search(container, 'chat');
       act(() => rows(container)[2]!.focus());
       publish(found(), { items: [], status: 'failed' });
       expect(rows(container)).toHaveLength(0);
@@ -806,8 +799,7 @@ describe('AgentHistoryView', () => {
     it('loads the next page of a search, not of the list behind it', () => {
       const { container, found, state } = show({ hasMore: true, items: ITEMS });
       const loadAll = vi.spyOn(state, 'loadMore').mockResolvedValue();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'chat');
+      search(container, 'chat');
       const loadMore = vi.spyOn(found(), 'loadMore').mockResolvedValue();
       publish(found(), { hasMore: true });
       scrollTo(true);
@@ -1009,8 +1001,7 @@ describe('AgentHistoryView', () => {
 
     it('goes through the menu with the arrows, and Escape returns to the row', () => {
       const { container } = show();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'chat');
+      search(container, 'chat');
       const outer = vi.fn();
       document.addEventListener('keydown', outer);
       const row = rows(container)[1]!;
@@ -1278,8 +1269,7 @@ describe('AgentHistoryView', () => {
 
     it('restores the title with Escape, keeping it from the search and what is around', () => {
       const { container, state } = show();
-      click(byLabel(container, 'Search'));
-      typeInto(container.querySelector('input')!, 'week');
+      search(container, 'week');
       const sent = vi.spyOn(state, 'rename');
       const outer = vi.fn();
       document.addEventListener('keydown', outer);

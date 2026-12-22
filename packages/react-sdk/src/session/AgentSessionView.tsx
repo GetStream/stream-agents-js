@@ -24,9 +24,8 @@ export type AgentSessionViewProps = {
    */
   readonly ui?: AIUIHost | undefined;
   /**
-   * Starters offered while the conversation and the composer are empty, and the person isn't
-   * dictating. Picking one puts what it asks in the composer, with focus, to send as it is or
-   * change first.
+   * Starters offered while the conversation and the composer are empty. Picking one puts what it
+   * asks in the composer, with focus, to send as it is or change first.
    */
   readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
@@ -59,8 +58,7 @@ const SessionBody = ({
     isOffline,
     retry,
   } = useAgentSessionView(state);
-  // Starters, while the conversation is empty: a pick goes into the composer. (Dictation puts
-  // them away too, in the stylesheet: it is the composer's own.)
+  // Starters, while the conversation is empty: a pick goes into the composer.
   const starters = useStarters(
     composerState,
     hasMessages ? NO_STARTERS : suggestions,

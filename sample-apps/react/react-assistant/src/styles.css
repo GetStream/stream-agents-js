@@ -420,18 +420,23 @@ button {
   animation: rise 360ms 80ms var(--ease) backwards;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 24px;
 }
 
 .control {
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   border: none;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--str-agents__button-secondary-bg);
+  color: var(--str-agents__text-primary);
   display: grid;
   place-items: center;
+}
+
+.control svg {
+  width: 32px;
+  height: 32px;
 }
 
 .control:active:not(:disabled) {
@@ -826,9 +831,4 @@ button {
   margin: 0 auto;
   padding: 0 16px;
   overflow-y: auto;
-}
-
-/* The starters step aside while the person dictates, as in the SDK's AgentSessionView. */
-.chat:has(.composer-bar .str-agents__dictation) .str-agents__suggestions {
-  display: none;
 }

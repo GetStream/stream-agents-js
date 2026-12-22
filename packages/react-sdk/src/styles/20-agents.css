@@ -48,13 +48,6 @@
   justify-content: center;
   pointer-events: none;
 }
-/* The starters step aside while the person dictates: the dictation is the composer's own. */
-.str-agents__session:has(
-    > .str-agents__message-composer__form .str-agents__dictation
-  )
-  .str-agents__suggestions {
-  display: none;
-}
 /* The composer floats at the foot of the conversation, no wider than the Wide composer. */
 .str-agents__session > .str-agents__message-composer__form {
   align-self: center;
@@ -86,9 +79,16 @@
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
 }
-/* The greeting's line is a size up from the other states' notes, as in the design. */
+/* The greeting, in the design's sizes: its title smaller and its line larger than the other
+   states'. */
+.str-agents__empty-state__title {
+  font-size: var(--str-agents__typography-font-size-lg);
+  line-height: var(--str-agents__typography-line-height-relaxed);
+}
 .str-agents__empty-state__message {
+  color: var(--str-agents__text-tertiary);
   font-size: var(--str-agents__typography-font-size-md);
+  line-height: var(--str-agents__typography-line-height-normal);
 }
 .str-agents__connecting-state {
   flex-direction: row;
@@ -405,7 +405,9 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
-.str-agents__message-composer__add--close {
+.str-agents__message-composer__add--close,
+.str-agents__dictation__cancel,
+.str-agents__dictation__stop {
   background-color: var(--str-agents__button-secondary-bg);
 }
 /* The plus's tooltip, over its top left, once the pointer rests on the button. */
@@ -460,8 +462,8 @@
   opacity: 1;
 }
 
-/* The files picked: square thumbnails, 72 across, in one row that scrolls sideways, each with a
-   remove control on its corner that shows on hover and focus, and always on a touch screen. */
+/* The files picked, 72 tall in one row that scrolls sideways: square thumbnails, and cards for
+   what isn't a picture, each with a remove control on its corner. */
 .str-agents__attachment-preview {
   display: flex;
   flex-wrap: nowrap;
@@ -534,16 +536,18 @@
   box-sizing: border-box;
   display: flex;
   flex: none;
-  width: 10rem;
-  height: 4.5rem;
-  padding: var(--str-agents__spacing-xs);
+  width: 292px;
+  max-width: 100%;
+  height: 72px;
+  padding-inline: var(--str-agents__spacing-md) var(--str-agents__spacing-sm);
   border: 1px solid var(--str-agents__border-core-default);
   border-radius: var(--str-agents__attachment-radius);
+  background-color: var(--str-agents__background-core-elevation-2);
 }
 .str-agents__attachment-preview__item:has(
   > .str-agents__attachment-preview__image
 ) {
-  width: 4.5rem;
+  width: 72px;
   padding: 0;
   border: 0;
 }
@@ -559,19 +563,26 @@
   all: unset;
   position: absolute;
   z-index: 1;
-  top: -6px;
-  inset-inline-end: -6px;
+  /* 4 out of the card, whose border it is placed within. */
+  top: -5px;
+  inset-inline-end: -5px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
-  border: 1.5px solid var(--str-agents__remove-control-border);
+  border: 2px solid var(--str-agents__remove-control-border);
   border-radius: var(--str-agents__radius-full);
   background-color: var(--str-agents__remove-control-bg);
   color: var(--str-agents__remove-control-icon);
   cursor: pointer;
+}
+.str-agents__attachment-preview__delete-button:has(
+  + .str-agents__attachment-preview__image
+) {
+  top: -4px;
+  inset-inline-end: -4px;
 }
 .str-agents__attachment-preview__delete-button::after {
   content: '';
@@ -586,47 +597,44 @@
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }
-/* After the button's own rule, whose `all: unset` would otherwise show it again. */
-@media (hover: hover) and (pointer: fine) {
-  .str-agents__attachment-preview__delete-button {
-    opacity: 0;
-    transition: opacity 0.12s ease-out;
-  }
-  .str-agents__attachment-preview__item:hover
-    .str-agents__attachment-preview__delete-button,
-  .str-agents__attachment-preview__item:focus-within
-    .str-agents__attachment-preview__delete-button,
-  .str-agents__attachment-preview__item[data-failed]
-    .str-agents__attachment-preview__delete-button {
-    opacity: 1;
-  }
-}
 .str-agents__attachment-preview__item-content {
   display: flex;
   align-items: center;
-  gap: var(--str-agents__spacing-xxs);
+  gap: var(--str-agents__spacing-sm);
   width: 100%;
 }
-.str-agents__attachment-preview__item-content > svg {
+.str-agents__file-type-icon {
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 40px;
+}
+.str-agents__file-type-icon__label {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 700;
 }
 .str-agents__attachment-preview__file-metadata {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  flex-grow: 1;
-  width: 0;
+  gap: var(--str-agents__spacing-xxs);
+  min-width: 0;
 }
 .str-agents__attachment-preview__file-name {
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .str-agents__attachment-preview__file-size {
+  overflow: hidden;
   color: var(--str-agents__text-secondary);
-  font-size: 0.625rem;
+  font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The picker: a menu over the plus, of 40-tall rows, the agent's actions after a divider. */
@@ -816,6 +824,10 @@
   > * {
   animation: str-agents__fade-in 200ms var(--str-agents__ease-out) backwards;
 }
+.str-agents__dictation__stop svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
 .str-agents__dictation__waveform {
   flex: 1;
   margin-inline: var(--str-agents__spacing-xs);
@@ -848,7 +860,7 @@
   width: 2px;
   height: 100%;
   border-radius: 1px;
-  background-color: currentColor;
+  background-color: var(--str-agents__text-tertiary);
   transform: scaleY(0.1);
   transition: transform 0.07s linear;
 }

@@ -126,11 +126,12 @@ const write = (field: HTMLInputElement | HTMLTextAreaElement, value: string) =>
 
 /** Searches the history, and waits for the answer. */
 async function search(text: string) {
-  await press('Search');
-  const field = document.querySelector<HTMLInputElement>(
-    '.str-agents__history input',
-  )!;
-  await write(field, text);
+  await write(
+    document.querySelector<HTMLInputElement>(
+      '.str-agents__history [type="search"]',
+    )!,
+    text,
+  );
   await found(() => sessions.search.mock.calls.length);
   await act(settle);
 }

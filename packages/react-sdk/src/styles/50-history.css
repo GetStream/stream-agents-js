@@ -24,6 +24,17 @@
   height: 72px;
   padding-inline: var(--str-agents__spacing-md);
 }
+.str-agents__history__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--str-agents__typography-font-size-lg);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-relaxed);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .str-agents__history__icon-button {
   all: unset;
   display: inline-flex;
@@ -40,45 +51,67 @@
   width: var(--str-agents__icon-size-md);
   height: var(--str-agents__icon-size-md);
 }
-.str-agents__history__icon-button:hover:not(:disabled) {
+.str-agents__history__icon-button:hover {
   background-color: var(--str-agents__background-utility-hover);
 }
-.str-agents__history__icon-button:active:not(:disabled) {
+.str-agents__history__icon-button:active {
   background-color: var(--str-agents__background-utility-pressed);
 }
-.str-agents__history__icon-button:disabled {
-  color: var(--str-agents__text-disabled);
-  cursor: not-allowed;
-}
-.str-agents__history__search-button {
-  margin-inline-start: auto;
-}
 
-/* The search, in the place of its button. */
-.str-agents__history__search {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--str-agents__spacing-sm);
-  min-width: 0;
+/* New chat and the search, which stay as the list scrolls. */
+.str-agents__history__controls {
+  flex-shrink: 0;
 }
-.str-agents__history__search-field {
+/* The divider over a list that has scrolled, which takes no room. */
+.str-agents__history__controls[data-scrolled] {
+  box-shadow: 0 1px 0 var(--str-agents__border-core-default);
+}
+/* A row like the conversations', 40px with the 2px over and under it. */
+.str-agents__history__new-chat {
+  all: unset;
   box-sizing: border-box;
   display: flex;
-  flex: 1;
+  align-items: center;
+  gap: var(--str-agents__spacing-sm);
+  width: calc(100% - 2 * var(--str-agents__spacing-xxs));
+  height: 36px;
+  margin: 2px var(--str-agents__spacing-xxs) 10px;
+  padding-inline: var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-md);
+  cursor: pointer;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+}
+.str-agents__history__new-chat svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__history__new-chat:hover {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__history__new-chat:active {
+  background-color: var(--str-agents__background-utility-pressed);
+}
+.str-agents__history__search {
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
   gap: var(--str-agents__spacing-xs);
-  min-width: 0;
   height: 40px;
+  margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-xs);
   padding-inline: var(--str-agents__spacing-sm) var(--str-agents__spacing-xs);
   border: 1px solid var(--str-agents__border-core-default);
   border-radius: var(--str-agents__radius-full);
 }
-.str-agents__history__search-field:focus-within {
+.str-agents__history__search:focus-within {
   border-color: var(--str-agents__accent-primary);
   box-shadow: 0 0 0 2px var(--str-agents__border-utility-focused);
 }
-.str-agents__history__search-field svg {
+.str-agents__history__search:has(:disabled) {
+  border-color: var(--str-agents__border-utility-disabled);
+  color: var(--str-agents__text-disabled);
+}
+.str-agents__history__search svg {
+  flex-shrink: 0;
   width: var(--str-agents__icon-size-sm);
   height: var(--str-agents__icon-size-sm);
 }
@@ -99,6 +132,12 @@
   color: var(--str-agents__input-text-placeholder);
   opacity: 1;
 }
+.str-agents__history__search-input:disabled {
+  cursor: not-allowed;
+}
+.str-agents__history__search-input:disabled::placeholder {
+  color: inherit;
+}
 /* The field has a clear button of its own. */
 .str-agents__history__search-input::-webkit-search-cancel-button {
   display: none;
@@ -117,50 +156,9 @@
 .str-agents__history__search-clear:hover {
   background-color: var(--str-agents__background-utility-hover);
 }
-.str-agents__history__search-cancel {
-  all: unset;
-  flex-shrink: 0;
-  border-radius: var(--str-agents__radius-sm);
-  cursor: pointer;
-  font-weight: var(--str-agents__typography-font-weight-semi-bold);
-}
-
-.str-agents__history__new-chat {
-  flex-shrink: 0;
-  padding: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-xs);
-}
-/* The divider over a list that has scrolled, which takes no room. */
-.str-agents__history__new-chat[data-scrolled] {
-  box-shadow: 0 1px 0 var(--str-agents__border-core-default);
-}
-.str-agents__history__new-chat-button {
-  all: unset;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--str-agents__spacing-xs);
-  width: 100%;
-  height: 40px;
-  border: 1px solid var(--str-agents__button-secondary-border);
-  border-radius: var(--str-agents__radius-full);
-  cursor: pointer;
-  font-weight: var(--str-agents__typography-font-weight-semi-bold);
-}
-.str-agents__history__new-chat-button svg {
-  width: var(--str-agents__icon-size-sm);
-  height: var(--str-agents__icon-size-sm);
-}
-.str-agents__history__new-chat-button:hover {
-  background-color: var(--str-agents__background-utility-hover);
-}
-.str-agents__history__new-chat-button:active {
-  background-color: var(--str-agents__background-utility-pressed);
-}
 .str-agents__history__icon-button:focus-visible,
 .str-agents__history__search-clear:focus-visible,
-.str-agents__history__search-cancel:focus-visible,
-.str-agents__history__new-chat-button:focus-visible {
+.str-agents__history__new-chat:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }

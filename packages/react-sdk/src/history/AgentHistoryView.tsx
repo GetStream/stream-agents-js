@@ -120,8 +120,8 @@ const useShown = (
   if (isOver) {
     setTyped(undefined);
   }
-  const text = isOver ? undefined : typed?.text;
-  const isBlank = !text?.trim();
+  const text = (!isOver && typed?.text) || '';
+  const isBlank = !text.trim();
   const search = useAgentHistoryList(state, {
     filter: isBlank ? undefined : given?.filter,
     query: isBlank ? undefined : text,
@@ -131,10 +131,8 @@ const useShown = (
   const found = useStateStore(search?.state);
   const shown = {
     canSearch,
-    /** What is typed, or undefined while the search is closed. */
     search: text,
-    setSearch: (to: string | undefined) =>
-      setTyped(to === undefined ? undefined : { searched, text: to }),
+    setSearch: (to: string) => setTyped({ searched, text: to }),
   };
   // The first answer to a search is not in yet, as opposed to a retry of one that failed.
   const isFirst = found?.status === 'loading' && found.isSearching;
@@ -222,34 +220,28 @@ export const AgentHistoryView = ({
   const { end, ...nextPage } = useLoadMore(source, value, scroller);
   const { stop, ...rowFocus } = useTabStop(scroller, rows, selectedId);
 
-  const isSearching = search !== undefined;
-  const searchButton = useRef<HTMLButtonElement>(null);
-  const returnsFocus = useRef(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  // A search under way goes on, whatever it finds.
+  const isSearchDisabled = body === 'empty' && !search;
   useIsomorphicLayoutEffect(() => {
-    const button = searchButton.current;
-    if (!button) {
-      return;
+    // Disabled, as when there turn out to be no conversations, the field loses focus.
+    if (isSearchDisabled && document.activeElement === searchInput.current) {
+      newChatButton.current?.focus();
     }
-    const hasFocus = returnsFocus.current || document.activeElement === button;
-    returnsFocus.current = false;
-    if (hasFocus) {
-      // Disabled, as when there turn out to be no conversations, it would lose focus.
-      (button.disabled ? newChatButton.current : button)?.focus();
-    }
-  }, [body, isSearching]);
-  const cancelSearch = () => {
-    returnsFocus.current = true;
-    setSearch(undefined);
+  }, [isSearchDisabled]);
+  const endSearch = () => {
+    setSearch('');
+    searchInput.current?.focus();
   };
-  const cancelOnEscape = (event: KeyboardEvent) => {
-    if (isSearching && event.key === 'Escape' && !isInputMethodKey(event)) {
+  const endOnEscape = (event: KeyboardEvent) => {
+    if (search && event.key === 'Escape' && !isInputMethodKey(event)) {
       event.preventDefault();
-      cancelSearch();
+      endSearch();
     }
   };
 
   const onListKeyDown = (event: KeyboardEvent) => {
-    cancelOnEscape(event);
+    endOnEscape(event);
     const { current } = scroller;
     const { id } = (event.target as HTMLElement).dataset;
     const row = rowIn(current, id);
@@ -273,10 +265,12 @@ export const AgentHistoryView = ({
   };
 
   const closeLabel = t('history.close.label', 'Close sidebar');
-  const searchLabel = t('history.search.label', 'Search');
   return (
     <div className={cx('str-agents', 'str-agents__history', className)}>
-      <div className="str-agents__history__header" onKeyDown={cancelOnEscape}>
+      <div className="str-agents__history__header">
+        <h2 className="str-agents__history__title">
+          {t('history.header.title', 'Chats')}
+        </h2>
         {around && (
           <button
             aria-label={closeLabel}
@@ -288,33 +282,14 @@ export const AgentHistoryView = ({
             <IconSidebar />
           </button>
         )}
-        {isSearching ? (
-          <SearchField
-            onCancel={cancelSearch}
-            onDown={() => rowsIn(scroller.current)[0]?.focus()}
-            onSearch={setSearch}
-            search={search}
-          />
-        ) : canSearch ? (
-          <button
-            aria-label={searchLabel}
-            className="str-agents__history__icon-button str-agents__history__search-button"
-            disabled={body === 'empty'}
-            onClick={() => setSearch('')}
-            ref={searchButton}
-            title={searchLabel}
-            type="button"
-          >
-            <IconSearch />
-          </button>
-        ) : null}
       </div>
       <div
-        className="str-agents__history__new-chat"
+        className="str-agents__history__controls"
         data-scrolled={isScrolled ? '' : undefined}
+        onKeyDown={endOnEscape}
       >
         <button
-          className="str-agents__history__new-chat-button"
+          className="str-agents__history__new-chat"
           onClick={() => {
             onNewChat();
             around?.closeOverlay();
@@ -325,6 +300,16 @@ export const AgentHistoryView = ({
           <IconEdit />
           {t('history.newChat.label', 'New chat')}
         </button>
+        {canSearch && (
+          <SearchField
+            disabled={isSearchDisabled}
+            inputRef={searchInput}
+            onClear={endSearch}
+            onDown={() => rowsIn(scroller.current)[0]?.focus()}
+            onSearch={setSearch}
+            search={search}
+          />
+        )}
       </div>
       <div
         aria-busy={body === 'loading' || undefined}
