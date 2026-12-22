@@ -4562,6 +4562,8 @@ function formatFileSize: (bytes: number) => string
 function formatList: (items: readonly string[], locale?: string | undefined) => string
 const hasOtherReplyVersions: (message: AIMessage) => boolean
 function headingsAsBold: (paragraph: string) => string
+type HistoryGroupKey = 'pinned' | 'today' | 'previous7Days' | 'earlier'
+function historyGroups: (items: readonly AgentHistoryItem[], now?: Date) => readonly { readonly key: HistoryGroupKey; readonly items: readonly AgentHistoryItem[]; }[]
 function hostOf: (url: string) => string
 function isAnswering: (status: ThinkingStatus) => boolean
 function isConnectorSignInStatus: (value: unknown) => value is ConnectorSignInStatus
@@ -5738,6 +5740,7 @@ type TurnThinkingClock = {…}
 const uiPartOf: (message: AIMessage) => UIPart | undefined
 function useAgentChatSessionState: <M extends AgentChatMessage, O extends Readonly<Record<string, unknown>> | ReadonlyArray<unknown>>(chat: AgentChat<M>, selector: (state: SessionState) => O) => O | undefined
 function useAgentConversation: <M extends AgentChatMessage, Message, Conversation extends { dispose(): void; }>(agent: AgentHandle, options: AgentConversationOptions<M, Message, Conversation>) => AgentConversation<M, Conversation> | undefined
+function useAgentHistoryState: (agent: AgentHandle | undefined, options?: AgentHistoryStateOptions & { readonly conversation?: AgentSessionState | undefined; }) => AgentHistoryState | undefined
 function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
 function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
 const useAIThinkingTurn: () => AIThinkingTurn | undefined
