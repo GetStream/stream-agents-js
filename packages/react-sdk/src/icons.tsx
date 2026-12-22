@@ -319,6 +319,12 @@ export const IconAIReasoning = icon(
   />,
 );
 
+/** The agent's thinking: a star with two small ones by it. */
+export const IconSparkle = icon(
+  'sparkle',
+  <path d="M8 4.5C8.7 9 10 10.3 14.5 11C10 11.7 8.7 13 8 17.5C7.3 13 6 11.7 1.5 11C6 10.3 7.3 9 8 4.5ZM14 1.5C14.3 3.6 14.9 4.2 17 4.5C14.9 4.8 14.3 5.4 14 7.5C13.7 5.4 13.1 4.8 11 4.5C13.1 4.2 13.7 3.6 14 1.5ZM17.25 6.75C17.4 7.85 17.65 8.1 18.75 8.25C17.65 8.4 17.4 8.65 17.25 9.75C17.1 8.65 16.85 8.4 15.75 8.25C16.85 8.1 17.1 7.85 17.25 6.75Z" />,
+);
+
 export const IconAIShare = icon(
   'aishare',
   <path

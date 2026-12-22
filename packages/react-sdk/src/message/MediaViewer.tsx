@@ -24,10 +24,13 @@ export type MediaViewerProps = {
   readonly onClose: () => void;
 };
 
+/** How far a finger goes across, in pixels, to move to the next picture. */
+const SWIPE_DISTANCE = 48;
+
 /**
- * A message's photos and videos over the page, one at a time and whole, with its name, where it
+ * A message's photos and videos, one at a time and whole, over all of the page, with its name, where it
  * is in the message ("2 of 4"), a download and the previous and next ones, from the chevrons or
- * the Left and Right arrow keys. Focus goes back to what opened it as it closes.
+ * the Left and Right arrow keys, or a swipe. Focus goes back to what opened it as it closes.
  */
 export const MediaViewer = ({
   items,
@@ -40,6 +43,8 @@ export const MediaViewer = ({
   const [index, setIndex] = useState(() =>
     Math.min(Math.max(0, startIndex), Math.max(0, items.length - 1)),
   );
+  // Where a finger went down on the picture.
+  const swipe = useRef<{ x: number; y: number }>(undefined);
   // Read when it is called, so a new `onClose` on each render of the parent doesn't close and
   // open the dialog again.
   const close = useStableCallback(onClose);
@@ -162,7 +167,34 @@ export const MediaViewer = ({
           <IconXmark />
         </button>
       </div>
-      <div className="str-agents__media-viewer__stage">
+      <div
+        className="str-agents__media-viewer__stage"
+        onTouchEnd={(event) => {
+          const from = swipe.current;
+          const touch = event.changedTouches[0];
+          swipe.current = undefined;
+          if (!from || !touch) {
+            return;
+          }
+          const across = touch.clientX - from.x;
+          if (
+            Math.abs(across) >= SWIPE_DISTANCE &&
+            Math.abs(across) > Math.abs(touch.clientY - from.y)
+          ) {
+            move(across < 0 !== isRtl(event.currentTarget) ? 1 : -1);
+          }
+        }}
+        onTouchStart={({ target, touches }) => {
+          // Two fingers zoom, and a finger on a video works its controls.
+          const touch = touches[0];
+          swipe.current =
+            touch &&
+            touches.length === 1 &&
+            !(target instanceof HTMLVideoElement)
+              ? { x: touch.clientX, y: touch.clientY }
+              : undefined;
+        }}
+      >
         {count > 1 && (
           // Not `disabled` at either end: that would take the focus, and the arrow keys with it.
           <button

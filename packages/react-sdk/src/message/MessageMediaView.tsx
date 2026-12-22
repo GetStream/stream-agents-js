@@ -10,6 +10,7 @@ import {
 import {
   type CSSProperties,
   type KeyboardEvent,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -34,7 +35,10 @@ export type MessageMediaViewProps = MessageMediaParams & {
 /** One of a row's photos and videos, with the URLs this view may load it from. */
 type MediaItem = MessageAttachment & { readonly url: string };
 
-/** The box a photo or a video alone is fitted to; CSS also holds it to 80% of the column. */
+/**
+ * The box a photo or a video alone is fitted to; CSS also holds it to 80% of the column, and on a
+ * phone to a smaller box, by its ratio.
+ */
 const SINGLE_BOX = { maxWidth: 400, maxHeight: 400 };
 
 /** The most tiles a row shows: past that, the last one shows how many more there are. */
@@ -107,7 +111,11 @@ const useNaturalSize = (item: MediaItem) => {
 
 const boxStyle = (natural: MediaSize | undefined): CSSProperties => {
   const { width, height } = fitMedia(natural, SINGLE_BOX);
-  return { width: `${width}px`, aspectRatio: `${width} / ${height}` };
+  return {
+    width: `${width}px`,
+    aspectRatio: `${width} / ${height}`,
+    '--str-agents__media-ratio': width / height,
+  } as CSSProperties;
 };
 
 const SingleImage = ({
@@ -156,8 +164,9 @@ type VideoStatus = 'loading' | 'ready' | 'failed';
 
 /**
  * A video alone: its first frame at its own aspect ratio, a play button that plays it in place
- * and pauses it again, and its length, which counts down what is left while it plays. A video
- * that fails to load offers to try again. It never plays on its own.
+ * and pauses it again, and its length, in whose place it says how far it is once it plays. It
+ * never plays on its own, and stops as it scrolls out of view or something else plays. A video
+ * that fails to load offers to try again.
  */
 const SingleVideo = ({ item }: { item: MediaItem }) => {
   const { t } = useAgentTranslation();
@@ -167,9 +176,35 @@ const SingleVideo = ({ item }: { item: MediaItem }) => {
   const [status, setStatus] = useState<VideoStatus>('loading');
   const [playing, setPlaying] = useState(false);
   const [length, setLength] = useState(item.duration);
-  // What is left to play, once it has started.
-  const [left, setLeft] = useState<number>();
-  const shown = left ?? length;
+  // How far it is, once it has started and until it ends.
+  const [played, setPlayed] = useState<number>();
+  const shown = played ?? length;
+  useEffect(() => {
+    const element = video.current;
+    if (!playing || !element) {
+      return undefined;
+    }
+    const onPlay = ({ target }: Event) => {
+      if (target !== element) {
+        element.pause();
+      }
+    };
+    // A `play` event doesn't bubble, but is seen on its way down.
+    document.addEventListener('play', onPlay, true);
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? undefined
+        : new IntersectionObserver((entries) => {
+            if (entries.some((entry) => !entry.isIntersecting)) {
+              element.pause();
+            }
+          });
+    observer?.observe(element);
+    return () => {
+      document.removeEventListener('play', onPlay, true);
+      observer?.disconnect();
+    };
+  }, [playing]);
   const toggle = () => {
     const element = video.current;
     if (!element) {
@@ -188,10 +223,7 @@ const SingleVideo = ({ item }: { item: MediaItem }) => {
   };
   const label =
     status === 'failed'
-      ? t(
-          'message.media.videoFailed.accessibilityLabel',
-          'Video failed to load. Retry',
-        )
+      ? t('message.media.videoFailed.accessibilityLabel', 'Retry loading video')
       : playing
         ? t('message.media.pauseVideo.label', 'Pause video')
         : t('message.media.playVideo.label', 'Play video');
@@ -211,7 +243,7 @@ const SingleVideo = ({ item }: { item: MediaItem }) => {
         onClick={status === 'ready' ? toggle : undefined}
         onEnded={() => {
           setPlaying(false);
-          setLeft(undefined);
+          setPlayed(undefined);
         }}
         onError={() => setStatus('failed')}
         onLoadedMetadata={(event) => {
@@ -223,11 +255,15 @@ const SingleVideo = ({ item }: { item: MediaItem }) => {
           setStatus('ready');
         }}
         onPause={() => setPlaying(false)}
-        onPlay={() => setPlaying(true)}
+        onPlay={(event) => {
+          setPlaying(true);
+          setPlayed(event.currentTarget.currentTime);
+        }}
         onTimeUpdate={(event) => {
-          const element = event.currentTarget;
-          if (Number.isFinite(element.duration)) {
-            setLeft(element.duration - element.currentTime);
+          const { currentTime, paused } = event.currentTarget;
+          // Not as it loads its first frame.
+          if (!paused) {
+            setPlayed(currentTime);
           }
         }}
         playsInline
@@ -261,17 +297,20 @@ const SingleVideo = ({ item }: { item: MediaItem }) => {
           )}
         </button>
       )}
-      {status !== 'failed' && shown !== undefined && (
-        <span aria-hidden className="str-agents__message-media__badge">
-          <IconVideo />
-          {formatMediaDuration(shown)}
-        </span>
-      )}
+      {status !== 'failed' && <DurationBadge seconds={shown} />}
     </div>
   );
 };
 
-/** What a tile is called: a photo or a video, with its length, and its place in the message. */
+const DurationBadge = ({ seconds }: { seconds: number | undefined }) =>
+  seconds === undefined ? null : (
+    <span aria-hidden className="str-agents__message-media__badge">
+      <IconVideo />
+      {formatMediaDuration(seconds)}
+    </span>
+  );
+
+/** What a tile is called: a photo or a video, and its place in the message. */
 const tileLabel = (
   item: MediaItem,
   at: number,
@@ -279,23 +318,16 @@ const tileLabel = (
   t: ReturnType<typeof useAgentTranslation>['t'],
 ): string => {
   const position = { count, index: at + 1 };
-  if (item.kind !== 'video') {
-    return t(
-      'message.media.imageTile.accessibilityLabel',
-      'Image {{ index }} of {{ count }}',
-      position,
-    );
-  }
-  return item.duration === undefined
+  return item.kind === 'video'
     ? t(
-        'message.media.videoTileNoDuration.accessibilityLabel',
-        'Video, {{ index }} of {{ count }}',
+        'message.media.videoTile.accessibilityLabel',
+        'Video {{ index }} of {{ count }}',
         position,
       )
     : t(
-        'message.media.videoTile.accessibilityLabel',
-        'Video, {{ duration }}, {{ index }} of {{ count }}',
-        { ...position, duration: formatMediaDuration(item.duration) },
+        'message.media.imageTile.accessibilityLabel',
+        'Image {{ index }} of {{ count }}',
+        position,
       );
 };
 
@@ -386,12 +418,15 @@ const MediaTiles = ({
               />
             )}
             {item.kind === 'video' && !isMore && (
-              <span
-                aria-hidden
-                className="str-agents__message-media__tile-play"
-              >
-                <IconPlayFill />
-              </span>
+              <>
+                <span
+                  aria-hidden
+                  className="str-agents__message-media__tile-play"
+                >
+                  <IconPlayFill />
+                </span>
+                <DurationBadge seconds={item.duration} />
+              </>
             )}
             {isMore && (
               <span aria-hidden className="str-agents__message-media__more">

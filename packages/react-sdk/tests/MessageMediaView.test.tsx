@@ -151,7 +151,7 @@ describe('MessageMediaView', () => {
     expect(document.activeElement).toBe(tiles(container)[0]);
   });
 
-  it('names a video tile by its length and its place, and a mixed row', () => {
+  it('names a video tile by its place, with its length on it, in a mixed row', () => {
     const { container } = render(
       <MessageMediaView
         attachments={[video('flow.mp4', { duration: 15 }), photo('a.png')]}
@@ -160,7 +160,11 @@ describe('MessageMediaView', () => {
     );
     expect(
       tiles(container).map((tile) => tile.getAttribute('aria-label')),
-    ).toEqual(['Video, 0:15, 1 of 2', 'Image 2 of 2']);
+    ).toEqual(['Video 1 of 2', 'Image 2 of 2']);
+    expect(tiles(container).map((tile) => tile.textContent)).toEqual([
+      '0:15',
+      '',
+    ]);
   });
 
   it('plays a video alone in place, never on its own, with its length, and offers to retry one that failed', () => {
@@ -199,20 +203,107 @@ describe('MessageMediaView', () => {
       click(byLabel(container, 'Play video'));
       expect(play).toHaveBeenCalledTimes(1);
       expect(queryByLabel(container, 'Pause video')).toBeDefined();
-      // Its length still shows until the video first says how far it is.
+      expect(
+        container.querySelector('.str-agents__message-media__badge')
+          ?.textContent,
+      ).toBe('0:00');
+      fire(element, 'ended');
       expect(
         container.querySelector('.str-agents__message-media__badge')
           ?.textContent,
       ).toBe('0:15');
 
       fire(element, 'error');
-      click(byLabel(container, 'Video failed to load. Retry'));
+      click(byLabel(container, 'Retry loading video'));
       expect(load).toHaveBeenCalledTimes(1);
       expect(queryByLabel(container, 'Loading video')).toBeDefined();
     } finally {
       play.mockRestore();
       load.mockRestore();
     }
+  });
+
+  it('says how far a playing video is, and stops it out of view or as another plays', () => {
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(function (this: HTMLMediaElement) {
+        this.dispatchEvent(new Event('pause'));
+      });
+    let leave = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+          leave = () => act(() => seen([{ isIntersecting: false }]));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const { container } = render(
+        <>
+          {['a.mp4', 'b.mp4'].map((name) => (
+            <MessageMediaView
+              attachments={[video(name, { duration: 15 })]}
+              key={name}
+              role="user"
+            />
+          ))}
+        </>,
+      );
+      const [first, second] = container.querySelectorAll('video');
+      const badge = () =>
+        container.querySelector('.str-agents__message-media__badge')
+          ?.textContent;
+      // Its first frame is no progress.
+      fire(first!, 'loadedmetadata');
+      fire(first!, 'timeupdate');
+      expect(badge()).toBe('0:15');
+
+      Object.defineProperty(first, 'paused', { value: false });
+      fire(first!, 'play');
+      Object.defineProperty(first, 'currentTime', { value: 4.2 });
+      fire(first!, 'timeupdate');
+      expect(badge()).toBe('0:04');
+
+      fire(second!, 'play');
+      expect(pause.mock.contexts).toEqual([first]);
+      expect(queryByLabel(container, 'Pause video')).toBeUndefined();
+      leave();
+      expect(pause.mock.contexts).toEqual([first, second]);
+    } finally {
+      pause.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('moves between the pictures of the viewer with a swipe', () => {
+    const { container } = render(
+      <MessageMediaView
+        attachments={['a', 'b'].map((name) => photo(`${name}.png`))}
+        role="user"
+      />,
+    );
+    click(tiles(container)[0]!);
+    const dialog = container.querySelector('dialog')!;
+    const stage = dialog.querySelector('.str-agents__media-viewer__stage')!;
+    const swipe = (toX: number, toY = 0) => {
+      const at = (type: string, touches: object) =>
+        act(() => {
+          stage.dispatchEvent(
+            Object.assign(new Event(type, { bubbles: true }), touches),
+          );
+        });
+      at('touchstart', { touches: [{ clientX: 200, clientY: 0 }] });
+      at('touchend', { changedTouches: [{ clientX: toX, clientY: toY }] });
+      return dialog.getAttribute('aria-label');
+    };
+    // Too short, or more down than across.
+    expect(swipe(170)).toBe('a.png');
+    expect(swipe(120, 200)).toBe('a.png');
+    expect(swipe(120)).toBe('b.png');
+    expect(swipe(280)).toBe('a.png');
   });
 
   it('shows nothing of a URL it refuses', () => {

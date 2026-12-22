@@ -56,7 +56,7 @@
   "session.emptyState.description": "Ask anything to start the conversation",
   "session.emptyState.title": "How can I help?",
   "session.messageList.loadingOlder.accessibilityLabel": "Loading older messages",
-  "session.messageList.scrollToLatest.accessibilityLabel": "Scroll to latest",
+  "session.messageList.scrollToLatest.accessibilityLabel": "Scroll to bottom",
   "session.offlineBanner.text": "You're offline. Messages will send when you're back.",
   "toolCall.approval.allow.label": "Allow",
   "toolCall.approval.answerNotSent.error": "Your answer couldn't be sent. Try again.",

@@ -311,7 +311,7 @@ export const useScrollFlyOut = ({
     let endSwipe: (() => void) | undefined;
     const onTouchStart = (event: TouchEvent) => {
       endSwipe?.();
-      const [first] = event.touches;
+      const first = event.touches[0];
       const { target } = event;
       if (!first || !target || event.touches.length > 1) {
         return;
@@ -321,7 +321,7 @@ export const useScrollFlyOut = ({
       let swiping = false;
       const onMove = (move: Event) => {
         const { touches } = move as TouchEvent;
-        const [touch] = touches;
+        const touch = touches[0];
         if (!touch || touches.length > 1) {
           return;
         }

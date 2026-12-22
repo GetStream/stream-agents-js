@@ -421,14 +421,14 @@ const MessageListContent = ({
         <button
           aria-label={t(
             'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to latest',
+            'Scroll to bottom',
           )}
           className="str-agents__message-list__scroll-to-latest"
           onClick={() => scrollToEnd(true)}
           style={{ bottom: bottomInset }}
           title={t(
             'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to latest',
+            'Scroll to bottom',
           )}
           type="button"
         >

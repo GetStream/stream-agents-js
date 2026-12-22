@@ -6,7 +6,7 @@
   min-width: 0;
   color: var(--str-agents__text-primary);
   font-size: var(--str-agents__typography-font-size-md);
-  line-height: var(--str-agents__typography-line-height-relaxed);
+  line-height: var(--str-agents__typography-line-height-normal);
   overflow-wrap: anywhere;
 }
 .str-agents__streaming-message :where(p) {
@@ -26,45 +26,24 @@
 .str-agents__streaming-message h6 {
   color: var(--str-agents__text-primary);
   font-weight: var(--str-agents__typography-font-weight-semi-bold);
-  line-height: var(--str-agents__typography-line-height-relaxed);
+  line-height: var(--str-agents__typography-line-height-normal);
 }
-/* A chat's headings: no larger than the conversation's own title. */
-.str-agents__streaming-message h1 {
-  font-size: var(--str-agents__typography-font-size-lg);
-}
-.str-agents__streaming-message h2 {
+/* A chat's headings: no larger than its text. */
+.str-agents__streaming-message :is(h1, h2) {
   font-size: var(--str-agents__typography-font-size-md);
 }
-.str-agents__streaming-message h3,
-.str-agents__streaming-message h4,
-.str-agents__streaming-message h5,
-.str-agents__streaming-message h6 {
-  font-size: var(--str-agents__typography-font-size-md);
-}
-.str-agents__streaming-message > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
-  margin-block-start: var(--str-agents__spacing-lg);
-}
-.str-agents__streaming-message > :is(h1, h2, h3, h4, h5, h6) + * {
-  margin-block-start: var(--str-agents__spacing-xs);
+.str-agents__streaming-message :is(h3, h4, h5, h6) {
+  font-size: var(--str-agents__typography-font-size-sm);
 }
 .str-agents__streaming-message strong {
   font-weight: var(--str-agents__typography-font-weight-semi-bold);
 }
 .str-agents__streaming-message ul,
 .str-agents__streaming-message ol {
-  padding-inline-start: var(--str-agents__spacing-lg);
+  padding-inline-start: var(--str-agents__spacing-xl);
 }
-.str-agents__streaming-message ul li + li,
-.str-agents__streaming-message ul li > ul,
-.str-agents__streaming-message ul li > ol,
-.str-agents__streaming-message ol li + li,
-.str-agents__streaming-message ol li > ul,
-.str-agents__streaming-message ol li > ol {
-  margin-block-start: var(--str-agents__spacing-xxs);
-}
-.str-agents__streaming-message ul li::marker,
-.str-agents__streaming-message ol li::marker {
-  color: var(--str-agents__text-tertiary);
+.str-agents__streaming-message li > :is(ul, ol) {
+  margin-block: 0;
 }
 .str-agents__streaming-message a {
   color: var(--str-agents__text-link);
@@ -1218,20 +1197,21 @@
 }
 /* The thoughts, once shown, hang off a bar of their own; the header sits flush with the answer. */
 .str-agents__reasoning__scroller {
-  margin-top: 0.5rem;
-  padding-inline-start: 0.75rem;
-  border-inline-start: 2px solid var(--str-agents__border-core-subtle);
+  margin-top: var(--str-agents__spacing-xs);
+  padding-block: var(--str-agents__spacing-xxs);
+  padding-inline-start: var(--str-agents__spacing-sm);
+  border-inline-start: 2px solid var(--str-agents__chat-border-on-chat-incoming);
 }
 .str-agents__reasoning__header {
   all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--str-agents__spacing-xs);
   max-width: 100%;
-  color: var(--str-agents__text-primary);
+  color: var(--str-agents__text-secondary);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
 }
 .str-agents__reasoning__header:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
@@ -1272,12 +1252,13 @@
 }
 .str-agents__reasoning__disclosure {
   display: inline-flex;
+  color: var(--str-agents__text-tertiary);
   transition: transform 0.2s ease-in-out;
 }
 .str-agents__reasoning__disclosure svg {
   flex-shrink: 0;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 1rem;
+  height: 1rem;
 }
 .str-agents__reasoning--expanded .str-agents__reasoning__disclosure {
   transform: rotate(90deg);
@@ -1390,7 +1371,10 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.5rem;
+  padding-top: 1.5rem;
+}
+.str-agents__message-list__turn:first-child {
   padding-top: 1rem;
 }
 .str-agents__message-list__reply {
@@ -1445,8 +1429,8 @@
 }
 .str-agents__message-list__scroll-to-latest svg {
   flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1rem;
+  height: 1rem;
 }
 .str-agents__message-list__scroll-to-latest:hover:not(:disabled) {
   background-color: var(--str-agents__background-utility-hover);
@@ -1467,8 +1451,9 @@
   position: absolute;
   inset-inline-start: 50%;
   margin-bottom: 1rem;
-  border: 1px solid var(--str-agents__border-core-default);
+  border: 1px solid var(--str-agents__button-secondary-border);
   background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
   transform: translateX(-50%);
 }
@@ -1483,7 +1468,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 0.5rem;
-  padding-inline-start: 3rem;
+  padding-inline-start: 1rem;
 }
 .str-agents__user-message__attachments {
   display: flex;
@@ -1505,10 +1490,15 @@
   opacity: 1;
 }
 .str-agents__user-message__bubble {
-  padding: 0.625rem 1rem;
+  box-sizing: border-box;
+  max-width: 400px;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
   border-radius: var(--str-agents__radius-user-bubble);
+  border-end-end-radius: 0;
   background-color: var(--str-agents__chat-bg-outgoing);
   color: var(--str-agents__chat-text-outgoing);
+  font-size: var(--str-agents__typography-font-size-md);
+  line-height: var(--str-agents__typography-line-height-normal);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -1531,8 +1521,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  max-width: min(400px, 80%);
-  border: 1px solid var(--str-agents__border-core-subtle);
+  max-width: 80%;
   border-radius: var(--str-agents__attachment-radius);
   background-color: var(--str-agents__background-core-surface-subtle);
   color: var(--str-agents__text-tertiary);
@@ -1568,17 +1557,22 @@ button.str-agents__message-media__item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--str-agents__radius-full);
-  background-color: rgba(0, 0, 0, 0.6);
-  color: #fff;
+  z-index: 1;
   cursor: pointer;
   transition: opacity 150ms ease;
 }
-.str-agents__message-media__control svg {
-  width: 1.5rem;
-  height: 1.5rem;
+/* The round play indicator, on a video alone and on a tile. */
+.str-agents__message-media__control,
+.str-agents__message-media__tile-play {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: rgba(0, 0, 0, 0.75);
+  color: #fff;
+}
+.str-agents__message-media__tile-play svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
 }
 /* Playing, the pause button shows while the pointer is over the video or it has focus. */
 .str-agents__message-media__item--playing .str-agents__message-media__control {
@@ -1591,15 +1585,16 @@ button.str-agents__message-media__item {
   opacity: 1;
 }
 .str-agents__message-media__item--failed .str-agents__message-media__control {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--str-agents__remove-control-border);
   background-color: var(--str-agents__accent-error);
 }
 .str-agents__message-media__item--failed
   .str-agents__message-media__control
   svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
 }
 .str-agents__message-media__badge {
   position: absolute;
@@ -1610,7 +1605,7 @@ button.str-agents__message-media__item {
   gap: 0.25rem;
   padding: 0.125rem 0.5rem;
   border-radius: var(--str-agents__radius-full);
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: var(--str-agents__base-black);
   color: #fff;
   font-size: var(--str-agents__typography-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -1623,9 +1618,8 @@ button.str-agents__message-media__item {
 }
 .str-agents__message-media__tiles {
   display: flex;
-  gap: var(--str-agents__spacing-xxs);
+  gap: var(--str-agents__spacing-xs);
   width: 100%;
-  max-width: calc(3 * 10rem + 2 * var(--str-agents__spacing-xxs));
   justify-content: flex-end;
 }
 .str-agents__message-media__tile {
@@ -1639,25 +1633,25 @@ button.str-agents__message-media__item {
   min-width: 0;
   aspect-ratio: 1;
   overflow: hidden;
-  border: 1px solid var(--str-agents__border-core-subtle);
   border-radius: var(--str-agents__attachment-radius);
   background-color: var(--str-agents__background-core-surface-subtle);
   cursor: pointer;
 }
-/* The hover state layer. */
+/* A faint edge over the picture, whatever is in it, and the hover state layer. */
 .str-agents__message-media__tile::after,
-button.str-agents__message-media__item::after {
+.str-agents__message-media__item::after {
   position: absolute;
   inset: 0;
-  background-color: var(--str-agents__background-utility-hover);
+  border: 1px solid
+    color-mix(in srgb, var(--str-agents__text-primary) 10%, transparent);
+  border-radius: inherit;
   content: '';
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms ease;
+  transition: background-color 150ms ease;
 }
 .str-agents__message-media__tile:hover::after,
 button.str-agents__message-media__item:hover::after {
-  opacity: 1;
+  background-color: var(--str-agents__background-utility-hover);
 }
 .str-agents__message-media__tile:focus-visible,
 .str-agents__message-media__item:focus-visible,
@@ -1670,15 +1664,6 @@ button.str-agents__message-media__item:hover::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--str-agents__radius-full);
-  background-color: rgba(0, 0, 0, 0.6);
-  color: #fff;
-}
-.str-agents__message-media__tile-play svg {
-  width: 1rem;
-  height: 1rem;
 }
 .str-agents__message-media__more {
   position: absolute;
@@ -1688,35 +1673,45 @@ button.str-agents__message-media__item:hover::after {
   justify-content: center;
   background-color: rgba(0, 0, 0, 0.5);
   color: #fff;
-  font-size: var(--str-agents__typography-font-size-xl, 1.5rem);
+  font-size: 24px;
   font-weight: 600;
+}
+/* On a phone the pictures are smaller: one within 280 by 320, tiles of 112. */
+@media (max-width: 479px) {
+  .str-agents__message-media__item {
+    max-width: min(280px, 80%, 320px * var(--str-agents__media-ratio));
+  }
+  .str-agents__message-media__tile {
+    flex-basis: 7rem;
+  }
 }
 
 /* A message's photos and videos over the page, one at a time. */
 .str-agents__media-viewer {
+  position: fixed;
+  inset: 0;
   box-sizing: border-box;
-  width: min(96vw, 1200px);
+  width: 100%;
   max-width: none;
-  height: 92vh;
+  height: 100%;
   max-height: none;
-  padding: var(--str-agents__spacing-md);
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: var(--str-agents__radius-card);
-  background-color: var(--str-agents__composer-bg);
-  box-shadow: var(--str-agents__shadow-elevation-3);
+  background-color: var(--str-agents__background-core-app);
   color: var(--str-agents__text-primary);
 }
 .str-agents__media-viewer[open] {
   display: flex;
   flex-direction: column;
-  gap: var(--str-agents__spacing-sm);
-}
-.str-agents__media-viewer::backdrop {
-  background-color: rgba(0, 0, 0, 0.6);
 }
 .str-agents__media-viewer__header {
+  box-sizing: border-box;
   display: flex;
+  flex: none;
   align-items: center;
+  height: 64px;
+  padding-inline: var(--str-agents__spacing-xs);
   gap: var(--str-agents__spacing-xs);
 }
 .str-agents__media-viewer__title {
@@ -1724,23 +1719,30 @@ button.str-agents__message-media__item:hover::after {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  padding-inline: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
 }
 .str-agents__media-viewer__name {
   overflow: hidden;
+  font-size: var(--str-agents__typography-font-size-md);
   font-weight: 600;
+  line-height: var(--str-agents__typography-line-height-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .str-agents__media-viewer__position {
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
 }
 .str-agents__media-viewer__action,
 .str-agents__media-viewer__nav {
   all: unset;
   display: inline-flex;
   flex-shrink: 0;
-  padding: var(--str-agents__spacing-xxs);
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
   border-radius: var(--str-agents__radius-full);
   color: var(--str-agents__text-primary);
   cursor: pointer;
@@ -1767,16 +1769,39 @@ button.str-agents__message-media__item:hover::after {
   display: flex;
   flex: 1;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-md);
   min-height: 0;
+  padding: var(--str-agents__spacing-xl);
 }
 .str-agents__media-viewer__media {
-  flex: 1;
   min-width: 0;
+  max-width: 100%;
   max-height: 100%;
+  margin-inline: auto;
   border-radius: var(--str-agents__attachment-radius);
   object-fit: contain;
+}
+/* A finger swipes between them: the picture has the whole width, and the buttons are there for a
+   screen reader or a keyboard. */
+@media (pointer: coarse) {
+  .str-agents__media-viewer__stage {
+    position: relative;
+    padding: var(--str-agents__spacing-md);
+    touch-action: pan-y pinch-zoom;
+  }
+  .str-agents__media-viewer__nav {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: var(--str-agents__spacing-xs);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .str-agents__media-viewer__nav:last-child {
+    inset-inline: auto var(--str-agents__spacing-xs);
+  }
+  .str-agents__media-viewer__nav:focus-visible {
+    opacity: 1;
+  }
 }
 
 .str-agents__user-message--editing {
@@ -1864,7 +1889,7 @@ button.str-agents__message-media__item:hover::after {
 .str-agents__assistant-message {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
   min-width: 0;
   color: var(--str-agents__text-primary);
 }

@@ -40,7 +40,6 @@ const REACT_ONLY: readonly string[] = [
   'message.media.showMore.accessibilityLabel',
   'message.media.videoFailed.accessibilityLabel',
   'message.media.videoTile.accessibilityLabel',
-  'message.media.videoTileNoDuration.accessibilityLabel',
   'plan.header.title',
   'plan.progress.label',
   'plan.step.done.label',
