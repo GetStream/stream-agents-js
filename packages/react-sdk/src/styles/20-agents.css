@@ -241,8 +241,8 @@
 .str-agents__message-composer__form[data-layout='stacked'] {
   row-gap: var(--str-agents__spacing-xxs);
 }
-/* A stronger edge under the pointer, a focus ring once the text has focus, and the accent's
-   while files are dragged over it. */
+/* A stronger edge under the pointer, and the accent's while files are dragged over it. Focus in
+   the text shows by its caret alone. */
 .str-agents__message-composer__form {
   transition: box-shadow 0.15s ease-out;
 }
@@ -252,16 +252,6 @@
       var(--str-agents__shadow-elevation-2),
       0 0 0 1px var(--str-agents__border-core-strong);
   }
-}
-.str-agents__message-composer__form:has(
-  .str-agents__message-composer__text-input:focus-visible
-),
-.str-agents__message-composer__form:has(
-  .str-agents__message-composer__text-input:focus
-) {
-  box-shadow:
-    var(--str-agents__shadow-elevation-2),
-    0 0 0 2px var(--str-agents__border-utility-focused);
 }
 .str-agents__message-composer__form[data-dragging] {
   box-shadow:

@@ -2,7 +2,6 @@ import type { TranslationDictionary } from '@stream-io/stream-agents-react';
 
 /** The words of Stream's views that name the assistant, which here is Juno rather than "the agent". */
 export const JUNO_ENGLISH = {
-  'composer.input.placeholder': 'Ask Juno',
   'voice.trouble.cantHear.text':
     "Juno can't hear you right now: speech recognition isn't working.",
   'voice.trouble.cantAnswer.text':
@@ -51,7 +50,7 @@ export const JUNO_ITALIAN = {
   'common.tryAgain.label': 'Riprova',
 
   // The composer.
-  'composer.input.placeholder': 'Chiedi a Juno',
+  'composer.input.placeholder': 'Chiedi qualsiasi cosa',
   'composer.input.accessibilityLabel': 'Messaggio',
   'composer.send.accessibilityLabel': 'Invia',
   'composer.stop.accessibilityLabel': 'Interrompi',

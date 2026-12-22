@@ -67,7 +67,7 @@ steps, the approval and sign-in cards, `SuggestionCardDeck`, `AIReplyActionsView
 mode's `VoiceView` from its `/voice` entry, and the generated UI it shows from its `/a2ui` and
 `/openui` entries. Its stylesheet is imported once, in `main.tsx`; the brand and the dark theme
 are its CSS variables and its `str-agents__theme-dark` class, set on the page's root element
-(`brandTheme.ts`, `layout.ts`). Juno's name in its words, such as "Ask Juno", is
+(`brandTheme.ts`, `layout.ts`). Juno's name in its words, such as "Juno can't hear you right now", is
 `AgentTranslationProvider`'s English dictionary (`strings.ts`). Beside it is an Italian one with
 every word of the views, as an example of a whole translation: `?lang=it` in the address, or a
 browser that prefers Italian, shows it.
