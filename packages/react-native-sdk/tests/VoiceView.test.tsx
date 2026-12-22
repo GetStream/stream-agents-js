@@ -2,7 +2,7 @@
  * @jest-environment ./tests/skiaEnvironment.js
  */
 import { VoiceState } from '@stream-io/stream-agents/voice';
-import { PermissionsAndroid, Platform, Text } from 'react-native';
+import { PermissionsAndroid, Platform, StyleSheet, Text } from 'react-native';
 
 import {
   act,
@@ -223,6 +223,17 @@ describe('the camera on a call', () => {
     expect(previews()).toHaveLength(0);
   });
 
+  it('takes the camera back when pressed again while it is coming on', () => {
+    const voice = VoiceState.preview({ isCallJoined: true });
+    const asked = jest.spyOn(voice, 'setCameraEnabled');
+    render(<VoiceView camera voice={voice} />);
+    act(() => voice.state.partialNext({ isCameraStarting: true }));
+    expect(previews()).toHaveLength(0);
+
+    fireEvent.press(screen.getByLabelText('Turn camera off'));
+    expect(asked).toHaveBeenLastCalledWith(false);
+  });
+
   it('offers the camera only on the call', () => {
     render(
       <VoiceView camera voice={VoiceState.preview({ isCallJoined: false })} />,
@@ -243,6 +254,28 @@ describe('VoiceCameraPreview', () => {
     expect(drawn()).toHaveLength(0);
     act(() => voice.setCameraEnabled(true));
     expect(drawn()).toHaveLength(1);
+  });
+
+  it('keeps its style off the native view, which cannot have a background on Android', () => {
+    const voice = VoiceState.preview();
+    act(() => voice.setCameraEnabled(true));
+    render(
+      <VoiceCameraPreview
+        style={{ backgroundColor: 'black', borderRadius: 8 }}
+        voice={voice}
+      />,
+    );
+    const [native] = screen.UNSAFE_root.findAll(
+      (node) => (node.type as unknown) === 'StreamAgentsCameraPreview',
+    );
+    const style = StyleSheet.flatten(native!.props.style);
+    expect(style).not.toHaveProperty('backgroundColor');
+    expect(style).not.toHaveProperty('borderRadius');
+    expect(screen.toJSON()).toMatchObject({
+      props: {
+        style: [{ overflow: 'hidden' }, { backgroundColor: 'black' }],
+      },
+    });
   });
 });
 

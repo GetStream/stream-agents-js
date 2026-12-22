@@ -269,10 +269,12 @@ export class VoiceSession {
       if (options.camera !== true) {
         return joined;
       }
+      // This device is on the call whether or not the camera can be had: why it can't is in
+      // `failure`, rather than what the join rejects with.
       return joined.then(() =>
         this.state.getLatestValue().isCameraEnabled
           ? undefined
-          : this.setCameraEnabled(true),
+          : this.setCameraEnabled(true).catch(() => undefined),
       );
     }
     // A join left while it was dialling may still be landing, and it hangs up what it lands on.

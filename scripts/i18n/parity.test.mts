@@ -45,6 +45,7 @@ const REACT_ONLY: readonly string[] = [
   'history.group.pinned',
   'history.group.previous7Days',
   'history.group.today',
+  'history.header.title',
   'history.newChat.label',
   'history.noResults.description',
   'history.noResults.title',
@@ -55,7 +56,6 @@ const REACT_ONLY: readonly string[] = [
   'history.row.pin.label',
   'history.row.rename.label',
   'history.row.unpin.label',
-  'history.search.cancel.label',
   'history.search.clear.accessibilityLabel',
   'history.search.label',
   'history.sidebar.label',
@@ -91,6 +91,7 @@ const REACT_ONLY: readonly string[] = [
   'toolCall.failureDetails.label',
   'toolCall.status.failed.label',
   'voice.agent.accessibilityLabel',
+  'voice.muted.text',
 ];
 const REACT_NATIVE_ONLY: readonly string[] = [
   'common.pause.label',

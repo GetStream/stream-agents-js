@@ -94,6 +94,7 @@ export class VoiceState {
       isMuted: false,
       isCallJoined: false,
       isCameraEnabled: false,
+      isCameraStarting: false,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
@@ -194,6 +195,7 @@ export class VoiceState {
         isMuted: options.isMuted ?? false,
         isCallJoined: options.isCallJoined ?? isActive(phase),
         isCameraEnabled: false,
+        isCameraStarting: false,
         call: undefined,
         caption: options.caption,
         pendingApproval: options.pendingApproval,
@@ -386,6 +388,7 @@ export class VoiceState {
       isMuted: false,
       isCallJoined: false,
       isCameraEnabled: false,
+      isCameraStarting: false,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
@@ -425,13 +428,26 @@ export class VoiceState {
     >();
     let wasJoined = false;
     const call = voice.state.subscribeWithSelector(
-      ({ call: activeCall, isMuted, isCameraEnabled, failure }) => ({
+      ({
         call: activeCall,
         isMuted,
         isCameraEnabled,
+        isCameraStarting,
+        failure,
+      }) => ({
+        call: activeCall,
+        isMuted,
+        isCameraEnabled,
+        isCameraStarting,
         failure,
       }),
-      ({ call: activeCall, isMuted, isCameraEnabled, failure }) => {
+      ({
+        call: activeCall,
+        isMuted,
+        isCameraEnabled,
+        isCameraStarting,
+        failure,
+      }) => {
         this.callTrouble = failure;
         if (activeCall !== this.state.getLatestValue().call) {
           this.metering?.();
@@ -448,6 +464,7 @@ export class VoiceState {
             isCallJoined: true,
             isMuted,
             isCameraEnabled,
+            isCameraStarting,
             phase:
               phase.kind === 'connecting' || !isActive(phase) ? READY : phase,
           });
@@ -458,6 +475,7 @@ export class VoiceState {
             isCallJoined: false,
             isMuted,
             isCameraEnabled,
+            isCameraStarting,
             phase: FAILED,
             caption: undefined,
           });

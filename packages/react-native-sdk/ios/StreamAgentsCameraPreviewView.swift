@@ -53,6 +53,16 @@ public final class StreamAgentsCameraPreviewView: UIView {
       name: StreamAgentsCameraHub.changed,
       object: nil
     )
+    if #unavailable(iOS 17.0) {
+      // The rotation coordinator says so from iOS 17. Before, a turn of the interface that leaves
+      // this view's frame as it was lays nothing out again.
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(interfaceTurned),
+        name: UIApplication.didChangeStatusBarOrientationNotification,
+        object: nil
+      )
+    }
   }
 
   @available(*, unavailable)
@@ -77,6 +87,10 @@ public final class StreamAgentsCameraPreviewView: UIView {
 
   @objc private func hubChanged() {
     show()
+  }
+
+  @objc private func interfaceTurned() {
+    turnUpright()
   }
 
   /// Draws the hub's session while this is on screen, and nothing otherwise.
