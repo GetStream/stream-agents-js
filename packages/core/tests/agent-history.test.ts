@@ -710,6 +710,16 @@ describe('the agent history', () => {
       assert.deepEqual(ids(), ['a', 'c']);
     });
 
+    it('counts a delete of a conversation already gone as done', async () => {
+      router.serve('POST', QUERY, page([session('a', 2), session('b', 1)]));
+      router.serve('DELETE', path('a'), { ...failure, status: 404 });
+      await read();
+
+      assert.equal(await history.delete('a'), true);
+      assert.deepEqual(ids(), ['b']);
+      assert.equal(value().error, undefined);
+    });
+
     it('keeps a change over a refresh that began before it', async () => {
       const slow = held();
       const rows = [session('a', 3), session('b', 2)];
@@ -815,6 +825,27 @@ describe('the agent history', () => {
 
       assert.equal(await renaming, true);
       assert.deepEqual(titles(), ['second']);
+    });
+
+    it('forgets a title a later read has, though a pin is still unanswered', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, (_, calls) =>
+        page([session('a', 1, { title: calls === 0 ? 'a' : 'elsewhere' })]),
+      );
+      router.serve('PATCH', path('a'), (_, calls) =>
+        calls === 0 ? slow.reply : { body: session('a') },
+      );
+      await read();
+
+      const pinning = history.setPinned('a', true);
+      await until(() => patches('a').length === 1);
+      await history.rename('a', 'Refunds');
+      await history.reload();
+      assert.deepEqual(titles(), ['elsewhere']);
+      slow.answer({ body: session('a') });
+
+      assert.equal(await pinning, true);
+      assert.deepEqual(titles(), ['elsewhere']);
     });
 
     it('keeps a change made during a search once it is cleared', async (t) => {

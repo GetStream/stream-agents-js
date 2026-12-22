@@ -1,6 +1,7 @@
 import { StateStore } from '@stream-io/state-store';
 
 import type { Schemas } from '../client/client.js';
+import { RouterError } from '../errors/index.js';
 import type { AgentHandle } from '../resources/handle.js';
 import type { Sessions } from '../resources/sessions/sessions.js';
 import type { SessionSort } from '../resources/sessions/types.js';
@@ -195,9 +196,18 @@ export class AgentHistoryState {
     );
   }
 
-  /** Deletes a conversation for good. True once the server has done so. */
+  /**
+   * Deletes a conversation for good. True once the server has done so, or says there is no
+   * such conversation (404), which is what deleting it wanted.
+   */
   delete(id: string): Promise<boolean> {
-    return this.change(id, undefined, (sessions) => sessions.delete(id));
+    return this.change(id, undefined, (sessions) =>
+      sessions.delete(id).catch((error: unknown) => {
+        if (!(error instanceof RouterError && error.status === 404)) {
+          throw error;
+        }
+      }),
+    );
   }
 
   /** Stops following. Answers under way are ignored, and no change is sent any more. */
@@ -273,8 +283,9 @@ export class AgentHistoryState {
 
   /**
    * The ticket of a new read, after which no earlier one shows. Changes already made are in its
-   * answer, so they are forgotten. One is kept while an earlier change of the same conversation
-   * is still unanswered, which would otherwise show over it.
+   * answer, so they are forgotten. One is kept while an earlier change of the same field is
+   * still unanswered, which would otherwise show over it. A delete needs no keeping, and no
+   * change shows over one: there is no row left to change.
    */
   private startRead(): number {
     this.changes = this.changes.filter(
@@ -282,7 +293,7 @@ export class AgentHistoryState {
         !change.done ||
         this.changes
           .slice(0, at)
-          .some((earlier) => earlier.id === change.id && !earlier.done),
+          .some((earlier) => !earlier.done && overrides(earlier, change)),
     );
     return ++this.reads;
   }
@@ -440,6 +451,16 @@ export class AgentHistoryState {
       }),
     );
   }
+}
+
+/** Whether `earlier`, shown again, would undo what `later` set. */
+function overrides(earlier: Change, later: Change): boolean {
+  const set = earlier.to;
+  return (
+    earlier.id === later.id &&
+    set !== undefined &&
+    Object.keys(later.to ?? {}).some((field) => field in set)
+  );
 }
 
 /** `items` with `changes` made to them, in order. */
