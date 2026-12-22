@@ -1,6 +1,11 @@
+import {
+  IconHangUp,
+  IconMicrophone,
+  IconMicrophoneOffSolid,
+  IconMicrophoneSolid,
+} from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
-import { IconHangUp, IconMicrophone, IconMicrophoneOff } from './icons.js';
 
 export type VoiceControlsProps = {
   /** Whether this device is on the call, or joining it. */
@@ -72,7 +77,7 @@ export const VoiceControls = ({
         title={muteLabel}
         type="button"
       >
-        {isMuted ? <IconMicrophoneOff /> : <IconMicrophone />}
+        {isMuted ? <IconMicrophoneOffSolid /> : <IconMicrophoneSolid />}
       </button>
       <button
         aria-label={t('voice.hangUp.accessibilityLabel', 'Hang up')}

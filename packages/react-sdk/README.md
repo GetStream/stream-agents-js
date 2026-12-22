@@ -111,13 +111,13 @@ React 18 or later. The views render in the browser only: in a server-rendered ap
 
 Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs Stream Video or a chart library.
 
-| Package                                                          | What it provides                                                                                                                                     | Needs                                                 |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI. | `@stream-io/video-client`, only for `/video`          |
-| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.   | `@stream-io/stream-agents`                            |
-| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`.                                                                                  | `@stream-io/video-client`                             |
-| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. See [Generative UI](#generative-ui).                                                   | The OpenUI or A2UI packages                           |
-| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. See [Charts and code](#charts-and-code).                        | `chart.js`, and `prism-react-renderer` with `prismjs` |
+| Package                                                          | What it provides                                                                                                                                                                               | Needs                                                 |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `@stream-io/stream-agents`                                       | The client (`StreamAgents`), sessions, tools (`Tools`), past conversations (`AgentHistoryState`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI. | `@stream-io/video-client`, only for `/video`          |
+| `@stream-io/stream-agents-react`                                 | Drop-in views: `AgentSessionView`, `AgentHistoryView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                         | `@stream-io/stream-agents`                            |
+| `@stream-io/stream-agents-react/voice`                           | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`.                                                                                                                            | `@stream-io/video-client`                             |
+| `@stream-io/stream-agents-react/openui`, `/a2ui`                 | Render the interactive UI an agent writes, in OpenUI or A2UI. See [Generative UI](#generative-ui).                                                                                             | The OpenUI or A2UI packages                           |
+| `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`. See [Charts and code](#charts-and-code).                                                                  | `chart.js`, and `prism-react-renderer` with `prismjs` |
 
 ## Installation
 
@@ -270,7 +270,66 @@ The app only does what a browser may: configuring agents, switching models, mint
 
 - **Images in replies stay links** until you allow their hosts with `AIMarkdownImageUrlProvider`, since loading one sends a request wherever the model pointed it.
 - **Connector sign-ins** open in a popup with `popupSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react).
-- **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.
+- **Conversation history.** `AgentHistoryView` lists an agent's past conversations, with a search, and pins, renames and deletes them; `AgentHistoryLayout` puts it beside the conversation. The view shows an `AgentHistoryState`, from `useAgentHistoryState`, which reads the list again as each reply ends:
+
+  ```tsx
+  import type { AgentSessionStateValue } from '@stream-io/stream-agents/chat';
+  import {
+    AgentHistoryLayout,
+    AgentHistoryToggle,
+    AgentHistoryView,
+    AgentSessionView,
+    useAgentHistoryState,
+    useAgentSessionState,
+    useStateStore,
+  } from '@stream-io/stream-agents-react';
+  import { api } from './api';
+
+  const opened = ({ session }: AgentSessionStateValue) => ({ id: session?.id });
+
+  export function Assistant() {
+    const agent = api.agent('my-agent');
+    // A session opens with the first question, so a visit without one leaves no empty conversation.
+    const state = useAgentSessionState(agent, { startsImmediately: false });
+    const history = useAgentHistoryState(agent, { conversation: state });
+    const selectedId = useStateStore(state?.state, opened)?.id;
+    if (!state) return null;
+    const sidebar = history && (
+      <AgentHistoryView
+        state={history}
+        selectedId={selectedId}
+        onOpen={({ id }) => {
+          void state.switchTo(id);
+          // At once, to show what was said in it.
+          state.open();
+        }}
+        onNewChat={() => void state.reset()}
+      />
+    );
+    return (
+      <AgentHistoryLayout sidebar={sidebar}>
+        <AgentHistoryToggle />
+        <AgentSessionView state={state} />
+      </AgentHistoryLayout>
+    );
+  }
+  ```
+
+  A search or a filter is a list of its own, and any number of them can be open at once, such as for tabs. `history.state` stays every conversation, and a rename, a pin or a delete shows in each list:
+
+  ```tsx
+  const health = useAgentHistoryList(history, {
+    filter: { project_id: 'health' },
+  });
+  const refunds = useAgentHistoryList(history, { query: 'refund' });
+  const lists = { all: undefined, health, refunds };
+
+  <AgentHistoryView state={history} list={lists[tab]} {...rest} />;
+  ```
+
+  As a reply ends only `history.state` is read again. For conversations a list doesn't have yet, call its `reload()`, such as when its tab is picked, or make it with `reloadsWithHistory: true`, which is one more request each time. The sidebar's search stays within the filter of the `list` given to it, and a list with a query has none beside it.
+
+  Or query, search, pin, rename and fork sessions yourself, and keep a guest's history before they sign up.
 
 ## Sample apps
 

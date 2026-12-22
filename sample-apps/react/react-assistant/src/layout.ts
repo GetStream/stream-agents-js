@@ -6,9 +6,6 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
-/** Wide enough for the conversations to sit beside the chat rather than slide over it. */
-export const WIDE = '(min-width: 768px)';
-
 /** The system's dark appearance, which the page follows until the person picks one. */
 const DARK = '(prefers-color-scheme: dark)';
 
@@ -17,7 +14,7 @@ export type Theme = 'light' | 'dark';
 const THEME_KEY = 'juno.theme';
 
 /** Whether `query` matches the window now, kept current as it is resized. */
-export function useMediaQuery(query: string): boolean {
+function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
     (listener: () => void) => {
       const list = window.matchMedia(query);

@@ -32,6 +32,19 @@ export {
 } from './session/SessionStates.js';
 
 export {
+  AgentHistoryLayout,
+  type AgentHistoryLayoutProps,
+  type AgentHistoryLayoutValue,
+  AgentHistoryToggle,
+  type AgentHistoryToggleProps,
+  useAgentHistoryLayout,
+} from './history/AgentHistoryLayout.js';
+export {
+  AgentHistoryView,
+  type AgentHistoryViewProps,
+} from './history/AgentHistoryView.js';
+
+export {
   UserMessageItem,
   type UserMessageItemProps,
 } from './message/UserMessageItem.js';
@@ -202,6 +215,7 @@ export * from './icons.js';
 
 // What this package hands on from the views' shared core, one file per area.
 export * from './shared/session.js';
+export * from './shared/history.js';
 export * from './shared/reasoning.js';
 export * from './shared/message.js';
 export * from './shared/tools.js';

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { AgentHistoryState } from '@stream-io/stream-agents';
 import {
   AgentSessionState,
   previewMessage,
@@ -16,6 +17,7 @@ import {
 } from 'vitest';
 
 import {
+  AgentHistoryView,
   AgentSessionView,
   AIReplyActionsView,
   AITypingIndicatorView,
@@ -29,7 +31,14 @@ import {
   uninstallFakeSpeechRecognition,
 } from './fakeSpeechRecognition.js';
 import { approval, toolCall } from './fixtures.js';
-import { byLabel, click, keyDown, render } from './render.js';
+import {
+  buttonsNamed,
+  byLabel,
+  click,
+  keyDown,
+  render,
+  typeInto,
+} from './render.js';
 import { english } from './translate.js';
 
 // No axe in this package: these check what its rules would on what the views render, styled by
@@ -81,7 +90,9 @@ const accessibleName = (element: Element): string => {
   if (labelledBy) {
     return labelledBy
       .split(/\s+/)
-      .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      .map((id) => document.getElementById(id))
+      .map((by) => by?.getAttribute('aria-label') ?? by?.textContent)
+      .map((name) => name?.trim() ?? '')
       .join(' ')
       .trim();
   }
@@ -387,5 +398,44 @@ describe('accessibility', () => {
     click(container.querySelector('[role="menuitemradio"]')!);
     expect(container.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  it('names everything in the history, its search, groups, menu and dialog included', () => {
+    const { container } = render(
+      <AgentHistoryView
+        onNewChat={() => undefined}
+        onOpen={() => undefined}
+        state={AgentHistoryState.preview({
+          items: ['Refund', 'Trip'].map((title, at) => ({
+            id: title,
+            isPinned: at === 0,
+            lastActiveAt: new Date(),
+            title,
+          })),
+        })}
+      />,
+    );
+    expect(problemsIn(container)).toEqual([]);
+    expect(
+      [...container.querySelectorAll('[aria-haspopup="menu"]')].map(
+        accessibleName,
+      ),
+    ).toEqual(['More options Refund', 'More options Trip']);
+
+    const choose = (label: string) => {
+      click(byLabel(container, 'More options'));
+      expect(problemsIn(container)).toEqual([]);
+      const menu = container.querySelector('[role="menu"]')!;
+      click(buttonsNamed(menu, label)[0]!);
+      expect(problemsIn(container)).toEqual([]);
+    };
+    choose('Rename');
+    keyDown(document.activeElement!, { key: 'Escape' });
+    choose('Delete');
+    keyDown(document.activeElement!, { key: 'Escape' });
+
+    typeInto(byLabel(container, 'Search') as HTMLInputElement, 'r');
+    expect(byLabel(container, 'Clear search')).toBeDefined();
+    expect(problemsIn(container)).toEqual([]);
   });
 });
