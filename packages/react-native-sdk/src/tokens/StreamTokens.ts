@@ -11,10 +11,12 @@ export const lightColors = {
   accentPrimary: '#005fff',
   accentPrimarySubtle: '#f3f7ff',
   accentError: '#d90d10',
+  accentSuccess: '#00a46e',
   accentWarning: '#f6bf57',
   borderCoreDefault: '#d5dbe1',
   borderCoreSubtle: '#ebeef1',
   borderCoreOpacitySubtle: 'rgba(26, 27, 37, 0.1)',
+  borderCoreStrong: '#a3acba',
   backgroundCoreApp: '#ffffff',
   backgroundCoreElevation1: '#ffffff',
   backgroundCoreSurfaceSubtle: '#f6f8fa',
@@ -31,6 +33,8 @@ export const lightColors = {
   controlRemoveControlBg: '#000000',
   controlRemoveControlBorder: '#ffffff',
   controlRemoveControlIcon: '#ffffff',
+  messageBubbleBgOutgoing: '#e3edff',
+  messageBubbleTextOutgoing: '#091a3b',
   systemCaret: '#005fff',
 };
 
@@ -44,10 +48,12 @@ export const darkColors: typeof lightColors = {
   accentPrimary: '#4586ff',
   accentPrimarySubtle: '#142f63',
   accentError: '#fc526a',
+  accentSuccess: '#00c384',
   accentWarning: '#fcd579',
   borderCoreDefault: '#565656',
   borderCoreSubtle: '#323232',
   borderCoreOpacitySubtle: 'rgba(255, 255, 255, 0.2)',
+  borderCoreStrong: '#6a6a6a',
   backgroundCoreApp: '#000000',
   backgroundCoreElevation1: '#1c1c1c',
   backgroundCoreSurfaceSubtle: '#1c1c1c',
@@ -64,6 +70,8 @@ export const darkColors: typeof lightColors = {
   controlRemoveControlBg: '#ffffff',
   controlRemoveControlBorder: '#000000',
   controlRemoveControlIcon: '#000000',
+  messageBubbleBgOutgoing: '#142f63',
+  messageBubbleTextOutgoing: '#f3f7ff',
   systemCaret: '#4586ff',
 };
 

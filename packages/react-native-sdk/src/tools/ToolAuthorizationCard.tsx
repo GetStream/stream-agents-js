@@ -1,20 +1,22 @@
 import type { AIToolAuthorization } from '@stream-io/stream-agents/chat';
 import { toolAuthorizationOutcome } from '@stream-io/stream-agents/react';
 
+import { useAIIcons } from '../icons';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
 import { ToolCard, ToolCardButton } from './ToolCard';
 
 export type ToolAuthorizationCardProps = {
   readonly authorization: AIToolAuthorization;
+  /** Starts the sign-in, or starts it again once it expired or failed (`canRetry`). */
   readonly onConnect: () => void;
   readonly onDecline: () => void;
 };
 
 /**
  * Asks the person to sign in at the provider a connector's call needs, such as "Connect Linear",
- * with a Connect and a Not now button. Once the sign-in is over it says how it ended (connected,
- * declined, expired or failed).
+ * with a Not now and a Connect button. One that expired or failed says so and offers to try again
+ * (`canRetry`). Once the sign-in is over for good it says how it ended.
  */
 export const ToolAuthorizationCard = ({
   authorization,
@@ -22,26 +24,28 @@ export const ToolAuthorizationCard = ({
   onDecline,
 }: ToolAuthorizationCardProps) => {
   const { t } = useAgentTranslation();
-  const card = useAgentTheme().messageParts?.authorizationCard;
-  const busy = authorization.isSending;
+  const { colors, messageParts } = useAgentTheme();
+  const { Lock } = useAIIcons();
+  const card = messageParts?.authorizationCard;
+  const { canRetry, isSending: busy, status } = authorization;
+  const isOpen = status === undefined && !canRetry;
+  const endedWell = status === 'connected' || status === 'declined';
+  const message = canRetry
+    ? status === 'expired'
+      ? t(
+          'toolCall.authorization.expiredTryAgain.text',
+          'The sign-in expired. Try again to connect.',
+        )
+      : t(
+          'toolCall.authorization.failedTryAgain.text',
+          "The sign-in didn't complete. Try again to connect.",
+        )
+    : authorization.message;
   return (
     <ToolCard
       actions={
-        authorization.status === undefined ? (
+        isOpen || canRetry ? (
           <>
-            <ToolCardButton
-              disabled={busy || !authorization.url}
-              label={
-                busy
-                  ? t('toolCall.authorization.connecting.label', 'Connecting…')
-                  : (authorization.connectTitle ??
-                    t('toolCall.authorization.connect.label', 'Connect'))
-              }
-              onPress={onConnect}
-              primary
-              style={card?.connectButton}
-              textStyle={card?.connectButtonText}
-            />
             <ToolCardButton
               disabled={busy}
               label={
@@ -52,23 +56,63 @@ export const ToolAuthorizationCard = ({
               style={card?.declineButton}
               textStyle={card?.declineButtonText}
             />
+            {canRetry ? (
+              <ToolCardButton
+                disabled={busy}
+                label={t('common.tryAgain.label', 'Try again')}
+                onPress={onConnect}
+                style={card?.declineButton}
+                textStyle={card?.declineButtonText}
+              />
+            ) : (
+              <ToolCardButton
+                disabled={busy || !authorization.url}
+                label={
+                  busy
+                    ? t(
+                        'toolCall.authorization.connecting.label',
+                        'Connecting…',
+                      )
+                    : (authorization.connectTitle ??
+                      t('toolCall.authorization.connect.label', 'Connect'))
+                }
+                onPress={onConnect}
+                primary
+                style={card?.connectButton}
+                textStyle={card?.connectButtonText}
+              />
+            )}
           </>
         ) : null
       }
       busy={busy}
       failure={
-        authorization.failed
+        isOpen && authorization.failed
           ? t(
               'toolCall.authorization.couldntOpen.error',
               "The sign-in couldn't be opened. Try again.",
             )
           : undefined
       }
-      lines={authorization.message ? [authorization.message] : []}
-      outcome={toolAuthorizationOutcome(authorization, t)}
+      icon={
+        <Lock
+          color={
+            isOpen || endedWell ? colors.accentPrimary : colors.accentError
+          }
+          size={20}
+        />
+      }
+      lines={message ? [message] : []}
+      outcome={
+        canRetry ? undefined : toolAuthorizationOutcome(authorization, t)
+      }
       style={card}
       testID="ai-tool-authorization-card"
-      title={authorization.title}
+      title={
+        canRetry
+          ? t('toolCall.authorization.failed.title', 'Sign-in failed')
+          : authorization.title
+      }
     />
   );
 };

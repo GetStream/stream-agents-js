@@ -58,6 +58,7 @@ import {
   type Failure,
   failureOf,
   SENDING,
+  SIGN_IN_DISMISSED,
 } from './decisions.js';
 import { Exchange } from './exchange.js';
 import {
@@ -274,6 +275,8 @@ class LiveConversation {
 
   /** The answers to tool calls on their way, or that failed, by the call's id. */
   private decisions = new Map<string, Decision>();
+  /** The calls whose expired or failed sign-in the person dismissed, kept on this device. */
+  private readonly dismissedSignIns = new Set<string>();
 
   private connection: SessionConnectionState = Object.freeze({ kind: 'idle' });
   /** The chat's opening that `connecting` follows. */
@@ -613,6 +616,11 @@ class LiveConversation {
   }
 
   declineToolAuthorization(toolCallId: string): void {
+    if (!this.closed && this.offersRetry(toolCallId)) {
+      this.dismissedSignIns.add(toolCallId);
+      this.refresh();
+      return;
+    }
     if (
       this.closed ||
       !this.offered(toolCallId, 'awaiting_authorization') ||
@@ -1185,6 +1193,18 @@ class LiveConversation {
     );
   }
 
+  /** Whether the sign-in of call `id` expired or failed and can be started again. */
+  private offersRetry(id: string): boolean {
+    return this.received.some((message) =>
+      message.parts.some(
+        (part) =>
+          part.type === 'tool' &&
+          part.call.id === id &&
+          part.call.authorization?.canRetry,
+      ),
+    );
+  }
+
   /** Starts sending an answer to call `id`, unless one is on its way already. */
   private deciding(id: string): boolean {
     if (this.decisions.get(id)?.isSending) {
@@ -1383,6 +1403,9 @@ class LiveConversation {
       if (decision && part.type === 'tool') {
         key += `|${part.call.id}:${decision.isSending ? 'sending' : ''}${decision.failed ? 'failed' : ''}`;
       }
+      if (part.type === 'tool' && this.dismissedSignIns.has(part.call.id)) {
+        key += `|${part.call.id}:dismissed`;
+      }
     }
     if (!key) {
       return message;
@@ -1394,10 +1417,25 @@ class LiveConversation {
     const parts = message.parts.map((part): MessagePart => {
       const decision =
         part.type === 'tool' ? this.decisions.get(part.call.id) : undefined;
-      if (!decision || part.type !== 'tool') {
+      if (part.type !== 'tool') {
         return part;
       }
       const { call } = part;
+      if (this.dismissedSignIns.has(call.id) && call.authorization?.canRetry) {
+        return Object.freeze({
+          type: 'tool',
+          call: Object.freeze({
+            ...call,
+            authorization: Object.freeze({
+              ...call.authorization,
+              ...SIGN_IN_DISMISSED,
+            }),
+          }),
+        });
+      }
+      if (!decision) {
+        return part;
+      }
       return Object.freeze({
         type: 'tool',
         call: Object.freeze({

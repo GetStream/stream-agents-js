@@ -1262,6 +1262,30 @@ describe('AgentSessionState', () => {
     assert.equal(asked()[0]?.['text'], 'Please try connecting GitHub again.');
   });
 
+  it('dismisses a sign-in that expired, with nothing sent to the agent', async () => {
+    const { conversation, frames, value } = await opened([
+      question('q0', 1),
+      reply('r1', 2, '', [
+        {
+          type: 'ai_tool_call',
+          id: 'call_gh',
+          name: 'list_issues',
+          status: 'failed',
+          authorization: { title: 'Connect GitHub', status: 'expired' },
+        },
+      ]),
+    ]);
+    const card = () => callIn(value().messages, 'call_gh')?.authorization;
+    assert.equal(card()?.canRetry, true);
+
+    conversation.declineToolAuthorization('call_gh');
+    assert.deepEqual([card()?.canRetry, card()?.status], [false, 'declined']);
+    assert.equal(
+      frames.some((frame) => frame['type'] === 'tool_approval'),
+      false,
+    );
+  });
+
   describe('its session', () => {
     it('opens the session with the first question when it does not start at once', async () => {
       await channelOf([]);

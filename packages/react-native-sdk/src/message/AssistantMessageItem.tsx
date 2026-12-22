@@ -2,6 +2,7 @@ import type { MessagePart } from '@stream-io/stream-agents/chat';
 import {
   shownParts,
   toolCallActions,
+  toolPartView,
   useAIThinkingTurn,
   visibleToolParts,
 } from '@stream-io/stream-agents/react';
@@ -12,6 +13,7 @@ import Animated, { Easing, FadeIn } from 'react-native-reanimated';
 import { type AssistantMessageParams } from '../session/component-factory/types';
 import { useComponentOverrides } from '../session/component-factory/context';
 import { AIMessageAttachmentView } from './AIMessageAttachmentView';
+import { primitives } from '../internal/tokens';
 import { useAgentTheme } from '../theme/context';
 import { AIMessagePartView } from './AIMessagePartView';
 import { SourcesRow } from './SourcesRow';
@@ -110,17 +112,21 @@ export const AssistantMessageItem = ({
       hasUI = true;
       return showsUI ? <View key={index}>{generatedUI}</View> : null;
     }
+    const showsRow =
+      part.type === 'tool' && !visibleTools.has(part) ? false : showToolCalls;
+    if (part.type === 'tool') {
+      const view = toolPartView(part.call, actions, showsRow);
+      if (!view.showsRow && !view.retry && !view.question && !view.signIn) {
+        return null;
+      }
+    }
     return (
       <StepView comesIn={isGenerating && !takesOverThinking(part)} key={index}>
         <AIMessagePartView
           actions={actions}
           message={message}
           part={part}
-          showToolCalls={
-            part.type === 'tool' && !visibleTools.has(part)
-              ? false
-              : showToolCalls
-          }
+          showToolCalls={showsRow}
         />
       </StepView>
     );
@@ -157,5 +163,5 @@ export const AssistantMessageItem = ({
 
 const defaultStyles = StyleSheet.create({
   attachments: { alignItems: 'flex-start', gap: 8 },
-  container: { gap: 8 },
+  container: { gap: primitives.spacingMd },
 });

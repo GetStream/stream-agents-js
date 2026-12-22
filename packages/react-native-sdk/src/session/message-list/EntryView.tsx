@@ -12,6 +12,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { AIUIHost } from '../../generative-ui/AIUIHost';
 import { AIUIGenerated } from '../../generative-ui/AIUIView';
+import { primitives } from '../../internal/tokens';
 import { AIThinkingView } from '../../reasoning/StreamingReasoningView';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem';
 import { UserMessageItem } from '../../message/UserMessageItem';
@@ -114,7 +115,7 @@ export const EntryView = ({
         text={showsUI ? '' : message.text}
       />
       {thinkingSince !== undefined ? (
-        <Animated.View entering={THINKING_IN}>
+        <Animated.View entering={THINKING_IN} style={styles.thinking}>
           <AIThinkingView since={thinkingSince} />
         </Animated.View>
       ) : null}
@@ -133,5 +134,6 @@ export const EntryView = ({
 };
 
 const styles = StyleSheet.create({
-  reply: { gap: 8 },
+  reply: { gap: primitives.spacingXs },
+  thinking: { marginTop: primitives.spacingXs },
 });

@@ -2,7 +2,6 @@
 // alert when an answer couldn't be sent. Each card brings its own words and theme slots.
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -27,6 +26,7 @@ export const ToolCard = ({
   busy,
   children,
   failure,
+  icon,
   lines,
   outcome,
   style,
@@ -40,6 +40,7 @@ export const ToolCard = ({
   readonly children?: ReactNode;
   /** The alert under the buttons, when the answer couldn't be sent. */
   readonly failure: string | undefined;
+  readonly icon: ReactNode;
   readonly lines: readonly string[];
   /** How the card's question ended, such as a sign-in, between the lines and the buttons. */
   readonly outcome?: string | undefined;
@@ -55,37 +56,38 @@ export const ToolCard = ({
         styles.container,
         {
           backgroundColor: colors.backgroundCoreElevation1,
-          borderColor: colors.borderCoreDefault,
+          borderColor: colors.borderCoreSubtle,
           borderRadius: shapes.card,
         },
         style?.container,
       ]}
       testID={testID}
     >
-      <View style={styles.text}>
+      <View style={styles.header}>
+        {icon}
         <Text
           style={[styles.title, { color: colors.textPrimary }, style?.title]}
         >
           {title}
         </Text>
-        {lines.map((line) => (
-          <Text
-            key={line}
-            style={[
-              styles.message,
-              { color: colors.textTertiary },
-              style?.message,
-            ]}
-          >
-            {line}
-          </Text>
-        ))}
       </View>
+      {lines.map((line) => (
+        <Text
+          key={line}
+          style={[
+            styles.message,
+            { color: colors.textSecondary },
+            style?.message,
+          ]}
+        >
+          {line}
+        </Text>
+      ))}
       {outcome ? (
         <Text
           style={[
             styles.message,
-            { color: colors.textTertiary },
+            { color: colors.textSecondary },
             style?.outcome,
           ]}
         >
@@ -93,14 +95,7 @@ export const ToolCard = ({
         </Text>
       ) : null}
       {children}
-      {actions ? (
-        <View style={styles.actions}>
-          {actions}
-          {busy ? (
-            <ActivityIndicator color={colors.textTertiary} size="small" />
-          ) : null}
-        </View>
-      ) : null}
+      {actions ? <View style={styles.actions}>{actions}</View> : null}
       {failure ? (
         <Text
           accessibilityRole="alert"
@@ -139,20 +134,24 @@ export const ToolCardButton = ({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
+      hitSlop={BUTTON_HIT_SLOP}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         primary
           ? { backgroundColor: colors.accentPrimary }
-          : [styles.declineButton, { borderColor: colors.borderCoreDefault }],
-        { opacity: pressed ? 0.7 : 1 },
+          : [
+              styles.declineButton,
+              { borderColor: colors.buttonSecondaryBorder },
+            ],
+        { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 },
         style,
       ]}
     >
       <Text
         style={[
           styles.buttonText,
-          { color: primary ? colors.textOnAccent : colors.textPrimary },
+          { color: primary ? colors.textOnAccent : colors.buttonSecondaryText },
           textStyle,
         ]}
       >
@@ -162,32 +161,52 @@ export const ToolCardButton = ({
   );
 };
 
+// Drawn 40 tall in a row of 48, all of which can be pressed.
+const BUTTON_HIT_SLOP = { bottom: 4, top: 4 };
+
 const styles = StyleSheet.create({
   actions: {
-    alignItems: 'center',
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: primitives.spacingXs,
+    paddingVertical: primitives.spacingXxs,
   },
   button: {
     alignItems: 'center',
     borderRadius: 9999,
+    flex: 1,
     justifyContent: 'center',
-    minHeight: 36,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    minHeight: 40,
+    paddingHorizontal: primitives.spacingMd,
+    paddingVertical: primitives.spacingXs,
   },
-  buttonText: { fontSize: primitives.typographyFontSizeSm, fontWeight: '600' },
-  container: { borderWidth: 1, gap: 12, padding: 12 },
+  buttonText: {
+    fontSize: primitives.typographyFontSizeMd,
+    fontWeight: '600',
+    lineHeight: primitives.typographyLineHeightNormal,
+    textAlign: 'center',
+  },
+  container: {
+    borderWidth: 1,
+    gap: primitives.spacingMd,
+    padding: primitives.spacingMd,
+  },
   declineButton: { borderWidth: 1 },
-  failure: { fontSize: primitives.typographyFontSizeXs },
-  message: {
+  failure: {
     fontSize: primitives.typographyFontSizeXs,
+    lineHeight: primitives.typographyLineHeightTight,
+  },
+  header: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: primitives.spacingXs,
+  },
+  message: {
+    fontSize: primitives.typographyFontSizeMd,
     lineHeight: primitives.typographyLineHeightNormal,
   },
-  text: { gap: 4 },
   title: {
-    fontSize: primitives.typographyFontSizeSm,
+    flexShrink: 1,
+    fontSize: primitives.typographyFontSizeMd,
     fontWeight: '600',
     lineHeight: primitives.typographyLineHeightNormal,
   },

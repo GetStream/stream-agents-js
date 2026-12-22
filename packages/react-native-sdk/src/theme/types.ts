@@ -100,6 +100,8 @@ export type AgentTheme = {
   messageParts?: {
     /** The colour of a completed tool call's check. */
     successColor?: string;
+    /** The arc of a running tool call's spinner. The accent colour when left out. */
+    spinnerColor?: string;
     container?: ViewStyle;
     reasoning?: {
       container?: ViewStyle;
@@ -114,6 +116,9 @@ export type AgentTheme = {
       title?: TextStyle;
       detail?: TextStyle;
       duration?: TextStyle;
+      /** What a call the person declined shows in place of its row. */
+      declined?: ViewStyle;
+      declinedText?: TextStyle;
     };
     approvalCard?: {
       container?: ViewStyle;

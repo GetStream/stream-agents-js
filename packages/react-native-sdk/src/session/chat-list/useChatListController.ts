@@ -43,7 +43,7 @@ export const useChatListController = <T>({
   const keyboardOffset = useRef(0);
   const checkEnd = useRef<() => void>(undefined);
   const keyboard = useKeyboardFrame(() => checkEnd.current?.());
-  const { isEndInView, scheduleCheckEnd } = useEndInView({
+  const { isEndInView, scheduleCheckEnd, setEndContent } = useEndInView({
     bottomInset,
     headerSize,
     keyboard,
@@ -87,5 +87,7 @@ export const useChatListController = <T>({
       ...loadOlder,
     },
     scrollToEnd,
+    /** Takes the height of the last row's content, when the row keeps more than that. */
+    setEndContent,
   };
 };

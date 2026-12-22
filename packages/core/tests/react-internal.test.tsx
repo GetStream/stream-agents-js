@@ -31,6 +31,8 @@ describe('formatCallDuration', () => {
 
   it('writes narrow units', () => {
     assert.equal(formatCallDuration(0.42), '0.4s');
+    assert.equal(formatCallDuration(1.24), '1.2s');
+    assert.equal(formatCallDuration(9.97), '10s');
     assert.equal(formatCallDuration(65), '1m 5s');
     assert.equal(formatMinutesAndSeconds(120), '2m');
     assert.equal(formatMinutesAndSeconds(-3), '0s');
