@@ -15,11 +15,12 @@ import {
   MessageList,
   SuggestionCardDeck,
   taskPlanViews,
+  thinkHarderChatOption,
+  useAgentTranslation,
   userQuestionViews,
   useStarters,
   type AgentSessionComponentFactory,
   type AssistantMessageParams,
-  type ChatOption,
   type MessageListActions,
 } from '@stream-io/stream-agents-react';
 import type { Suggestion } from '@stream-io/stream-agents/react';
@@ -82,17 +83,6 @@ function StarterIcon({ d }: { d: string }) {
   );
 }
 
-/** The composer's way to ask with more time to reason. */
-export const THINK_HARDER: ChatOption = {
-  id: 'think_harder',
-  title: 'Think harder',
-  description: 'More time to reason before answering',
-  shortTitle: 'Think',
-  reasoningEffort: 'high',
-};
-
-const CHAT_OPTIONS: readonly ChatOption[] = [THINK_HARDER];
-
 /** Regenerating and editing, which the state offers only where there are versions to keep. */
 const ACTIONS: MessageListActions = ['regenerate', 'rate', 'edit'];
 
@@ -121,6 +111,12 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
   // A starter picked goes into the composer, to send as it is or change first; the starters
   // step aside for a question of the person's own.
   const starters = useStarters(composer, STARTERS);
+  const { t } = useAgentTranslation();
+  // The short title keeps the picked option from crowding the composer on a phone.
+  const chatOptions = useMemo(
+    () => [{ ...thinkHarderChatOption(t), shortTitle: 'Think' }],
+    [t],
+  );
 
   useEffect(() => {
     const element = bar.current;
@@ -188,7 +184,7 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
           </p>
         )}
         <MessageComposer
-          chatOptions={CHAT_OPTIONS}
+          chatOptions={chatOptions}
           composerState={composer}
           onStartVoice={() => void screen.talk()}
           state={state}

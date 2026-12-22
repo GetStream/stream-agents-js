@@ -636,8 +636,9 @@
 .str-agents__chat-options__list {
   position: absolute;
   z-index: 1;
-  bottom: calc(100% + var(--str-agents__spacing-xs));
-  inset-inline-start: 0;
+  /* Placed from the plus, past the composer's padding: in line with the composer, and clear of it. */
+  bottom: calc(100% + 2 * var(--str-agents__spacing-xs));
+  inset-inline-start: calc(-1 * var(--str-agents__spacing-xs));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -649,6 +650,11 @@
   border-radius: var(--str-agents__radius-composer);
   background-color: var(--str-agents__composer-bg);
   box-shadow: var(--str-agents__shadow-elevation-3);
+}
+/* Over a taller composer it lies on the text, just clear of the plus. */
+.str-agents__message-composer__form[data-layout='stacked']
+  .str-agents__chat-options__list {
+  bottom: calc(100% + var(--str-agents__spacing-xs));
 }
 /* It grows from the + button, rising 8px, and shrinks back into it as it closes. */
 .str-agents__chat-options__list {
