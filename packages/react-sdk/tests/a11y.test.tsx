@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { AgentHistoryState } from '@stream-io/stream-agents';
 import {
   AgentSessionState,
   previewMessage,
@@ -16,6 +17,7 @@ import {
 } from 'vitest';
 
 import {
+  AgentHistoryView,
   AgentSessionView,
   AIReplyActionsView,
   AITypingIndicatorView,
@@ -29,7 +31,7 @@ import {
   uninstallFakeSpeechRecognition,
 } from './fakeSpeechRecognition.js';
 import { approval, toolCall } from './fixtures.js';
-import { byLabel, click, keyDown, render } from './render.js';
+import { byLabel, click, keyDown, render, typeInto } from './render.js';
 import { english } from './translate.js';
 
 // No axe in this package: these check what its rules would on what the views render, styled by
@@ -389,5 +391,28 @@ describe('accessibility', () => {
     click(container.querySelector('[role="menuitemradio"]')!);
     expect(container.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  it('names everything in the history, its search and its groups included', () => {
+    const { container } = render(
+      <AgentHistoryView
+        onNewChat={() => undefined}
+        onOpen={() => undefined}
+        state={AgentHistoryState.preview({
+          items: ['Refund', 'Trip'].map((title, at) => ({
+            id: title,
+            isPinned: at === 0,
+            lastActiveAt: new Date(),
+            title,
+          })),
+        })}
+      />,
+    );
+    expect(problemsIn(container)).toEqual([]);
+
+    click(byLabel(container, 'Search'));
+    typeInto(container.querySelector('input')!, 'r');
+    expect(byLabel(container, 'Clear search')).toBeDefined();
+    expect(problemsIn(container)).toEqual([]);
   });
 });

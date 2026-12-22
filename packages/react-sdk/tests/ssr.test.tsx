@@ -12,8 +12,8 @@ import {
 } from '../src/index.js';
 import { approval, toolCall } from './fixtures.js';
 
-// `AgentSessionView`, `MessageList` and `MessageComposer` read the session with the SDK's
-// `useStateStore`, which has no server snapshot, so they render in the browser only.
+// `AgentSessionView`, `MessageList`, `MessageComposer` and `AgentHistoryView` read their state with
+// the SDK's `useStateStore`, which has no server snapshot, so they render in the browser only.
 
 describe('server rendering', () => {
   it("renders a reply's generated UI on a server, which has no window, waiting to come in", () => {
