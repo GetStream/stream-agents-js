@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, it, mock } from 'node:test';
+import { afterEach, describe, it, mock, type TestContext } from 'node:test';
 import { StrictMode } from 'react';
 
 import { AgentSessionState } from '../src/agent-session/state.js';
-import { type ThinkingStatus } from '../src/agent-session/types.js';
+import {
+  type AgentSessionStateValue,
+  type ThinkingStatus,
+} from '../src/agent-session/types.js';
 import {
   AgentHistoryState,
   StreamAgents,
@@ -11,7 +14,7 @@ import {
   type AgentHistoryStateOptions,
 } from '../src/index.js';
 import { historyGroups, useAgentHistoryState } from '../src/react.js';
-import { settle } from './clock.js';
+import { settle, useFakeClock as fakeClock } from './clock.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 
@@ -59,7 +62,7 @@ describe('historyGroups', () => {
     ]);
   });
 
-  it('counts a day of 23 hours, as summer time starts, as a whole one', (t) => {
+  it('counts a day of 23 or 25 hours, as summer time starts or ends, as a whole one', (t) => {
     const zone = process.env['TZ'];
     process.env['TZ'] = 'Europe/Amsterdam';
     t.after(() => {
@@ -77,6 +80,16 @@ describe('historyGroups', () => {
 
     assert.deepEqual(grouped(items, new Date(2026, 2, 30)), [
       ['previous7Days', ['yesterday']],
+      ['earlier', ['eight days back']],
+    ]);
+
+    // And back on 25 October 2026.
+    const autumn = [
+      item('seven days back', new Date(2026, 9, 19)),
+      item('eight days back', new Date(2026, 9, 18, 23, 59)),
+    ];
+    assert.deepEqual(grouped(autumn, new Date(2026, 9, 26)), [
+      ['previous7Days', ['seven days back']],
       ['earlier', ['eight days back']],
     ]);
   });
@@ -218,6 +231,144 @@ describe('useAgentHistoryState', () => {
     assert.equal(await after(thinking), 2);
     assert.equal(await after(failed), 3);
     await view.unmount();
+  });
+
+  describe('once a reply has ended', () => {
+    type Router = {
+      queries: number;
+      /** The title it has given conversation `a` by now. */
+      title: string | undefined;
+    };
+
+    /** The history of a router that has `a`, untitled, with a conversation answering in `id`. */
+    async function answering(t: TestContext, id = 'a') {
+      const router: Router = { queries: 0, title: undefined };
+      const api = new StreamAgents({
+        apiKey: 'test',
+        userId: 'john',
+        token: 'a',
+        fetch: async () => {
+          router.queries += 1;
+          return Response.json({
+            items: [
+              {
+                id: 'a',
+                conversation_id: 'agent:a',
+                created_at: '2026-12-22T09:00:00Z',
+                title: router.title,
+              },
+            ],
+            has_more: false,
+          });
+        },
+      });
+      const conversation = AgentSessionState.preview({ status: streaming });
+      conversation.state.partialNext({
+        session: { id } as AgentSessionStateValue['session'],
+      });
+      const view = hooked(
+        () => useAgentHistoryState(api.agent('support'), { conversation }),
+        {},
+      );
+      await view.settle(
+        (state) => state?.state.getLatestValue().status === 'ready',
+      );
+      const clock = fakeClock(t);
+      const become = async (status: ThinkingStatus) => {
+        conversation.state.partialNext({ status });
+        await settle();
+      };
+      /** The queries made since the first, once `ms` more have passed. */
+      const queriesAfter = async (ms: number) => {
+        await clock.advance(ms, 500);
+        return router.queries - 1;
+      };
+      return { become, conversation, queriesAfter, router, view };
+    }
+
+    it('reads again until the router has titled the conversation', async (t) => {
+      const { become, queriesAfter, router, view } = await answering(t);
+      await become(idle);
+      assert.equal(await queriesAfter(1500), 1);
+      assert.equal(await queriesAfter(500), 2);
+      router.title = 'Weekend in Lisbon';
+      assert.equal(await queriesAfter(2500), 2);
+      assert.equal(await queriesAfter(500), 3);
+      assert.equal(
+        view.current?.state.getLatestValue().items[0]?.title,
+        'Weekend in Lisbon',
+      );
+
+      assert.equal(await queriesAfter(60_000), 3);
+      await view.unmount();
+    });
+
+    it('gives up on a title after 10 seconds', async (t) => {
+      const { become, queriesAfter, view } = await answering(t);
+      await become(idle);
+      assert.equal(await queriesAfter(9500), 3);
+      assert.equal(await queriesAfter(500), 4);
+      assert.equal(await queriesAfter(60_000), 4);
+      await view.unmount();
+    });
+
+    it('reads once for a conversation with a title', async (t) => {
+      const { become, queriesAfter, router, view } = await answering(t);
+      router.title = 'Weekend in Lisbon';
+      await become(idle);
+      assert.equal(await queriesAfter(60_000), 1);
+      await view.unmount();
+    });
+
+    it('reads once for a conversation that is not listed', async (t) => {
+      const { become, queriesAfter, view } = await answering(t, 'incognito');
+      await become(idle);
+      assert.equal(await queriesAfter(60_000), 1);
+      await view.unmount();
+    });
+
+    it('stops waiting for a title as another reply starts', async (t) => {
+      const { become, queriesAfter, view } = await answering(t);
+      await become(idle);
+      assert.equal(await queriesAfter(1000), 1);
+      await become(thinking);
+      assert.equal(await queriesAfter(60_000), 1);
+
+      await become(idle);
+      assert.equal(await queriesAfter(60_000), 5);
+      await view.unmount();
+    });
+
+    it('stops waiting for a title as another conversation opens', async (t) => {
+      const { become, conversation, queriesAfter, view } = await answering(t);
+      await become(idle);
+      conversation.state.partialNext({ session: undefined });
+      // Back in the first one: its reply ended long ago.
+      conversation.state.partialNext({
+        session: { id: 'a' } as AgentSessionStateValue['session'],
+      });
+      assert.equal(await queriesAfter(60_000), 1);
+      await view.unmount();
+    });
+
+    it('waits for no title of a conversation opened during a reply', async (t) => {
+      const { conversation, queriesAfter, view } = await answering(t, 'b');
+      conversation.state.partialNext({
+        session: { id: 'a' } as AgentSessionStateValue['session'],
+        status: idle,
+      });
+      assert.equal(await queriesAfter(60_000), 1);
+      await view.unmount();
+    });
+
+    it('stops waiting for a title once unmounted', async (t) => {
+      const { become, queriesAfter, view } = await answering(t);
+      const reload = mock.method(view.current!, 'reload');
+      await become(idle);
+      await view.unmount();
+      assert.equal(await queriesAfter(60_000), 1);
+      assert.equal(reload.mock.callCount(), 1);
+    });
   });
 
   it('follows the conversation it is given, and lets go of the one before', async () => {
