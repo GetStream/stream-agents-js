@@ -1,5 +1,7 @@
 import {
   type AgentHistoryItem,
+  type AgentHistoryList,
+  type AgentHistoryListValue,
   AgentHistoryState,
   type AgentHistoryStateValue,
 } from '@stream-io/stream-agents';
@@ -47,10 +49,12 @@ const show = (
   selectedId?: string,
 ) => {
   const state = AgentHistoryState.preview(value);
+  const makeList = vi.spyOn(state, 'createList');
   const onOpen = vi.fn();
   const onNewChat = vi.fn();
-  const view = (selected = selectedId) => (
+  const view = (selected = selectedId, list?: AgentHistoryList) => (
     <AgentHistoryView
+      list={list}
       onNewChat={onNewChat}
       onOpen={onOpen}
       selectedId={selected}
@@ -62,16 +66,34 @@ const show = (
     container,
     onNewChat,
     onOpen,
+    madeList: makeList,
+    /** The list the view searches with. */
+    found: () => makeList.mock.results[0]!.value as AgentHistoryList,
     select: (id: string) => rerender(view(id)),
+    showList: (list: AgentHistoryList | undefined) =>
+      rerender(view(selectedId, list)),
     state,
     unmount,
   };
 };
 
-const publish = (
+function publish(
   state: AgentHistoryState,
   value: Partial<AgentHistoryStateValue>,
-) => act(() => state.state.partialNext(value));
+): void;
+function publish(
+  list: AgentHistoryList,
+  value: Partial<AgentHistoryListValue>,
+): void;
+function publish(
+  { state }: { state: { partialNext: (value: object) => void } },
+  value: object,
+) {
+  act(() => state.partialNext(value));
+}
+/** What is typed in the search, or undefined while it is closed. */
+const typedIn = (container: HTMLElement) =>
+  container.querySelector<HTMLInputElement>('input[type="search"]')?.value;
 
 const rows = (container: HTMLElement) => [
   ...container.querySelectorAll<HTMLButtonElement>(
@@ -291,15 +313,16 @@ describe('AgentHistoryView', () => {
       expect(document.activeElement).toBe(field);
 
       typeInto(field, 'week');
-      expect(state.state.getLatestValue().search).toBe('week');
       expect(titles(container)).toEqual(['Chat week']);
+      // Whatever else shows the history's own list still has all of it.
+      expect(state.state.getLatestValue().items).toHaveLength(4);
       keyDown(field, { key: 'ArrowDown' });
       expect(document.activeElement?.textContent).toBe('Chat week');
 
       act(() => field.focus());
       keyDown(field, { key: 'Escape' });
-      expect(state.state.getLatestValue().search).toBe('');
-      expect(container.querySelector('input')).toBeNull();
+      expect(typedIn(container)).toBeUndefined();
+      expect(titles(container)).toHaveLength(4);
       expect(document.activeElement).toBe(byLabel(container, 'Search'));
 
       typeInto(openSearch(container), 'week');
@@ -309,13 +332,13 @@ describe('AgentHistoryView', () => {
     });
 
     it('cancels with Escape from a result too', () => {
-      const { container, state } = show();
+      const { container } = show();
       const field = openSearch(container);
       typeInto(field, 'week');
       keyDown(field, { key: 'ArrowDown' });
       keyDown(document.activeElement!, { key: 'Escape' });
 
-      expect(state.state.getLatestValue().search).toBe('');
+      expect(typedIn(container)).toBeUndefined();
       expect(document.activeElement).toBe(byLabel(container, 'Search'));
     });
 
@@ -337,18 +360,26 @@ describe('AgentHistoryView', () => {
     });
 
     it('empties the field with its clear button, keeping the search open', () => {
-      const { container, state } = show();
+      const { container } = show();
       const field = openSearch(container);
       expect(queryByLabel(container, 'Clear search')).toBeUndefined();
 
       typeInto(field, 'week');
       click(byLabel(container, 'Clear search'));
-      expect(state.state.getLatestValue().search).toBe('');
+      expect(typedIn(container)).toBe('');
+      expect(titles(container)).toHaveLength(4);
       expect(document.activeElement).toBe(field);
     });
 
+    it('is read again with the history, for what the search finds by then', () => {
+      const { madeList } = show();
+      expect(madeList).toHaveBeenCalledWith(
+        expect.objectContaining({ reloadsWithHistory: true }),
+      );
+    });
+
     it('leaves the keys of an input method alone', () => {
-      const { container, state } = show();
+      const { container } = show();
       const field = openSearch(container);
       typeInto(field, 'week');
       keyDown(field, { isComposing: true, key: 'ArrowDown' });
@@ -358,17 +389,120 @@ describe('AgentHistoryView', () => {
       keyDown(field, { key: 'Escape', keyCode: 229 });
 
       expect(document.activeElement).toBe(field);
-      expect(state.state.getLatestValue().search).toBe('week');
+      expect(typedIn(container)).toBe('week');
+    });
+  });
+
+  describe('a list given to it', () => {
+    const search = (container: HTMLElement, text: string) => {
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, text);
+    };
+
+    it('shows it in place of every conversation, and those while it is idle', () => {
+      const { container, showList, state } = show();
+      const list = state.createList({ query: 'week' });
+      showList(list);
+      expect(titles(container)).toEqual(['Chat week']);
+
+      act(() => list.setQuery('today'));
+      expect(titles(container)).toEqual(['Chat today']);
+      act(() => list.setQuery(''));
+      expect(titles(container)).toHaveLength(4);
+      showList(undefined);
+      expect(titles(container)).toHaveLength(4);
     });
 
-    it('shows the field for a search made before it, without taking focus', () => {
-      const { container } = show({
-        items: ITEMS,
-        search: 'chat',
-        searched: 'chat',
-      });
-      expect(container.querySelector('input')?.value).toBe('chat');
-      expect(document.activeElement).toBe(document.body);
+    it('shows how it is being read, not the conversations there are', () => {
+      vi.useFakeTimers();
+      const { container, showList, state } = show();
+      const list = state.createList({ query: 'week' });
+      publish(list, { isSearching: true, items: [], status: 'loading' });
+      showList(list);
+      act(() => vi.advanceTimersByTime(300));
+      expect(titles(container)).toEqual([]);
+      expect(placeholders(container)).toHaveLength(11);
+
+      const reload = vi.spyOn(list, 'reload').mockResolvedValue();
+      publish(list, { isSearching: false, status: 'failed' });
+      click(buttonsNamed(container, 'Retry')[0]!);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('searches within its filter', () => {
+      const { container, found, showList, state } = show();
+      const filter = { project_id: 'health' };
+      const list = state.createList({ filter });
+      showList(list);
+      const searchList = () => found().state.getLatestValue();
+      search(container, 'week');
+      expect(titles(container)).toEqual(['Chat week']);
+      expect(searchList()).toMatchObject({ filter, query: 'week' });
+      expect(list.state.getLatestValue().query).toBe('');
+
+      click(buttonsNamed(container, 'Cancel')[0]!);
+      expect(searchList()).toMatchObject({ filter: undefined, status: 'idle' });
+    });
+
+    it('has no search in one that is a search itself', () => {
+      const { container, showList, state } = show();
+      const list = state.createList({ filter: { project_id: 'health' } });
+      showList(list);
+      search(container, 'week');
+      act(() => list.setQuery('chat'));
+      expect(typedIn(container)).toBeUndefined();
+      expect(queryByLabel(container, 'Search')).toBeUndefined();
+      expect(titles(container)).toHaveLength(3);
+
+      // Over for good.
+      act(() => list.setQuery(' '));
+      expect(typedIn(container)).toBeUndefined();
+      expect(queryByLabel(container, 'Search')).toBeDefined();
+    });
+
+    it('starts at the top, as a search and the list after it do', () => {
+      const { container, showList, state } = show();
+      const scroller = container.querySelector('.str-agents__history__list')!;
+      const list = state.createList({ filter: { project_id: 'health' } });
+      scroller.scrollTop = 500;
+      publish(state, { items: [...ITEMS] });
+      expect(scroller.scrollTop).toBe(500);
+      showList(list);
+      expect(scroller.scrollTop).toBe(0);
+
+      scroller.scrollTop = 500;
+      search(container, 'week');
+      expect(scroller.scrollTop).toBe(0);
+      scroller.scrollTop = 500;
+      click(buttonsNamed(container, 'Cancel')[0]!);
+      expect(scroller.scrollTop).toBe(0);
+    });
+
+    it('ends the search as another one is given', () => {
+      const { container, showList, state } = show();
+      search(container, 'week');
+      const list = state.createList({ query: 'chat' });
+      showList(list);
+      expect(typedIn(container)).toBeUndefined();
+      expect(titles(container)).toHaveLength(3);
+
+      // Over for good, not only while the other one shows.
+      showList(undefined);
+      expect(typedIn(container)).toBeUndefined();
+      expect(titles(container)).toHaveLength(4);
+    });
+
+    it('renames, pins and deletes in it through the history', () => {
+      const { container, showList, state } = show();
+      showList(state.createList({ query: 'week' }));
+      choose(container, 'week', 'Pin');
+      expect(
+        [...container.querySelectorAll('h3')].map((title) => title.textContent),
+      ).toEqual(['Pinned']);
+      expect(
+        state.state.getLatestValue().items.find(({ id }) => id === 'week')
+          ?.isPinned,
+      ).toBe(true);
     });
   });
 
@@ -401,20 +535,26 @@ describe('AgentHistoryView', () => {
     });
 
     it('says no results only for what is typed now, showing the list there was meanwhile', () => {
-      const { container, state } = show();
-      publish(state, { search: 'refund' });
+      const { container, found } = show();
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, 'refund');
+      publish(found(), { isSearching: true, status: 'loading' });
       expect(titles(container)).toHaveLength(4);
       expect(container.textContent).not.toContain('No conversations found');
 
-      publish(state, { items: [], searched: 'refund' });
+      publish(found(), { isSearching: false, status: 'ready' });
       expect(container.textContent).toContain('No conversations found');
 
-      publish(state, { search: 'refunds' });
+      publish(found(), { isSearching: true, query: 'refunds' });
+      expect(titles(container)).toEqual([]);
       expect(container.textContent).not.toContain('No conversations');
     });
 
     it('says there are none for a blank search, not no results', () => {
-      const { container } = show({ items: [], search: ' ', searched: ' ' });
+      const { container, state } = show({ status: 'loading' });
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, ' ');
+      publish(state, { status: 'ready' });
       expect(container.textContent).toContain('No conversations yet');
       expect(container.textContent).not.toContain('No conversations found');
     });
@@ -462,42 +602,49 @@ describe('AgentHistoryView', () => {
 
     it('shows a search that failed in place of the list there was', () => {
       vi.useFakeTimers();
-      const { container, state } = show();
-      publish(state, {
-        error: new Error('down'),
-        search: 'refund',
-        status: 'failed',
-      });
+      const { container, found, state } = show();
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, 'refund');
+      publish(found(), { error: new Error('down'), status: 'failed' });
       expect(titles(container)).toEqual([]);
-      expect(buttonsNamed(container, 'Retry')).toHaveLength(1);
 
-      publish(state, { status: 'loading' });
+      const reload = vi.spyOn(found(), 'reload').mockResolvedValue();
+      const reloadAll = vi.spyOn(state, 'reload');
+      click(buttonsNamed(container, 'Retry')[0]!);
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(reloadAll).not.toHaveBeenCalled();
+
+      publish(found(), { status: 'loading' });
       act(() => vi.advanceTimersByTime(300));
       expect(titles(container)).toEqual([]);
       expect(placeholders(container)).toHaveLength(11);
 
-      publish(state, {
+      publish(found(), {
         error: undefined,
         items: [item('refund', 1)],
-        searched: 'refund',
         status: 'ready',
       });
       expect(titles(container)).toEqual(['Chat refund']);
     });
 
     it('gives no focus back to a row that a failed search took away', () => {
-      const { container, state } = show();
+      const { container, found } = show();
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, 'chat');
       act(() => rows(container)[2]!.focus());
-      publish(state, { search: 'refund', status: 'failed' });
+      publish(found(), { items: [], status: 'failed' });
       expect(rows(container)).toHaveLength(0);
 
-      publish(state, { items: [...ITEMS], search: '', status: 'ready' });
+      publish(found(), { items: ITEMS, status: 'ready' });
       expect(rows(container)).toHaveLength(4);
       expect(document.activeElement).toBe(document.body);
     });
 
-    it("says there are none after a refused change's error", () => {
-      const { container } = show({ error: new Error('refused'), items: [] });
+    it('says there are none after a change that was refused', () => {
+      const { container } = show({
+        changeError: new Error('refused'),
+        items: [],
+      });
       expect(container.textContent).toContain('No conversations yet');
       expect(buttonsNamed(container, 'Retry')).toHaveLength(0);
     });
@@ -656,9 +803,21 @@ describe('AgentHistoryView', () => {
       expect(loadMore).toHaveBeenCalledTimes(3);
     });
 
-    it('offers no page again for a change that was refused', async () => {
+    it('loads the next page of a search, not of the list behind it', () => {
+      const { container, found, state } = show({ hasMore: true, items: ITEMS });
+      const loadAll = vi.spyOn(state, 'loadMore').mockResolvedValue();
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, 'chat');
+      const loadMore = vi.spyOn(found(), 'loadMore').mockResolvedValue();
+      publish(found(), { hasMore: true });
+      scrollTo(true);
+      expect(loadMore).toHaveBeenCalledTimes(1);
+      expect(loadAll).not.toHaveBeenCalled();
+    });
+
+    it('offers no page again for a refresh that failed', async () => {
       const { container, state } = show({
-        error: new Error('refused'),
+        error: new Error('down'),
         hasMore: true,
         items: ITEMS,
       });
@@ -849,7 +1008,7 @@ describe('AgentHistoryView', () => {
     });
 
     it('goes through the menu with the arrows, and Escape returns to the row', () => {
-      const { container, state } = show();
+      const { container } = show();
       click(byLabel(container, 'Search'));
       typeInto(container.querySelector('input')!, 'chat');
       const outer = vi.fn();
@@ -872,7 +1031,7 @@ describe('AgentHistoryView', () => {
       expect(document.activeElement).toBe(row);
       // Nothing around the view hears of it, and the search goes on.
       expect(outer).not.toHaveBeenCalled();
-      expect(state.state.getLatestValue().search).toBe('chat');
+      expect(typedIn(container)).toBe('chat');
       document.removeEventListener('keydown', outer);
     });
 
@@ -1131,7 +1290,7 @@ describe('AgentHistoryView', () => {
 
       expect(outer).not.toHaveBeenCalled();
       expect(sent).not.toHaveBeenCalled();
-      expect(state.state.getLatestValue().search).toBe('week');
+      expect(typedIn(container)).toBe('week');
       expect(document.activeElement?.textContent).toBe('Chat week');
     });
 

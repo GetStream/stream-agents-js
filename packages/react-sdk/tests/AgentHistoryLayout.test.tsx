@@ -443,7 +443,7 @@ describe('AgentHistoryLayout', () => {
 
   describe('a closed sidebar', () => {
     it('is out of reach, and still there', () => {
-      const { container, layout, sidebar, state } = show();
+      const { container, layout, sidebar } = show();
       click(byLabel(container, 'Search'));
       typeInto(container.querySelector('input')!, 'two');
       const list = container.querySelector('.str-agents__history__list')!;
@@ -455,7 +455,6 @@ describe('AgentHistoryLayout', () => {
       expect(isInert(sidebar)).toBe(false);
       expect(container.querySelector('.str-agents__history__list')).toBe(list);
       expect(container.querySelector('input')?.value).toBe('two');
-      expect(state.state.getLatestValue().search).toBe('two');
     });
 
     it('takes a menu and a dialog with it, and saves a rename', () => {

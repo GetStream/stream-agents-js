@@ -1,4 +1,5 @@
 import type {
+  AgentHistoryList,
   AgentHistoryState,
   AgentHistoryStateValue,
 } from '@stream-io/stream-agents';
@@ -12,8 +13,12 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
  * offer: a list too short to scroll has no other way to it.
  */
 export const useLoadMore = (
-  state: AgentHistoryState,
-  { hasMore, isLoadingMore, items }: AgentHistoryStateValue,
+  list: AgentHistoryState | AgentHistoryList,
+  {
+    hasMore,
+    isLoadingMore,
+    items,
+  }: Pick<AgentHistoryStateValue, 'hasMore' | 'isLoadingMore' | 'items'>,
   scroller: RefObject<HTMLElement | null>,
 ) => {
   const end = useRef<HTMLDivElement>(null);
@@ -21,10 +26,10 @@ export const useLoadMore = (
   const [failedAfter, setFailedAfter] =
     useState<AgentHistoryStateValue['items']>();
   const load = useStableCallback(async () => {
-    const before = state.state.getLatestValue().error;
-    await state.loadMore();
-    const now = state.state.getLatestValue();
-    // An error from before is of something else, such as a change that was refused.
+    const before = list.state.getLatestValue().error;
+    await list.loadMore();
+    const now = list.state.getLatestValue();
+    // An error from before is of something else: of reading the list again.
     if (now.error !== undefined && now.error !== before) {
       setFailedAfter(now.items);
     }
@@ -47,7 +52,7 @@ export const useLoadMore = (
     );
     observer.observe(end.current);
     return () => observer.disconnect();
-  }, [hasMore, items, load, scroller, state]);
+  }, [hasMore, items, list, load, scroller]);
   return {
     end,
     hasFailed: hasMore && !isLoadingMore && failedAfter === items,

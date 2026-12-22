@@ -315,6 +315,20 @@ The app only does what a browser may: configuring agents, switching models, mint
   }
   ```
 
+  A search or a filter is a list of its own, and any number of them can be open at once, such as for tabs. `history.state` stays every conversation, and a rename, a pin or a delete shows in each list:
+
+  ```tsx
+  const health = useAgentHistoryList(history, {
+    filter: { project_id: 'health' },
+  });
+  const refunds = useAgentHistoryList(history, { query: 'refund' });
+  const lists = { all: undefined, health, refunds };
+
+  <AgentHistoryView state={history} list={lists[tab]} {...rest} />;
+  ```
+
+  As a reply ends only `history.state` is read again. For conversations a list doesn't have yet, call its `reload()`, such as when its tab is picked, or make it with `reloadsWithHistory: true`, which is one more request each time. The sidebar's search stays within the filter of the `list` given to it, and a list with a query has none beside it.
+
   Or query, search, pin, rename and fork sessions yourself, and keep a guest's history before they sign up.
 
 ## Sample apps

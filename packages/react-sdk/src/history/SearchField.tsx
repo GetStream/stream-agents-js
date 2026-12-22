@@ -6,7 +6,6 @@ import { isInputMethodKey } from '../internal/isInputMethodKey.js';
 
 export type SearchFieldProps = {
   readonly search: string;
-  readonly takesFocus: boolean;
   readonly onSearch: (text: string) => void;
   readonly onCancel: () => void;
   /** Goes to the first result. */
@@ -19,7 +18,6 @@ export const SearchField = ({
   onDown,
   onSearch,
   search,
-  takesFocus,
 }: SearchFieldProps) => {
   const { t } = useAgentTranslation();
   const input = useRef<HTMLInputElement>(null);
@@ -31,7 +29,7 @@ export const SearchField = ({
         <input
           aria-label={label}
           autoComplete="off"
-          autoFocus={takesFocus}
+          autoFocus
           className="str-agents__history__search-input"
           onChange={(event) => onSearch(event.target.value)}
           onKeyDown={(event) => {
