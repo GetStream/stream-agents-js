@@ -40,6 +40,21 @@ describe('the stylesheet', () => {
     expect(undefinedTokens).toEqual([]);
   });
 
+  it('keeps the history layout to the width it is given, and centers what an app centers in it', () => {
+    const rulesOf = (selector: string) =>
+      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter((match) => (match[1] ?? '').trim() === selector)
+        .map((match) => match[2] ?? '')
+        .join('');
+
+    // Without it, a long line of code widens the layout, which then takes itself for a wide one.
+    expect(rulesOf('.str-agents__history-layout')).toMatch(/min-width: 0;/);
+    // A child with auto margins is as narrow as its text in a flex column.
+    const content = rulesOf('.str-agents__history-layout__content');
+    expect(content).toMatch(/min-width: 0;/);
+    expect(content).not.toMatch(/display:/);
+  });
+
   it("names only its own classes and tokens, none of stream-chat-react's", () => {
     expect(css.match(/str-chat/g) ?? []).toEqual([]);
   });

@@ -530,6 +530,9 @@
   display: flex;
   width: 100%;
   height: 100%;
+  /* Never as wide as what is in it, such as a long line of code: its width says whether the
+     sidebar is an overlay. */
+  min-width: 0;
   min-height: 0;
   /* Not `hidden`, which could still be scrolled, as to a row in the closed sidebar. */
   overflow: clip;
@@ -549,14 +552,21 @@
 /* Under the sidebar and its scrim whatever is raised in it, such as the composer. */
 .str-agents__history-layout__content {
   isolation: isolate;
-  display: flex;
   flex: 1;
-  flex-direction: column;
   min-width: 0;
 }
-/* The room left by a header over it, which its own height would take a part of. */
-.str-agents__history-layout__content > .str-agents__session {
-  flex: 1;
+/* A conversation directly in it takes the room its header leaves. Only then a column, in which
+   what an app centers with auto margins would be as narrow as its text. */
+.str-agents__history-layout__content:has(> .str-agents__session) {
+  display: flex;
+  flex-direction: column;
+}
+/* It gives way, not the header. `:where`, so that any rule of the app's wins. */
+:where(
+  .str-agents__history-layout__content:has(> .str-agents__session)
+    > :not(.str-agents__session)
+) {
+  flex-shrink: 0;
 }
 .str-agents__history-layout__scrim {
   display: none;
