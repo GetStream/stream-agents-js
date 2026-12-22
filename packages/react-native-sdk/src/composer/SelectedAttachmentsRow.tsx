@@ -13,7 +13,7 @@ import { primitives } from '../internal/tokens';
 import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
-import { Spinner } from './DictationView';
+import { ComposerSpinner } from './DictationView';
 import type { ComposerAttachment } from './MessageComposerState';
 
 const THUMBNAIL = 72;
@@ -134,7 +134,7 @@ export const SelectedAttachmentsRow = ({
                         { backgroundColor: backgroundCoreApp },
                       ]}
                     >
-                      <Spinner size={16} />
+                      <ComposerSpinner size={16} />
                     </View>
                   </>
                 ) : (
