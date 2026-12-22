@@ -285,8 +285,9 @@ export class AgentHistoryState {
   }
 
   /** The status after a read that failed: `ready` only over rows that answer what it was for. */
-  private statusOnceFailed(): 'ready' | 'failed' {
-    const { items } = this.state.getLatestValue();
+  private statusOnceFailed(
+    items = this.state.getLatestValue().items,
+  ): 'ready' | 'failed' {
     return this.query === this.shownQuery && items.length > 0
       ? 'ready'
       : 'failed';
@@ -388,7 +389,13 @@ export class AgentHistoryState {
       }
     } catch (error) {
       this.changes = this.changes.filter((one) => one !== change);
-      this.publishAnswer({ error });
+      const { status } = this.state.getLatestValue();
+      // A read that failed while there was nothing to show no longer hides what is back.
+      this.publishAnswer(
+        status === 'failed'
+          ? { error, status: this.statusOnceFailed(this.items()) }
+          : { error },
+      );
       return false;
     }
     change.done = true;
@@ -399,7 +406,9 @@ export class AgentHistoryState {
     return true;
   }
 
-  private publishAnswer(changes: { error?: unknown }): void {
+  private publishAnswer(
+    changes: Partial<Pick<AgentHistoryStateValue, 'error' | 'status'>>,
+  ): void {
     if (!this.closed) {
       this.publish({ items: this.items(), ...changes });
     }

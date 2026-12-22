@@ -777,6 +777,23 @@ describe('the agent history', () => {
       assert.deepEqual(ids(), ['a', 'c']);
     });
 
+    it('shows a conversation whose delete is refused, though a refresh failed meanwhile', async () => {
+      const slow = held();
+      router.serve('POST', QUERY, (_, calls) =>
+        calls === 0 ? page([session('a')]) : failure,
+      );
+      router.serve('DELETE', path('a'), () => slow.reply);
+      await read();
+
+      const deleting = history.delete('a');
+      await history.reload();
+      assert.equal(value().status, 'failed');
+      slow.answer(refusal);
+      assert.equal(await deleting, false);
+      assert.deepEqual([value().status, ids()], ['ready', ['a']]);
+      assert.ok(value().error);
+    });
+
     it('counts a delete of a conversation already gone as done', async () => {
       router.serve('POST', QUERY, page([session('a', 2), session('b', 1)]));
       router.serve('DELETE', path('a'), { ...failure, status: 404 });
