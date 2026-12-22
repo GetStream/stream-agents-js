@@ -492,6 +492,73 @@ describe('the agent history', () => {
     assert.equal(value().error, undefined);
   });
 
+  it('fails when a refresh or a next page fails with nothing to show', async () => {
+    router.serve('POST', QUERY, (_, calls) =>
+      calls === 0 ? page([]) : failure,
+    );
+    await read();
+    await history.reload();
+    assert.equal(value().status, 'failed');
+
+    history.close();
+    router.serve('DELETE', '/v1/agents/sessions/a', { status: 204 });
+    router.serve('POST', QUERY, (_, calls) =>
+      calls === 0 ? page([session('a')], 'c2') : failure,
+    );
+    await read();
+    assert.equal(await history.delete('a'), true);
+    assert.equal(value().status, 'ready');
+    await history.loadMore();
+    assert.equal(value().status, 'failed');
+    assert.equal(value().hasMore, true);
+  });
+
+  it('fails a search that fails, until it is read again, changed or cleared', async (t) => {
+    let isDown = true;
+    router.serve('POST', QUERY, (request) => {
+      const text = searchedFor(request.body);
+      if (!text) {
+        return page([session('a')]);
+      }
+      return isDown ? failure : page([session(text)]);
+    });
+    await read();
+    const clock = useFakeClock(t);
+    const search = async (text: string) => {
+      history.setSearch(text);
+      await clock.advance(300);
+    };
+
+    await search('f');
+    await until(() => value().status === 'failed');
+    assert.ok(value().error);
+    // The list there was, and what it answers.
+    assert.deepEqual(ids(), ['a']);
+    assert.equal(value().searched, '');
+
+    isDown = false;
+    const retrying = history.reload();
+    assert.equal(value().status, 'loading');
+    await retrying;
+    assert.equal(value().status, 'ready');
+    assert.deepEqual(ids(), ['f']);
+
+    isDown = true;
+    await search('g');
+    await until(() => value().status === 'failed');
+    isDown = false;
+    await search('h');
+    await until(() => value().searched === 'h');
+    assert.equal(value().status, 'ready');
+
+    isDown = true;
+    await search('i');
+    await until(() => value().status === 'failed');
+    history.setSearch('');
+    assert.equal(value().status, 'ready');
+    assert.deepEqual(ids(), ['a']);
+  });
+
   it('keeps a failed search’s error, loading no more of the list behind it', async (t) => {
     router.serve('POST', QUERY, (request) =>
       searchedFor(request.body) ? failure : page([session('a')], 'c2'),

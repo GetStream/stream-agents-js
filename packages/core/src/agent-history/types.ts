@@ -12,7 +12,11 @@ export type AgentHistoryItem = {
 export type AgentHistoryStateValue = {
   /** Pinned first, then newest first. */
   readonly items: readonly AgentHistoryItem[];
-  /** How the list shown was read. It stays `ready` while being refreshed. */
+  /**
+   * How the last read went. It stays `ready` while the list shown is refreshed, and if that or
+   * its next page fails. It is `failed` when that leaves nothing to show: `items` are then none,
+   * or still those of `searched` after a search that failed.
+   */
   readonly status: 'loading' | 'ready' | 'failed';
   /**
    * The last failure, of a read or of a change. A read that succeeds clears it, and so does a

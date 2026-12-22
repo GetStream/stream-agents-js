@@ -83,6 +83,7 @@ class AgentHistoryState: typeof AgentHistoryState
     stale: any
     startRead: any
     state: StateStore<AgentHistoryStateValue>
+    statusOnceFailed: any
     unsearched: any
 type AgentHistoryStateOptions = {…}
     pageSize?: number | undefined

@@ -248,8 +248,7 @@ export class AgentHistoryState {
     } catch (error) {
       if (ticket === this.reads) {
         this.replacing = false;
-        const shown = this.state.getLatestValue().status === 'ready';
-        this.publish({ status: shown ? 'ready' : 'failed', error });
+        this.publish({ status: this.statusOnceFailed(), error });
       }
     }
   }
@@ -276,9 +275,21 @@ export class AgentHistoryState {
       }
     } catch (error) {
       if (ticket === this.reads) {
-        this.publish({ isLoadingMore: false, error });
+        this.publish({
+          isLoadingMore: false,
+          status: this.statusOnceFailed(),
+          error,
+        });
       }
     }
+  }
+
+  /** The status after a read that failed: `ready` only over rows that answer what it was for. */
+  private statusOnceFailed(): 'ready' | 'failed' {
+    const { items } = this.state.getLatestValue();
+    return this.query === this.shownQuery && items.length > 0
+      ? 'ready'
+      : 'failed';
   }
 
   /**
