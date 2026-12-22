@@ -7,9 +7,7 @@ import type { AgentSessionState } from '../../agent-session/state.js';
 import type { AgentHandle } from '../../resources/handle.js';
 import { useAgentOwner } from '../hooks/agent-owner.js';
 import { isAnswering } from '../internal/status.js';
-
-/** How long after a reply ends the list is read again for a title, which the router gives later. */
-const TITLE_AFTER_MS = [2000, 5000, 10_000];
+import { titleWaits, type TitleWaits } from './titleWaits.js';
 
 /**
  * The history of `agent`'s conversations for as long as the component is mounted: made in an
@@ -22,9 +20,9 @@ const TITLE_AFTER_MS = [2000, 5000, 10_000];
  *
  * The state is the same one for as long as `agent` and its signed-in user are, as with
  * `useAgentSessionState`. `pageSize` is read when it is made. `conversation`, the one on screen,
- * is followed: the list is read again as each of its replies ends. The router titles a new
- * conversation a little after that, so the list is read up to three times more, over 10 seconds,
- * until the title is there.
+ * is followed: the list is read again as each of its replies ends, or as it is left during one.
+ * The router titles a new conversation a little after that, up to half a minute later, and the
+ * list is read a few times more until the title is there, whichever conversation is open by then.
  */
 export function useAgentHistoryState(
   agent: AgentHandle | undefined,
@@ -37,6 +35,7 @@ export function useAgentHistoryState(
     owner: object;
     agent: AgentHandle;
     state: AgentHistoryState;
+    titles: TitleWaits;
   }>();
   // Read when the state is made, not followed: a new options object each render changes nothing.
   const latestOptions = useRef(options);
@@ -44,47 +43,46 @@ export function useAgentHistoryState(
   useEffect(() => {
     if (!agent) return;
     const created = AgentHistoryState.create(agent, latestOptions.current);
-    setMade({ owner, agent, state: created });
+    const titles = titleWaits(created);
+    setMade({ owner, agent, state: created, titles });
     return () => {
       // Shows nothing of a closed history while the next one is made.
       setMade((shown) => (shown?.state === created ? undefined : shown));
+      // Before the effect below is cleaned up, so going away is not taken for leaving a reply.
+      titles.close();
       created.close();
     };
   }, [agent, owner]);
   // The state made for the agent or user before is still held for one render after either changes.
-  const state =
-    made?.owner === owner && made.agent === agent ? made.state : undefined;
+  const shown =
+    made?.owner === owner && made.agent === agent ? made : undefined;
+  const titles = shown?.titles;
   const { conversation } = options;
   useEffect(() => {
-    if (!state || !conversation) return;
-    let timers: ReturnType<typeof setTimeout>[] = [];
-    const stopWaiting = () => timers.forEach(clearTimeout);
+    if (!titles || !conversation) return;
+    /** What it is doing, as last heard. */
+    let last: { id: string | undefined; answering: boolean } | undefined;
     const unsubscribe = conversation.state.subscribeWithSelector(
       ({ session, status }) => ({
-        answering: isAnswering(status),
         id: session?.id,
+        answering: isAnswering(status),
       }),
-      ({ answering, id }, before) => {
-        stopWaiting();
-        if (!before?.answering || answering) return;
-        void state.reload();
-        // Left while it was answered: the title of the one opened isn't on its way.
-        if (id !== before.id) return;
-        timers = TITLE_AFTER_MS.map((ms) =>
-          setTimeout(() => {
-            const { items } = state.state.getLatestValue();
-            const item = items.find((each) => each.id === id);
-            if (item && !item.title) {
-              void state.reload();
-            }
-          }, ms),
-        );
+      (now, before) => {
+        last = now;
+        if (!before?.answering) return;
+        // Its first id is a session opening. Another one, or none, is the conversation left.
+        const isLeft = before.id !== undefined && now.id !== before.id;
+        if (isLeft || !now.answering) {
+          titles.start(isLeft ? before.id : now.id);
+        }
       },
     );
     return () => {
       unsubscribe();
-      stopWaiting();
+      if (last?.answering && last.id !== undefined) {
+        titles.start(last.id);
+      }
     };
-  }, [state, conversation]);
-  return state;
+  }, [titles, conversation]);
+  return shown?.state;
 }

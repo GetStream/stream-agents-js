@@ -14,7 +14,7 @@ import {
   type AgentHistoryStateOptions,
 } from '../src/index.js';
 import { historyGroups, useAgentHistoryState } from '../src/react.js';
-import { settle, useFakeClock as fakeClock } from './clock.js';
+import { activeClock, settle, useFakeClock as fakeClock } from './clock.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 
@@ -233,42 +233,55 @@ describe('useAgentHistoryState', () => {
     await view.unmount();
   });
 
-  describe('once a reply has ended', () => {
+  describe('waiting for a title', () => {
     type Router = {
       queries: number;
       /** The title it has given conversation `a` by now. */
       title: string | undefined;
     };
+    type Shown = { conversation: AgentSessionState | undefined };
 
-    /** The history of a router that has `a`, untitled, with a conversation answering in `id`. */
-    async function answering(t: TestContext, id = 'a') {
+    /** A conversation in the session `id`, or in none yet, that is being answered. */
+    function answered(id?: string) {
+      const conversation = AgentSessionState.preview({ status: streaming });
+      if (id) moveTo(conversation, id);
+      return conversation;
+    }
+
+    function moveTo(
+      conversation: AgentSessionState,
+      id: string | undefined,
+      status = conversation.state.getLatestValue().status,
+    ) {
+      const session = id && ({ id } as AgentSessionStateValue['session']);
+      conversation.state.partialNext({ session: session || undefined, status });
+    }
+
+    /**
+     * The history of a router that has `a`, untitled, which only a search for "trip" leaves out,
+     * with `conversation` on screen.
+     */
+    async function showing(t: TestContext, conversation = answered('a')) {
       const router: Router = { queries: 0, title: undefined };
       const api = new StreamAgents({
         apiKey: 'test',
         userId: 'john',
         token: 'a',
-        fetch: async () => {
+        fetch: async (_, init) => {
           router.queries += 1;
-          return Response.json({
-            items: [
-              {
-                id: 'a',
-                conversation_id: 'agent:a',
-                created_at: '2026-12-22T09:00:00Z',
-                title: router.title,
-              },
-            ],
-            has_more: false,
-          });
+          const a = {
+            id: 'a',
+            conversation_id: 'agent:a',
+            created_at: '2026-12-22T09:00:00Z',
+            title: router.title,
+          };
+          const isSearch = String(init?.body).includes('trip');
+          return Response.json({ items: isSearch ? [] : [a], has_more: false });
         },
       });
-      const conversation = AgentSessionState.preview({ status: streaming });
-      conversation.state.partialNext({
-        session: { id } as AgentSessionStateValue['session'],
-      });
       const view = hooked(
-        () => useAgentHistoryState(api.agent('support'), { conversation }),
-        {},
+        (shown: Shown) => useAgentHistoryState(api.agent('support'), shown),
+        { conversation } as Shown,
       );
       await view.settle(
         (state) => state?.state.getLatestValue().status === 'ready',
@@ -283,91 +296,227 @@ describe('useAgentHistoryState', () => {
         await clock.advance(ms, 500);
         return router.queries - 1;
       };
-      return { become, conversation, queriesAfter, router, view };
+      /** Leaves the conversation on screen for another, with none between, as a keyed screen does. */
+      const leaveFor = (next: AgentSessionState) => {
+        view.rerender({ conversation: undefined });
+        view.rerender({ conversation: next });
+      };
+      const title = () => view.current?.state.getLatestValue().items[0]?.title;
+      return {
+        api,
+        become,
+        conversation,
+        leaveFor,
+        queriesAfter,
+        router,
+        title,
+        view,
+      };
     }
 
     it('reads again until the router has titled the conversation', async (t) => {
-      const { become, queriesAfter, router, view } = await answering(t);
+      const { become, queriesAfter, router, title, view } = await showing(t);
       await become(idle);
       assert.equal(await queriesAfter(1500), 1);
       assert.equal(await queriesAfter(500), 2);
       router.title = 'Weekend in Lisbon';
       assert.equal(await queriesAfter(2500), 2);
       assert.equal(await queriesAfter(500), 3);
-      assert.equal(
-        view.current?.state.getLatestValue().items[0]?.title,
-        'Weekend in Lisbon',
-      );
+      assert.equal(title(), 'Weekend in Lisbon');
 
       assert.equal(await queriesAfter(60_000), 3);
       await view.unmount();
     });
 
-    it('gives up on a title after 10 seconds', async (t) => {
-      const { become, queriesAfter, view } = await answering(t);
+    it('gives up after 30 seconds, all the router gives itself', async (t) => {
+      const { become, queriesAfter, view } = await showing(t);
       await become(idle);
-      assert.equal(await queriesAfter(9500), 3);
-      assert.equal(await queriesAfter(500), 4);
-      assert.equal(await queriesAfter(60_000), 4);
+      assert.equal(await queriesAfter(10_000), 4);
+      assert.equal(await queriesAfter(19_500), 4);
+      assert.equal(await queriesAfter(500), 5);
+      assert.equal(await queriesAfter(60_000), 5);
       await view.unmount();
     });
 
     it('reads once for a conversation with a title', async (t) => {
-      const { become, queriesAfter, router, view } = await answering(t);
+      const { become, queriesAfter, router, view } = await showing(t);
       router.title = 'Weekend in Lisbon';
       await become(idle);
       assert.equal(await queriesAfter(60_000), 1);
       await view.unmount();
     });
 
-    it('reads once for a conversation that is not listed', async (t) => {
-      const { become, queriesAfter, view } = await answering(t, 'incognito');
+    it('reads once for a conversation that is not listed, as an incognito one', async (t) => {
+      const { become, leaveFor, queriesAfter, view } = await showing(
+        t,
+        answered('incognito'),
+      );
       await become(idle);
       assert.equal(await queriesAfter(60_000), 1);
+
+      await become(streaming);
+      leaveFor(AgentSessionState.preview());
+      assert.equal(await queriesAfter(60_000), 2);
       await view.unmount();
     });
 
-    it('stops waiting for a title as another reply starts', async (t) => {
-      const { become, queriesAfter, view } = await answering(t);
+    it('waits on as another reply starts, and anew as it ends', async (t) => {
+      const { become, queriesAfter, view } = await showing(t);
+      await become(idle);
+      assert.equal(await queriesAfter(3000), 2);
+      await become(thinking);
+      assert.equal(await queriesAfter(2000), 3);
+
+      // The first wait's reads at 10 and 30 seconds go: four more follow this end.
+      await become(idle);
+      assert.equal(await queriesAfter(0), 4);
+      assert.equal(await queriesAfter(60_000), 8);
+      await view.unmount();
+    });
+
+    it('waits on for a conversation left once its reply had ended', async (t) => {
+      const { become, leaveFor, queriesAfter, router, title, view } =
+        await showing(t);
       await become(idle);
       assert.equal(await queriesAfter(1000), 1);
-      await become(thinking);
-      assert.equal(await queriesAfter(60_000), 1);
+      leaveFor(AgentSessionState.preview());
+      assert.equal(await queriesAfter(9000), 4);
+      router.title = 'Weekend in Lisbon';
+      assert.equal(await queriesAfter(60_000), 5);
+      assert.equal(title(), 'Weekend in Lisbon');
+      await view.unmount();
+    });
 
+    it('waits on for it as the same state moves to another', async (t) => {
+      const { become, conversation, queriesAfter, view } = await showing(t);
       await become(idle);
+      moveTo(conversation, undefined);
+      moveTo(conversation, 'b');
       assert.equal(await queriesAfter(60_000), 5);
       await view.unmount();
     });
 
-    it('stops waiting for a title as another conversation opens', async (t) => {
-      const { become, conversation, queriesAfter, view } = await answering(t);
+    it('waits for one left during its reply, as for one whose reply ended', async (t) => {
+      const { become, conversation, leaveFor, queriesAfter, view } =
+        await showing(t);
+      const next = answered('b');
+      leaveFor(next);
+      assert.equal(await queriesAfter(0), 1);
+      assert.equal(await queriesAfter(60_000), 5);
+
+      // Heard no more once it is left.
       await become(idle);
-      conversation.state.partialNext({ session: undefined });
-      // Back in the first one: its reply ended long ago.
-      conversation.state.partialNext({
-        session: { id: 'a' } as AgentSessionStateValue['session'],
-      });
-      assert.equal(await queriesAfter(60_000), 1);
+      assert.equal(await queriesAfter(60_000), 5);
+
+      // Each has a wait of its own: the one for `b`, not listed, reads just once.
+      leaveFor(conversation);
+      assert.equal(await queriesAfter(60_000), 6);
       await view.unmount();
     });
 
-    it('waits for no title of a conversation opened during a reply', async (t) => {
-      const { conversation, queriesAfter, view } = await answering(t, 'b');
-      conversation.state.partialNext({
-        session: { id: 'a' } as AgentSessionStateValue['session'],
-        status: idle,
+    for (const [how, move] of [
+      ['a new one', (state) => moveTo(state, undefined, idle)],
+      ['another, answered too', (state) => moveTo(state, 'b')],
+      ['none, as it is closed', (state) => moveTo(state, undefined)],
+    ] satisfies [string, (state: AgentSessionState) => void][]) {
+      it(`waits for one left during its reply as its state moves to ${how}`, async (t) => {
+        const { conversation, queriesAfter, view } = await showing(t);
+        move(conversation);
+        assert.equal(await queriesAfter(0), 1);
+        assert.equal(await queriesAfter(60_000), 5);
+        await view.unmount();
       });
-      assert.equal(await queriesAfter(60_000), 1);
+    }
+
+    it('waits once for one closed and taken away during its reply', async (t) => {
+      const { conversation, queriesAfter, view } = await showing(t);
+      moveTo(conversation, undefined);
+      view.rerender({ conversation: undefined });
+      assert.equal(await queriesAfter(0), 1);
+      assert.equal(await queriesAfter(60_000), 5);
       await view.unmount();
     });
 
-    it('stops waiting for a title once unmounted', async (t) => {
-      const { become, queriesAfter, view } = await answering(t);
-      const reload = mock.method(view.current!, 'reload');
+    it('takes a session that opens during a reply for no other conversation', async (t) => {
+      const { become, conversation, queriesAfter, view } = await showing(
+        t,
+        answered(),
+      );
+      moveTo(conversation, 'a');
+      assert.equal(await queriesAfter(60_000), 0);
       await become(idle);
+      assert.equal(await queriesAfter(0), 1);
+      assert.equal(await queriesAfter(60_000), 5);
       await view.unmount();
-      assert.equal(await queriesAfter(60_000), 1);
+    });
+
+    it('has the title once a search that left the conversation out is cleared', async (t) => {
+      const { become, queriesAfter, router, title, view } = await showing(t);
+      await become(idle);
+      view.current?.setSearch('trip');
+      assert.equal(await queriesAfter(1000), 2);
+      assert.deepEqual(view.current?.state.getLatestValue().items, []);
+      router.title = 'Weekend in Lisbon';
+      assert.equal(await queriesAfter(60_000), 6);
+
+      view.current?.setSearch('');
+      assert.equal(await queriesAfter(0), 7);
+      assert.equal(title(), 'Weekend in Lisbon');
+      await view.unmount();
+    });
+
+    it('is over once unmounted, during a reply too', async (t) => {
+      for (const status of [idle, streaming]) {
+        const { become, queriesAfter, view } = await showing(t);
+        const reload = mock.method(view.current!, 'reload');
+        await become(status);
+        const reloads: number = status === idle ? 1 : 0;
+        await view.unmount();
+        assert.equal(await queriesAfter(60_000), reloads);
+        assert.equal(reload.mock.callCount(), reloads);
+        activeClock()?.restore();
+      }
+    });
+
+    it('is over with the history of the user before', async (t) => {
+      for (const status of [idle, streaming]) {
+        const { api, become, view, queriesAfter } = await showing(t);
+        const before = view.current;
+        const reload = mock.method(before!, 'reload');
+        await become(status);
+        const reloads: number = status === idle ? 1 : 0;
+        await api.setUser('jane', 'b');
+        await settle();
+        assert.notEqual(view.current, before);
+        await queriesAfter(60_000);
+        assert.equal(reload.mock.callCount(), reloads);
+        await view.unmount();
+        activeClock()?.restore();
+      }
+    });
+
+    it('takes no conversation for left as Strict Mode runs the effects twice', async (t) => {
+      const reload = mock.method(AgentHistoryState.prototype, 'reload');
+      const { api } = counting();
+      const conversation = answered('a');
+      let shown: AgentHistoryState | undefined;
+      function History() {
+        shown = useAgentHistoryState(api.agent('support'), { conversation });
+        return null;
+      }
+      const view = mounted(
+        <StrictMode>
+          <History />
+        </StrictMode>,
+      );
+      await view.settle(() => shown?.state.getLatestValue().status === 'ready');
+      const clock = fakeClock(t);
+      await clock.advance(60_000, 500);
+      assert.equal(reload.mock.callCount(), 0);
+
+      conversation.state.partialNext({ status: idle });
       assert.equal(reload.mock.callCount(), 1);
+      await view.unmount();
     });
   });
 
