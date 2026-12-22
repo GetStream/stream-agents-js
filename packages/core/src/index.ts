@@ -43,6 +43,13 @@ export {
 
 export { AgentHandle } from './resources/handle.js';
 
+export { AgentHistoryState } from './agent-history/state.js';
+export {
+  type AgentHistoryItem,
+  type AgentHistoryStateOptions,
+  type AgentHistoryStateValue,
+} from './agent-history/types.js';
+
 export {
   Connections,
   type Authorization,
