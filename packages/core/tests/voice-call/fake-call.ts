@@ -1,6 +1,8 @@
 import { StateStore } from '@stream-io/state-store';
 
 import type {
+  MediaCamera,
+  MediaCameraFrame,
   MediaPlatform,
   VoiceCall,
   VoiceCallCredentials,
@@ -153,8 +155,80 @@ export class FakeVoiceCall implements VoiceCall {
   }
 }
 
+/**
+ * A camera held in memory: it records what was done to it in `log`, and the test shows frames,
+ * ends it by itself, refuses it or holds its start.
+ */
+export class FakeCamera implements MediaCamera {
+  /** What the next start rejects with, such as a refused permission. */
+  refuse: unknown;
+  /** Holds the next starts until the test lets them go. */
+  held: Promise<void> | undefined;
+  /** The frames kept, by id: what `jpeg` loads. */
+  readonly kept = new Map<number, string>();
+  private readonly log: string[];
+  private onFrame: ((frame: MediaCameraFrame) => void) | undefined;
+  private onEnded: ((failure?: unknown) => void) | undefined;
+
+  constructor(log: string[]) {
+    this.log = log;
+  }
+
+  /** Whether it is on: started, and neither stopped nor ended since. */
+  get isOn(): boolean {
+    return this.onFrame !== undefined;
+  }
+
+  async start(
+    onFrame: (frame: MediaCameraFrame) => void,
+    onEnded: (failure?: unknown) => void,
+  ): Promise<void> {
+    this.log.push('camera.start');
+    await this.held;
+    if (this.refuse !== undefined) {
+      this.log.push('camera.refused');
+      throw this.refuse;
+    }
+    this.onFrame = onFrame;
+    this.onEnded = onEnded;
+  }
+
+  stop(): void {
+    this.log.push('camera.stop');
+    this.onFrame = undefined;
+    this.onEnded = undefined;
+    this.kept.clear();
+  }
+
+  async jpeg(id: number): Promise<string> {
+    const jpeg = this.kept.get(id);
+    if (jpeg === undefined) {
+      throw new Error(`frame ${id} is gone`);
+    }
+    return jpeg;
+  }
+
+  /** The camera keeping frame `id`, a JPEG of `jpeg`, taken at `capturedAt`. */
+  shows(id: number, jpeg: string, capturedAt = Date.now()): void {
+    this.kept.set(id, jpeg);
+    this.onFrame?.({ id, capturedAt });
+  }
+
+  /** The camera going off by itself: failing with `failure`, or to the background without one. */
+  ends(failure?: unknown): void {
+    const onEnded = this.onEnded;
+    this.onFrame = undefined;
+    this.onEnded = undefined;
+    this.kept.clear();
+    onEnded?.(failure);
+  }
+}
+
 /** A platform with nothing behind it, whose microphone reads `level` where one is given. */
-export function fakePlatform(level?: () => number): MediaPlatform {
+export function fakePlatform(
+  level?: () => number,
+  camera?: MediaCamera,
+): MediaPlatform {
   return {
     createPeerConnection: () => {
       throw new Error('a fake platform makes no peer connections');
@@ -168,6 +242,7 @@ export function fakePlatform(level?: () => number): MediaPlatform {
       webrtcAudioOnly: true,
     }),
     ...(level ? { localLevel: level } : {}),
+    ...(camera ? { camera } : {}),
   };
 }
 

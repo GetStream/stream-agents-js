@@ -17,6 +17,7 @@ public class StreamAgentsPackage extends TurboReactPackage {
   private static final String AGENT_MODULE = "StreamAgentsAgent";
   private static final String PHOTOS_MODULE = "StreamAgentsPhotos";
   private static final String AUDIO_MODULE = "StreamAgentsAudio";
+  private static final String CAMERA_MODULE = "StreamAgentsCamera";
 
   @Nullable
   @Override
@@ -35,6 +36,10 @@ public class StreamAgentsPackage extends TurboReactPackage {
 
     if (name.equals(AUDIO_MODULE)) {
       return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsAudioModule", reactContext);
+    }
+
+    if (name.equals(CAMERA_MODULE)) {
+      return createNewArchModule("io.getstream.agents.reactnative.StreamAgentsCameraModule", reactContext);
     }
 
     return null;
@@ -88,13 +93,27 @@ public class StreamAgentsPackage extends TurboReactPackage {
                       false, // isCxxModule
                       true // isTurboModule
               ));
+      moduleInfos.put(
+              CAMERA_MODULE,
+              new ReactModuleInfo(
+                      CAMERA_MODULE,
+                      CAMERA_MODULE,
+                      false, // canOverrideExistingModule
+                      false, // needsEagerInit
+                      false, // hasConstants
+                      false, // isCxxModule
+                      true // isTurboModule
+              ));
       return moduleInfos;
     };
   }
 
   @Override
   public List<ViewManager> createViewManagers(ReactApplicationContext reactContext) {
-    return Arrays.<ViewManager>asList(new StreamAgentsShimmerViewManager(), new StreamAgentsPerfTextViewManager());
+    return Arrays.<ViewManager>asList(
+            new StreamAgentsShimmerViewManager(),
+            new StreamAgentsPerfTextViewManager(),
+            new StreamAgentsCameraPreviewManager());
   }
 
   @Nullable

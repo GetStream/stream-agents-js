@@ -61,6 +61,9 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'composer.photos.loading.error',
   'message.unsupportedStep.text',
   'toolCall.status.declined.label',
+  // The web's voice has no camera button: the agent looks through the phone's camera.
+  'voice.cameraOff.accessibilityLabel',
+  'voice.cameraOn.accessibilityLabel',
   'voice.microphoneNeeded.error',
   'voice.visualization.accessibilityLabel',
 ];

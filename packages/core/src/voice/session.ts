@@ -264,11 +264,16 @@ export class VoiceSession {
       }
       return Promise.reject(cause);
     }
-    if (phase.kind === 'joining') {
-      return phase.done;
-    }
-    if (phase.kind === 'joined') {
-      return Promise.resolve();
+    if (phase.kind === 'joining' || phase.kind === 'joined') {
+      const joined = phase.kind === 'joining' ? phase.done : Promise.resolve();
+      if (options.camera !== true) {
+        return joined;
+      }
+      return joined.then(() =>
+        this.state.getLatestValue().isCameraEnabled
+          ? undefined
+          : this.setCameraEnabled(true),
+      );
     }
     // A join left while it was dialling may still be landing, and it hangs up what it lands on.
     // Dialling again before it has would have two calls of the same id in the video client at

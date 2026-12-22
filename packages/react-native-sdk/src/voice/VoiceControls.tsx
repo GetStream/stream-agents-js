@@ -10,7 +10,13 @@ import {
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
-import { HangUpIcon, MicrophoneIcon, MicrophoneOffIcon } from './icons';
+import {
+  CameraIcon,
+  CameraOffIcon,
+  HangUpIcon,
+  MicrophoneIcon,
+  MicrophoneOffIcon,
+} from './icons';
 
 export type VoiceControlsProps = {
   /** Whether this device is on the call, or joining it. */
@@ -25,6 +31,13 @@ export type VoiceControlsProps = {
   /** Joins the call. */
   readonly onStart: () => void;
   readonly onToggleMute: () => void;
+  /** Whether this device's camera is on, for the agent to look through. */
+  readonly isCameraEnabled?: boolean | undefined;
+  /**
+   * Turns the camera on or off. The camera button shows only when this is given, beside mute,
+   * on the call.
+   */
+  readonly onToggleCamera?: (() => void) | undefined;
   /** Leaves the call. */
   readonly onHangUp: () => void;
   readonly style?: ViewStyle | undefined;
@@ -32,16 +45,19 @@ export type VoiceControlsProps = {
 
 /**
  * The call's buttons: a button that starts it, or retries it once joining failed, and, on the
- * call, mute and hang up. The counterpart of iOS's `VoiceControls`.
+ * call, mute, the camera when `onToggleCamera` is given, and hang up. The counterpart of iOS's
+ * `VoiceControls`.
  */
 export const VoiceControls = ({
   canMute,
   canStart = true,
   failed,
   isActive,
+  isCameraEnabled = false,
   isMuted,
   onHangUp,
   onStart,
+  onToggleCamera,
   onToggleMute,
   style,
 }: VoiceControlsProps) => {
@@ -108,6 +124,34 @@ export const VoiceControls = ({
           <MicrophoneIcon color={colors.textPrimary} />
         )}
       </Pressable>
+      {onToggleCamera ? (
+        <Pressable
+          accessibilityLabel={
+            isCameraEnabled
+              ? t('voice.cameraOff.accessibilityLabel', 'Turn camera off')
+              : t('voice.cameraOn.accessibilityLabel', 'Turn camera on')
+          }
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canMute, selected: isCameraEnabled }}
+          disabled={!canMute}
+          onPress={onToggleCamera}
+          style={({ pressed }) => [
+            styles.button,
+            {
+              backgroundColor: isCameraEnabled
+                ? colors.backgroundCoreInverse
+                : colors.backgroundCoreSurfaceDefault,
+              opacity: !canMute ? 0.5 : pressed ? 0.7 : 1,
+            },
+          ]}
+        >
+          {isCameraEnabled ? (
+            <CameraIcon color={colors.textOnInverse} />
+          ) : (
+            <CameraOffIcon color={colors.textPrimary} />
+          )}
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityLabel={t('voice.hangUp.accessibilityLabel', 'Hang up')}
         accessibilityRole="button"

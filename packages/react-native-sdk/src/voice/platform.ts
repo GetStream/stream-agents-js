@@ -7,7 +7,9 @@ import { Platform } from 'react-native';
 
 import { onNetworkChange } from '../internal/network';
 import NativeStreamAgentsAudio from '../native-specs/NativeStreamAgentsAudio';
+import NativeStreamAgentsCamera from '../native-specs/NativeStreamAgentsCamera';
 import { audioSessionStarted, callAudioSession } from './callAudio';
+import { nativeCamera } from './camera';
 import { requireWebRTC } from './webrtc';
 
 /** The device, from `StreamAgentsAudio`, or what React Native knows where it isn't built in. */
@@ -25,13 +27,17 @@ const deviceDetails = () => {
   };
 };
 
+const camera = nativeCamera(NativeStreamAgentsCamera);
+
 /**
  * React Native, for the call client behind `@stream-io/stream-agents/voice`: WebRTC from
  * `@stream-io/react-native-webrtc-audio-only` or else `@stream-io/react-native-webrtc`, the
- * network from NetInfo, and the audio session and the device from `StreamAgentsAudio`. WebRTC
- * plays the remote audio on its own, so there is no `attachRemoteAudio`.
+ * network from NetInfo, the audio session and the device from `StreamAgentsAudio`, and the camera
+ * the agent looks through from `StreamAgentsCamera`, where the app has it. WebRTC plays the remote
+ * audio on its own, so there is no `attachRemoteAudio`.
  */
 export const reactNativeMediaPlatform: MediaPlatform = {
+  ...(camera ? { camera } : {}),
   createPeerConnection: (configuration) => {
     const { RTCPeerConnection } = requireWebRTC().module;
     return new RTCPeerConnection(configuration);
