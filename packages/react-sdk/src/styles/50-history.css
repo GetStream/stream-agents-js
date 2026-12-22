@@ -434,6 +434,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  gap: var(--str-agents__spacing-xxxs);
   width: 224px;
   max-height: calc(100vh - 16px);
   margin: 0;
@@ -442,8 +443,8 @@
   border: 0;
   border-radius: var(--str-agents__radius-menu);
   outline: none;
-  background-color: var(--str-agents__background-core-elevation-1);
-  box-shadow: var(--str-agents__shadow-elevation-2);
+  background-color: var(--str-agents__background-core-elevation-2);
+  box-shadow: var(--str-agents__shadow-elevation-3);
   color: var(--str-agents__text-primary);
   animation: str-agents__fade-in 150ms ease;
 }
@@ -456,13 +457,18 @@
   gap: var(--str-agents__spacing-xs);
   height: 32px;
   padding: var(--str-agents__spacing-xs);
-  border-radius: var(--str-agents__radius-md);
+  /* The menu's corner less the padding, so that the two run side by side whatever a brand's is. */
+  border-radius: max(
+    0px,
+    var(--str-agents__radius-menu) - var(--str-agents__spacing-xxs)
+  );
   cursor: pointer;
   font-weight: var(--str-agents__typography-font-weight-semi-bold);
 }
 .str-agents__history__menu-item svg {
   width: var(--str-agents__icon-size-sm);
   height: var(--str-agents__icon-size-sm);
+  color: var(--str-agents__text-secondary);
 }
 .str-agents__history__menu-item:is(:hover, :focus-visible) {
   background-color: var(--str-agents__background-utility-hover);
@@ -471,7 +477,8 @@
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }
-.str-agents__history__menu-item--destructive {
+.str-agents__history__menu-item--destructive,
+.str-agents__history__menu-item--destructive svg {
   color: var(--str-agents__accent-error);
 }
 
