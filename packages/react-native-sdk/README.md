@@ -387,7 +387,7 @@ While a call is live, `io.getstream.agents.reactnative.audio.StreamAgentsAudioSe
 
 The agent can look through the phone's camera on a call, as on Android. The camera is never sent on the call, which stays audio only: the phone samples it twice a second, keeps the newest eight frames (upright, at most 1024 pixels on the longest side, JPEG quality 0.7), and sends frames only when the agent's vision skill asks for them, with `get_video_frames`. The app has no choice of lens: it's the back camera, or the front one on a device that has no back camera.
 
-The camera is opt-in, so an app that doesn't use it declares nothing. In an Expo app, set `camera: true` in the config plugin, then rebuild the app. It adds `NSCameraUsageDescription` (or keeps the app's own) and Android's `CAMERA` permission, and builds the iOS camera module into the app.
+The camera is opt-in, so an app that doesn't use it declares nothing. In an Expo app, set `camera: true` in the config plugin, then rebuild the app. It adds `NSCameraUsageDescription` (or keeps the app's own) and Android's `CAMERA` permission, with the camera marked as not required so Google Play still offers the app to devices without one, and builds the iOS camera module into the app.
 
 ```json
 {
@@ -395,7 +395,7 @@ The camera is opt-in, so an app that doesn't use it declares nothing. In an Expo
 }
 ```
 
-A React Native app without Expo adds `NSCameraUsageDescription` to `Info.plist` and `CAMERA` to the Android manifest, and turns the iOS module on with `$StreamAgentsEnableCamera = true` above `use_native_modules!` in the Podfile, `"stream-agents": { "enableCamera": true }` in its `package.json` (which Swift Package Manager builds read too), or `STREAM_AGENTS_ENABLE_CAMERA=1` during `pod install`. Without the module, turning the camera on fails with a `ConfigurationError` that says how to opt in.
+A React Native app without Expo adds `NSCameraUsageDescription` to `Info.plist` and `CAMERA` to the Android manifest (with `<uses-feature android:name="android.hardware.camera" android:required="false" />`, and the same for `android.hardware.camera.autofocus`, to stay on Google Play for devices without a back camera), and turns the iOS module on with `$StreamAgentsEnableCamera = true` above `use_native_modules!` in the Podfile, `"stream-agents": { "enableCamera": true }` in its `package.json` (which Swift Package Manager builds read too), or `STREAM_AGENTS_ENABLE_CAMERA=1` during `pod install`. Without the module, turning the camera on fails with a `ConfigurationError` that says how to opt in.
 
 Turn it on with the `camera` prop of `VoiceView`, which adds a camera button beside mute and shows what the camera sees while it is on. A call screen of its own uses the state and `VoiceCameraPreview`, which shows nothing while the camera is off:
 
@@ -411,7 +411,7 @@ const { isCameraEnabled } = useStateStore(
 <VoiceCameraPreview voice={voice} style={{ width: 120, height: 160 }} />;
 ```
 
-`VoiceSession.join({ camera: true })` turns it on as soon as the call is joined, without the join waiting for it (or for the person to answer the permission prompt): `isCameraEnabled` says when it's on. The rules match Android's `VoiceSession`:
+`VoiceSession.join({ camera: true })` turns it on as soon as the call is joined, without the join waiting for it (or for the person to answer the permission prompt): `isCameraEnabled` says when it's on, and `isCameraStarting` that it is coming on. The rules match Android's `VoiceSession`:
 
 - It is on only while this device is on the call: turning it on before the call is joined does nothing.
 - `setCameraEnabled(true)` asks for the camera permission when the person hasn't answered yet. When the camera can't be had (it was refused, the app didn't opt in, or the device has none), it rejects and sets `state.failure`, and the call goes on.
@@ -472,7 +472,7 @@ Earlier releases ran voice on `@stream-io/stream-agents/video` and the Stream Vi
    | `VoiceSession` `state.client`: the `StreamVideoClient`        | Gone                                                                                                                               |
    | `failure`: a `CallFailedError` around what Stream Video threw | A `CallFailedError` around what WebRTC or the audio session threw, or a `ConfigurationError` when the app lacks a piece            |
 
-   `phase`, `status`, `isMuted`, `isCallJoined`, `isCameraEnabled`, `setCameraEnabled`, `join({ camera })`, the captions, tool calls and approvals, `error`, and `VoiceState.create`, `forSession` and `preview` are the same.
+   `phase`, `status`, `isMuted`, `isCallJoined`, `isCameraEnabled`, `setCameraEnabled`, `join({ camera })`, the captions, tool calls and approvals, `error`, and `VoiceState.create`, `forSession` and `preview` are the same. `isCameraStarting` is new.
 
 ## Sample apps
 

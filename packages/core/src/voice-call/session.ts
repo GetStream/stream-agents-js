@@ -80,6 +80,7 @@ export class VoiceSession {
       status: 'connecting',
       isMuted: false,
       isCameraEnabled: false,
+      isCameraStarting: false,
       failure: undefined,
     }),
   );
@@ -397,7 +398,10 @@ export class VoiceSession {
         if (current()) {
           this.looking = undefined;
           camera.stop();
-          this.failed(cause);
+          this.change({
+            isCameraStarting: false,
+            failure: callFailure(cause),
+          });
         }
         throw cause;
       }
@@ -407,8 +411,13 @@ export class VoiceSession {
         return;
       }
       looking.unprovide = this.session.provideCameraFrames(this.frames);
-      this.change({ isCameraEnabled: true, failure: undefined });
+      this.change({
+        isCameraEnabled: true,
+        isCameraStarting: false,
+        failure: undefined,
+      });
     })();
+    this.change({ isCameraStarting: true });
     return looking.started;
   }
 
@@ -502,7 +511,7 @@ export class VoiceSession {
     looking.unprovide?.();
     looking.camera.stop();
     this.frames.clear();
-    this.change({ isCameraEnabled: false });
+    this.change({ isCameraEnabled: false, isCameraStarting: false });
   }
 
   /** Keeps what went wrong for the snapshot, as one of this package's errors whatever was thrown. */
@@ -677,6 +686,7 @@ export class VoiceSession {
         status: 'idle',
         isMuted: false,
         isCameraEnabled: false,
+        isCameraStarting: false,
         failure,
       }),
     );

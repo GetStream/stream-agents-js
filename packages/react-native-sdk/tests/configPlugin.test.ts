@@ -261,7 +261,13 @@ describe('the camera entries', () => {
     expect(app.manifest['uses-feature']).toEqual([
       {
         $: {
-          'android:name': 'android.hardware.camera.any',
+          'android:name': 'android.hardware.camera',
+          'android:required': 'false',
+        },
+      },
+      {
+        $: {
+          'android:name': 'android.hardware.camera.autofocus',
           'android:required': 'false',
         },
       },
