@@ -27,9 +27,11 @@ const EMPTY: AgentHistoryStateValue = Object.freeze({
   isLoadingMore: false,
 });
 
-/** Items as read, and where the next page starts. */
+/** Items as read, how many rows they took, and where the next page starts. */
 type Listed = {
   readonly items: readonly AgentHistoryItem[];
+  /** Rows read, those left out of `items` included. */
+  readonly rows: number;
   readonly cursor: string | undefined;
 };
 
@@ -58,8 +60,12 @@ export class AgentHistoryState {
   private replacing = false;
   /** The latest `loadMore`, answered again while it is under way. */
   private loadingMore: Promise<void> | undefined;
-  /** The search the latest read was for, which `state.searched` follows once it answers. */
+  /** The search the latest read was for. */
   private query = '';
+  /** The search the list shown answers, `''` for none or a blank one. */
+  private shownQuery = '';
+  /** How many rows the list shown took to read. */
+  private rows = 0;
   /** Where the next page of the list shown starts. */
   private cursor: string | undefined;
   /** The list without a search, shown again as the search is cleared. */
@@ -75,7 +81,7 @@ export class AgentHistoryState {
     options: AgentHistoryStateOptions = {},
   ) {
     this.agent = agent;
-    this.pageSize = options.pageSize ?? PAGE_SIZE;
+    this.pageSize = Math.min(MAX_LIMIT, options.pageSize ?? PAGE_SIZE);
     this.state = new StateStore(value);
   }
 
@@ -101,7 +107,7 @@ export class AgentHistoryState {
       undefined,
       Object.freeze({ ...EMPTY, status: 'ready', ...value, items }),
     );
-    history.unsearched = { items, cursor: undefined };
+    history.unsearched = { items, rows: items.length, cursor: undefined };
     return history;
   }
 
@@ -110,37 +116,43 @@ export class AgentHistoryState {
     if (!this.agent || this.closed) {
       return Promise.resolve();
     }
-    this.stale = this.query !== '';
+    this.stale = true;
     return this.read();
   }
 
-  /** Reads the next page, unless the list is being read again or has no more. */
+  /**
+   * Reads the next page, unless the list is being read again or has no more. After a search
+   * that failed it does nothing, until `reload()` or another search.
+   */
   loadMore(): Promise<void> {
     if (this.state.getLatestValue().isLoadingMore) {
       return this.loadingMore ?? Promise.resolve();
     }
-    if (!this.agent || this.closed || this.replacing || !this.cursor) {
+    const behind = this.replacing || this.query !== this.shownQuery;
+    if (!this.agent || this.closed || behind || !this.cursor) {
       return Promise.resolve();
     }
     this.loadingMore = this.readMore(this.cursor);
     return this.loadingMore;
   }
 
-  /** Searches for `text` once typing pauses. A blank `text` shows the whole list at once. */
+  /**
+   * Searches for `text` once typing pauses. A blank `text` shows the whole list at once, which
+   * answers it: `searched` is then `text` too.
+   */
   setSearch(text: string): void {
     if (this.closed || text === this.state.getLatestValue().search) {
       return;
     }
     clearTimeout(this.pause);
     this.publish({ search: text });
-    const query = text.trim() ? text : '';
     if (!this.agent) {
-      this.filter(query);
-    } else if (!query) {
-      this.clearSearch();
+      this.filter(text);
+    } else if (!text.trim()) {
+      this.clearSearch(text);
     } else {
       this.pause = setTimeout(() => {
-        this.query = query;
+        this.query = text;
         void this.read();
       }, SEARCH_PAUSE_MS);
     }
@@ -151,14 +163,17 @@ export class AgentHistoryState {
     this.closed = true;
     this.reads += 1;
     clearTimeout(this.pause);
+    if (this.state.getLatestValue().isLoadingMore) {
+      this.publish({ isLoadingMore: false });
+    }
   }
 
   /** Reads the list for `query` from the start, replacing what is shown once answered. */
   private async read(): Promise<void> {
     const ticket = ++this.reads;
     const query = this.query;
-    const { items, searched, status } = this.state.getLatestValue();
-    const loaded = query === searched ? items.length : 0;
+    const { status } = this.state.getLatestValue();
+    const loaded = query === this.shownQuery ? this.rows : 0;
     this.replacing = true;
     this.publish({
       isLoadingMore: false,
@@ -172,6 +187,10 @@ export class AgentHistoryState {
       );
       if (listed) {
         this.replacing = false;
+        // Only a whole read catches `unsearched` up, not a page added by `loadMore`.
+        if (!query) {
+          this.stale = false;
+        }
         this.show(query, listed);
       }
     } catch (error) {
@@ -185,10 +204,10 @@ export class AgentHistoryState {
 
   private async readMore(cursor: string): Promise<void> {
     const ticket = ++this.reads;
-    const { searched } = this.state.getLatestValue();
+    const query = this.shownQuery;
     this.publish({ isLoadingMore: true });
     try {
-      const listed = await this.fetch(ticket, searched, this.pageSize, cursor);
+      const listed = await this.fetch(ticket, query, this.pageSize, cursor);
       if (listed) {
         // By id, so a conversation that moved between pages is not shown twice.
         const byId = new Map(
@@ -196,8 +215,9 @@ export class AgentHistoryState {
             (item) => [item.id, item],
           ),
         );
-        this.show(searched, {
+        this.show(query, {
           items: [...byId.values()],
+          rows: this.rows + listed.rows,
           cursor: listed.cursor,
         });
       }
@@ -220,6 +240,7 @@ export class AgentHistoryState {
   ): Promise<Listed | undefined> {
     const { sessions } = this.agent!;
     let next = cursor;
+    let rows = 0;
     for (;;) {
       const from = next ? { limit, cursor: next } : { limit };
       const page = query
@@ -228,24 +249,28 @@ export class AgentHistoryState {
       if (ticket !== this.reads) {
         return undefined;
       }
+      rows += page.items.length;
       const items = page.items.flatMap(itemsOf);
       next = page.has_more ? page.next_cursor : undefined;
       if (items.length > 0 || !next) {
-        return { items, cursor: next };
+        return { items, rows, cursor: next };
       }
     }
   }
 
   /** Publishes what was read for `query`. */
   private show(query: string, listed: Listed): void {
+    this.shownQuery = query;
+    this.rows = listed.rows;
     this.cursor = listed.cursor;
     if (!query) {
       this.unsearched = listed;
-      this.stale = false;
     }
+    const { search } = this.state.getLatestValue();
     this.publish({
       items: listed.items,
-      searched: query,
+      // A blank search typed since is answered by the whole list.
+      searched: query || (search.trim() ? '' : search),
       status: 'ready',
       error: undefined,
       hasMore: listed.cursor !== undefined,
@@ -253,19 +278,22 @@ export class AgentHistoryState {
     });
   }
 
-  private clearSearch(): void {
+  private clearSearch(text: string): void {
     // Cleared before the pause was over: the list was never replaced.
     if (!this.query) {
+      this.publish({ searched: text });
       return;
     }
     this.query = '';
     this.reads += 1;
     this.replacing = false;
     const listed = this.unsearched;
+    this.shownQuery = '';
+    this.rows = listed?.rows ?? 0;
     this.cursor = listed?.cursor;
     this.publish({
       items: listed?.items ?? [],
-      searched: '',
+      searched: text,
       status: listed ? 'ready' : 'loading',
       hasMore: listed?.cursor !== undefined,
       isLoadingMore: false,
@@ -276,14 +304,14 @@ export class AgentHistoryState {
   }
 
   /** A preview's search, over the items it was made with. */
-  private filter(query: string): void {
-    const wanted = query.toLowerCase();
+  private filter(text: string): void {
+    const wanted = text.trim().length > 0 ? text.toLowerCase() : '';
     const items = this.unsearched?.items ?? [];
     this.publish({
-      items: query
+      items: wanted
         ? items.filter((item) => item.title?.toLowerCase().includes(wanted))
         : items,
-      searched: query,
+      searched: text,
     });
   }
 

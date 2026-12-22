@@ -68,8 +68,10 @@ class AgentHistoryState: typeof AgentHistoryState
     reads: any
     reload: () => Promise<void>
     replacing: any
+    rows: any
     setSearch: (text: string) => void
     show: any
+    shownQuery: any
     stale: any
     state: StateStore<AgentHistoryStateValue>
     unsearched: any

@@ -378,6 +378,228 @@ describe('the agent history', () => {
     assert.equal(bodies().length, 1);
   });
 
+  const limits = () =>
+    bodies().map((body) => (body as { limit: number }).limit);
+
+  /** Serves `found` to a search, and `listed()` to a plain query. */
+  function serveSearchable(listed: () => Reply | Promise<Reply>): void {
+    router.serve('POST', QUERY, (request) =>
+      searchedFor(request.body) ? page([session('found')]) : listed(),
+    );
+  }
+
+  it('does not lose a refresh that a search overtook', async (t) => {
+    const slow = held();
+    let plain = 0;
+    serveSearchable(() => {
+      plain += 1;
+      if (plain === 1) {
+        return page([session('a')]);
+      }
+      return plain === 2 ? slow.reply : page([session('b', 2), session('a')]);
+    });
+    await read();
+    const clock = useFakeClock(t);
+
+    const refreshing = history.reload();
+    await until(() => plain === 2);
+    history.setSearch('f');
+    await clock.advance(300);
+    await until(() => value().searched === 'f');
+    slow.answer(page([session('b', 2), session('a')]));
+    await refreshing;
+    history.setSearch('');
+    await until(() => ids().length === 2);
+
+    assert.deepEqual(ids(), ['b', 'a']);
+  });
+
+  it('rereads as many rows as it read, those left out included', async (t) => {
+    const mixed = (name: string) => [
+      session(name),
+      session(`${name}-call`, 1, { conversation_id: undefined }),
+    ];
+    const calls = [
+      session('call-1', 1, { conversation_id: undefined }),
+      session('call-2', 1, { conversation_id: undefined }),
+    ];
+    router.serve('POST', QUERY, (request) => {
+      const { cursor, limit } = request.body as {
+        cursor?: string;
+        limit: number;
+      };
+      if (searchedFor(request.body)) {
+        return page([session('found')]);
+      }
+      if (limit > 2) {
+        return page([...calls, ...mixed('a'), ...mixed('b')], 'c4');
+      }
+      if (!cursor) {
+        return page(calls, 'c2');
+      }
+      return cursor === 'c2' ? page(mixed('a'), 'c3') : page(mixed('b'), 'c4');
+    });
+    await read({ pageSize: 2 });
+    await history.loadMore();
+
+    await history.reload();
+    await history.reload();
+    const clock = useFakeClock(t);
+    history.setSearch('f');
+    await clock.advance(300);
+    await until(() => value().searched === 'f');
+    history.setSearch('');
+    await history.reload();
+
+    assert.deepEqual(limits(), [2, 2, 2, 6, 6, 2, 6]);
+  });
+
+  it('asks for no more than 200 at once', async () => {
+    router.serve(
+      'POST',
+      QUERY,
+      page(
+        Array.from({ length: 200 }, (_, i) => session(`s${i}`)),
+        'c2',
+      ),
+    );
+    await read({ pageSize: 500 });
+
+    await history.loadMore();
+    await history.reload();
+
+    assert.deepEqual(limits(), [200, 200, 200]);
+  });
+
+  it('keeps the list and its next page when loading more fails', async () => {
+    router.serve('POST', QUERY, (_, calls) => {
+      if (calls === 1) {
+        return failure;
+      }
+      return calls === 0 ? page([session('a', 2)], 'c2') : page([session('b')]);
+    });
+    await read();
+
+    await history.loadMore();
+    assert.equal(value().isLoadingMore, false);
+    assert.equal(value().status, 'ready');
+    assert.ok(value().error);
+    assert.equal(value().hasMore, true);
+    assert.deepEqual(ids(), ['a']);
+    await history.loadMore();
+
+    assert.deepEqual(ids(), ['a', 'b']);
+    assert.equal(value().error, undefined);
+  });
+
+  it('keeps a failed search’s error, loading no more of the list behind it', async (t) => {
+    router.serve('POST', QUERY, (request) =>
+      searchedFor(request.body) ? failure : page([session('a')], 'c2'),
+    );
+    await read();
+    const clock = useFakeClock(t);
+    history.setSearch('f');
+    await clock.advance(300);
+    await until(() => value().error !== undefined);
+
+    await history.loadMore();
+
+    assert.ok(value().error);
+    assert.equal(bodies().length, 2);
+  });
+
+  it('reads the list after a search typed during the first read is cleared', async (t) => {
+    const slow = held();
+    let plain = 0;
+    serveSearchable(() => (++plain === 1 ? slow.reply : page([session('a')])));
+    history = AgentHistoryState.create(api.agent('docs'));
+    await until(() => plain === 1);
+    const clock = useFakeClock(t);
+    history.setSearch('f');
+    await clock.advance(300);
+    await until(() => value().searched === 'f');
+
+    history.setSearch('');
+    assert.equal(value().status, 'loading');
+    assert.deepEqual(ids(), []);
+    await until(() => value().status === 'ready');
+    slow.answer(page([session('stale')]));
+    await clock.advance(100);
+
+    assert.deepEqual(ids(), ['a']);
+  });
+
+  it('drops the answer of a search cleared while it was under way', async (t) => {
+    const slow = held();
+    router.serve('POST', QUERY, (request) =>
+      searchedFor(request.body) ? slow.reply : page([session('a')]),
+    );
+    await read();
+    const clock = useFakeClock(t);
+    history.setSearch('f');
+    await clock.advance(300);
+    await until(() => bodies().length === 2);
+
+    history.setSearch('');
+    slow.answer(page([session('found')]));
+    await clock.advance(100);
+
+    assert.deepEqual(ids(), ['a']);
+    assert.equal(value().searched, '');
+  });
+
+  it('counts a blank search as answered by the whole list', async (t) => {
+    serveSearchable(() => page([session('a')], 'c2'));
+    await read();
+    const clock = useFakeClock(t);
+
+    history.setSearch('  ');
+    assert.equal(value().searched, '  ');
+    history.setSearch('f');
+    await clock.advance(300);
+    await until(() => value().searched === 'f');
+    history.setSearch(' ');
+    assert.equal(value().searched, ' ');
+    await history.reload();
+    assert.equal(value().searched, ' ');
+    await history.loadMore();
+
+    assert.equal(value().searched, ' ');
+    assert.deepEqual(bodies().slice(2).map(searchedFor), [
+      undefined,
+      undefined,
+    ]);
+    assert.deepEqual(limits().slice(2), [50, 50]);
+  });
+
+  it('is not left loading more once closed', async () => {
+    const slow = held();
+    router.serve('POST', QUERY, (_, calls) =>
+      calls === 0 ? page([session('a')], 'c2') : slow.reply,
+    );
+    await read();
+    const loading = history.loadMore();
+
+    history.close();
+    assert.equal(value().isLoadingMore, false);
+    slow.answer(page([session('b')]));
+    await loading;
+
+    assert.deepEqual(ids(), ['a']);
+  });
+
+  it('sends no search once closed during the pause', async (t) => {
+    router.serve('POST', QUERY, page([session('a')]));
+    await read();
+    const clock = useFakeClock(t);
+    history.setSearch('f');
+
+    history.close();
+    await clock.advance(500);
+
+    assert.equal(bodies().length, 1);
+  });
+
   it('filters a preview by title at once, with no agent behind it', async () => {
     const item = (id: string, title: string, isPinned = false) => ({
       id,
@@ -394,8 +616,9 @@ describe('the agent history', () => {
     history.setSearch('bill');
     assert.deepEqual(ids(), ['1']);
     assert.equal(value().searched, 'bill');
-    history.setSearch('');
+    history.setSearch('  ');
     assert.deepEqual(ids(), ['2', '1']);
+    assert.equal(value().searched, '  ');
 
     await history.reload();
     await history.loadMore();
