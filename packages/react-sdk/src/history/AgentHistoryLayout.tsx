@@ -27,7 +27,7 @@ export type AgentHistoryLayoutProps = {
    * Called as a person or `toggle` opens or closes the sidebar, not as a change of width does:
    * with whether it is over the conversation, as in a narrow layout, rather than beside it.
    * As an overlay closes, the conversation can't take focus yet here, nor in the sidebar's
-   * `onOpen` and `onNewChat`: focus it from an effect instead.
+   * `onOpen` and `onNewChat`: focus it from a `useEffect` instead, not a layout effect.
    */
   readonly onOpenChange?:
     ((open: boolean, how: { readonly isOverlay: boolean }) => void) | undefined;
