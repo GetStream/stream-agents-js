@@ -15,8 +15,11 @@ export interface SessionSpec extends Omit<
 > {
   /**
    * The app's own page a connector's sign-in goes back to, as `returnURL` and `returnUrl` are on
-   * iOS and Android: https, or http on localhost, of the page that opens the sign-in. The same as
-   * the wire's `return_url`, which this wins over when both are given.
+   * iOS and Android: https, or http on localhost, of the page that opens the sign-in, or a native
+   * app's own scheme in reverse domain form, such as `com.example.app:/signed-in`. One a device
+   * sends has to match an entry in the app policy's `allowed_return_urls`, which your backend
+   * lists it in; otherwise the session is refused with a 400 `validation_failed`. The same as the
+   * wire's `return_url`, which this wins over when both are given.
    */
   returnUrl?: string;
   /**

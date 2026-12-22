@@ -45,6 +45,27 @@ git ignores:
 echo "VITE_STREAM_API_KEY=<the router's STREAM_API_KEY>" > .env.local
 yarn install
 yarn build:libs
+```
+
+The router takes a sign-in's return URL from a page only when the app policy lists it, and refuses
+every new conversation with a 400 `validation_failed` otherwise. List this page's once, from this
+folder. An update replaces the whole policy, so this reads it first and adds to it:
+
+```bash
+STREAM_ACCELERATION_URL=http://localhost:8080 \
+STREAM_ACCELERATION_CUSTOMER_ID=examples \
+node --input-type=module -e '
+import { StreamAgents } from "@stream-io/stream-agents";
+const api = new StreamAgents();
+const policy = await api.get("/v1/policies/app");
+const allowed = new Set(policy.allowed_return_urls).add("http://localhost:5173/connected.html");
+await api.put("/v1/policies/app", { body: { ...policy, allowed_return_urls: [...allowed] } });
+'
+```
+
+Then start the page:
+
+```bash
 yarn dev
 ```
 

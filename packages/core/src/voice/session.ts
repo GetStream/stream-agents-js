@@ -392,6 +392,8 @@ export class VoiceSession {
   /**
    * Leaves the call. Closes the session too when `start` created it; a session handed over
    * with `of` is left running, for whoever else is on it.
+   * With nobody else on it, the router ends the call and its session after the agent's
+   * `max_idle_timeout_seconds` (60 by default), and there is then no call to join again.
    */
   leave(): Promise<void> {
     return this.hangUp(

@@ -8,6 +8,7 @@ import {
   RouterError,
   SocketClosedError,
 } from '../errors/index.js';
+import { agentsLoggerSystem } from '../logger.js';
 import { Session } from '../session/session.js';
 import { type AttachOptions } from '../session/types.js';
 import { isLive } from '../session/fold/is-live.js';
@@ -28,8 +29,11 @@ import type {
   Folder,
   Harness,
   Pipeline,
+  WaitForCallOptions,
 } from './types.js';
 import { userIdOf } from './user-id.js';
+
+const logger = agentsLoggerSystem.getLogger('agents:dispatch');
 
 /** The memory filter key naming who the memories are about. Everything else narrows recall. */
 export const USER_KEY = 'user_id';
@@ -253,19 +257,35 @@ export class Agent {
    * it returns is the conversation with whoever that was, from their second sentence: the
    * one that unblocked this is read here and does not arrive again on `events`.
    *
+   * A number on your own SIP trunk needs the login attaching it returns set at the carrier, and
+   * its password comes only once: take it in `onAttached`.
+   *
    * For more than one call at a time, wait on the dispatch socket instead.
    */
   async waitForCall(
     number: string,
-    options: CallOptions = {},
+    options: WaitForCallOptions = {},
   ): Promise<Session> {
     if (!number) {
       throw new ConfigurationError('there is no number to answer on');
     }
 
-    await this.client.post('/v1/phone/numbers/{e164}/attach', {
+    const { onAttached, ...holding } = options;
+    const attached = await this.client.post('/v1/phone/numbers/{e164}/attach', {
       path: { e164: number },
       body: {},
+    });
+    if (!onAttached && attached.sip_password) {
+      logger.warn(
+        'attaching the number returned the SIP login its carrier signs in with, which is not returned again: pass waitForCall an onAttached that saves it',
+      );
+    }
+
+    // Runs beside the wait rather than before it: the number can ring as soon as the carrier has
+    // the login, and the router refuses a call that no worker is there to take.
+    const handedOver = (async () => onAttached?.(attached))();
+    const refused = new Promise<never>((_, reject) => {
+      handedOver.catch(reject);
     });
 
     const dispatch = new Dispatch({ client: this.client, capacity: 1 });
@@ -274,7 +294,7 @@ export class Agent {
       arrived = resolve;
     });
     let taken = false;
-    dispatch.onCall((call) => {
+    dispatch.onCall(async (call) => {
       if (call.calledNumber !== number) {
         throw new Error(
           `this agent is waiting on ${number}, not ${call.calledNumber}`,
@@ -284,6 +304,7 @@ export class Agent {
         throw new Error('this agent is already answering a call');
       }
       taken = true;
+      await handedOver;
       arrived(call);
     });
     const running = dispatch.run();
@@ -296,13 +317,15 @@ export class Agent {
     stopped.catch(() => undefined);
     let call: InboundCall;
     try {
-      call = await Promise.race([ringing, stopped]);
+      call = await Promise.race([ringing, stopped, refused]);
     } finally {
       dispatch.stop();
+      // The password comes only once, so a wait that failed still lets it be saved.
+      await handedOver;
     }
     await running;
 
-    const session = await this.answer(call, options);
+    const session = await this.answer(call, holding);
     // A reader that fell behind may have missed the caller's first words, which the session's
     // own transcript keeps; while they have not spoken, it reads again from now.
     const spoke = () =>
