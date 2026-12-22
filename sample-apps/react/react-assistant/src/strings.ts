@@ -96,6 +96,7 @@ export const JUNO_ITALIAN = {
   // The history.
   'history.open.label': 'Apri la barra laterale',
   'history.close.label': 'Chiudi la barra laterale',
+  'history.sidebar.label': 'Conversazioni',
   'history.newChat.label': 'Nuova chat',
   'history.search.label': 'Cerca',
   'history.search.cancel.label': 'Annulla',

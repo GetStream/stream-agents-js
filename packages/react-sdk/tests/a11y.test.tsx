@@ -90,7 +90,9 @@ const accessibleName = (element: Element): string => {
   if (labelledBy) {
     return labelledBy
       .split(/\s+/)
-      .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      .map((id) => document.getElementById(id))
+      .map((by) => by?.getAttribute('aria-label') ?? by?.textContent)
+      .map((name) => name?.trim() ?? '')
       .join(' ')
       .trim();
   }
@@ -416,6 +418,11 @@ describe('accessibility', () => {
       />,
     );
     expect(problemsIn(container)).toEqual([]);
+    expect(
+      [...container.querySelectorAll('[aria-haspopup="menu"]')].map(
+        accessibleName,
+      ),
+    ).toEqual(['More options Refund', 'More options Trip']);
 
     const choose = (label: string) => {
       click(byLabel(container, 'More options'));

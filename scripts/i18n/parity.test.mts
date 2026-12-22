@@ -49,6 +49,7 @@ const REACT_ONLY: readonly string[] = [
   'history.search.cancel.label',
   'history.search.clear.accessibilityLabel',
   'history.search.label',
+  'history.sidebar.label',
   'history.untitled.label',
   'message.attachment.openOriginal.label',
   'message.edit.accessibilityLabel',

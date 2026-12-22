@@ -77,6 +77,7 @@ export type TranslationCatalog = {
   'history.search.cancel.label': 'Cancel';
   'history.search.clear.accessibilityLabel': 'Clear search';
   'history.search.label': 'Search';
+  'history.sidebar.label': 'Conversations';
   'history.untitled.label': 'New conversation';
   'message.actions.accessibilityLabel': 'Reply actions';
   'message.actions.rateNegative.label': 'Bad response';

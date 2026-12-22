@@ -1,4 +1,5 @@
 import type { AgentHistoryItem } from '@stream-io/stream-agents';
+import { useId } from 'react';
 
 import { IconMore } from '../icons.js';
 import { useAgentTranslation } from '../i18n/index.js';
@@ -34,6 +35,7 @@ export const HistoryRow = ({
   onRenamed,
 }: HistoryRowProps) => {
   const { t } = useAgentTranslation();
+  const id = useId();
   const longPress = useLongPress(() => onMenu(item));
   if (isRenaming) {
     return (
@@ -51,6 +53,7 @@ export const HistoryRow = ({
         data-id={item.id}
         // A title in another direction than the app's is cut off at its own end.
         dir="auto"
+        id={`${id}title`}
         onClick={() => {
           // With its menu open, this is the finger of a long press lifting: any other press has
           // closed the menu by now.
@@ -74,8 +77,11 @@ export const HistoryRow = ({
         aria-expanded={isMenuOpen}
         aria-haspopup="menu"
         aria-label={moreLabel}
+        // Which conversation's they are: by its own label, then the title.
+        aria-labelledby={`${id}more ${id}title`}
         className="str-agents__history__more"
         data-id={item.id}
+        id={`${id}more`}
         onClick={() => onMenu(item)}
         // Reached from the title with the arrow keys: the list is one stop for Tab.
         tabIndex={-1}

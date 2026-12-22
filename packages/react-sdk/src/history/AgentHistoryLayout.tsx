@@ -103,8 +103,9 @@ export const AgentHistoryLayout = ({
   onOpenChange,
   sidebar,
 }: AgentHistoryLayoutProps) => {
+  const { t } = useAgentTranslation();
   const root = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
   // Wide until measured, as on a server.
   const [state, setState] = useState<LayoutState>({
@@ -236,7 +237,8 @@ export const AgentHistoryLayout = ({
           className="str-agents__history-layout__scrim"
           onClick={closeOverlay}
         />
-        <div
+        <aside
+          aria-label={t('history.sidebar.label', 'Conversations')}
           className="str-agents__history-layout__sidebar"
           onKeyDown={onKeyDown}
           ref={panel}
@@ -244,7 +246,7 @@ export const AgentHistoryLayout = ({
           tabIndex={-1}
         >
           {sidebar}
-        </div>
+        </aside>
         <div className="str-agents__history-layout__content" ref={content}>
           {children}
         </div>

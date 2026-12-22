@@ -580,6 +580,12 @@ describe('AgentHistoryLayout', () => {
     });
   });
 
+  it('is a landmark with a name, whatever is in it', () => {
+    const { sidebar } = show({ sidebar: <p>Mine</p> });
+    expect(sidebar.tagName).toBe('ASIDE');
+    expect(sidebar.getAttribute('aria-label')).toBe('Conversations');
+  });
+
   it('shows no toggle, and no close button, outside a layout', () => {
     const seen = vi.fn();
     const { container } = render(
