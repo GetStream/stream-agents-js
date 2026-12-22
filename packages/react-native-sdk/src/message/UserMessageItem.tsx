@@ -72,7 +72,8 @@ export const UserMessageItem = ({
               {
                 borderRadius: shapes.userBubble,
                 backgroundColor:
-                  message?.userMessageBackground ?? USER_MESSAGE_BACKGROUND,
+                  message?.userMessageBackground ??
+                  colors.messageBubbleBgOutgoing,
               },
               styles?.bubble,
             ]}
@@ -81,7 +82,11 @@ export const UserMessageItem = ({
               selectable
               style={[
                 defaultStyles.text,
-                { color: message?.userMessageText ?? USER_MESSAGE_TEXT },
+                {
+                  color:
+                    message?.userMessageText ??
+                    colors.messageBubbleTextOutgoing,
+                },
                 styles?.text,
               ]}
             >
@@ -95,17 +100,14 @@ export const UserMessageItem = ({
   );
 };
 
-// The design tokens' default surface and text.
-const USER_MESSAGE_BACKGROUND = '#EBEEF1';
-const USER_MESSAGE_TEXT = '#1A1B25';
-
 const defaultStyles = StyleSheet.create({
   // One under the other.
   attachments: { alignItems: 'flex-end', gap: 8 },
   bubble: {
     flexShrink: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    maxWidth: 264,
+    paddingHorizontal: primitives.spacingSm,
+    paddingVertical: primitives.spacingXs,
   },
   container: {
     alignItems: 'flex-end',
@@ -121,7 +123,7 @@ const defaultStyles = StyleSheet.create({
   },
   text: {
     fontSize: primitives.typographyFontSizeMd,
-    lineHeight: primitives.typographyLineHeightRelaxed,
+    lineHeight: primitives.typographyLineHeightNormal,
     writingDirection: I18nManager.isRTL ? 'rtl' : 'ltr',
   },
 });
