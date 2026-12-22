@@ -3,7 +3,6 @@ import { troubleText } from '@stream-io/stream-agents-react/voice';
 import { describe, expect, it } from 'vitest';
 
 import { isoDay, parseDay } from '../src/dates';
-import { seenNow } from '../src/openConversation';
 import coreCatalog from '../../../../packages/core/tests/i18n/catalog.fixture.json';
 import viewsCatalog from '../../../../packages/react-sdk/tests/i18n/catalog.fixture.json';
 import { JUNO_ENGLISH, JUNO_ITALIAN, pageLanguage } from '../src/strings';
@@ -82,34 +81,5 @@ describe('days', () => {
     expect(isoDay(parseDay('2026-10-16')!)).toBe('2026-10-16');
     expect(parseDay('2026-02-30')).toBeUndefined();
     expect(parseDay('tomorrow')).toBeUndefined();
-  });
-});
-
-describe('the open conversation, as the history lists it', () => {
-  const item = {
-    id: 'dinner',
-    title: 'Dinner ideas',
-    isPinned: false,
-    lastActiveAt: new Date(2026, 11, 22),
-  };
-  const all = { items: [item], searched: '' };
-  const seen = seenNow(undefined, 'dinner', all);
-
-  it('is gone once the list it was in has it no more, not as a search leaves it out', () => {
-    expect(seenNow(seen, 'dinner', all)).toBe(seen);
-    const searched = { items: [], searched: 'Lisbon' };
-    expect(seenNow(seen, 'dinner', searched)).toBe(seen);
-
-    const gone = seenNow(seen, 'dinner', { items: [], searched: '' });
-    expect(gone).toMatchObject({ item, isGone: true });
-    // Still so once something else is searched for, until a refused delete brings it back.
-    expect(seenNow(gone, 'dinner', searched)).toBe(gone);
-    expect(seenNow(gone, 'dinner', all)?.isGone).toBe(false);
-  });
-
-  it('is not known until it is listed, nor taken for the one before', () => {
-    expect(seenNow(undefined, 'lisbon', all)).toBeUndefined();
-    expect(seenNow(seen, 'lisbon', all)).toBeUndefined();
-    expect(seenNow(seen, undefined, all)).toBeUndefined();
   });
 });

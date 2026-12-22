@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { Tools } from '@stream-io/stream-agents';
+import type { AgentHistoryItem, Tools } from '@stream-io/stream-agents';
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   AgentHistoryLayout,
@@ -123,7 +123,8 @@ function Assistant_() {
   // Followed by the history, which reads its list again as each reply ends.
   const [conversation, setConversation] = useState<AgentSessionState>();
   const history = useAgentHistoryState(JUNO, { conversation });
-  const { title, isGone } = useOpenConversation(history, selected);
+  const [found, setFound] = useState<AgentHistoryItem>();
+  const { title, isGone } = useOpenConversation(history, selected, found);
 
   const open = (sessionId: string | undefined) => {
     setSelected(sessionId);
@@ -212,7 +213,14 @@ function Assistant_() {
             footer={<Account onTheme={setTheme} theme={theme} />}
             // Asked for once the open conversation is deleted too: Back must not lead to it.
             onNewChat={() => show(undefined, isGone ? 'replace' : 'push')}
-            onOpen={({ id }) => show(id)}
+            onOpen={(item) => {
+              const { items } = history.state.getLatestValue();
+              // A search also finds those that the list has not loaded yet.
+              setFound(
+                items.some(({ id }) => id === item.id) ? undefined : item,
+              );
+              show(item.id);
+            }}
             selectedId={selected}
             state={history}
           />

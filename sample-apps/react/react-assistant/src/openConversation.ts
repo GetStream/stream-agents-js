@@ -1,62 +1,45 @@
 import type {
   AgentHistoryItem,
+  AgentHistoryListValue,
   AgentHistoryState,
   AgentHistoryStateValue,
 } from '@stream-io/stream-agents';
-import { useStateStore } from '@stream-io/stream-agents/react';
+import {
+  useAgentHistoryList,
+  useStateStore,
+} from '@stream-io/stream-agents/react';
 import { useState } from 'react';
 
-type Listed = Pick<AgentHistoryStateValue, 'items' | 'searched'>;
-
-/** The open conversation, as the history last listed it. */
-interface Seen {
-  readonly item: AgentHistoryItem;
-  /** The search it was listed for. */
-  readonly searched: string;
-  /** Whether it has gone from that same list since, as when it is deleted. */
-  readonly isGone: boolean;
-}
-
-const NONE: Listed = { items: [], searched: '' };
-
-const listedIn = ({ items, searched }: AgentHistoryStateValue): Listed => ({
+const listedIn = ({
   items,
-  searched,
-});
+}: AgentHistoryStateValue | AgentHistoryListValue) => ({ items });
+
+/** A title as words to search for: a quote or a minus means something else in a search. */
+const wordsOf = (title: string | undefined) => title?.replace(/["-]/g, ' ');
 
 /**
- * What the history says of the conversation `id` names: its title, or undefined until it has been
- * listed, and whether it has gone from the list it was in: it was deleted, or, more rarely, a
- * refresh left it out. Another search leaving it out changes neither.
+ * What the history says of the conversation `id` names: its title, or undefined until it is known,
+ * and whether it has gone from the list: it was deleted, or, more rarely, a refresh left it out.
+ * `found` is the one last opened from a search of the sidebar, if the list had not loaded it. A
+ * list of its own, by its title, then follows it, for a rename or a delete to show here too.
  */
 export function useOpenConversation(
   history: AgentHistoryState | undefined,
   id: string | undefined,
+  found: AgentHistoryItem | undefined,
 ): { title: string | undefined; isGone: boolean } {
-  const listed = useStateStore(history?.state, listedIn) ?? NONE;
-  const [last, setLast] = useState<Seen>();
-  const seen = seenNow(last, id, listed);
-  if (seen !== last) setLast(seen);
+  const isFound = found !== undefined && found.id === id;
+  const list = useAgentHistoryList(history, {
+    query: isFound ? wordsOf(found.title) : undefined,
+  });
+  const loaded = useStateStore(history?.state, listedIn)?.items ?? [];
+  const followed = useStateStore(list?.state, listedIn)?.items ?? [];
+  const listed = [...loaded, ...followed].find((each) => each.id === id);
+  const [last, setLast] = useState<AgentHistoryItem>();
+  if (listed && listed !== last) setLast(listed);
+  const item = listed ?? [last, found].find((each) => each?.id === id);
   return {
-    title: seen && (seen.item.title ?? 'New conversation'),
-    isGone: seen?.isGone ?? false,
+    title: item && (item.title ?? 'New conversation'),
+    isGone: !listed && last !== undefined && last.id === id,
   };
-}
-
-/** `last` once `listed` is shown: the same object while that says nothing new. */
-export function seenNow(
-  last: Seen | undefined,
-  id: string | undefined,
-  { items, searched }: Listed,
-): Seen | undefined {
-  const item = items.find((each) => each.id === id);
-  if (item) {
-    return last?.item === item && last.searched === searched && !last.isGone
-      ? last
-      : { item, searched, isGone: false };
-  }
-  if (last?.item.id !== id) return undefined;
-  return last && !last.isGone && last.searched === searched
-    ? { ...last, isGone: true }
-    : last;
 }

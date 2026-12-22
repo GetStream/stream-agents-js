@@ -15,6 +15,7 @@ import { EARLIER, FakeChannel, router, settle, until } from './fakes';
 const sessions = vi.hoisted(() => ({
   query: vi.fn(),
   search: vi.fn(),
+  update: vi.fn(),
   delete: vi.fn(),
   attach: vi.fn(),
   create: vi.fn(),
@@ -254,22 +255,71 @@ describe('the open conversation', () => {
     expect(conversationInUrl()).toBeNull();
   });
 
-  it('keeps its page when a refresh leaves it out of the search it was in', async () => {
+  it('is called what the router calls it by now, though its search leaves it out for that', async () => {
     await show();
     await search('Dinner');
     await press('Dinner ideas');
     await found(() => heading() === 'Dinner ideas');
-    // Given another title by the router, which the search doesn't find any more.
-    listed = [row('lisbon', 'Dinner in Lisbon'), row('dinner', 'Recipes')];
+    listed = [LISBON, row('dinner', 'Recipes')];
     // The page reads the list again as a call is over.
     await press('Start voice mode');
     await press('Back to chat');
+    await found(() => heading() === 'Recipes');
     await found(() => !button('Dinner ideas'));
+    expect(button('Recipes')).toBeUndefined();
+    expect(conversationInUrl()).toBe('dinner');
+  });
 
-    const push = vi.spyOn(window.history, 'pushState');
-    await press('Dinner in Lisbon');
-    expect(conversationInUrl()).toBe('lisbon');
-    expect(push).toHaveBeenCalledTimes(1);
+  describe('found by a search, before the list has it loaded', () => {
+    const openOld = async (title: string) => {
+      await show();
+      // Not among those the list reads first.
+      const old = [row('old', title)];
+      sessions.search.mockImplementation(async () => pageOf(old));
+      await search('Rome');
+      await press(title);
+      expect(conversationInUrl()).toBe('old');
+      expect(heading()).toBe(title);
+      await found(() => sessions.search.mock.lastCall?.[0] !== 'Rome');
+      await act(settle);
+    };
+    const chooseFor = async (id: string, action: string) => {
+      await act(async () =>
+        document
+          .querySelector<HTMLElement>(
+            `.str-agents__history__more[data-id="${id}"]`,
+          )!
+          .click(),
+      );
+      await press(action);
+    };
+
+    it('is called what the search found, and then what it is renamed', async () => {
+      await openOld('Trip to Rome -"cheap');
+      // Asked for by words alone, not by what a search takes for an operator.
+      expect(sessions.search.mock.lastCall?.[0]).toBe('Trip to Rome   cheap');
+
+      await chooseFor('old', 'Rename');
+      const field = document.querySelector<HTMLInputElement>(
+        '.str-agents__history li input',
+      )!;
+      await write(field, 'Holiday');
+      await act(async () => field.blur());
+      expect(heading()).toBe('Holiday');
+    });
+
+    it('leaves the URL without a trace once it is deleted', async () => {
+      await openOld('Trip to Rome');
+      const push = vi.spyOn(window.history, 'pushState');
+      const replace = vi.spyOn(window.history, 'replaceState');
+      await chooseFor('old', 'Delete');
+      await found(() => document.querySelector('[role="alertdialog"], dialog'));
+      await press('Delete');
+
+      await until(() => conversationInUrl() === null);
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(push).not.toHaveBeenCalled();
+    });
   });
 
   it('leaves the URL without a trace once it is deleted', async () => {
