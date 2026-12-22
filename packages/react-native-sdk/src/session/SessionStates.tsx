@@ -31,7 +31,7 @@ export const DefaultSessionEmptyState = () => {
       <Text style={[styles.message, { color: colors.textTertiary }]}>
         {t(
           'session.emptyState.description',
-          'Ask anything to start the conversation.',
+          'Ask anything to start the conversation',
         )}
       </Text>
     </View>

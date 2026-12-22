@@ -78,6 +78,16 @@ export type AttachmentParams = {
   readonly role: MessageRole;
 };
 
+/**
+ * What the `MessageMedia` slot renders: the photos and videos of a message, in their own row above
+ * its text. Each one has somewhere to load it from (`isMediaAttachment`); the message's other
+ * attachments go to the `Attachment` slot.
+ */
+export type MessageMediaParams = {
+  readonly attachments: readonly MessageAttachment[];
+  readonly role: MessageRole;
+};
+
 /** What a reply offers besides copying and sharing it, for `AIReplyActionsView`. */
 export type AIReplyActions = {
   /** How the person rated the reply, if they did. */

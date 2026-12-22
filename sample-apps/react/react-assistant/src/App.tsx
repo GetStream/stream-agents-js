@@ -33,7 +33,7 @@ import { ChatView } from './ChatView';
 import { messageOf } from './errors';
 import { cardsInNewConversations, ReplyFormatMenu } from './ReplyFormatMenu';
 import { deviceTools } from './deviceTools';
-import { CloseIcon, IncognitoIcon, NewChatIcon } from './icons';
+import { IncognitoIcon, NewChatIcon } from './icons';
 import { useStoredFlag, useTheme } from './layout';
 import { useOpenConversation } from './openConversation';
 import { scheduleReminders } from './reminders';
@@ -108,8 +108,6 @@ function Assistant_() {
     'juno.sidebar-collapsed',
     false,
   );
-  // Whether the starters are open as a list: the top bar's leading button closes them then.
-  const [startersOpen, setStartersOpen] = useState(false);
   const [theme, setTheme] = useTheme();
   /** The conversation open, or undefined for a new one. A link to one opens it. */
   const [selected, setSelected] = useState<string | undefined>(
@@ -232,8 +230,6 @@ function Assistant_() {
         // Offered on a new chat, as an incognito one is: a kept conversation can't become one.
         onIncognito={selected === undefined ? toggleIncognito : undefined}
         onNewChat={() => show(undefined)}
-        onStartersClose={() => setStartersOpen(false)}
-        startersOpen={startersOpen}
         title={title}
       >
         <ConversationPane
@@ -242,8 +238,6 @@ function Assistant_() {
           onCallOver={refresh}
           onConversation={setConversation}
           onStarted={isIncognito ? () => undefined : started}
-          onStartersOpenChange={setStartersOpen}
-          startersOpen={startersOpen}
           sessionId={selected}
         />
       </Page>
@@ -257,8 +251,6 @@ function Page({
   isIncognito,
   onIncognito,
   onNewChat,
-  startersOpen,
-  onStartersClose,
   children,
 }: {
   title: string | undefined;
@@ -266,8 +258,6 @@ function Page({
   /** Goes into an incognito chat or out of it, or undefined where that is not offered. */
   onIncognito: (() => void) | undefined;
   onNewChat: () => void;
-  startersOpen: boolean;
-  onStartersClose: () => void;
   children: ReactNode;
 }) {
   const layout = useAgentHistoryLayout();
@@ -275,19 +265,7 @@ function Page({
   return (
     <div className={`main ${layout?.isOverlay ? 'narrow' : 'wide'}`}>
       <header className="top-bar">
-        {/* While the starters are open as a list, the leading button closes them. */}
-        {startersOpen ? (
-          <button
-            aria-label="Close suggestions"
-            className="icon-button"
-            onClick={onStartersClose}
-            type="button"
-          >
-            <CloseIcon />
-          </button>
-        ) : (
-          <AgentHistoryToggle />
-        )}
+        <AgentHistoryToggle />
         <h1>{isIncognito ? 'Incognito chat' : (title ?? 'Juno')}</h1>
         {/* The sidebar has its own while it is open. */}
         {!layout?.isOpen && (
@@ -349,8 +327,6 @@ function ConversationPane({
   onStarted,
   onConversation,
   onCallOver,
-  onStartersOpenChange,
-  startersOpen,
 }: {
   sessionId: string | undefined;
   deps: ChatScreenDeps;
@@ -359,9 +335,6 @@ function ConversationPane({
   onConversation: (state: AgentSessionState | undefined) => void;
   /** Hears voice mode close, or the conversation left during a call. */
   onCallOver: () => void;
-  /** Whether the starters are open as a list, and what hears them open and close. */
-  startersOpen: boolean;
-  onStartersOpenChange: (open: boolean) => void;
 }) {
   const screen = useChatScreen({ sessionId, deps, onStarted });
 
@@ -377,25 +350,16 @@ function ConversationPane({
   }, [screen, onConversation]);
 
   return screen ? (
-    <OpenConversation
-      onCallOver={onCallOver}
-      onStartersOpenChange={onStartersOpenChange}
-      screen={screen}
-      startersOpen={startersOpen}
-    />
+    <OpenConversation onCallOver={onCallOver} screen={screen} />
   ) : null;
 }
 
 function OpenConversation({
   screen,
   onCallOver,
-  onStartersOpenChange,
-  startersOpen,
 }: {
   screen: ChatScreen;
   onCallOver: () => void;
-  startersOpen: boolean;
-  onStartersOpenChange: (open: boolean) => void;
 }) {
   const { session, isVoiceShown } = useStore(screen);
   useEffect(() => {
@@ -404,11 +368,7 @@ function OpenConversation({
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.
     <ChatScreenContext value={screen}>
-      <ChatView
-        onStartersOpenChange={onStartersOpenChange}
-        screen={screen}
-        startersOpen={startersOpen}
-      />
+      <ChatView screen={screen} />
       {/* Over the conversation in this pane on a wide window, over everything on a narrow one.
           Picking another conversation in the sidebar hangs up, as leaving this one does. */}
       {isVoiceShown && <VoiceMode session={session} screen={screen} />}

@@ -117,7 +117,7 @@ describe('ChatView', () => {
     const page = show(undefined, deps);
     open();
 
-    click(byLabel(page, 'Add attachments')!);
+    click(byLabel(page, 'Add files')!);
     click(
       await found(() =>
         byText(

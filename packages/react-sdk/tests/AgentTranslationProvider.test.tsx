@@ -27,7 +27,7 @@ describe('AgentTranslationProvider', () => {
       'Ask anything',
     );
     expect(byLabel(container, 'Send')).toBeDefined();
-    expect(byLabel(container, 'Add attachments')).toBeDefined();
+    expect(byLabel(container, 'Add files')).toBeDefined();
   });
 
   it("shows an app's own words for the composer's placeholder and buttons", async () => {
@@ -109,7 +109,7 @@ describe('AgentTranslationProvider', () => {
         />
       </AgentTranslationProvider>,
     );
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     await waitFor(() =>
       expect(
         container.querySelector('[role="menu"]')?.getAttribute('aria-label'),
@@ -141,7 +141,7 @@ describe('AgentTranslationProvider', () => {
         />
       </AgentTranslationProvider>,
     );
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     await waitFor(() =>
       expect(
         container.querySelector('[role="menuitemradio"]')?.textContent,

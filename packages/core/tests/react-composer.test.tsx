@@ -17,7 +17,10 @@ import {
   useDictationFlow,
   useMessageComposerState,
 } from '../src/react.js';
-import type { ImageSource } from '../src/session/responses/types.js';
+import type {
+  FileSource,
+  ImageSource,
+} from '../src/session/responses/types.js';
 import { afterDraft } from '../src/react/composer/dictation.js';
 import { sameChatOptions } from '../src/react/composer/state.js';
 import { hooked } from './hooked.js';
@@ -443,7 +446,11 @@ describe('useComposerSend', () => {
   type Props = {
     readonly state: AgentSessionState;
     readonly composer: MessageComposerState<Photo>;
-    readonly toImages: (photos: readonly Photo[]) => Promise<ImageSource[]>;
+    readonly toImages: (
+      photos: readonly Photo[],
+    ) => Promise<
+      ImageSource[] | { images: ImageSource[]; files: FileSource[] }
+    >;
     readonly disabled?: boolean;
   };
   const sending = (props: Props) =>
@@ -575,6 +582,43 @@ describe('useComposerSend', () => {
     await view.unmount();
   });
 
+  it('asks with the files beside the photos, and counts both as what was read', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<Photo>();
+    composer.addAttachments([{ name: 'ohrid.jpg' }, { name: 'plan.pdf' }]);
+    const images = [{ url: 'https://cdn.example/ohrid.jpg' }];
+    const files = [{ url: 'https://cdn.example/plan', name: 'plan.pdf' }];
+    const view = sending({
+      state,
+      composer,
+      toImages: () => Promise.resolve({ images, files: [] }),
+    });
+    view.current();
+    await tick();
+    assert.deepEqual(asked(state), [], 'the file could not be read');
+    assert.equal(composer.getSnapshot().conversionFailureCount, 1);
+
+    view.rerender({
+      state,
+      composer,
+      toImages: () => Promise.resolve({ images, files }),
+    });
+    view.current();
+    await tick();
+    assert.deepEqual(
+      state.state
+        .getLatestValue()
+        .messages.at(-1)
+        ?.attachments.map(({ kind, name, url }) => [kind, name, url]),
+      [
+        ['image', undefined, 'https://cdn.example/ohrid.jpg'],
+        ['file', 'plan.pdf', 'https://cdn.example/plan'],
+      ],
+    );
+    assert.deepEqual(composer.getSnapshot().attachments, []);
+    await view.unmount();
+  });
+
   // Regression: React Native emptied the composer once its photos were read, losing what was
   // written and picked while they were.
   it('keeps the text typed and the photos picked while photos are read', async () => {
@@ -633,6 +677,77 @@ describe('useComposerSend', () => {
       assert.equal(composer.getSnapshot().text, 'Original draft', reason);
       if (reason !== 'unmount') await view.unmount();
     }
+  });
+
+  // Regression: the same state and composer carry on over a switch, so what was picked for one
+  // conversation went to the next.
+  it('never sends what was picked for one conversation to the one moved to meanwhile', async () => {
+    const live = () =>
+      AgentSessionState.create(() => new Promise<never>(() => {}), {
+        startsImmediately: false,
+      });
+    for (const [moved, state, move] of [
+      [
+        'a preview reset',
+        AgentSessionState.preview({ messages: [], reply: null }),
+        (from: AgentSessionState) => from.reset(),
+      ],
+      ['a reset', live(), (from: AgentSessionState) => from.reset()],
+      [
+        'a switch',
+        live(),
+        (from: AgentSessionState) => from.switchTo('sess_2'),
+      ],
+    ] as const) {
+      const composer = new MessageComposerState<Photo>({ text: 'What is it?' });
+      composer.addAttachments([{ name: 'plan.pdf' }]);
+      const read = deferred<ImageSource[]>();
+      const image = [{ url: 'https://cdn.example/plan' }];
+      const view = sending({ state, composer, toImages: () => read.promise });
+      view.current();
+      await move(state);
+      read.resolve(image);
+      await tick();
+      assert.deepEqual(asked(state), [], moved);
+      assert.equal(composer.getSnapshot().text, 'What is it?', moved);
+      assert.equal(composer.getSnapshot().attachments.length, 1, moved);
+
+      view.current();
+      await tick();
+      assert.deepEqual(asked(state), ['What is it?'], `${moved}, then sent`);
+      await view.unmount();
+      // Not waited for: the live ones' session never opens.
+      void state.close();
+    }
+  });
+
+  it('sends to the conversation moved to while the one before is still being read', async () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const composer = new MessageComposerState<Photo>({ text: 'First' });
+    composer.addAttachments([{ name: 'plan.pdf' }]);
+    const reads = [deferred<ImageSource[]>(), deferred<ImageSource[]>()];
+    let started = 0;
+    const view = sending({
+      state,
+      composer,
+      toImages: () => reads[started++]!.promise,
+    });
+    view.current();
+    await state.reset();
+    composer.setText('Second');
+    view.current();
+    assert.equal(started, 2, 'the send in the next conversation was ignored');
+
+    // The first is read while the second still is: the second goes out once, on its own.
+    reads[0]!.resolve([{ url: 'https://cdn.example/first' }]);
+    await tick();
+    view.current();
+    assert.equal(started, 2, 'the second question was sent twice');
+    reads[1]!.resolve([{ url: 'https://cdn.example/second' }]);
+    await tick();
+    assert.deepEqual(asked(state), ['Second']);
+    assert.deepEqual(lastImages(state), ['https://cdn.example/second']);
+    await view.unmount();
   });
 
   it('preserves a partial or failed conversion with text and allows retry', async () => {

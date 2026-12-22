@@ -52,7 +52,7 @@ const setUp = (props: Partial<MessageComposerProps> = {}) => {
 };
 
 const openMenu = () =>
-  fireEvent.press(screen.getByRole('button', { name: 'Add attachments' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
 
 const menuClosed = () =>
   waitFor(() =>
@@ -175,9 +175,7 @@ describe('MessageComposer', () => {
   it('offers no menu without a photo picker or a way to ask', () => {
     setUp();
 
-    expect(
-      screen.queryByRole('button', { name: 'Add attachments' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
   });
 
   // Defect: a photo sent by its local file URL, which the router can't reach, or one left in the
@@ -384,9 +382,7 @@ describe('MessageComposer', () => {
 
     expect(screen.getByText('Editing')).toBeTruthy();
     expect(input().props.value).toBe('Plan Lisbon');
-    expect(
-      screen.getByRole('button', { name: 'Add attachments' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeDisabled();
 
     fireEvent.changeText(input(), ' Plan Porto ');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
@@ -531,9 +527,7 @@ describe('the attach menu and the main button', () => {
 
     openMenu();
     expect(screen.getByTestId('ai-composer-attach-menu')).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Add attachments' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     await menuClosed();
 
@@ -545,9 +539,7 @@ describe('the attach menu and the main button', () => {
       }),
     );
     await menuClosed();
-    expect(
-      screen.getByRole('button', { name: 'Add attachments' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
   });
 
   // Defect: voice mode offered over a draft, or a send button that can't be told from it.
@@ -575,9 +567,7 @@ describe('the attach menu and the main button', () => {
     fireEvent.changeText(field, 'Hello');
 
     expect(input()).toBe(field);
-    expect(
-      screen.getByRole('button', { name: 'Add attachments' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add files' })).toBeTruthy();
     expect(sendButton().props.accessibilityState.disabled).toBe(false);
   });
 

@@ -88,6 +88,20 @@ const SessionBody = ({
             actions={actions}
             showToolCalls={showToolCalls}
             state={state}
+            // The starters sit under the greeting, and their list unfolds below them.
+            suggestionsView={
+              starters.suggestions.length > 0 ? (
+                <factory.SuggestionsView
+                  {...starters}
+                  isExpanded={suggestionsOpen}
+                  onExpandedChange={setSuggestionsOpen}
+                  onSuggestionSend={(prompt) => {
+                    setSuggestionsOpen(false);
+                    sendSuggestion(state, composerState, prompt);
+                  }}
+                />
+              ) : undefined
+            }
             ui={ui}
           />
           {connecting && (
@@ -96,17 +110,6 @@ const SessionBody = ({
             </div>
           )}
         </div>
-        {starters.suggestions.length > 0 && (
-          <factory.SuggestionsView
-            {...starters}
-            isExpanded={suggestionsOpen}
-            onExpandedChange={setSuggestionsOpen}
-            onSuggestionSend={(prompt) => {
-              setSuggestionsOpen(false);
-              sendSuggestion(state, composerState, prompt);
-            }}
-          />
-        )}
         <factory.MessageComposer composerState={composerState} state={state} />
       </>
     );

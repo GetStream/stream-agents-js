@@ -11,6 +11,12 @@ export type ImageSource = Schemas['ImageSource'];
 /** A voice note for the model: a web URL or a data URI of the recording. */
 export type AudioSource = Schemas['AudioSource'];
 
+/**
+ * A file for the agent to read, a PDF or a Word document: a public web URL (up to 20 MiB) or a
+ * base64 data URI (up to 8 MiB), and its `name`, which its message shows.
+ */
+export type FileSource = Schemas['FileSource'];
+
 export interface CreateResponseOptions {
   images?: ImageSource[];
   /**
@@ -18,6 +24,11 @@ export interface CreateResponseOptions {
    * answers what was said, after the text when both are sent, so the text may then be empty.
    */
   audio?: AudioSource;
+  /**
+   * A file for the agent to read, a PDF or a Word document, now and in every later turn. The
+   * router takes one per question, and none beside `audio`.
+   */
+  files?: FileSource[];
   /** Caps this answer, reasoning included, and the replies that finish it after its tools. */
   maxOutputTokens?: number;
   /** How long the model may think first: one of the efforts the session's model accepts. */
@@ -43,8 +54,8 @@ export type UIAction = NonNullable<
 >;
 
 /**
- * What may go with a regenerate or an edit. Images and a UI action may not: the router refuses
- * them beside `replaces`, since the question asked again is text alone.
+ * What may go with a regenerate or an edit. Images, files and a UI action may not: the router
+ * refuses them beside `replaces`, since the question asked again is text alone.
  */
 export type BranchResponseOptions = Pick<
   CreateResponseOptions,

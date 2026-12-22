@@ -11,9 +11,10 @@ import {
 } from '@stream-io/stream-agents/react';
 
 import { IconFile, IconXmark } from '../icons.js';
-import { cx } from '../internal/utils.js';
+import { cx, isRtl } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { isPicture } from './files.js';
 import type { ComposerAttachment } from './MessageComposerState.js';
 
 // An object URL per picked picture, made once and revoked once it is removed or the row goes.
@@ -84,11 +85,17 @@ const useArrivals = (
     if (added.length) {
       setArrivals(new Map(added.map(({ id }, index) => [id, index])));
       announce(
-        t('composer.photos.attached.accessibilityLabel', {
-          count: attachments.length,
-          defaultValue_one: '{{ count }} photo attached',
-          defaultValue_other: '{{ count }} photos attached',
-        }),
+        attachments.every(({ file }) => isPicture(file))
+          ? t('composer.photos.attached.accessibilityLabel', {
+              count: attachments.length,
+              defaultValue_one: '{{ count }} photo attached',
+              defaultValue_other: '{{ count }} photos attached',
+            })
+          : t('composer.files.attached.accessibilityLabel', {
+              count: attachments.length,
+              defaultValue_one: '{{ count }} file attached',
+              defaultValue_other: '{{ count }} files attached',
+            }),
       );
     } else if (removed.length === 1) {
       announce(
@@ -131,7 +138,7 @@ export const SelectedAttachmentsRow = ({
   );
   const row = useRef<HTMLDivElement>(null);
   // More than fit scroll sideways: the edges with more beyond them fade, so the next file peeks.
-  const edges = useOverflowEdges(row, 'x');
+  const edges = useOverflowEdges(row);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step =
@@ -149,7 +156,7 @@ export const SelectedAttachmentsRow = ({
       return;
     }
     event.preventDefault();
-    const rtl = getComputedStyle(row.current).direction === 'rtl';
+    const rtl = isRtl(row.current);
     buttons[at + (rtl ? -step : step)]?.focus();
   };
 

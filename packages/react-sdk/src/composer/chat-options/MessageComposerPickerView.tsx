@@ -5,7 +5,7 @@ import {
 } from '@stream-io/stream-agents/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { IconCamera, IconImage } from '../../icons.js';
+import { IconCamera, IconFolder, IconImage } from '../../icons.js';
 import { moveInMenu } from '../../internal/menuKeys.js';
 import { useReducedMotion } from '../../internal/utils.js';
 import { useAgentTranslation } from '../../i18n/index.js';
@@ -19,6 +19,8 @@ export type ComposerPickerParams = {
   readonly enableAttachments: boolean;
   /** Opens the browser's file picker for photos. */
   readonly onPickPhotos: () => void;
+  /** Opens the browser's file picker for a PDF or Word file: undefined where none can be added. */
+  readonly onPickFiles?: (() => void) | undefined;
   /** Opens the camera to take a photo, where the browser can: undefined where it can't. */
   readonly onTakePhoto?: (() => void) | undefined;
 };
@@ -48,13 +50,14 @@ const AttachItem = ({ icon, onSelect, title }: AttachItemProps) => (
 
 /**
  * The menu of the composer's leading button: the camera where the browser can take a photo, the
- * photos, then the ways to ask as the agent's actions. Picking a way to ask again takes it back.
- * Up and Down (Home and End) move between its items; Escape or a click outside closes it. It grows
- * from the button as it opens and shrinks back into it as it closes.
+ * photos, the files, then the ways to ask as the agent's actions. Picking a way to ask again
+ * takes it back. Up and Down (Home and End) move between its items; Escape or a click outside
+ * closes it. It grows from the button as it opens and shrinks back into it as it closes.
  */
 export const MessageComposerPickerView = ({
   composer,
   enableAttachments,
+  onPickFiles,
   onPickPhotos,
   onTakePhoto,
 }: ComposerPickerParams) => {
@@ -158,9 +161,19 @@ export const MessageComposerPickerView = ({
           title={t('composer.photos.label', 'Photos')}
         />
       )}
+      {onPickFiles && (
+        <AttachItem
+          icon={<IconFolder />}
+          onSelect={() => {
+            composer.setPickerShown(false);
+            onPickFiles();
+          }}
+          title={t('composer.files.label', 'Files')}
+        />
+      )}
       {chatOptions.length > 0 && (
         <>
-          {(enableAttachments || onTakePhoto) && (
+          {(enableAttachments || onTakePhoto || onPickFiles) && (
             <div
               className="str-agents__chat-options__divider"
               role="separator"

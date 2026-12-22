@@ -304,9 +304,7 @@ describe('accessibility', () => {
       </>,
     );
     click(container.querySelector('.str-agents__reasoning__header')!);
-    click(
-      [...container.querySelectorAll('[aria-label="Add attachments"]')].at(-1)!,
-    );
+    click([...container.querySelectorAll('[aria-label="Add files"]')].at(-1)!);
 
     expect(container.querySelector('[role="menu"]')).not.toBeNull();
     expect(problemsIn(container)).toEqual([]);
@@ -329,7 +327,7 @@ describe('accessibility', () => {
     expect(problemsIn(container)).toEqual([]);
   });
 
-  it('makes the add attachments button the one keyboard stop for photos, the file input out of the tab order', () => {
+  it('makes the add files button the one keyboard stop for photos, the file input out of the tab order', () => {
     const { container } = render(
       <MessageComposer
         state={AgentSessionState.preview({ messages: [], reply: null })}
@@ -337,7 +335,7 @@ describe('accessibility', () => {
     );
     const fileInput =
       container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
 
     expect(fileInput.tabIndex).toBe(-1);
     expect(fileInput.getAttribute('aria-hidden')).toBe('true');
@@ -346,7 +344,7 @@ describe('accessibility', () => {
     expect(byLabel(container, 'Send').getAttribute('type')).toBe('submit');
   });
 
-  it('tells assistive technology the add attachments button opens a menu only when it does', () => {
+  it('tells assistive technology the add files button opens a menu only when it does', () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const { container: plain } = render(<MessageComposer state={state} />);
     const { container: withOptions } = render(
@@ -356,22 +354,22 @@ describe('accessibility', () => {
       />,
     );
 
+    expect(byLabel(plain, 'Add files').hasAttribute('aria-haspopup')).toBe(
+      false,
+    );
     expect(
-      byLabel(plain, 'Add attachments').hasAttribute('aria-haspopup'),
-    ).toBe(false);
-    expect(
-      byLabel(withOptions, 'Add attachments').getAttribute('aria-haspopup'),
+      byLabel(withOptions, 'Add files').getAttribute('aria-haspopup'),
     ).toBe('menu');
   });
 
-  it('returns focus to the add attachments button when the menu closes with Escape', () => {
+  it('returns focus to the add files button when the menu closes with Escape', () => {
     const { container } = render(
       <MessageComposer
         chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
     // A keyboard user: the button has focus as Enter presses it.
     button.focus();
     click(button);
@@ -386,14 +384,14 @@ describe('accessibility', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('returns focus to the add attachments button once a way to ask is picked from the menu', () => {
+  it('returns focus to the add files button once a way to ask is picked from the menu', () => {
     const { container } = render(
       <MessageComposer
         chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
     button.focus();
     click(button);
 

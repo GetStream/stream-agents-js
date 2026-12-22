@@ -87,7 +87,7 @@ const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
     <Pressable
       accessibilityLabel={t(
         'session.messageList.scrollToLatest.accessibilityLabel',
-        'Scroll to latest',
+        'Scroll to bottom',
       )}
       accessibilityRole="button"
       hitSlop={4}

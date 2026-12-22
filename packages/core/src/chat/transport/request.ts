@@ -1,6 +1,7 @@
 import { messageField } from '../message-field.js';
 import type {
   AudioSource,
+  FileSource,
   ImageSource,
   UIAction,
 } from '../../session/responses/types.js';
@@ -63,4 +64,20 @@ export function audioOf(
       ? (audio as { url?: unknown }).url
       : undefined;
   return typeof url === 'string' && url ? { url } : undefined;
+}
+
+/** The files a request carries as `custom.files`: each `FileSource` with a URL. */
+export function filesOf(
+  custom: Record<string, unknown> | undefined,
+): FileSource[] {
+  const files = custom?.['files'];
+  return Array.isArray(files)
+    ? files.filter(
+        (file: unknown): file is FileSource =>
+          typeof file === 'object' &&
+          file !== null &&
+          typeof (file as { url?: unknown }).url === 'string' &&
+          (file as { url: string }).url !== '',
+      )
+    : [];
 }

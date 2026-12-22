@@ -93,7 +93,8 @@ export class LiveDriver implements Driver {
   /**
    * Follows the conversation `sessionId` names, or a new one without, in place of the one followed
    * now, which is detached. The store starts over empty and fills in from the next one, which opens
-   * at once unless `startsImmediately` is false. Resolves once the one before is detached.
+   * at once unless `startsImmediately` is false. Resolves once the one before is detached. The
+   * one followed already is not replaced, which would delete it with nothing said in it yet.
    */
   async reset(sessionId?: string): Promise<void> {
     if (this.closed) {
@@ -105,6 +106,10 @@ export class LiveDriver implements Driver {
       throw new ConfigurationError(
         'a conversation made from a session follows only that session: make it with AgentSessionState.create(agent) to start or switch conversations',
       );
+    }
+    if (sessionId !== undefined && this.current.sessionId === sessionId) {
+      this.current.carryOn();
+      return;
     }
     // The next one takes over at once, so what the person asks from here on goes to it, and the
     // one before stops showing before it lets go of its session.
@@ -127,6 +132,10 @@ export class LiveDriver implements Driver {
     } finally {
       this.lettingGo.delete(lettingGo);
     }
+  }
+
+  get conversation(): object {
+    return this.current;
   }
 
   send(question: string, options: AgentSessionResponseOptions): void {
@@ -223,6 +232,8 @@ class LiveConversation {
   private closed = false;
   /** Whether `reset` let go of it for another: detached, and leaving the store to the next one. */
   private replaced = false;
+  /** Whether the app handed its id back (`carryOn`), so it is somebody's to come back to. */
+  private carriedOn = false;
   private closing: Promise<void> | undefined;
   /** Lets go of a session handed over (`fromSession`) that `close()` finds never opened. */
   private releaseUnopened: (() => Promise<void>) | undefined;
@@ -297,7 +308,7 @@ class LiveConversation {
   constructor(
     private readonly state: StateStore<AgentSessionStateValue>,
     source: LiveSource,
-    options: AgentSessionStateOptions,
+    private readonly options: AgentSessionStateOptions,
     networkGone = false,
   ) {
     this.networkGone = networkGone;
@@ -313,11 +324,16 @@ class LiveConversation {
     ) => {
       if (done && this.replaced) {
         // Let go of for another conversation: kept to come back to, unless nothing happened in it.
-        await (created && source.createsSession && this.isUnused
+        await (created &&
+        source.createsSession &&
+        !this.carriedOn &&
+        this.isUnused
           ? session.delete()
           : session.detach());
       } else if (done) {
-        await (source.closeOnDispose ? session.close() : session.detach());
+        await (source.closeOnDispose && !this.carriedOn
+          ? session.close()
+          : session.detach());
       } else if (!source.keepsSession) {
         // A new conversation whose channel could not be read is deleted, so opening again
         // doesn't leave an empty one listed for each try.
@@ -410,7 +426,25 @@ class LiveConversation {
         this.refresh();
       }),
     );
-    if (options.startsImmediately ?? true) {
+    this.openAtOnce();
+  }
+
+  /** Its session's id, undefined for a new conversation until its session is open. */
+  get sessionId(): string | undefined {
+    return this.chat.id;
+  }
+
+  /**
+   * Goes on as a conversation carried on by its id: detached from now on, never ended or deleted,
+   * and opened again when it could not be.
+   */
+  carryOn(): void {
+    this.carriedOn = true;
+    this.openAtOnce();
+  }
+
+  private openAtOnce(): void {
+    if (this.options.startsImmediately ?? true) {
       this.open();
     }
   }
@@ -422,6 +456,7 @@ class LiveConversation {
     const custom = {
       ...(options.uiAction ? { uiAction: options.uiAction } : {}),
       ...(options.audio ? { audio: options.audio } : {}),
+      ...(options.files?.length ? { files: options.files } : {}),
     };
     this.start({
       kind: 'message',

@@ -8,6 +8,7 @@ import { AgentBranchError } from '../../errors/index.js';
 import { messageField } from '../message-field.js';
 import type {
   AudioSource,
+  FileSource,
   ImageSource,
   UIAction,
 } from '../../session/responses/types.js';
@@ -23,7 +24,14 @@ import {
   streamMessageOf,
   type View,
 } from './branch-view.js';
-import { audioOf, emptyReply, idOf, imagesOf, uiActionOf } from './request.js';
+import {
+  audioOf,
+  emptyReply,
+  filesOf,
+  idOf,
+  imagesOf,
+  uiActionOf,
+} from './request.js';
 import type { AgentChatTransportOptions, AgentTransport } from './types.js';
 
 /**
@@ -69,12 +77,13 @@ export function agentChatTransport<M extends AgentChatMessage, Message>(
     chat.reasoningText(messageId, stepId);
   const workingText = options.workingText ?? workingLabel;
   // What the latest question went out with, which asking it again keeps: its photos, its voice
-  // note, what the person did in a reply's UI, and how long the model may think.
+  // note, its file, what the person did in a reply's UI, and how long the model may think.
   let lastAsked:
     | {
         text: string;
         images: ImageSource[];
         audio: AudioSource | undefined;
+        files: FileSource[];
         uiAction: UIAction | undefined;
         reasoningEffort: string | undefined;
       }
@@ -440,6 +449,7 @@ export function agentChatTransport<M extends AgentChatMessage, Message>(
         await chat.send(request.text, {
           ...(again && again.images.length > 0 ? { images: again.images } : {}),
           ...(again?.audio ? { audio: again.audio } : {}),
+          ...(again && again.files.length > 0 ? { files: again.files } : {}),
           ...(reasoningEffort ? { reasoningEffort } : {}),
           ...(again?.uiAction ? { uiAction: again.uiAction } : {}),
         });
@@ -542,6 +552,7 @@ export function agentChatTransport<M extends AgentChatMessage, Message>(
       const reasoningEffort = options.reasoningEffort?.(request.chatOption);
       const uiAction = uiActionOf(request.custom);
       const audio = audioOf(request.custom);
+      const files = filesOf(request.custom);
       if (viewed.kind === 'overlay') {
         // Asked on the version shown, which the agent answers from only once it is the conversation.
         await activate(await chat.use(), viewed);
@@ -552,6 +563,7 @@ export function agentChatTransport<M extends AgentChatMessage, Message>(
         text: request.text,
         images,
         audio,
+        files,
         uiAction,
         reasoningEffort,
       };
@@ -559,6 +571,7 @@ export function agentChatTransport<M extends AgentChatMessage, Message>(
       await chat.send(request.text, {
         ...(images.length > 0 ? { images } : {}),
         ...(audio ? { audio } : {}),
+        ...(files.length > 0 ? { files } : {}),
         ...(reasoningEffort ? { reasoningEffort } : {}),
         ...(uiAction ? { uiAction } : {}),
         requestId: request.messageId,

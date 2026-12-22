@@ -1,5 +1,6 @@
 import type {
   AudioSource,
+  FileSource,
   ImageSource,
   UIAction,
 } from '../session/responses/types.js';
@@ -32,6 +33,16 @@ export type MessageAttachment = {
   readonly mimeType: string | undefined;
   /** What else Stream Chat keeps for it. */
   readonly extraData: Readonly<Record<string, unknown>>;
+  /**
+   * A photo's or a video's width and height, in pixels, when they are known, so a view can give
+   * it its place before it loads.
+   */
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+  /** A video's or a sound's length, in seconds, when it is known. */
+  readonly duration?: number | undefined;
+  /** A picture of a video to show until it plays, when there is one. */
+  readonly thumbnailUrl?: string | undefined;
 };
 
 /**
@@ -354,6 +365,11 @@ export type AgentSessionResponseOptions = {
   images?: readonly ImageSource[] | undefined;
   /** A voice note for the model to answer, such as a data URI of a recording: the text may then be empty. */
   audio?: AudioSource | undefined;
+  /**
+   * A file for the agent to read, a PDF or a Word document: the text may then be empty. One per
+   * question, and none beside `audio`.
+   */
+  files?: readonly FileSource[] | undefined;
   /** How long the model may think first, one of the efforts the session's model accepts. */
   reasoningEffort?: string | undefined;
   /** What the person did in the UI an earlier reply showed, which the text says in their words. */
@@ -376,6 +392,8 @@ export type AgentSessionPreviewOptions = {
 
 /** @internal What answers an `AgentSessionState`'s actions: a session, or for a preview, a script. */
 export interface Driver {
+  /** The conversation it follows: another object once `reset` moved it to another one. */
+  readonly conversation: object;
   send(text: string, options: AgentSessionResponseOptions): void;
   open(): void;
   interrupt(): void;
@@ -399,7 +417,10 @@ export interface Driver {
   switchBranch(message: AIMessage, to: 'previous' | 'next'): void;
   sessionOnCall(): Promise<Session>;
   callLeft(): Promise<void>;
-  /** Follows the conversation `sessionId` names, or a new one, in place of this one. */
+  /**
+   * Follows the conversation `sessionId` names, or a new one, in place of this one. The one it
+   * follows already it stays in.
+   */
   reset(sessionId?: string): Promise<void>;
   close(): Promise<void>;
 }

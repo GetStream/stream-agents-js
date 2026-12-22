@@ -21,7 +21,7 @@ export const DefaultSessionEmptyState = () => {
       <div className="str-agents__empty-state__message">
         {t(
           'session.emptyState.description',
-          'Ask anything to start the conversation.',
+          'Ask anything to start the conversation',
         )}
       </div>
     </div>

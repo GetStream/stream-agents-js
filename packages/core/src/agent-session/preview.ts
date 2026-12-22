@@ -2,6 +2,7 @@ import type { StateStore } from '@stream-io/state-store';
 import { ConfigurationError } from '../errors/index.js';
 import type { Session } from '../session/session.js';
 import { wait } from '../internal/abort.js';
+import { sentAttachments } from './sent-attachments.js';
 import { IDLE, STREAMING } from './statuses.js';
 import type {
   AgentSessionResponseOptions,
@@ -57,6 +58,7 @@ const PREVIEW_WORD_MS = 28;
 
 /** @internal An `AgentSessionState` with no session behind it: what the person asks shows, and `reply` answers it. */
 export class PreviewDriver implements Driver {
+  conversation: object = {};
   private replying: AbortController | undefined;
   private lastQuestion: string | undefined;
   private count = 0;
@@ -67,22 +69,12 @@ export class PreviewDriver implements Driver {
   ) {}
 
   send(text: string, options: AgentSessionResponseOptions): void {
-    const images = options.images ?? [];
     this.append(
       previewMessage({
         id: this.nextId(),
         role: 'user',
         text,
-        attachments: images.map((image) =>
-          Object.freeze({
-            kind: 'image' as const,
-            url: image.url,
-            name: undefined,
-            size: undefined,
-            mimeType: 'image/*',
-            extraData: {},
-          }),
-        ),
+        attachments: sentAttachments(options),
       }),
     );
     this.state.partialNext({ status: IDLE });
@@ -166,6 +158,7 @@ export class PreviewDriver implements Driver {
     this.replying?.abort();
     this.replying = undefined;
     this.lastQuestion = undefined;
+    this.conversation = {};
     this.state.partialNext({
       messages: Object.freeze([]),
       hasMessages: false,
