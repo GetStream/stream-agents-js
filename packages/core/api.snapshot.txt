@@ -41,60 +41,63 @@ class AgentHandle: typeof AgentHandle
     name: string
     sessions: Sessions
     updateConfig: (patch: Schemas['AgentConfigPatch']) => Promise<Schemas['AgentConfig']>
+interface AgentHistoryFilter
+    $and?: ReadonlyArray<AgentHistoryFilter>
+    $or?: ReadonlyArray<AgentHistoryFilter>
+    project_id?: string | { readonly $eq: string; } | { readonly $in: readonly string[]; }
+    review_score?: number | { readonly $eq?: number; readonly $gt?: number; readonly $gte?: number; readonly $lt?: number; readonly $lte?: number; }
+    user_id?: string | { readonly $eq: string; }
 type AgentHistoryItem = {…}
     id: string
     isPinned: boolean
     lastActiveAt: Date
     title: string | undefined
+class AgentHistoryList: typeof AgentHistoryList
+    new(source: Source, options: AgentHistoryListOptions): AgentHistoryList
+    ask: any
+    close: () => void
+    filter: any
+    loadMore: () => Promise<void>
+    query: any
+    reader: any
+    reload: () => Promise<void>
+    setFilter: (filter: AgentHistoryFilter | undefined) => void
+    setQuery: (query: string) => void
+    state: StateStore<AgentHistoryListValue>
+type AgentHistoryListOptions = {…}
+    filter?: AgentHistoryFilter | undefined
+    query?: string | undefined
+    reloadsWithHistory?: boolean | undefined
+type AgentHistoryListValue = {…}
+    error: unknown
+    filter: AgentHistoryFilter | undefined
+    hasMore: boolean
+    isLoadingMore: boolean
+    isSearching: boolean
+    items: ReadonlyArray<AgentHistoryItem>
+    query: string
+    status: 'idle' | 'loading' | 'ready' | 'failed'
 class AgentHistoryState: typeof AgentHistoryState
     new(): AgentHistoryState
     static create: (agent: AgentHandle, options?: AgentHistoryStateOptions) => AgentHistoryState
     static preview: (value?: Partial<AgentHistoryStateValue>) => AgentHistoryState
-    agent: any
-    applyDone: any
+    answered: any
     change: any
-    changes: any
-    clearSearch: any
     close: () => void
-    closed: any
+    createList: (options?: AgentHistoryListOptions) => AgentHistoryList
     delete: (id: string) => Promise<boolean>
-    fetch: any
-    filter: any
-    found: any
-    items: any
-    listed: any
     loadMore: () => Promise<void>
-    loadingMore: any
-    pageSize: any
-    pause: any
     publish: any
-    publishAnswer: any
-    query: any
-    read: any
-    readMore: any
-    reads: any
+    readAll: any
+    reader: any
     reload: () => Promise<void>
     rename: (id: string, title: string) => Promise<boolean>
-    replacing: any
     setPinned: (id: string, pinned: boolean) => Promise<boolean>
-    setSearch: (text: string) => void
-    show: any
-    shownQuery: any
-    stale: any
-    startRead: any
+    source: any
     state: StateStore<AgentHistoryStateValue>
-    statusOnceFailed: any
-    unsearched: any
 type AgentHistoryStateOptions = {…}
     pageSize?: number | undefined
-type AgentHistoryStateValue = {…}
-    error: unknown
-    hasMore: boolean
-    isLoadingMore: boolean
-    items: ReadonlyArray<AgentHistoryItem>
-    search: string
-    searched: string
-    status: 'loading' | 'ready' | 'failed'
+type AgentHistoryStateValue = Omit<AgentHistoryListValue, 'filter' | 'isSearching' | 'query' | 'status'> & { readonly status: Exclude<AgentHistoryListValue['status'], 'idle'>; readonly changeError: unknown; }
 interface AgentOptions
     client?: StreamAgents | BackendOptions
     costTracking?: Record<string, string>
@@ -482,7 +485,7 @@ interface Declaration
     keyterms?: Array<string>
     limits?: { readonly max_concurrent?: number; readonly max_duration_seconds?: number; readonly max_idle_timeout_seconds?: number; }
     llm?: string
-    mode?: 'voice' | 'text'
+    mode?: 'text' | 'voice'
     name?: string
     promptCacheTtl?: '5m' | '1h'
     region?: string
@@ -1229,7 +1232,7 @@ type Schemas = {…}
     AgentLimits: { readonly max_concurrent?: number; readonly max_duration_seconds?: number; readonly max_idle_timeout_seconds?: number; }
     AgentLog: { readonly agent_id: string; readonly config_id: string; readonly cursor?: string; readonly details?: { readonly [key: string]: unknown; }; readonly event_type: string; readonly id: string; readonly ingested_at: string; readonly message: string; readonly occurred_at: string; readonly session_id: string; readonly severity: 'info' | 'warn' | 'error'; readonly source: 'user' | 'agent' | 'tool' | 'system'; readonly user_id?: string; }
     AgentLogPage: { readonly coverage: string; readonly dropped_logs: number; readonly has_more: boolean; readonly items: readonly components['schemas']['AgentLog'][]; readonly next_cursor: string; readonly resume_cursor: string; }
-    AgentMode: 'voice' | 'text'
+    AgentMode: 'text' | 'voice'
     AgentResponse: { readonly branch?: components['schemas']['ResponseBranch']; readonly created_at: string; readonly error?: string; readonly error_code?: string; readonly finished_at?: string; readonly id: string; readonly parent_response_id?: string; readonly rewound_to?: components['schemas']['RewoundTo']; readonly said?: string; readonly session_id: string; readonly status: 'running' | 'completed' | 'failed' | 'cancelled' | 'refused'; }
     AgentResponseItem: { readonly at: string; readonly kind: 'said' | 'thought' | 'tool_call' | 'tool_result' | 'answer' | 'blocked' | 'error'; readonly ordinal: number; readonly payload?: { readonly [key: string]: unknown; }; readonly response_id: string; readonly session_id?: string; readonly text?: string; readonly tool_name?: string; }
     AgentResponseItemPage: { readonly has_more: boolean; readonly items: readonly components['schemas']['AgentResponseItem'][]; readonly next_cursor?: string; }
@@ -1492,7 +1495,7 @@ type Schemas = {…}
     ManagedOrganization: { readonly created_at: string; readonly id: string; readonly name: string; readonly tier?: string; }
     MemoryPage: { readonly has_more: boolean; readonly items: readonly components['schemas']['UserMemory'][]; readonly next_cursor?: string; }
     MessageContent: string | ReadonlyArray<{ readonly text: string; readonly type: 'text'; } | { readonly image_url: components['schemas']['ImageSource']; readonly type: 'image_url'; }>
-    Modality: 'search' | 'llm' | 'memory' | 'phone' | 'sts' | 'stt' | 'tts' | 'decision_model' | 'image' | 'detection' | 'ocr' | 'knowledge'
+    Modality: 'llm' | 'memory' | 'phone' | 'search' | 'sts' | 'stt' | 'tts' | 'decision_model' | 'image' | 'detection' | 'ocr' | 'knowledge'
     ModelCallTiming: { readonly duration_ms?: number; readonly error_code?: string; readonly error_message?: string; readonly input_tokens?: number; readonly model: string; readonly operation_id?: string; readonly output_tokens?: number; readonly provider: string; readonly purpose?: string; readonly started_at: string; readonly success: boolean; readonly ttft_ms?: number; }
     ModelOverwrites: { readonly llm?: string; readonly max_output_tokens?: number; readonly search?: string; readonly sts?: string; readonly stt?: string; readonly temperature?: number; readonly thinking?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'max'; readonly tts?: string; readonly verbosity?: 'low' | 'medium' | 'high'; }
     ModelTokens: { readonly cached_input_tokens: number; readonly cost_micros: number; readonly input_parts: components['schemas']['InputParts']; readonly input_tokens: number; readonly label?: string; readonly modality: string; readonly model: string; readonly output_tokens: number; readonly provider: string; readonly requests: number; }
@@ -1600,11 +1603,11 @@ type Schemas = {…}
     SessionCallOutcome: { readonly answered_at?: string; readonly duration_seconds?: number; readonly outcome?: components['schemas']['CallOutcome']; }
     SessionConnectorBinding: { readonly connection_id: string; readonly name: string; }
     SessionEndFault: 'none' | 'vendor' | 'caller' | 'router' | 'carrier' | 'customer_config' | 'customer_credit'
-    SessionEndReason: 'closed' | 'agent_hangup' | 'transferred' | 'hangup' | 'alone' | 'max_duration' | 'idle' | 'start' | 'unanswered' | 'voicemail' | 'shutdown' | 'agent_failed' | 'model_failed' | 'model_config_refused' | 'model_no_credit'
+    SessionEndReason: 'idle' | 'closed' | 'agent_hangup' | 'transferred' | 'hangup' | 'alone' | 'max_duration' | 'start' | 'unanswered' | 'voicemail' | 'shutdown' | 'agent_failed' | 'model_failed' | 'model_config_refused' | 'model_no_credit'
     SessionEndStage: 'ringing' | 'conversation'
     SessionFilter: { readonly $and?: readonly components['schemas']['SessionFilter'][]; readonly $or?: readonly components['schemas']['SessionFilter'][]; readonly agent?: components['schemas']['Equals']; readonly config_id?: components['schemas']['Equals']; readonly created_at?: components['schemas']['TimeWindow']; readonly custom?: { readonly [key: string]: string; }; readonly project_id?: components['schemas']['EqualsOrIn']; readonly review_score?: components['schemas']['ReviewScoreMatch']; readonly state?: components['schemas']['SessionStateEquals']; readonly text?: components['schemas']['TextMatch']; readonly user_id?: components['schemas']['Equals']; }
     SessionMemory: { readonly app_id?: string; readonly enabled: boolean; readonly filter?: { readonly [key: string]: string; }; readonly user_id?: string; }
-    SessionModality: 'video' | 'voice' | 'text'
+    SessionModality: 'text' | 'video' | 'voice'
     SessionMode: 'text' | 'cascade' | 'native'
     SessionPage: { readonly has_more: boolean; readonly items: readonly components['schemas']['Session'][]; readonly next_cursor?: string; }
     SessionPhone: { readonly number: string; readonly vendor?: string; readonly vendor_call_id?: string; readonly voicemail?: components['schemas']['SessionVoicemail']; }
@@ -1612,7 +1615,7 @@ type Schemas = {…}
     SessionRespondCommand: { readonly images?: readonly components['schemas']['ImageSource'][]; readonly request_id?: string; readonly text: string; readonly type: 'respond'; }
     SessionSettingsRequest: { readonly llm?: string; readonly max_output_tokens?: number; readonly sts?: string; readonly stt?: string; readonly temperature?: number; readonly thinking?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'max'; readonly tts?: string; readonly verbosity?: 'low' | 'medium' | 'high'; readonly voice?: string; }
     SessionSort: { readonly direction?: -1 | 1; readonly field: components['schemas']['SessionSortField']; }
-    SessionSortField: 'last_message_at' | 'pinned' | 'review_score' | 'relevance'
+    SessionSortField: 'review_score' | 'last_message_at' | 'pinned' | 'relevance'
     SessionState: 'ended' | 'live'
     SessionStateEquals: 'ended' | 'live' | { readonly $eq: components['schemas']['SessionState']; }
     SessionTool: { readonly approval?: components['schemas']['SessionToolApproval']; readonly description: string; readonly display_title?: string; readonly executor?: 'server' | 'client'; readonly interruptible?: boolean; readonly name: string; readonly parameters?: { readonly [key: string]: unknown; }; readonly timeout_ms?: number; }
@@ -2017,8 +2020,8 @@ type SessionSearch = {…}
     limit?: number
 interface SessionSort
     direction?: 1 | -1
-    field: 'last_message_at' | 'pinned' | 'review_score' | 'relevance'
-type SessionSortField = 'last_message_at' | 'pinned' | 'review_score' | 'relevance'
+    field: 'review_score' | 'last_message_at' | 'pinned' | 'relevance'
+type SessionSortField = 'review_score' | 'last_message_at' | 'pinned' | 'relevance'
 interface SessionSpec
     agent_id?: string
     backchannel?: boolean
@@ -3006,7 +3009,7 @@ type VoiceStateValue = {…}
     pendingApproval: VoiceToolApproval | undefined
     phase: VoicePhase
     toolCalls: ReadonlyArray<AIToolCall>
-type VoiceStatus = 'connecting' | 'idle' | 'listening' | 'thinking' | 'speaking'
+type VoiceStatus = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 type VoiceToolApproval = {…}
     failed: boolean
     isSending: boolean
@@ -3056,7 +3059,7 @@ type VoiceCallCredentials = {…}
     baseUrl?: string | undefined
     token: () => Promise<string>
     userId: string
-type VoiceCallingState = 'reconnecting' | 'offline' | 'idle' | 'joining' | 'joined' | 'migrating' | 'reconnecting-failed' | 'left'
+type VoiceCallingState = 'idle' | 'reconnecting' | 'offline' | 'joining' | 'joined' | 'migrating' | 'reconnecting-failed' | 'left'
 type VoiceCallOptions = {…}
     credentials: VoiceCallCredentials
     id: string
@@ -3212,7 +3215,7 @@ type VoiceStateValue = {…}
     pendingApproval: VoiceToolApproval | undefined
     phase: VoicePhase
     toolCalls: ReadonlyArray<AIToolCall>
-type VoiceStatus = 'connecting' | 'idle' | 'listening' | 'thinking' | 'speaking'
+type VoiceStatus = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 type VoiceToolApproval = {…}
     failed: boolean
     isSending: boolean
@@ -5744,6 +5747,7 @@ type TurnThinkingClock = {…}
 const uiPartOf: (message: AIMessage) => UIPart | undefined
 function useAgentChatSessionState: <M extends AgentChatMessage, O extends Readonly<Record<string, unknown>> | ReadonlyArray<unknown>>(chat: AgentChat<M>, selector: (state: SessionState) => O) => O | undefined
 function useAgentConversation: <M extends AgentChatMessage, Message, Conversation extends { dispose(): void; }>(agent: AgentHandle, options: AgentConversationOptions<M, Message, Conversation>) => AgentConversation<M, Conversation> | undefined
+function useAgentHistoryList: (history: AgentHistoryState | undefined, { filter, query, reloadsWithHistory }?: AgentHistoryListOptions) => AgentHistoryList | undefined
 function useAgentHistoryState: (agent: AgentHandle | undefined, options?: AgentHistoryStateOptions & { readonly conversation?: AgentSessionState | undefined; }) => AgentHistoryState | undefined
 function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
 function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
@@ -5784,7 +5788,7 @@ function useTurnToolCalls: (session: Session, turnId: string) => readonly ToolCa
 function useVoiceViewFactory: <F extends object>(defaults: F, viewFactory: Partial<F> | undefined) => F
 function visibleToolParts: (parts: readonly MessagePart[], text: string) => ReadonlySet<ToolPart>
 function visualizationState: (phase: VoicePhase) => VoiceAgentState
-type VoiceAgentState = 'connecting' | 'idle' | 'listening' | 'thinking' | 'speaking'
+type VoiceAgentState = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 function voiceIndicatorColors: (state: VoiceAgentState, colors: readonly string[] | undefined, listeningColors?: readonly string[]) => readonly string[] | undefined
 function voiceStateLabel: (state: VoiceAgentState, t: CoreTFunction) => string
 function voiceToolApprovalOf: (approval: { readonly request: { readonly id: string; readonly reason: string; readonly arguments?: string | undefined; readonly approval: { readonly title: string; readonly message?: string | undefined; readonly allowTitle?: string | undefined; readonly declineTitle?: string | undefined; }; }; readonly isSending: boolean; readonly failed: boolean; }) => AIToolApproval

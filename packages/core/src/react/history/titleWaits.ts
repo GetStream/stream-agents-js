@@ -16,12 +16,11 @@ export function titleWaits(history: AgentHistoryState): TitleWaits {
   let isClosed = false;
   const stop = (id: string) => waits.get(id)?.forEach(clearTimeout);
   const readFor = (id: string) => {
-    const { error, items, searched } = history.state.getLatestValue();
+    const { error, items } = history.state.getLatestValue();
     const item = items.find((each) => each.id === id);
-    // During a search it is read whatever was found: the list without one is then read again
-    // once shown, which may not have the title yet. After a failure the list may be from before
-    // the reply. Otherwise one left out is not listed, as an incognito one, and gets no title.
-    if (error !== undefined || searched.trim() || (item && !item.title)) {
+    // After a failure the list may be from before the reply. Otherwise one left out is not listed,
+    // as an incognito one, and gets no title.
+    if (error !== undefined || (item && !item.title)) {
       void history.reload();
     }
   };

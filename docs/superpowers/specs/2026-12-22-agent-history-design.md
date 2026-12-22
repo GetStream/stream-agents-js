@@ -41,15 +41,37 @@ In `packages/core/src/agent-history/`, exported from `@stream-io/stream-agents`:
 ```ts
 const history = AgentHistoryState.create(client.agent('support'), { pageSize: 50 });
 
-type AgentHistoryStateValue = {
+history.state; // always every conversation
+history.reload(): Promise<void>;
+history.loadMore(): Promise<void>;
+history.rename(id: string, title: string): Promise<boolean>;
+history.setPinned(id: string, pinned: boolean): Promise<boolean>;
+history.delete(id: string): Promise<boolean>;
+history.close(): void; // and every list of it; answers under way are ignored
+AgentHistoryState.preview({ items }); // for stories and tests
+
+const list = history.createList({ query: 'refund', filter: { project_id: 'health' } });
+list.state;
+list.setQuery(text: string): void; // waits 300ms for typing to pause
+list.setFilter(filter: AgentHistoryFilter | undefined): void; // at once
+list.reload(): Promise<void>;
+list.loadMore(): Promise<void>;
+list.close(): void;
+
+type AgentHistoryListValue = {
   readonly items: readonly AgentHistoryItem[]; // pinned first, then newest first
-  readonly status: 'loading' | 'ready' | 'failed'; // of the list shown; a refresh stays 'ready'
-  readonly error: unknown; // the last failure, of a read or a change, until the next success
-  readonly search: string; // what is typed
-  readonly searched: string; // what `items` answer
+  readonly status: 'idle' | 'loading' | 'ready' | 'failed'; // a refresh stays 'ready'
+  readonly error: unknown; // why the last read failed
   readonly hasMore: boolean;
   readonly isLoadingMore: boolean;
+  readonly query: string; // as typed
+  readonly filter: AgentHistoryFilter | undefined;
+  readonly isSearching: boolean; // `items` don't answer `query` and `filter` yet
 };
+
+// The history's own: the same without `query`, `filter` and `isSearching`, never 'idle', and with
+// `changeError`, why the last change was refused.
+type AgentHistoryStateValue = …;
 
 type AgentHistoryItem = {
   readonly id: string; // the session's
@@ -57,38 +79,46 @@ type AgentHistoryItem = {
   readonly isPinned: boolean;
   readonly lastActiveAt: Date; // last_response_at, else created_at
 };
-
-history.reload(): Promise<void>;
-history.loadMore(): Promise<void>;
-history.setSearch(text: string): void; // waits 300ms for typing to pause; '' restores the list at once
-history.rename(id: string, title: string): Promise<boolean>;
-history.setPinned(id: string, pinned: boolean): Promise<boolean>;
-history.delete(id: string): Promise<boolean>;
-history.close(): void; // answers under way are ignored
-AgentHistoryState.preview({ items }); // for stories and tests
 ```
 
+- **A search never replaces `history.state`.** Each search or filter is a list of its own, and any number
+  can be open at once, such as one for each tab. What to show is the app's choice.
+- **One copy of each conversation.** The history holds the conversations by id, and a list holds only
+  which ones it has. A rename, a pin, a delete or a title read by any list shows in all of them without
+  another request, and a refused change is undone in all of them. Of two reads of one conversation, the
+  one that began later counts.
 - **Reading.** `sessions.query` sorted by `pinned`, then `last_message_at`; `sessions.search` when there
-  is a search. Sessions without a `conversation_id` can't be reopened and are left out. A page left
+  is a query. Sessions without a `conversation_id` can't be reopened and are left out. A page left
   empty by that reads the next one.
-- **Races.** Only the latest read's answer shows. Items are kept by id, so none shows twice.
+- **Races.** Only the latest read's answer shows in a list. No conversation shows twice.
 - **Refreshing** keeps what is shown and rereads as many rows as are loaded, 200 at a time at most.
-- **Changes** show at once and resolve `false` when they fail: the row goes back and `error` says why. A
-  blank title is not sent. They never throw, as `AgentSessionState`'s actions don't.
+- **Changes** show at once and resolve `false` when they fail: the row goes back and `changeError` says
+  why. A blank title is not sent. They never throw, as `AgentSessionState`'s actions don't.
+- **A list with neither a query nor a filter** is `idle`: it has no items and sends nothing. A list keeps
+  its items while a changed query or filter is read, with `isSearching` true; if that read fails it is
+  `failed`, with no items.
 - **Search** is the server's, which also reads descriptions, project and agent names. Figma says titles;
   filtering what is loaded would miss older conversations. Results come by relevance and are put in
   date order, since the design groups them.
+- **Filters** are the router's: a project, with `$and` and `$or`, and server side the reviewer's score and
+  the user. It has none for pinned conversations.
 
 In `@stream-io/stream-agents/react`:
 
 ```ts
 const history = useAgentHistoryState(agent, { conversation });
+const refunds = useAgentHistoryList(history, { query: 'refund' });
 ```
 
-It makes the state in an effect and closes it with the component, as `useAgentSessionState` does, and
-makes another when the signed-in user changes. `conversation`, an `AgentSessionState`, is optional: the
-list refreshes as each of its replies ends, which is when a new conversation appears. Its title comes a
-little after the reply, so the list is read again until it is there, for up to 30 seconds.
+`useAgentHistoryState` makes the state in an effect and closes it with the component, as
+`useAgentSessionState` does, and makes another when the signed-in user changes. `conversation`, an
+`AgentSessionState`, is optional: the whole list refreshes as each of its replies ends, which is when a
+new conversation appears. Its title comes a little after the reply, so the list is read again until it is
+there, for up to 30 seconds. Other lists are not read again then: they get new titles of conversations
+they have, and a new match with their next `reload()`. One made with `reloadsWithHistory` is read again
+with the history, for one more request each time. The sidebar's own search is.
+
+`useAgentHistoryList` does the same for a list, and follows `query` and `filter` as they change.
 
 `historyGroups(items, now)` gives the groups: `pinned`, `today`, `previous7Days`, `earlier`, without
 empty ones. Days are the device's calendar days. The view translates the names.
@@ -128,6 +158,11 @@ In `packages/react-sdk/src/history/`.
 - **Rename:** in place, cursor at the end. Enter or a click outside saves, Escape restores.
 - **Delete:** a dialog, focus on Cancel. Deleting the open conversation calls `onNewChat`.
 - **Search:** the button becomes a field with focus. Down goes to the first result. Cancel or Escape clears.
+  The view has a list of its own for it. The rows there were stay until the first answer.
+- **`list`** shows an `AgentHistoryList` in place of every conversation, such as for the tab picked. The
+  search then stays within its filter. A list with a query is a search itself and has no other one beside
+  it: the server reads operators such as "or" in a query, so two can't be sent as one. An idle one shows
+  every conversation. Each list starts at its top.
 - **States:** loading placeholders after 300ms; "No conversations yet", with search disabled; "No
   conversations found", announced; a failure with Retry when nothing could be loaded, a Retry under
   the list when its next page could not, and a short notice over it when a change failed.
@@ -167,7 +202,7 @@ closed, in the same spot.
 
 ## Testing
 
-- Core: paging, search races, rollback of each change, refreshing, closing.
+- Core: paging, search races, several lists at once, rollback of each change, refreshing, closing.
 - React: every keyboard path above, states, the narrow overlay, `onOpenChange` and `toggle`, accessibility names.
 - Live in Chrome against the sample, in both themes, wide and narrow. Long press needs a real phone.
 

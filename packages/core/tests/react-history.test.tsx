@@ -11,9 +11,14 @@ import {
   AgentHistoryState,
   StreamAgents,
   type AgentHistoryItem,
+  type AgentHistoryListOptions,
   type AgentHistoryStateOptions,
 } from '../src/index.js';
-import { historyGroups, useAgentHistoryState } from '../src/react.js';
+import {
+  historyGroups,
+  useAgentHistoryList,
+  useAgentHistoryState,
+} from '../src/react.js';
 import { activeClock, settle, useFakeClock as fakeClock } from './clock.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
@@ -259,8 +264,7 @@ describe('useAgentHistoryState', () => {
     }
 
     /**
-     * The history of a router that has `a`, untitled, which a search for "trip" leaves out,
-     * with `conversation` on screen.
+     * The history of a router that has `a`, untitled, with `conversation` on screen.
      */
     async function showing(t: TestContext, conversation = answered('a')) {
       const router: Router = { queries: 0, title: undefined, isDown: false };
@@ -268,7 +272,7 @@ describe('useAgentHistoryState', () => {
         apiKey: 'test',
         userId: 'john',
         token: 'a',
-        fetch: async (_, init) => {
+        fetch: async () => {
           router.queries += 1;
           if (router.isDown) return new Response('no', { status: 400 });
           const a = {
@@ -277,8 +281,7 @@ describe('useAgentHistoryState', () => {
             created_at: '2026-12-22T09:00:00Z',
             title: router.title,
           };
-          const isSearch = String(init?.body).includes('trip');
-          return Response.json({ items: isSearch ? [] : [a], has_more: false });
+          return Response.json({ items: [a], has_more: false });
         },
       });
       const view = hooked(
@@ -452,36 +455,6 @@ describe('useAgentHistoryState', () => {
       await view.unmount();
     });
 
-    it('has the title once a search that left the conversation out is cleared', async (t) => {
-      const { become, queriesAfter, router, title, view } = await showing(t);
-      await become(idle);
-      view.current?.setSearch('trip');
-      assert.equal(await queriesAfter(1000), 2);
-      assert.deepEqual(view.current?.state.getLatestValue().items, []);
-      router.title = 'Weekend in Lisbon';
-      assert.equal(await queriesAfter(60_000), 6);
-
-      view.current?.setSearch('');
-      assert.equal(await queriesAfter(0), 7);
-      assert.equal(title(), 'Weekend in Lisbon');
-      await view.unmount();
-    });
-
-    it('has the title once a search that found the conversation by it is cleared', async (t) => {
-      const { become, queriesAfter, router, title, view } = await showing(t);
-      await become(idle);
-      router.title = 'Weekend in Lisbon';
-      view.current?.setSearch('Lisbon');
-      assert.equal(await queriesAfter(1000), 2);
-      assert.equal(title(), 'Weekend in Lisbon');
-      await queriesAfter(60_000);
-
-      view.current?.setSearch('');
-      await queriesAfter(0);
-      assert.equal(title(), 'Weekend in Lisbon');
-      await view.unmount();
-    });
-
     it('reads again after a read that failed as the reply of one not listed yet ended', async (t) => {
       const { become, queriesAfter, router, view } = await showing(
         t,
@@ -583,6 +556,84 @@ describe('useAgentHistoryState', () => {
     await settle();
     assert.equal(counted.queries, 2);
     assert.equal(view.current, state);
+    await view.unmount();
+  });
+});
+
+describe('useAgentHistoryList', () => {
+  const titled = (...titles: string[]) =>
+    AgentHistoryState.preview({
+      items: titles.map((title) => item(title, new Date(2026, 11, 22))),
+    });
+  type Props = AgentHistoryListOptions & {
+    history: AgentHistoryState | undefined;
+  };
+  const shown = (props: Props) =>
+    hooked(
+      ({ history, ...rest }: Props) => useAgentHistoryList(history, rest),
+      {
+        ...props,
+      },
+    );
+  const ids = (view: ReturnType<typeof shown>) =>
+    view.current?.state.getLatestValue().items.map(({ id }) => id);
+
+  it('makes one list per history, and closes it on unmount', async () => {
+    const history = titled('refund', 'trip');
+    const view = shown({ history, query: 'refund' });
+    await view.settle((list) => list !== undefined);
+    const first = view.current!;
+    assert.deepEqual(ids(view), ['refund']);
+    const closed = mock.method(first, 'close');
+
+    view.rerender({ history, query: 'refund' });
+    assert.equal(view.current, first);
+    assert.equal(closed.mock.callCount(), 0);
+
+    view.rerender({ history: titled('refund for March'), query: 'refund' });
+    await view.settle((list) => list !== undefined && list !== first);
+    assert.equal(closed.mock.callCount(), 1);
+    assert.deepEqual(ids(view), ['refund for March']);
+    // Never the list of another history, not for one render either.
+    assert.ok(view.results.includes(undefined));
+
+    const second = mock.method(view.current!, 'close');
+    view.rerender({ history: undefined });
+    await view.settle((list) => list === undefined);
+    assert.equal(second.mock.callCount(), 1);
+    await view.unmount();
+  });
+
+  it('follows the query and the filter it is given, and no equal filter', async () => {
+    const history = titled('refund', 'trip');
+    const view = shown({ history, filter: { project_id: 'health' } });
+    await view.settle((list) => list !== undefined);
+    const list = view.current!;
+    const setFilter = mock.method(list, 'setFilter');
+
+    view.rerender({ history, filter: { project_id: 'health' }, query: 'trip' });
+    assert.deepEqual(ids(view), ['trip']);
+    assert.equal(setFilter.mock.callCount(), 0);
+
+    view.rerender({ history, filter: { project_id: 'billing' } });
+    assert.equal(list.state.getLatestValue().query, '');
+    assert.deepEqual(list.state.getLatestValue().filter, {
+      project_id: 'billing',
+    });
+    assert.equal(view.current, list);
+    await view.unmount();
+  });
+
+  it('leaves what the list was told itself, until an option changes', async () => {
+    const history = titled('refund', 'trip');
+    const view = shown({ history });
+    await view.settle((list) => list !== undefined);
+
+    view.current!.setQuery('trip');
+    view.rerender({ history });
+    assert.deepEqual(ids(view), ['trip']);
+    view.rerender({ history, query: 'refund' });
+    assert.deepEqual(ids(view), ['refund']);
     await view.unmount();
   });
 });

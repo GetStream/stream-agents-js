@@ -4,4 +4,5 @@ export {
   type HistoryGroup,
   type HistoryGroupKey,
 } from './groups.js';
+export { useAgentHistoryList } from './useAgentHistoryList.js';
 export { useAgentHistoryState } from './useAgentHistoryState.js';
