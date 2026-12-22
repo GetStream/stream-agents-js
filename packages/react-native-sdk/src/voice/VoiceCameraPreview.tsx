@@ -2,7 +2,7 @@ import type { StateStore } from '@stream-io/state-store';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import type { VoiceSession, VoiceState } from '@stream-io/stream-agents/voice';
 import React from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import StreamAgentsCameraPreview from '../native-specs/StreamAgentsCameraPreviewNativeComponent';
 
@@ -38,11 +38,17 @@ export const VoiceCameraPreview = ({
   if (!isCameraEnabled) {
     return null;
   }
+  // The style goes on a view around the native one: Android's is a `TextureView`, which throws when
+  // given a background and does not round its corners.
   return (
-    <StreamAgentsCameraPreview
+    <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={style}
-    />
+      style={[styles.frame, style]}
+    >
+      <StreamAgentsCameraPreview style={StyleSheet.absoluteFill} />
+    </View>
   );
 };
+
+const styles = StyleSheet.create({ frame: { overflow: 'hidden' } });

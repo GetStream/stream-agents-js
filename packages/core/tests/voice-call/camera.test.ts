@@ -298,6 +298,42 @@ describe('VoiceSession camera on the audio-only call', () => {
     await voice.end();
   });
 
+  it('says the camera is starting until it is on, was taken back or could not be had', async () => {
+    const [voice] = await started();
+    await voice.join();
+    const shown = () => {
+      const { isCameraEnabled, isCameraStarting } =
+        voice.state.getLatestValue();
+      return { isCameraEnabled, isCameraStarting };
+    };
+    const off = { isCameraEnabled: false, isCameraStarting: false };
+    let open = (): void => undefined;
+    camera.held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+
+    const takenBack = voice.setCameraEnabled(true);
+    assert.deepEqual(shown(), { ...off, isCameraStarting: true });
+    await until(() => log.includes('camera.start'));
+    await voice.setCameraEnabled(false);
+    assert.deepEqual(shown(), off);
+    camera.held = undefined;
+    open();
+    await takenBack;
+    assert.deepEqual(shown(), off);
+    assert.equal(camera.isOn, false);
+
+    camera.refuse = new Error('the person refused the camera');
+    await assert.rejects(voice.setCameraEnabled(true));
+    assert.deepEqual(shown(), off);
+
+    camera.refuse = undefined;
+    await voice.setCameraEnabled(true);
+    assert.deepEqual(shown(), { ...off, isCameraEnabled: true });
+    await voice.leave();
+    assert.deepEqual(shown(), off);
+  });
+
   it('stops a camera whose start lands after the call was left', async () => {
     const [voice] = await started();
     await voice.join();

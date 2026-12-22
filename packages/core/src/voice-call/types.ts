@@ -25,6 +25,8 @@ export type VoiceSessionState = {
   readonly isMuted: boolean;
   /** Whether this device's camera is on, for the agent to look through. */
   readonly isCameraEnabled: boolean;
+  /** Whether the camera is coming on, such as while the person answers the permission prompt. */
+  readonly isCameraStarting: boolean;
   /**
    * Why joining, the microphone or the camera failed, or why the session ended under the call.
    */
@@ -52,6 +54,8 @@ export type VoiceStateValue = {
   readonly isCallJoined: boolean;
   /** Whether this device's camera is on, for the agent to look through. */
   readonly isCameraEnabled: boolean;
+  /** Whether the camera is coming on, such as while the person answers the permission prompt. */
+  readonly isCameraStarting: boolean;
   /** The call this device is on. Nothing to bind for playback: WebRTC plays it natively. */
   readonly call: VoiceCall | undefined;
   readonly caption: VoiceCaption | undefined;

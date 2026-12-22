@@ -3098,6 +3098,7 @@ type VoiceSessionState = {…}
     call: VoiceCall | undefined
     failure: StreamAgentsError | undefined
     isCameraEnabled: boolean
+    isCameraStarting: boolean
     isMuted: boolean
     status: VoiceStatus
 class VoiceState: typeof VoiceState
@@ -3154,6 +3155,7 @@ type VoiceStateValue = {…}
     isActive: boolean
     isCallJoined: boolean
     isCameraEnabled: boolean
+    isCameraStarting: boolean
     isMuted: boolean
     pendingApproval: VoiceToolApproval | undefined
     phase: VoicePhase
