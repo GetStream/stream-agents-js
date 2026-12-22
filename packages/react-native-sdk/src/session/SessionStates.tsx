@@ -179,6 +179,7 @@ export const DefaultSessionFooter = ({
     <View style={styles.footer} testID="ai-session-footer">
       {label ? <AITypingIndicatorView text={label} /> : null}
       <ToolCallsPanel
+        onDeclineAuthorization={(id) => state.declineToolAuthorization(id)}
         onRetryAuthorization={(call) => state.retryToolAuthorization(call)}
         showToolCalls
         toolCalls={toolCalls}
