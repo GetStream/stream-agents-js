@@ -711,7 +711,28 @@ describe('AgentSessionState', () => {
     );
   });
 
-  it('asks a question the agent could not answer again under a new request id, with its photos, UI action and effort', async () => {
+  it('asks with a file alone, showing it by name at once', async () => {
+    const { conversation, value } = await opened();
+    const file = { url: 'data:application/pdf;base64,AAAA', name: 'plan.pdf' };
+
+    conversation.createResponse('', { files: [file] });
+    await until(() => asked().length === 1, 'the question was never asked');
+
+    assert.deepEqual(
+      value().messages[0]?.attachments.map(({ kind, name, url }) => [
+        kind,
+        name,
+        url,
+      ]),
+      [['file', file.name, file.url]],
+    );
+    assert.deepEqual(
+      [asked()[0]?.['text'], asked()[0]?.['files'], asked()[0]?.['images']],
+      ['', [file], undefined],
+    );
+  });
+
+  it('asks a question the agent could not answer again under a new request id, with its photos, file, UI action and effort', async () => {
     const { streamChat, conversation, connection, value } = await opened();
     const uiAction = {
       message_id: 'r0',
@@ -722,6 +743,7 @@ describe('AgentSessionState', () => {
 
     conversation.createResponse('Plan it', {
       images: [{ url: 'data:image/png;base64,AA' }],
+      files: [{ url: 'data:application/pdf;base64,AA', name: 'plan.pdf' }],
       uiAction,
       reasoningEffort: 'high',
     });
@@ -764,11 +786,19 @@ describe('AgentSessionState', () => {
       [
         second['text'],
         second['images'],
+        second['files'],
         second['ui_action'],
         second['reasoning_effort'],
         second['replaces'],
       ],
-      ['Plan it', first['images'], uiAction, 'high', undefined],
+      [
+        'Plan it',
+        first['images'],
+        [{ url: 'data:application/pdf;base64,AA', name: 'plan.pdf' }],
+        uiAction,
+        'high',
+        undefined,
+      ],
     );
   });
 
@@ -1025,6 +1055,17 @@ describe('AgentSessionState', () => {
           image_url: 'https://cdn.example/photo.jpg',
           fallback: 'photo.jpg',
           note: 'kept',
+          original_width: 1200,
+          original_height: '900',
+        },
+        {
+          type: 'video',
+          asset_url: 'https://cdn.example/flow.mp4',
+          thumb_url: 'https://cdn.example/flow.jpg',
+          mime_type: 'video/mp4',
+          duration: 15.4,
+          original_width: 720,
+          original_height: 0,
         },
         {
           type: 'file',
@@ -1101,6 +1142,13 @@ describe('AgentSessionState', () => {
           undefined,
         ],
         [
+          'video',
+          'https://cdn.example/flow.mp4',
+          undefined,
+          undefined,
+          'video/mp4',
+        ],
+        [
           'file',
           'https://cdn.example/report.pdf',
           'report.pdf',
@@ -1124,6 +1172,22 @@ describe('AgentSessionState', () => {
       ],
     );
     assert.equal(asking?.attachments[0]?.extraData['note'], 'kept');
+    assert.deepEqual(
+      asking?.attachments
+        .slice(0, 3)
+        .map((attachment) => [
+          attachment.width,
+          attachment.height,
+          attachment.duration,
+          attachment.thumbnailUrl,
+        ]),
+      [
+        [1200, 900, undefined, undefined],
+        // A height of 0 is no size: both or neither.
+        [undefined, undefined, 15.4, 'https://cdn.example/flow.jpg'],
+        [undefined, undefined, undefined, undefined],
+      ],
+    );
   });
 
   it("names a sign-in's connector by its id when the router gives no name for it", async () => {
@@ -1906,6 +1970,29 @@ describe('AgentSessionState', () => {
       assert.equal(router.requestsTo('POST', SESSIONS).length, 1);
     });
 
+    it('shows the conversation moved to at once with open(), without startsImmediately', async () => {
+      await channelOf([]);
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([question('q5', 5)]));
+      const conversation = AgentSessionState.create(api.agent('support'), {
+        startsImmediately: false,
+      });
+      const value = held(conversation);
+
+      void conversation.switchTo('sess_2');
+      conversation.open();
+      await router.socket();
+
+      await until(
+        () =>
+          value()
+            .messages.map((message) => message.id)
+            .join() === 'q5',
+        'the other conversation never showed',
+      );
+      assert.equal(router.requestsTo('POST', SESSIONS).length, 0);
+    });
+
     it('carries on another conversation by its id, detaching the one before', async () => {
       const { conversation, frames, value } = await opened([question('q0', 1)]);
       router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
@@ -1928,6 +2015,87 @@ describe('AgentSessionState', () => {
         frames.some((frame) => frame['type'] === 'close'),
         false,
         'the conversation before was ended, not detached',
+      );
+    });
+
+    // Regression: an app that puts a new conversation's id in its URL hands it back, which
+    // deleted the conversation, unused so far, and hung up a call on it.
+    it('stays in the conversation whose id it is handed, and keeps it from then on', async () => {
+      const { conversation, connection, frames, value } = await opened();
+      const before = value().session;
+      assert.equal(before?.id, 'sess_1');
+      let hungUp = 0;
+      conversation.voiceSlot = {
+        voice: {},
+        hangUp: async () => void hungUp++,
+        close: async () => {},
+      };
+
+      await conversation.switchTo('sess_1');
+
+      // Compared here: a failing `equal` would print both sessions whole.
+      assert.ok(value().session === before, 'the conversation was replaced');
+      assert.equal(value().connection.kind, 'ready');
+      assert.equal(hungUp, 0, 'the call was hung up');
+      assert.equal(router.requestsTo('GET', `${SESSIONS}/sess_1`).length, 0);
+
+      // Somebody holds its id now, so moving on leaves it to come back to.
+      router.serve('GET', `${SESSIONS}/sess_2`, { body: NEXT });
+      router.serve('POST', NEXT_QUERY, channelPage([]));
+      const closed = new Promise((resolve) =>
+        connection.socket.once('close', resolve),
+      );
+      const switching = conversation.switchTo('sess_2');
+      await router.socket();
+      await switching;
+      await closed;
+      assert.equal(hungUp, 1);
+      assert.equal(router.requestsTo('DELETE', `${SESSIONS}/sess_1`).length, 0);
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'close'),
+        false,
+      );
+    });
+
+    it('detaches on close a new conversation whose id it was handed', async () => {
+      const { conversation, connection, frames } = await opened();
+      const closed = new Promise((resolve) =>
+        connection.socket.once('close', resolve),
+      );
+      await conversation.switchTo('sess_1');
+
+      await conversation.close();
+
+      await closed;
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'close'),
+        false,
+        'the conversation was ended',
+      );
+    });
+
+    it('opens the conversation it is in again when handed its id after it could not be opened', async () => {
+      await channelOf([question('q0', 1)]);
+      router.serve('GET', `${SESSIONS}/sess_1`, {
+        status: 403,
+        body: { error: { message: 'no' } },
+      });
+      const conversation = AgentSessionState.create(api.agent('support'), {
+        sessionId: 'sess_1',
+      });
+      const value = held(conversation);
+      await until(
+        () => value().connection.kind === 'failed',
+        'opening never failed',
+      );
+
+      router.serve('GET', `${SESSIONS}/sess_1`, { body: KEPT });
+      const switching = conversation.switchTo('sess_1');
+      await router.socket();
+      await switching;
+      await until(
+        () => value().connection.kind === 'ready',
+        'the conversation was never opened again',
       );
     });
 

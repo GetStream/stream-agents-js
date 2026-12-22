@@ -250,7 +250,7 @@ describe('UserMessageItem', () => {
     expect(queryByLabel(container, 'Edit')).toBeUndefined();
   });
 
-  it('puts the pictures sent with text inside its bubble, above the text, and other files above it', () => {
+  it('puts the pictures sent with text in their own row above its bubble, never inside it, and other files above them', () => {
     const { container } = render(
       <UserMessageItem
         attachments={[
@@ -268,25 +268,31 @@ describe('UserMessageItem', () => {
         text="What is in this?"
       />,
     );
-    const inBubble = container.querySelector(
+    const textBubble = container.querySelector(
       '.str-agents__user-message__bubble',
     )!;
+    expect(textBubble.textContent).toBe('What is in this?');
+    expect(textBubble.querySelector('img')).toBeNull();
+    const media = container.querySelector('.str-agents__message-media')!;
+    expect(byLabel(media, 'a.png').querySelector('img')?.src).toBe(
+      'https://cdn.example.com/a.png',
+    );
     expect(
-      inBubble.classList.contains(
-        'str-agents__user-message__bubble--with-media',
+      [...container.querySelector('.str-agents__user-message')!.children].map(
+        (child) => child.className,
       ),
-    ).toBe(true);
-    expect(inBubble.querySelector('img')?.getAttribute('alt')).toBe('a.png');
-    expect(
-      inBubble.querySelector('.str-agents__user-message__text')?.textContent,
-    ).toBe('What is in this?');
+    ).toEqual([
+      'str-agents__user-message__attachments',
+      'str-agents__message-media str-agents__message-media--user str-agents__message-media--single',
+      'str-agents__user-message__row',
+    ]);
     expect(
       container.querySelector('.str-agents__user-message__attachments')
         ?.textContent,
     ).toContain('plan.pdf');
   });
 
-  it('shows the photos sent with the question', () => {
+  it('shows the photos sent with the question as tiles, without a bubble', () => {
     const { container } = render(
       <UserMessageItem
         attachments={[
@@ -313,12 +319,10 @@ describe('UserMessageItem', () => {
     );
 
     expect(
-      [
-        ...container.querySelectorAll(
-          '.str-agents__user-message__attachments img',
-        ),
-      ].map((image) => image.getAttribute('alt')),
-    ).toEqual(['a.png', 'b.png']);
+      [...container.querySelectorAll('.str-agents__message-media__tile')].map(
+        (tile) => tile.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Image 1 of 2', 'Image 2 of 2']);
     expect(
       container.querySelector('.str-agents__user-message__bubble'),
     ).toBeNull();
@@ -336,7 +340,10 @@ describe('UserMessageItem', () => {
       expect(
         container.querySelector('.str-agents__user-message__attachments')
           ?.children,
-      ).toHaveLength(4);
+      ).toHaveLength(2);
+      expect(
+        container.querySelectorAll('.str-agents__message-media__tile'),
+      ).toHaveLength(2);
       expect(errors.mock.calls.flat().join(' ')).not.toContain('same key');
     } finally {
       errors.mockRestore();

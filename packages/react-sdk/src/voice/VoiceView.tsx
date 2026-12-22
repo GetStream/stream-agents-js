@@ -172,7 +172,10 @@ export const VoiceView = ({
       {questions && (
         <OpenQuestion questions={questions} View={factory.Question} />
       )}
-      <factory.Captions caption={isCallJoined ? caption : undefined} />
+      <factory.Captions
+        caption={isCallJoined ? caption : undefined}
+        isMuted={isCallJoined && isMuted}
+      />
       <factory.Controls
         canMute={isCallJoined}
         canStart={canStart}

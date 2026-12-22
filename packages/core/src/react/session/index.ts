@@ -43,6 +43,7 @@ export type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
   ToolAuthorizationParams,

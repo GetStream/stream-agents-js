@@ -43,6 +43,17 @@ export {
 
 export { AgentHandle } from './resources/handle.js';
 
+export type { AgentHistoryList } from './agent-history/list.js';
+export { AgentHistoryState } from './agent-history/state.js';
+export {
+  type AgentHistoryFilter,
+  type AgentHistoryItem,
+  type AgentHistoryListOptions,
+  type AgentHistoryListValue,
+  type AgentHistoryStateOptions,
+  type AgentHistoryStateValue,
+} from './agent-history/types.js';
+
 export {
   Connections,
   type Authorization,
@@ -117,6 +128,7 @@ export {
   type BranchResponseOptions,
   type Branching,
   type CreateResponseOptions,
+  type FileSource,
   type ImageSource,
   type ResponseRef,
   type UIAction,

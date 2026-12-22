@@ -4,7 +4,7 @@ import {
   useStableCallback,
 } from '@stream-io/stream-agents/react';
 
-import { IconMicrophoneSolid } from '../icons.js';
+import { IconMicrophone } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { useDictation } from './useDictation.js';
@@ -77,7 +77,7 @@ export const SpeechToTextButton = ({
       title={label}
       type="button"
     >
-      <IconMicrophoneSolid />
+      <IconMicrophone />
     </button>
   );
 };

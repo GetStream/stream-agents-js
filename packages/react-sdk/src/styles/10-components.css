@@ -6,7 +6,7 @@
   min-width: 0;
   color: var(--str-agents__text-primary);
   font-size: var(--str-agents__typography-font-size-md);
-  line-height: var(--str-agents__typography-line-height-relaxed);
+  line-height: var(--str-agents__typography-line-height-normal);
   overflow-wrap: anywhere;
 }
 .str-agents__streaming-message :where(p) {
@@ -26,45 +26,24 @@
 .str-agents__streaming-message h6 {
   color: var(--str-agents__text-primary);
   font-weight: var(--str-agents__typography-font-weight-semi-bold);
-  line-height: var(--str-agents__typography-line-height-relaxed);
+  line-height: var(--str-agents__typography-line-height-normal);
 }
-/* A chat's headings: no larger than the conversation's own title. */
-.str-agents__streaming-message h1 {
-  font-size: var(--str-agents__typography-font-size-lg);
-}
-.str-agents__streaming-message h2 {
+/* A chat's headings: no larger than its text. */
+.str-agents__streaming-message :is(h1, h2) {
   font-size: var(--str-agents__typography-font-size-md);
 }
-.str-agents__streaming-message h3,
-.str-agents__streaming-message h4,
-.str-agents__streaming-message h5,
-.str-agents__streaming-message h6 {
-  font-size: var(--str-agents__typography-font-size-md);
-}
-.str-agents__streaming-message > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
-  margin-block-start: var(--str-agents__spacing-lg);
-}
-.str-agents__streaming-message > :is(h1, h2, h3, h4, h5, h6) + * {
-  margin-block-start: var(--str-agents__spacing-xs);
+.str-agents__streaming-message :is(h3, h4, h5, h6) {
+  font-size: var(--str-agents__typography-font-size-sm);
 }
 .str-agents__streaming-message strong {
   font-weight: var(--str-agents__typography-font-weight-semi-bold);
 }
 .str-agents__streaming-message ul,
 .str-agents__streaming-message ol {
-  padding-inline-start: var(--str-agents__spacing-lg);
+  padding-inline-start: var(--str-agents__spacing-xl);
 }
-.str-agents__streaming-message ul li + li,
-.str-agents__streaming-message ul li > ul,
-.str-agents__streaming-message ul li > ol,
-.str-agents__streaming-message ol li + li,
-.str-agents__streaming-message ol li > ul,
-.str-agents__streaming-message ol li > ol {
-  margin-block-start: var(--str-agents__spacing-xxs);
-}
-.str-agents__streaming-message ul li::marker,
-.str-agents__streaming-message ol li::marker {
-  color: var(--str-agents__text-tertiary);
+.str-agents__streaming-message li > :is(ul, ol) {
+  margin-block: 0;
 }
 .str-agents__streaming-message a {
   color: var(--str-agents__text-link);
@@ -1212,35 +1191,27 @@
   outline-offset: 0;
 }
 .str-agents__reasoning {
-  position: relative;
-  padding-inline-start: 0.75rem;
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
   line-height: var(--str-agents__typography-line-height-normal);
 }
-.str-agents__reasoning::before {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 2px;
-  border-radius: 1px;
-  background-color: var(--str-agents__border-core-subtle);
-  content: '';
-}
-.str-agents__reasoning--thinking::before {
-  background-color: var(--str-agents__accent-primary);
-  opacity: 0.6;
+/* The thoughts, once shown, hang off a bar of their own; the header sits flush with the answer. */
+.str-agents__reasoning__scroller {
+  margin-top: var(--str-agents__spacing-xs);
+  padding-block: var(--str-agents__spacing-xxs);
+  padding-inline-start: var(--str-agents__spacing-sm);
+  border-inline-start: 2px solid var(--str-agents__chat-border-on-chat-incoming);
 }
 .str-agents__reasoning__header {
   all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--str-agents__spacing-xs);
   max-width: 100%;
-  color: var(--str-agents__text-primary);
+  color: var(--str-agents__text-secondary);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
 }
 .str-agents__reasoning__header:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
@@ -1281,12 +1252,13 @@
 }
 .str-agents__reasoning__disclosure {
   display: inline-flex;
+  color: var(--str-agents__text-tertiary);
   transition: transform 0.2s ease-in-out;
 }
 .str-agents__reasoning__disclosure svg {
   flex-shrink: 0;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 1rem;
+  height: 1rem;
 }
 .str-agents__reasoning--expanded .str-agents__reasoning__disclosure {
   transform: rotate(90deg);
@@ -1321,7 +1293,6 @@
 }
 .str-agents__reasoning__scroller {
   overflow-y: auto;
-  padding-top: 0.5rem;
   overscroll-behavior: contain;
 }
 .str-agents__reasoning__scroller--overflowing {
@@ -1380,15 +1351,15 @@
   min-height: 100%;
   padding-inline: 1rem;
 }
-/* Starters given to the list: at the bottom, the empty view centred in the room above them. */
+/* Starters given to the list: right under the empty view, the two centred together. */
 .str-agents__message-list__empty:has(> .str-agents__message-list__suggestions)
   > :first-child {
-  margin-block-start: auto;
+  flex: none;
+  padding-block: 40px var(--str-agents__spacing-md);
 }
 .str-agents__message-list__suggestions {
   align-self: stretch;
-  margin-block-start: auto;
-  padding-block: 1rem;
+  padding-bottom: 40px;
 }
 .str-agents__message-list__turns {
   box-sizing: border-box;
@@ -1400,7 +1371,10 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.5rem;
+  padding-top: 1.5rem;
+}
+.str-agents__message-list__turn:first-child {
   padding-top: 1rem;
 }
 .str-agents__message-list__reply {
@@ -1455,8 +1429,8 @@
 }
 .str-agents__message-list__scroll-to-latest svg {
   flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
+  width: 1rem;
+  height: 1rem;
 }
 .str-agents__message-list__scroll-to-latest:hover:not(:disabled) {
   background-color: var(--str-agents__background-utility-hover);
@@ -1476,24 +1450,46 @@
 .str-agents__message-list__scroll-to-latest {
   position: absolute;
   inset-inline-start: 50%;
-  margin-bottom: 0.5rem;
-  border: 1px solid var(--str-agents__border-core-default);
+  margin-bottom: 1rem;
+  border: 1px solid var(--str-agents__button-secondary-border);
   background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
-  transform: translateX(-50%);
+  translate: -50%;
+  opacity: 0;
+  scale: 0.8;
+  visibility: hidden;
+  transition:
+    opacity 200ms var(--str-agents__ease-out),
+    scale 200ms var(--str-agents__ease-out),
+    visibility 0s 200ms;
+}
+.str-agents__message-list__scroll-to-latest[data-shown] {
+  opacity: 1;
+  scale: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__message-list__scroll-to-latest {
+    scale: 1;
+    transition:
+      opacity 150ms ease,
+      visibility 0s 150ms;
+  }
 }
 .str-agents__message-list__scroll-to-latest:hover:not(:disabled) {
   background-color: var(--str-agents__background-core-elevation-1);
 }
 [dir='rtl'] .str-agents__message-list__scroll-to-latest {
-  transform: translateX(50%);
+  translate: 50%;
 }
 .str-agents__user-message {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 0.5rem;
-  padding-inline-start: 3rem;
+  padding-inline-start: 1rem;
 }
 .str-agents__user-message__attachments {
   display: flex;
@@ -1515,81 +1511,382 @@
   opacity: 1;
 }
 .str-agents__user-message__bubble {
-  padding: 0.625rem 1rem;
+  box-sizing: border-box;
+  max-width: 400px;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
   border-radius: var(--str-agents__radius-user-bubble);
+  border-end-end-radius: 0;
   background-color: var(--str-agents__chat-bg-outgoing);
   color: var(--str-agents__chat-text-outgoing);
+  font-size: var(--str-agents__typography-font-size-md);
+  line-height: var(--str-agents__typography-line-height-normal);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-/* A bubble with pictures: the pictures across its top, inset, then its text. */
-.str-agents__user-message__bubble--with-media {
+/* A message's photos and videos, in their own row above its text. */
+/* The row spans the message's column, so an item's 80% is of the column, not of itself. */
+.str-agents__message-media {
   display: flex;
-  flex-direction: column;
-  gap: var(--str-agents__spacing-xs);
-  padding: var(--str-agents__spacing-xs);
-}
-.str-agents__user-message__media {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--str-agents__spacing-xxs);
-}
-.str-agents__user-message__media .str-agents__message-attachment--image {
-  border-radius: var(--str-agents__attachment-radius);
-}
-.str-agents__user-message__text {
-  padding: 0.125rem var(--str-agents__spacing-xs) var(--str-agents__spacing-xxs);
-}
-
-/* A picture full size over the page. */
-.str-agents__lightbox {
-  box-sizing: border-box;
-  max-width: min(96vw, 1200px);
-  max-height: 92vh;
-  padding: var(--str-agents__spacing-md);
-  border: 0;
-  border-radius: var(--str-agents__radius-card);
-  background-color: var(--str-agents__composer-bg);
-  box-shadow: var(--str-agents__shadow-elevation-3);
-  color: var(--str-agents__text-primary);
-}
-.str-agents__lightbox[open] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--str-agents__spacing-sm);
-}
-.str-agents__lightbox::backdrop {
-  background-color: rgba(0, 0, 0, 0.6);
-}
-.str-agents__lightbox__image {
-  display: block;
+  align-self: stretch;
+  justify-content: flex-end;
   max-width: 100%;
-  max-height: calc(92vh - 6rem);
-  border-radius: var(--str-agents__attachment-radius);
-  object-fit: contain;
 }
-.str-agents__lightbox__close {
+.str-agents__message-media--assistant {
+  justify-content: flex-start;
+}
+.str-agents__message-media__item {
   all: unset;
-  align-self: flex-end;
-  display: inline-flex;
-  padding: var(--str-agents__spacing-xxs);
-  border-radius: var(--str-agents__radius-full);
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  max-width: 80%;
+  border-radius: var(--str-agents__attachment-radius);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  color: var(--str-agents__text-tertiary);
+}
+button.str-agents__message-media__item {
   cursor: pointer;
 }
-.str-agents__lightbox__close svg {
+.str-agents__message-media__item svg {
   width: var(--str-agents__icon-size-md);
   height: var(--str-agents__icon-size-md);
 }
-.str-agents__lightbox__close:focus-visible,
-.str-agents__lightbox__original:focus-visible {
+.str-agents__message-media__image,
+.str-agents__message-media__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.str-agents__message-media__item--loading .str-agents__message-media__video {
+  visibility: hidden;
+}
+.str-agents__message-media__status {
+  position: absolute;
+  display: inline-flex;
+  color: var(--str-agents__text-secondary);
+}
+.str-agents__message-media__status svg {
+  animation: str-agents__spin 0.9s linear infinite;
+}
+.str-agents__message-media__control {
+  all: unset;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+/* The round play indicator, on a video alone and on a tile. */
+.str-agents__message-media__control,
+.str-agents__message-media__tile-play {
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: rgba(0, 0, 0, 0.75);
+  color: #fff;
+}
+.str-agents__message-media__tile-play svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+/* Playing, the pause button shows while the pointer is over the video or it has focus. */
+.str-agents__message-media__item--playing .str-agents__message-media__control {
+  opacity: 0;
+}
+.str-agents__message-media__item--playing:hover
+  .str-agents__message-media__control,
+.str-agents__message-media__item--playing
+  .str-agents__message-media__control:focus-visible {
+  opacity: 1;
+}
+.str-agents__message-media__item--failed .str-agents__message-media__control {
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--str-agents__remove-control-border);
+  background-color: var(--str-agents__accent-error);
+}
+.str-agents__message-media__item--failed
+  .str-agents__message-media__control
+  svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__message-media__badge {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--str-agents__radius-full);
+  background-color: var(--str-agents__base-black);
+  color: #fff;
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1rem;
+}
+.str-agents__message-media__badge svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.str-agents__message-media__tiles {
+  display: flex;
+  gap: var(--str-agents__spacing-xs);
+  width: 100%;
+  justify-content: flex-end;
+}
+.str-agents__message-media__tile {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 10rem;
+  min-width: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--str-agents__attachment-radius);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  cursor: pointer;
+}
+/* A faint edge over the picture, whatever is in it, and the hover state layer. */
+.str-agents__message-media__tile::after,
+.str-agents__message-media__item::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid
+    color-mix(in srgb, var(--str-agents__text-primary) 10%, transparent);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+  transition: background-color 150ms ease;
+}
+.str-agents__message-media__tile:hover::after,
+button.str-agents__message-media__item:hover::after {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__message-media__tile:focus-visible,
+.str-agents__message-media__item:focus-visible,
+.str-agents__message-media__control:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 2px;
+}
+.str-agents__message-media__tile-play {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.str-agents__message-media__more {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 600;
+}
+/* On a phone the pictures are smaller: one within 280 by 320, tiles of 112. */
+@media (max-width: 479px) {
+  .str-agents__message-media__item {
+    max-width: min(280px, 80%, 320px * var(--str-agents__media-ratio));
+  }
+  .str-agents__message-media__tile {
+    flex-basis: 7rem;
+  }
+}
+
+/* A message's photos and videos over the page, one at a time. */
+.str-agents__media-viewer {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: var(--str-agents__background-core-app);
+  color: var(--str-agents__text-primary);
+}
+.str-agents__media-viewer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: str-agents__fade-in 280ms var(--str-agents__ease-out);
+}
+/* The picture grows as it opens, and shrinks as it closes. */
+.str-agents__media-viewer[open] .str-agents__media-viewer__slides {
+  animation: str-agents__media-viewer-grow 280ms var(--str-agents__ease-spring);
+}
+.str-agents__media-viewer[data-closing] {
+  animation: str-agents__media-viewer-close 200ms var(--str-agents__ease-in)
+    forwards;
+  pointer-events: none;
+}
+.str-agents__media-viewer[data-closing] .str-agents__media-viewer__slides {
+  animation: str-agents__media-viewer-shrink 200ms var(--str-agents__ease-in)
+    forwards;
+}
+@keyframes str-agents__media-viewer-grow {
+  from {
+    scale: 0.92;
+  }
+}
+@keyframes str-agents__media-viewer-close {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes str-agents__media-viewer-shrink {
+  to {
+    scale: 0.92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__media-viewer[open],
+  .str-agents__media-viewer[data-closing] {
+    animation-duration: 150ms;
+  }
+  .str-agents__media-viewer[open] .str-agents__media-viewer__slides {
+    animation: none;
+  }
+}
+.str-agents__media-viewer__header {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 64px;
+  padding-inline: var(--str-agents__spacing-xs);
+  gap: var(--str-agents__spacing-xs);
+}
+.str-agents__media-viewer__title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
+}
+.str-agents__media-viewer__name {
+  overflow: hidden;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: 600;
+  line-height: var(--str-agents__typography-line-height-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-agents__media-viewer__position {
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
+}
+.str-agents__media-viewer__action,
+.str-agents__media-viewer__nav {
+  all: unset;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--str-agents__radius-full);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+}
+.str-agents__media-viewer__action svg,
+.str-agents__media-viewer__nav svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__media-viewer__action:hover,
+.str-agents__media-viewer__nav:hover:not([aria-disabled='true']) {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__media-viewer__nav[aria-disabled='true'] {
+  color: var(--str-agents__text-disabled);
+  cursor: default;
+}
+.str-agents__media-viewer__action:focus-visible,
+.str-agents__media-viewer__nav:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }
-.str-agents__lightbox__original {
-  color: var(--str-agents__accent-primary);
-  font-size: var(--str-agents__typography-font-size-sm);
+.str-agents__media-viewer__stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  padding: var(--str-agents__spacing-xl);
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
+.str-agents__media-viewer__nav {
+  z-index: 1;
+}
+/* One over the other, clear of the chevrons; the script moves them across. */
+.str-agents__media-viewer__slides {
+  position: absolute;
+  inset: var(--str-agents__spacing-xl)
+    calc(var(--str-agents__spacing-xl) + 40px + var(--str-agents__spacing-md));
+  pointer-events: none;
+}
+.str-agents__media-viewer__slides:only-child {
+  inset: var(--str-agents__spacing-xl);
+}
+.str-agents__media-viewer__slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.str-agents__media-viewer__media {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--str-agents__attachment-radius);
+  object-fit: contain;
+  pointer-events: auto;
+}
+.str-agents__media-viewer__slide[aria-hidden='true']
+  .str-agents__media-viewer__media {
+  pointer-events: none;
+}
+/* A finger swipes between them: the picture has the whole width, and the buttons are there for a
+   screen reader or a keyboard. */
+@media (pointer: coarse) {
+  .str-agents__media-viewer__stage {
+    padding-inline: var(--str-agents__spacing-xs);
+  }
+  .str-agents__media-viewer__slides,
+  .str-agents__media-viewer__slides:only-child {
+    inset: var(--str-agents__spacing-md);
+  }
+  .str-agents__media-viewer__nav {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .str-agents__media-viewer__nav:focus-visible {
+    opacity: 1;
+  }
+}
+
 .str-agents__user-message--editing {
   padding-inline-start: 0;
 }
@@ -1675,7 +1972,7 @@
 .str-agents__assistant-message {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
   min-width: 0;
   color: var(--str-agents__text-primary);
 }
@@ -1802,30 +2099,29 @@
   animation-delay: 0.4s;
 }
 /* The starters: a stack of cards, the one in front with up to two peeking out beneath it, that
-   opens into a list of all of them (data-open). The open list keeps the stack's height, which the
-   view sets, and rises over what is above it, so nothing around it moves; it scrolls once it is
-   taller than the room the view measured above it. */
+   opens into a list of all of them (data-open), which unfolds in place. */
 .str-agents__suggestions {
-  position: relative;
-  z-index: 1;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--str-agents__spacing-xxs);
+  padding-block: var(--str-agents__spacing-sm) var(--str-agents__spacing-xxs);
+}
+.str-agents__suggestions[data-open] {
+  padding-block: var(--str-agents__spacing-md);
 }
 .str-agents__suggestions__deck {
   display: grid;
   /* One column no wider than the deck, so a long line ends in an ellipsis rather than widening it. */
   grid-template-columns: minmax(0, 1fr);
   isolation: isolate;
-  width: min(100%, 30rem);
+  width: min(100%, 28rem);
 }
 .str-agents__suggestions[data-count='2'] .str-agents__suggestions__deck {
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 .str-agents__suggestions[data-count='3'] .str-agents__suggestions__deck {
-  padding-bottom: 12px;
+  padding-bottom: 16px;
 }
 /* Stacked: every card in one cell, the ones behind narrower and lower, only their edge showing. */
 .str-agents__suggestions__card[data-depth] {
@@ -1837,18 +2133,18 @@
 }
 .str-agents__suggestions__card[data-depth='1'] {
   z-index: 2;
-  top: 6px;
+  top: 8px;
   width: auto;
-  margin-inline: 12px;
-  opacity: 0.8;
+  margin-inline: 6px;
+  opacity: 0.75;
   pointer-events: none;
 }
 .str-agents__suggestions__card[data-depth='2'] {
   z-index: 1;
-  top: 12px;
+  top: 16px;
   width: auto;
-  margin-inline: 24px;
-  opacity: 0.6;
+  margin-inline: 12px;
+  opacity: 0.5;
   pointer-events: none;
 }
 .str-agents__suggestions__card[data-depth='3'] {
@@ -1876,8 +2172,8 @@
     translate: 0 24px;
   }
 }
-/* A press on the front card sinks it a little; it springs back on release. */
-.str-agents__suggestions__card[data-depth='0'] {
+/* A press on the stack sinks its front card a little; it springs back on release. */
+.str-agents__suggestions__card {
   transition:
     background-color 0.1s ease-in-out,
     box-shadow 0.24s ease-out,
@@ -1894,47 +2190,17 @@
     var(--str-agents__ease-out);
 }
 @media (hover: hover) {
-  .str-agents__suggestions__card[data-depth='0']:hover:not(
+  .str-agents__suggestions__card:hover:not(
       :has(> .str-agents__suggestions__item:active)
     ) {
     translate: 0 -2px;
     box-shadow: var(--str-agents__shadow-elevation-3);
   }
 }
-/* Open: every card in a column, rising from the stack's foot, scrolling past the room above. */
+/* Open: every card in a column, unfolding under where the stack was. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__deck {
-  position: absolute;
-  bottom: var(--str-agents__spacing-xxs);
-  left: 50%;
-  gap: var(--str-agents__spacing-xs);
-  box-sizing: border-box;
-  max-height: var(--str-agents__suggestions-room, 70vh);
-  padding: var(--str-agents__spacing-xxs);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  translate: -50% 0;
-}
-/* A list taller than the room: the edges with more cards beyond them fade. */
-.str-agents__suggestions__deck:is([data-more-before], [data-more-after]) {
-  --str-agents__fade-before: 0px;
-  --str-agents__fade-after: 0px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--str-agents__fade-before),
-    #000 calc(100% - var(--str-agents__fade-after)),
-    transparent
-  );
-}
-.str-agents__suggestions__deck[data-more-before] {
-  --str-agents__fade-before: 1.5rem;
-}
-.str-agents__suggestions__deck[data-more-after] {
-  --str-agents__fade-after: 1.5rem;
-}
-/* While its cards rise from below its foot, the list doesn't scroll, or its scrollbar would show. */
-.str-agents__suggestions__deck[data-settling] {
-  overflow-y: hidden;
+  gap: var(--str-agents__spacing-sm);
+  padding: 0;
 }
 /* Each card rises 32px and fades in, the front card first, 40ms apart. */
 .str-agents__suggestions[data-open] .str-agents__suggestions__card {
@@ -1948,7 +2214,27 @@
     translate: 0 32px;
   }
 }
+/* In the open list a card is larger: the icon and the title share a row, and the description runs
+   under both, in full. */
+.str-agents__suggestions[data-open] .str-agents__suggestions__card {
+  padding: var(--str-agents__spacing-lg);
+  border-radius: calc(var(--str-agents__radius-card) + 16px);
+}
+.str-agents__suggestions[data-open] .str-agents__suggestions__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--str-agents__spacing-md) var(--str-agents__spacing-sm);
+}
+.str-agents__suggestions[data-open] .str-agents__suggestions__text {
+  display: contents;
+}
+.str-agents__suggestions[data-open]
+  :is(.str-agents__suggestions__title, .str-agents__suggestions__description) {
+  font-size: var(--str-agents__typography-font-size-md);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
 .str-agents__suggestions[data-open] .str-agents__suggestions__description {
+  grid-column: 1 / -1;
   overflow: visible;
   white-space: normal;
 }
@@ -1967,11 +2253,13 @@
     animation-timing-function: ease;
     animation-delay: 0ms;
   }
-  .str-agents__suggestions__card[data-depth='0'],
+  .str-agents__suggestions__card,
   .str-agents__suggestions__card[data-depth='0']:has(
       > .str-agents__suggestions__item:active
     ),
-  .str-agents__suggestions__card[data-depth='0']:hover {
+  .str-agents__suggestions__card:hover:not(
+      :has(> .str-agents__suggestions__item:active)
+    ) {
     scale: none;
     translate: none;
     transition: background-color 0.1s ease-in-out;
@@ -1982,20 +2270,41 @@
     opacity: 0;
   }
 }
+/* Under a scroll: each card is drawn where the scroll has taken the fly-out, its rise
+   held still at that moment (the view sets --str-agents__fan-t), and out of reach until it lands.
+   Its own keyframes, so the rise starts anew for a list a press had already opened. */
+.str-agents__suggestions[data-scrubbing] .str-agents__suggestions__card {
+  animation-name: str-agents__suggestion-fan-scrub;
+  animation-delay: calc(
+    var(--str-agents__index, 0) * 40ms - var(--str-agents__fan-t, 0ms)
+  );
+  animation-play-state: paused;
+  pointer-events: none;
+}
+@keyframes str-agents__suggestion-fan-scrub {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+/* Flown into place by a scroll: the cards are there already, and don't rise again. */
+.str-agents__suggestions[data-flown] .str-agents__suggestions__card {
+  animation: none;
+}
 .str-agents__suggestions__card {
   position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-md);
   width: 100%;
-  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
-  border-radius: var(--str-agents__radius-card);
+  padding: var(--str-agents__spacing-md);
+  /* Rounder than the cards of a reply, 24px unless a brand changes those. */
+  border-radius: calc(var(--str-agents__radius-card) + 8px);
   background-color: var(--str-agents__composer-bg);
   box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
   text-align: start;
-  transition: background-color 0.1s ease-in-out;
 }
 .str-agents__suggestions__card:hover {
   background-color: color-mix(
@@ -2021,7 +2330,7 @@
 .str-agents__suggestions__head {
   display: flex;
   align-items: center;
-  gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-md);
   min-width: 0;
 }
 .str-agents__suggestions__icon {
@@ -2031,12 +2340,8 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--str-agents__radius-lg);
-  background-color: color-mix(
-    in srgb,
-    var(--str-agents__accent-primary) 12%,
-    transparent
-  );
+  border-radius: var(--str-agents__radius-xl);
+  background-color: var(--str-agents__accent-primary-subtle);
   color: var(--str-agents__accent-primary);
 }
 .str-agents__suggestions__icon svg {
@@ -2046,18 +2351,19 @@
 .str-agents__suggestions__text {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 .str-agents__suggestions__title {
-  font-size: 0.9375rem;
+  font-size: var(--str-agents__typography-font-size-sm);
   font-weight: 600;
-  line-height: 20px;
+  line-height: var(--str-agents__typography-line-height-normal);
 }
 .str-agents__suggestions__description {
   overflow: hidden;
   color: var(--str-agents__text-secondary);
-  font-size: var(--str-agents__typography-font-size-sm);
-  line-height: 20px;
+  font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2070,13 +2376,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--str-agents__button-visual-height-sm);
-  border: 1px solid var(--str-agents__border-core-default);
+  min-height: 40px;
+  border: 1px solid var(--str-agents__button-secondary-border);
   border-radius: var(--str-agents__radius-full);
   font-size: var(--str-agents__typography-font-size-sm);
   font-weight: 600;
-  line-height: 20px;
+  line-height: var(--str-agents__typography-line-height-normal);
   cursor: pointer;
+}
+/* Taller to a finger than it looks: 44px. */
+.str-agents__suggestions__action::before {
+  position: absolute;
+  inset: -3px 0;
+  content: '';
 }
 .str-agents__suggestions__action:hover {
   background-color: var(--str-agents__background-utility-hover);
@@ -2091,6 +2403,9 @@
     opacity: 0.7;
   }
   .str-agents__message-list__loading-older svg {
+    animation-duration: 2.7s;
+  }
+  .str-agents__message-media__status svg {
     animation-duration: 2.7s;
   }
 }

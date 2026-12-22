@@ -48,23 +48,6 @@
   justify-content: center;
   pointer-events: none;
 }
-.str-agents__session > .str-agents__suggestions {
-  margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-md);
-}
-/* The open list of starters takes the place of the empty conversation's greeting. */
-.str-agents__empty-state {
-  transition: opacity 200ms var(--str-agents__ease-out);
-}
-.str-agents:has(.str-agents__suggestions[data-open]) .str-agents__empty-state {
-  opacity: 0;
-}
-/* The starters step aside while the person dictates: the dictation is the composer's own. */
-.str-agents__session:has(
-    > .str-agents__message-composer__form .str-agents__dictation
-  )
-  > .str-agents__suggestions {
-  display: none;
-}
 /* The composer floats at the foot of the conversation, no wider than the Wide composer. */
 .str-agents__session > .str-agents__message-composer__form {
   align-self: center;
@@ -95,6 +78,17 @@
 .str-agents__connecting-state__text {
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
+}
+/* The greeting, in the design's sizes: its title smaller and its line larger than the other
+   states'. */
+.str-agents__empty-state__title {
+  font-size: var(--str-agents__typography-font-size-lg);
+  line-height: var(--str-agents__typography-line-height-relaxed);
+}
+.str-agents__empty-state__message {
+  color: var(--str-agents__text-tertiary);
+  font-size: var(--str-agents__typography-font-size-md);
+  line-height: var(--str-agents__typography-line-height-normal);
 }
 .str-agents__connecting-state {
   flex-direction: row;
@@ -245,10 +239,10 @@
   caret-color: var(--str-agents__system-caret);
 }
 .str-agents__message-composer__form[data-layout='stacked'] {
-  row-gap: var(--str-agents__spacing-xs);
+  row-gap: var(--str-agents__spacing-xxs);
 }
-/* A stronger edge under the pointer, a focus ring once the text has focus, and the accent's
-   while files are dragged over it. */
+/* A stronger edge under the pointer, and the accent's while files are dragged over it. Focus in
+   the text shows by its caret alone. */
 .str-agents__message-composer__form {
   transition: box-shadow 0.15s ease-out;
 }
@@ -258,16 +252,6 @@
       var(--str-agents__shadow-elevation-2),
       0 0 0 1px var(--str-agents__border-core-strong);
   }
-}
-.str-agents__message-composer__form:has(
-  .str-agents__message-composer__text-input:focus-visible
-),
-.str-agents__message-composer__form:has(
-  .str-agents__message-composer__text-input:focus
-) {
-  box-shadow:
-    var(--str-agents__shadow-elevation-2),
-    0 0 0 2px var(--str-agents__border-utility-focused);
 }
 .str-agents__message-composer__form[data-dragging] {
   box-shadow:
@@ -325,6 +309,8 @@
   .str-agents__message-composer__text-input {
   order: 1;
   flex-basis: 100%;
+  /* Over the full width, the text sits 16 from the pill's edge, as the design has it. */
+  padding-inline: var(--str-agents__spacing-xs);
 }
 .str-agents__message-composer__form[data-layout='stacked']
   .str-agents__chat-options {
@@ -409,8 +395,47 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
-.str-agents__message-composer__add--close {
+.str-agents__message-composer__add--close,
+.str-agents__dictation__cancel,
+.str-agents__dictation__stop {
   background-color: var(--str-agents__button-secondary-bg);
+}
+/* The plus's tooltip, over its top left, once the pointer rests on the button. */
+.str-agents__message-composer__tooltip {
+  position: absolute;
+  bottom: calc(100% + var(--str-agents__spacing-sm));
+  left: 0;
+  box-sizing: border-box;
+  height: 24px;
+  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs);
+  border-radius: var(--str-agents__radius-md);
+  background-color: var(--str-agents__tooltip-bg);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+  color: var(--str-agents__tooltip-text);
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-tight);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--str-agents__ease-out),
+    visibility 0s 120ms;
+}
+.str-agents__message-composer__tooltip:dir(rtl) {
+  right: 0;
+  left: auto;
+}
+@media (hover: hover) {
+  .str-agents__message-composer__round-button:hover:not(:disabled)
+    > .str-agents__message-composer__tooltip {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 120ms var(--str-agents__ease-out) 400ms,
+      visibility 0s 400ms;
+  }
 }
 /* The main button: send, stop or voice mode, in the accent. */
 .str-agents__message-composer__primary {
@@ -427,14 +452,17 @@
   opacity: 1;
 }
 
-/* The files picked: square thumbnails in one row that scrolls sideways, each with a remove
-   control on its corner that shows on hover and focus, and always on a touch screen. */
+/* The files picked, 72 tall in one row that scrolls sideways: square thumbnails, and cards for
+   what isn't a picture, each with a remove control on its corner. */
 .str-agents__attachment-preview {
   display: flex;
   flex-wrap: nowrap;
   gap: var(--str-agents__spacing-xs);
-  /* Room for the remove controls, which stand out of the corners. */
-  padding: 8px 8px 0 var(--str-agents__spacing-xxs);
+  /* Room for the remove controls, which stand out of the corners, and 12 from the pill's edge as
+     the design has it: 4 within its padding of 8, and 8 under, so the text that follows starts 14
+     below. */
+  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs)
+    var(--str-agents__spacing-xs) var(--str-agents__spacing-xxs);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -498,22 +526,26 @@
   box-sizing: border-box;
   display: flex;
   flex: none;
-  width: 10rem;
-  height: 4rem;
-  padding: var(--str-agents__spacing-xs);
+  width: 292px;
+  max-width: 100%;
+  height: 72px;
+  padding-inline: var(--str-agents__spacing-md) var(--str-agents__spacing-sm);
   border: 1px solid var(--str-agents__border-core-default);
   border-radius: var(--str-agents__attachment-radius);
+  background-color: var(--str-agents__background-core-elevation-2);
 }
 .str-agents__attachment-preview__item:has(
   > .str-agents__attachment-preview__image
 ) {
-  width: 4rem;
+  width: 72px;
   padding: 0;
   border: 0;
 }
 .str-agents__attachment-preview__image {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  border: 1px solid var(--str-agents__border-core-subtle);
   border-radius: var(--str-agents__attachment-radius);
   object-fit: cover;
 }
@@ -521,19 +553,26 @@
   all: unset;
   position: absolute;
   z-index: 1;
-  top: -6px;
-  inset-inline-end: -6px;
+  /* 4 out of the card, whose border it is placed within. */
+  top: -5px;
+  inset-inline-end: -5px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 20px;
   height: 20px;
-  border: 1.5px solid var(--str-agents__remove-control-border);
+  border: 2px solid var(--str-agents__remove-control-border);
   border-radius: var(--str-agents__radius-full);
   background-color: var(--str-agents__remove-control-bg);
   color: var(--str-agents__remove-control-icon);
   cursor: pointer;
+}
+.str-agents__attachment-preview__delete-button:has(
+  + .str-agents__attachment-preview__image
+) {
+  top: -4px;
+  inset-inline-end: -4px;
 }
 .str-agents__attachment-preview__delete-button::after {
   content: '';
@@ -548,47 +587,44 @@
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }
-/* After the button's own rule, whose `all: unset` would otherwise show it again. */
-@media (hover: hover) and (pointer: fine) {
-  .str-agents__attachment-preview__delete-button {
-    opacity: 0;
-    transition: opacity 0.12s ease-out;
-  }
-  .str-agents__attachment-preview__item:hover
-    .str-agents__attachment-preview__delete-button,
-  .str-agents__attachment-preview__item:focus-within
-    .str-agents__attachment-preview__delete-button,
-  .str-agents__attachment-preview__item[data-failed]
-    .str-agents__attachment-preview__delete-button {
-    opacity: 1;
-  }
-}
 .str-agents__attachment-preview__item-content {
   display: flex;
   align-items: center;
-  gap: var(--str-agents__spacing-xxs);
+  gap: var(--str-agents__spacing-sm);
   width: 100%;
 }
-.str-agents__attachment-preview__item-content > svg {
+.str-agents__file-type-icon {
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 40px;
+}
+.str-agents__file-type-icon__label {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 700;
 }
 .str-agents__attachment-preview__file-metadata {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  flex-grow: 1;
-  width: 0;
+  gap: var(--str-agents__spacing-xxs);
+  min-width: 0;
 }
 .str-agents__attachment-preview__file-name {
   overflow: hidden;
-  font-size: 0.75rem;
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .str-agents__attachment-preview__file-size {
+  overflow: hidden;
   color: var(--str-agents__text-secondary);
-  font-size: 0.625rem;
+  font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The picker: a menu over the plus, of 40-tall rows, the agent's actions after a divider. */
@@ -600,17 +636,25 @@
 .str-agents__chat-options__list {
   position: absolute;
   z-index: 1;
-  bottom: calc(100% + var(--str-agents__spacing-xs));
-  inset-inline-start: 0;
+  /* Placed from the plus, past the composer's padding: in line with the composer, and clear of it. */
+  bottom: calc(100% + 2 * var(--str-agents__spacing-xs));
+  inset-inline-start: calc(-1 * var(--str-agents__spacing-xs));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  min-width: 14rem;
-  max-width: min(22rem, 90vw);
-  padding: var(--str-agents__spacing-xxs);
-  border-radius: var(--str-agents__radius-menu);
+  gap: var(--str-agents__spacing-xxxs);
+  width: 256px;
+  max-width: 90vw;
+  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-xs);
+  /* As round as the composer it opens over. */
+  border-radius: var(--str-agents__radius-composer);
   background-color: var(--str-agents__composer-bg);
-  box-shadow: var(--str-agents__shadow-elevation-2);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+}
+/* Over a taller composer it lies on the text, just clear of the plus. */
+.str-agents__message-composer__form[data-layout='stacked']
+  .str-agents__chat-options__list {
+  bottom: calc(100% + var(--str-agents__spacing-xs));
 }
 /* It grows from the + button, rising 8px, and shrinks back into it as it closes. */
 .str-agents__chat-options__list {
@@ -645,10 +689,11 @@
 .str-agents__chat-options__group {
   display: flex;
   flex-direction: column;
+  gap: var(--str-agents__spacing-xxxs);
 }
 .str-agents__chat-options__divider {
   height: 1px;
-  margin: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs);
+  margin-block: var(--str-agents__spacing-xxs);
   background-color: var(--str-agents__border-core-default);
 }
 .str-agents__chat-options__item {
@@ -656,15 +701,18 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: var(--str-agents__spacing-sm);
+  gap: var(--str-agents__spacing-xs);
   min-height: 40px;
-  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
-  border-radius: var(--str-agents__radius-md);
+  padding: var(--str-agents__spacing-xxs) var(--str-agents__spacing-xs);
+  /* The menu's corner less the padding beside it, whatever a brand's is. */
+  border-radius: max(
+    0px,
+    var(--str-agents__radius-composer) - var(--str-agents__spacing-xs)
+  );
   color: var(--str-agents__text-primary);
   cursor: pointer;
 }
-.str-agents__chat-options__item:hover,
-.str-agents__chat-options__item:focus-visible {
+.str-agents__chat-options__item:hover {
   background-color: var(--str-agents__background-utility-hover);
 }
 .str-agents__chat-options__item:focus-visible {
@@ -676,6 +724,14 @@
 }
 .str-agents__chat-options__item-icon {
   display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--str-agents__radius-full);
+  background-color: var(--str-agents__background-core-surface-default);
+  color: var(--str-agents__text-secondary);
 }
 .str-agents__chat-options__item-icon svg {
   flex-shrink: 0;
@@ -685,15 +741,17 @@
 .str-agents__chat-options__item-text {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  min-width: 0;
 }
 .str-agents__chat-options__item-title {
   font-size: var(--str-agents__typography-font-size-sm);
-  line-height: 20px;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
 }
 .str-agents__chat-options__item-description {
   color: var(--str-agents__text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--str-agents__typography-font-size-xs);
+  line-height: var(--str-agents__typography-line-height-tight);
 }
 /* The way to ask picked: a chip beside the plus. */
 .str-agents__chat-options__chip {
@@ -762,6 +820,10 @@
   > * {
   animation: str-agents__fade-in 200ms var(--str-agents__ease-out) backwards;
 }
+.str-agents__dictation__stop svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
 .str-agents__dictation__waveform {
   flex: 1;
   margin-inline: var(--str-agents__spacing-xs);
@@ -794,7 +856,7 @@
   width: 2px;
   height: 100%;
   border-radius: 1px;
-  background-color: currentColor;
+  background-color: var(--str-agents__text-tertiary);
   transform: scaleY(0.1);
   transition: transform 0.07s linear;
 }

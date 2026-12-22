@@ -19,7 +19,7 @@ const NONE: OverflowEdges = { end: false, start: false };
  */
 export const useOverflowEdges = (
   scroller: RefObject<HTMLElement | null>,
-  axis: 'x' | 'y',
+  axis: 'x' | 'y' = 'x',
 ): OverflowEdges & { readonly onScroll: () => void } => {
   const [edges, setEdges] = useState(NONE);
   const onScroll = useCallback(() => {
