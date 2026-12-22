@@ -1,6 +1,6 @@
 # Agent history: design
 
-Status: waiting for approval. Source: Figma "Agent SDK Design", page Agent History, frame Web / History
+Status: approved and built. Source: Figma "Agent SDK Design", page Agent History, frame Web / History
 (node 837-55331), all of whose screens are marked **Draft**.
 
 ## Intent
@@ -87,7 +87,8 @@ const history = useAgentHistoryState(agent, { conversation });
 
 It makes the state in an effect and closes it with the component, as `useAgentSessionState` does, and
 makes another when the signed-in user changes. `conversation`, an `AgentSessionState`, is optional: the
-list refreshes as each of its replies ends, which is when a new conversation appears and gets its title.
+list refreshes as each of its replies ends, which is when a new conversation appears. Its title comes a
+little after the reply, so the list is read again until it is there, for up to 30 seconds.
 
 `historyGroups(items, now)` gives the groups: `pinned`, `today`, `previous7Days`, `earlier`, without
 empty ones. Days are the device's calendar days. The view translates the names.
@@ -99,13 +100,15 @@ In `packages/react-sdk/src/history/`.
 ```tsx
 <AgentHistoryLayout
   sidebar={
-    <AgentHistoryView
-      state={history}
-      selectedId={sessionId}
-      onOpen={(item) => open(item.id)}
-      onNewChat={() => open(undefined)}
-      footer={<Account />}
-    />
+    history && (
+      <AgentHistoryView
+        state={history}
+        selectedId={sessionId}
+        onOpen={(item) => open(item.id)}
+        onNewChat={() => open(undefined)}
+        footer={<Account />}
+      />
+    )
   }
 >
   <header>
@@ -147,8 +150,9 @@ In `packages/react-sdk/src/history/`.
   sidebar={…}
 >
 
-// Anywhere inside the layout, such as for a shortcut:
-const { isOpen, isOverlay, toggle } = useAgentHistoryLayout();
+// Such as for a shortcut: `isOpen`, `isOverlay` and `toggle`, or undefined outside a layout.
+const layout = useAgentHistoryLayout();
+layout?.toggle();
 ```
 
 **`AgentHistoryToggle`**: the sidebar button. In the app's header it shows only while the sidebar is

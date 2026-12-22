@@ -88,7 +88,18 @@ export const useAgentHistoryLayout = (): AgentHistoryLayoutValue | undefined =>
  * `onOpenChange` are for an app that does.
  *
  * ```tsx
- * <AgentHistoryLayout sidebar={<AgentHistoryView {...history} />}>
+ * <AgentHistoryLayout
+ *   sidebar={
+ *     history && (
+ *       <AgentHistoryView
+ *         onNewChat={() => open(undefined)}
+ *         onOpen={(item) => open(item.id)}
+ *         selectedId={sessionId}
+ *         state={history}
+ *       />
+ *     )
+ *   }
+ * >
  *   <header>
  *     <AgentHistoryToggle />
  *   </header>

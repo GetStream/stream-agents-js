@@ -270,7 +270,47 @@ The app only does what a browser may: configuring agents, switching models, mint
 
 - **Images in replies stay links** until you allow their hosts with `AIMarkdownImageUrlProvider`, since loading one sends a request wherever the model pointed it.
 - **Connector sign-ins** open in a popup with `popupSignIn()`. See [Each user's account](https://getstream.io/agents/docs/connectors/each-user-account/?client=react).
-- **Conversation history.** `AgentHistoryView` lists an agent's past conversations, with a search, and pins, renames and deletes them; `AgentHistoryLayout` puts it beside the conversation. The view shows an `AgentHistoryState`, from `useAgentHistoryState`. Or query, search, pin, rename and fork sessions yourself, and keep a guest's history before they sign up.
+- **Conversation history.** `AgentHistoryView` lists an agent's past conversations, with a search, and pins, renames and deletes them; `AgentHistoryLayout` puts it beside the conversation. The view shows an `AgentHistoryState`, from `useAgentHistoryState`, which reads the list again as each reply ends:
+
+  ```tsx
+  import type { AgentSessionStateValue } from '@stream-io/stream-agents/chat';
+  import {
+    AgentHistoryLayout,
+    AgentHistoryToggle,
+    AgentHistoryView,
+    AgentSessionView,
+    useAgentHistoryState,
+    useAgentSessionState,
+    useStateStore,
+  } from '@stream-io/stream-agents-react';
+  import { api } from './api';
+
+  const opened = ({ session }: AgentSessionStateValue) => ({ id: session?.id });
+
+  export function Assistant() {
+    const agent = api.agent('my-agent');
+    const state = useAgentSessionState(agent);
+    const history = useAgentHistoryState(agent, { conversation: state });
+    const selectedId = useStateStore(state?.state, opened)?.id;
+    if (!state) return null;
+    const sidebar = history && (
+      <AgentHistoryView
+        state={history}
+        selectedId={selectedId}
+        onOpen={({ id }) => void state.switchTo(id)}
+        onNewChat={() => void state.reset()}
+      />
+    );
+    return (
+      <AgentHistoryLayout sidebar={sidebar}>
+        <AgentHistoryToggle />
+        <AgentSessionView state={state} />
+      </AgentHistoryLayout>
+    );
+  }
+  ```
+
+  Or query, search, pin, rename and fork sessions yourself, and keep a guest's history before they sign up.
 
 ## Sample apps
 
