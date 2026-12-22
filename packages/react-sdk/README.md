@@ -289,7 +289,8 @@ The app only does what a browser may: configuring agents, switching models, mint
 
   export function Assistant() {
     const agent = api.agent('my-agent');
-    const state = useAgentSessionState(agent);
+    // A session opens with the first question, so a visit without one leaves no empty conversation.
+    const state = useAgentSessionState(agent, { startsImmediately: false });
     const history = useAgentHistoryState(agent, { conversation: state });
     const selectedId = useStateStore(state?.state, opened)?.id;
     if (!state) return null;
@@ -297,7 +298,11 @@ The app only does what a browser may: configuring agents, switching models, mint
       <AgentHistoryView
         state={history}
         selectedId={selectedId}
-        onOpen={({ id }) => void state.switchTo(id)}
+        onOpen={({ id }) => {
+          void state.switchTo(id);
+          // At once, to show what was said in it.
+          state.open();
+        }}
         onNewChat={() => void state.reset()}
       />
     );

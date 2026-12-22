@@ -3,6 +3,7 @@ import { useIsomorphicLayoutEffect } from '@stream-io/stream-agents/react';
 import { type KeyboardEvent, useRef, useState } from 'react';
 
 import { useAgentTranslation } from '../i18n/index.js';
+import { isInputMethodKey } from '../internal/isInputMethodKey.js';
 
 export type RenameFieldProps = {
   readonly item: AgentHistoryItem;
@@ -41,9 +42,7 @@ export const RenameField = ({ item, onDone }: RenameFieldProps) => {
       // Its own: around it, Escape cancels a search or closes the sidebar.
       event.stopPropagation();
     }
-    // Keys of an input method choosing a word. Safari sends the last one, with this code, once
-    // the choice is made.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+    if (isInputMethodKey(event)) {
       return;
     }
     if (event.key === 'Enter' || event.key === 'Escape') {

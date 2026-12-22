@@ -2,10 +2,10 @@ import { useStableCallback } from '@stream-io/stream-agents/react';
 import { type MouseEvent, type PointerEvent, useEffect, useRef } from 'react';
 
 const LONG_PRESS_MS = 500;
-/** How far a finger may stray and still be pressing. */
+/** How far a finger or pen may stray and still be pressing. */
 const STRAY_PX = 10;
 
-/** The handlers of an element that a finger held still for half a second acts on. */
+/** The handlers of an element that a finger or pen held still for half a second acts on. */
 export const useLongPress = (onLongPress: () => void) => {
   const act = useStableCallback(onLongPress);
   const press = useRef<{
@@ -28,10 +28,13 @@ export const useLongPress = (onLongPress: () => void) => {
       clientX,
       clientY,
       currentTarget,
+      button,
       pointerType,
     }: PointerEvent) => {
       end();
-      isTouch.current = pointerType === 'touch';
+      // A pen's side button is a right click.
+      isTouch.current =
+        pointerType === 'touch' || (pointerType === 'pen' && button === 0);
       if (!isTouch.current) {
         return;
       }

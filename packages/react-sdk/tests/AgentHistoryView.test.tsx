@@ -353,6 +353,9 @@ describe('AgentHistoryView', () => {
       typeInto(field, 'week');
       keyDown(field, { isComposing: true, key: 'ArrowDown' });
       keyDown(field, { isComposing: true, key: 'Escape' });
+      // Safari sends the last one once the choice is made, with this code.
+      keyDown(field, { key: 'ArrowDown', keyCode: 229 });
+      keyDown(field, { key: 'Escape', keyCode: 229 });
 
       expect(document.activeElement).toBe(field);
       expect(state.state.getLatestValue().search).toBe('week');
@@ -612,6 +615,58 @@ describe('AgentHistoryView', () => {
       expect(loadMore).toHaveBeenCalledTimes(1);
     });
 
+    it('offers to load a page that failed again, until it is there', async () => {
+      const { container, state } = show({ hasMore: true, items: ITEMS });
+      const retry = () => buttonsNamed(container, 'Retry')[0];
+      const answers: (() => void)[] = [];
+      const loadMore = vi.spyOn(state, 'loadMore').mockImplementation(() => {
+        state.state.partialNext({ isLoadingMore: true });
+        return new Promise((resolve) => answers.push(resolve));
+      });
+      const answer = (value: Partial<AgentHistoryStateValue>) =>
+        act(async () => {
+          state.state.partialNext({ isLoadingMore: false, ...value });
+          answers.pop()!();
+        });
+      scrollTo(true);
+      expect(retry()).toBeUndefined();
+      await answer({ error: new Error('down') });
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+        "Couldn't load conversations",
+      );
+      expect(rows(container)).toHaveLength(ITEMS.length);
+
+      act(() => retry()!.focus());
+      click(retry()!);
+      expect(loadMore).toHaveBeenCalledTimes(2);
+      expect(retry()).toBeUndefined();
+      expect(document.activeElement).toBe(
+        container.querySelector('.str-agents__history__list'),
+      );
+      await answer({ error: new Error('still down') });
+      expect(retry()).toBeDefined();
+
+      click(retry()!);
+      endInView = false;
+      await answer({
+        error: undefined,
+        items: [...ITEMS, item('more', 40)],
+      });
+      expect(retry()).toBeUndefined();
+      expect(loadMore).toHaveBeenCalledTimes(3);
+    });
+
+    it('offers no page again for a change that was refused', async () => {
+      const { container, state } = show({
+        error: new Error('refused'),
+        hasMore: true,
+        items: ITEMS,
+      });
+      vi.spyOn(state, 'loadMore').mockResolvedValue();
+      await act(async () => scrollTo(true));
+      expect(buttonsNamed(container, 'Retry')).toHaveLength(0);
+    });
+
     it('loads more when every loaded row is gone, and never says there are none', () => {
       vi.useFakeTimers();
       const { container, state } = show({ hasMore: true, items: ITEMS });
@@ -670,6 +725,20 @@ describe('AgentHistoryView', () => {
       click(pinned!);
       expect(onOpen).not.toHaveBeenCalled();
       expect(menuOf(container)).not.toBeNull();
+    });
+
+    it('opens the menu from a long press of a pen, not of its side button', () => {
+      vi.useFakeTimers();
+      const { container } = show();
+      const row = rows(container)[1]!;
+      pointer(row, 'pointerdown', { button: 2, pointerType: 'pen' });
+      act(() => vi.advanceTimersByTime(500));
+      expect(menuOf(container)).toBeNull();
+      pointer(row, 'pointerup', { button: 2, pointerType: 'pen' });
+
+      pointer(row, 'pointerdown', { pointerType: 'pen' });
+      act(() => vi.advanceTimersByTime(500));
+      expect(itemsOf(container)).toEqual(['Pin', 'Rename', 'Delete']);
     });
 
     it('takes no press from the finger that opened the menu as it lifts', () => {

@@ -2,6 +2,7 @@ import { useRef } from 'react';
 
 import { IconSearch, IconXmarkSmall } from '../icons.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { isInputMethodKey } from '../internal/isInputMethodKey.js';
 
 export type SearchFieldProps = {
   readonly search: string;
@@ -34,8 +35,7 @@ export const SearchField = ({
           className="str-agents__history__search-input"
           onChange={(event) => onSearch(event.target.value)}
           onKeyDown={(event) => {
-            // The keys of an input method choosing a word are its own.
-            if (event.key === 'ArrowDown' && !event.nativeEvent.isComposing) {
+            if (event.key === 'ArrowDown' && !isInputMethodKey(event)) {
               event.preventDefault();
               onDown();
             }

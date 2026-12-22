@@ -22,6 +22,7 @@ import {
   IconSearch,
   IconSidebar,
 } from '../icons.js';
+import { isInputMethodKey } from '../internal/isInputMethodKey.js';
 import { cx } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
@@ -151,7 +152,7 @@ export const AgentHistoryView = ({
   const rowOf = (kind: 'menu' | 'rename') =>
     action?.kind === kind ? action.item.id : undefined;
   const { onScroll, start: isScrolled } = useOverflowEdges(scroller, 'y');
-  const end = useLoadMore(state, value, scroller);
+  const { end, ...nextPage } = useLoadMore(state, value, scroller);
   const { stop, ...rowFocus } = useTabStop(scroller, rows, selectedId);
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -177,11 +178,7 @@ export const AgentHistoryView = ({
     state.setSearch('');
   };
   const cancelOnEscape = (event: KeyboardEvent) => {
-    if (
-      isSearching &&
-      event.key === 'Escape' &&
-      !event.nativeEvent.isComposing
-    ) {
+    if (isSearching && event.key === 'Escape' && !isInputMethodKey(event)) {
       event.preventDefault();
       cancelSearch();
     }
@@ -299,6 +296,22 @@ export const AgentHistoryView = ({
             page fails, and ask for that page again. */}
         <div className="str-agents__history__end" ref={end} />
         {body === 'list' && isLoadingMore && <Placeholder />}
+        {body === 'list' && nextPage.hasFailed && (
+          <div className="str-agents__history__page-failed" role="alert">
+            {t('history.failed.title', "Couldn't load conversations")}
+            <button
+              className="str-agents__button str-agents__button--secondary"
+              onClick={() => {
+                void nextPage.load();
+                // As with the Retry of a whole list, which goes as the read starts.
+                scroller.current?.focus();
+              }}
+              type="button"
+            >
+              {t('common.retry.label', 'Retry')}
+            </button>
+          </div>
+        )}
         {body === 'loading' && <Placeholders />}
         {body === 'failed' && (
           <div className="str-agents__history__message" role="alert">

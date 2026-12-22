@@ -347,6 +347,16 @@
   height: 1px;
 }
 
+/* In place of the next page, which could not be read. */
+.str-agents__history__page-failed {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--str-agents__spacing-sm);
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
+}
+
 .str-agents__history__placeholder {
   display: flex;
   flex-shrink: 0;

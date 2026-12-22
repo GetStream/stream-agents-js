@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import { IconSidebar } from '../icons.js';
+import { isInputMethodKey } from '../internal/isInputMethodKey.js';
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
 
@@ -215,13 +216,11 @@ export const AgentHistoryLayout = ({
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
-    // What is open in the sidebar has taken its own Escape, and so has an input method, whose
-    // last key Safari sends with this code.
+    // What is open in the sidebar has taken its own Escape, and so has an input method.
     if (
       event.key === 'Escape' &&
       !event.defaultPrevented &&
-      !event.nativeEvent.isComposing &&
-      event.keyCode !== 229 &&
+      !isInputMethodKey(event) &&
       isOpen &&
       isOverlay
     ) {
