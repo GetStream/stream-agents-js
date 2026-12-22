@@ -437,6 +437,122 @@ describe('SuggestionCardDeck', () => {
       }
     });
 
+    describe('while the last scroll runs on', () => {
+      /** Runs `play` on the scrolled deck, with the clock held. */
+      const onClock = (play: (view: ReturnType<typeof scrolled>) => void) => {
+        timers();
+        try {
+          play(scrolled());
+        } finally {
+          vi.useRealTimers();
+        }
+      };
+      /** A swipe on a trackpad: events a frame apart, then its momentum, slower and slower. */
+      const swipe = (
+        { wait, wheel }: ReturnType<typeof scrolled>,
+        by: number,
+        momentum: number,
+      ) => {
+        for (let i = 0; i < 10; i += 1) {
+          wheel(by);
+          wait(16);
+        }
+        for (let i = 0; i < momentum; i += 1) {
+          wheel(by * 0.94 ** (i + 1));
+          wait(16);
+        }
+      };
+
+      it('takes a swipe the other way once the cards have landed', () => {
+        onClock((view) => {
+          const { expanded, wait } = view;
+          swipe(view, 40, 45);
+          expect(expanded).toEqual([true]);
+          swipe(view, -40, 45);
+          expect(expanded).toEqual([true, false]);
+          swipe(view, 40, 45);
+          wait(1000);
+          expect(expanded).toEqual([true, false, true]);
+        });
+      });
+
+      it('takes another swipe up once the list has reached its top', () => {
+        onClock((view) => {
+          const { expanded, group, scroller, wait } = view;
+          click(front(group));
+          scroller.scrollTop = 60;
+          swipe(view, -40, 5);
+          scroller.scrollTop = 0;
+          // The rest of the scroll that brought it there is not one to close it.
+          for (let i = 6; i < 30; i += 1) {
+            view.wheel(-40 * 0.94 ** i);
+            wait(16);
+          }
+          expect(expanded).toEqual([true]);
+          swipe(view, -40, 20);
+          wait(1000);
+          expect(expanded).toEqual([true, false]);
+        });
+      });
+
+      it('takes a swipe that starts a pixel the wrong way', () => {
+        onClock((view) => {
+          const { expanded, wait, wheel } = view;
+          wheel(-1);
+          wait(16);
+          swipe(view, 30, 20);
+          wait(1000);
+          expect(expanded).toEqual([true]);
+          wheel(1);
+          wait(16);
+          swipe(view, -30, 20);
+          wait(1000);
+          expect(expanded).toEqual([true, false]);
+        });
+      });
+
+      it('stays in the list as a swipe ends a pixel the other way', () => {
+        onClock((view) => {
+          const { expanded, group, wait, wheel } = view;
+          swipe(view, 40, 45);
+          wheel(-1);
+          wait(1000);
+          expect(group.hasAttribute('data-open')).toBe(true);
+          expect(expanded).toEqual([true]);
+        });
+      });
+
+      it('turns the cards around on a notch, or a swipe, the other way as they fly', () => {
+        onClock(({ expanded, group, wait, wheel }) => {
+          wheel(4);
+          wait(200);
+          expect(group.hasAttribute('data-scrubbing')).toBe(true);
+          wheel(-4);
+          wait(1000);
+          expect(group.hasAttribute('data-open')).toBe(false);
+          expect(expanded).toEqual([]);
+
+          wheel(4);
+          wait(200);
+          wheel(-50);
+          wait(16);
+          wheel(-50);
+          wait(1000);
+          expect(group.hasAttribute('data-open')).toBe(false);
+          expect(expanded).toEqual([]);
+
+          wheel(4);
+          wait(1000);
+          wheel(-4);
+          wait(200);
+          wheel(4);
+          wait(1000);
+          expect(group.hasAttribute('data-open')).toBe(true);
+          expect(expanded).toEqual([true]);
+        });
+      });
+    });
+
     it('leaves the conversation to scroll: a pinch, sideways, on past the open list, and back up short of its top', () => {
       timers();
       try {

@@ -21,6 +21,9 @@ export const SCROLL_IDLE_MS = 140;
  */
 export const SCROLL_NOTCH_IDLE_MS = 60;
 
+/** How much faster, in pixels an event, a scroll that had slowed goes for it to be a new one. */
+export const SCROLL_RISE = 10;
+
 /** How closely the cards follow the scroll: the time constant of their catching up, in ms. */
 export const SCROLL_FOLLOW_MS = 80;
 

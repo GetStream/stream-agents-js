@@ -15,6 +15,7 @@ import {
   SCROLL_FOLLOW_MS,
   SCROLL_IDLE_MS,
   SCROLL_NOTCH_IDLE_MS,
+  SCROLL_RISE,
   SWIPE_SLOP,
 } from './motion.js';
 
@@ -43,7 +44,11 @@ type Run = {
 /** The scroll under way, from its first wheel event until the wheel stays still, or a swipe. */
 type Gesture = {
   mode: 'open' | 'close' | 'scrub' | 'none';
+  /** How far it went, on being positive. */
   moved: number;
+  /** Its last event, and its largest so far, in pixels. */
+  last: number;
+  peak: number;
   /** How many events it took: one of the wheel, alone, is a single notch of a mouse wheel. */
   events: number;
 };
@@ -66,6 +71,15 @@ type Options = {
 // The group's height eases in and out, so the greeting above sets off and comes to rest gently.
 const easeInOut = (x: number) => x * x * (3 - 2 * x);
 
+/**
+ * Whether a scroll by `delta` is a new one, though the one before it still runs on. The momentum a
+ * trackpad's swipe leaves only ever slows down, for a second or more: the other way, or faster again
+ * once it has slowed, is the person's next swipe.
+ */
+const isNewScroll = ({ last, peak }: Gesture, delta: number) =>
+  last * delta < 0 ||
+  (Math.abs(last) < peak / 2 && Math.abs(delta) > Math.abs(last) + SCROLL_RISE);
+
 const scrollerOf = (element: HTMLElement) =>
   element.closest<HTMLElement>('.str-agents__message-list__scroller') ??
   element;
@@ -85,7 +99,8 @@ const deltaOf = (event: WheelEvent, scroller: HTMLElement) => {
  * list, and scrolling back up at the top of the conversation flies them back, the cards following
  * the scroll as it goes. Let go, a scroll on plays on into the list, however short; one back plays
  * on to the stack past a third of the way, and short of it back into the list. A single notch of a
- * mouse wheel, a few pixels in one event, goes all the way either way.
+ * mouse wheel, a few pixels in one event, goes all the way either way. A scroll the other way turns
+ * the cards around as they fly.
  *
  * It is the fly-out of a press on the stack, held still at the moment the scroll has reached
  * (`--str-agents__fan-t`), while the group's height goes from the stack's to the list's, so the
@@ -201,12 +216,14 @@ export const useScrollFlyOut = ({
       return;
     }
     current.held = false;
-    // Flying out, any way on goes all the way, as Figma has scrolling fly the cards out. Flying
-    // back, a notch or a third of the way lands on the stack.
+    // On, any way goes all the way, as Figma has scrolling fly the cards out. Back, a notch or a
+    // third of the way lands on the stack. It is the scroll's own way that counts, not that of the
+    // fly-out it took over.
     const opens =
-      current.mode === 'opening'
+      was && was.moved > 0
         ? current.target > 0
-        : !notch && current.target > current.total * (1 - SCROLL_COMMIT);
+        : !(notch && was) &&
+          current.target > current.total * (1 - SCROLL_COMMIT);
     current.target = opens ? current.total : 0;
   });
 
@@ -246,6 +263,8 @@ export const useScrollFlyOut = ({
       (gesture.current ??= {
         mode: modeOf(delta, scroller),
         moved: 0,
+        last: 0,
+        peak: 0,
         events: 0,
       }),
   );
@@ -253,9 +272,17 @@ export const useScrollFlyOut = ({
   /** Takes the cards along with a scroll; says whether it did, rather than leave it to the page. */
   const scroll = useStableCallback(
     (delta: number, scroller: HTMLElement): boolean => {
-      const current = begin(delta, scroller);
+      let current = begin(delta, scroller);
+      if (current.mode === 'none' && isNewScroll(current, delta)) {
+        gesture.current = undefined;
+        current = begin(delta, scroller);
+        // Never a notch: a swipe can end a pixel the other way.
+        current.events = 1;
+      }
       current.events += 1;
       current.moved += delta;
+      current.last = delta;
+      current.peak = Math.max(current.peak, Math.abs(delta));
       if (current.mode === 'none') {
         return false;
       }
