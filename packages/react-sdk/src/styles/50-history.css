@@ -189,6 +189,9 @@
   list-style: none;
 }
 .str-agents__history__row {
+  /* Beside the title: more once the more button shows. */
+  --_str-agents-history-title-end: var(--str-agents__spacing-sm);
+  position: relative;
   display: flex;
   align-items: center;
   height: 40px;
@@ -200,16 +203,23 @@
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 10px var(--str-agents__spacing-sm);
+  padding: 10px var(--_str-agents-history-title-end) 10px
+    var(--str-agents__spacing-sm);
   border-radius: var(--str-agents__radius-md);
   overflow: hidden;
   cursor: pointer;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* A long press opens the menu, and nothing of the browser's. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 /* On the app's side whatever direction its title takes, so not `start`. */
 .str-agents__history__row:dir(rtl) > .str-agents__history__open {
+  padding-right: var(--str-agents__spacing-sm);
+  padding-left: var(--_str-agents-history-title-end);
   text-align: right;
 }
 .str-agents__history__open[aria-current] {
@@ -219,7 +229,8 @@
 }
 /* Not on touch, where a row would stay hovered after a tap. */
 @media (hover: hover) {
-  .str-agents__history__open:hover:not([aria-current], :focus-visible) {
+  .str-agents__history__row:hover
+    > .str-agents__history__open:not([aria-current], :focus-visible) {
     background-color: var(--str-agents__background-utility-hover);
   }
 }
@@ -232,7 +243,89 @@
   outline-offset: -2px;
   background-color: transparent;
 }
-/* In focus once Retry is pressed. */
+/* Over the row's end. It shows for a mouse on the row, for the keyboard, and while its menu is
+   open: on touch, only then. */
+.str-agents__history__more {
+  all: unset;
+  position: absolute;
+  inset-inline-end: var(--str-agents__spacing-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--str-agents__radius-full);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+.str-agents__history__more svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__history__open:focus-visible + .str-agents__history__more,
+.str-agents__history__more:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.str-agents__history__row:has(
+  > :focus-visible,
+  > .str-agents__history__more[aria-expanded='true']
+) {
+  --_str-agents-history-title-end: 48px;
+}
+@media (hover: hover) {
+  .str-agents__history__row:hover {
+    --_str-agents-history-title-end: 48px;
+  }
+  .str-agents__history__row:hover > .str-agents__history__more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .str-agents__history__more:hover {
+    background-color: var(--str-agents__background-utility-hover);
+  }
+}
+.str-agents__history__more[aria-expanded='true'] {
+  background-color: var(--str-agents__background-utility-selected);
+}
+.str-agents__history__more:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+/* The list stays put as a refresh adds rows above, and the menu follows its row. The browser's
+   own adjusting would be a scroll, which closes the menu. */
+.str-agents__history__list:has([aria-expanded='true']) {
+  overflow-anchor: none;
+}
+
+/* The title as a field, in the place of the row. */
+.str-agents__history__rename {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  /* 32px tall. With a height instead, Chrome draws the text 1px under where the row had it. */
+  padding: 6px var(--str-agents__spacing-sm);
+  border: 0;
+  border-radius: var(--str-agents__radius-md);
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: -2px;
+  background: transparent;
+  color: var(--str-agents__text-primary);
+  font: inherit;
+  text-align: left;
+  caret-color: var(--str-agents__system-caret);
+}
+.str-agents__history__row:dir(rtl) > .str-agents__history__rename {
+  text-align: right;
+}
+.str-agents__history__rename::placeholder {
+  color: var(--str-agents__input-text-placeholder);
+  opacity: 1;
+}
+
+/* In focus once Retry is pressed, or as the row of an open menu goes. */
 .str-agents__history__list:focus-visible {
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: -2px;
@@ -310,4 +403,111 @@
   height: 60px;
   padding-inline: var(--str-agents__spacing-md);
   border-top: 1px solid var(--str-agents__border-core-default);
+}
+
+/* The menu of a row, in the top layer of the page and put beside its button by the view. */
+.str-agents__history__menu {
+  position: fixed;
+  inset: auto;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: var(--str-agents__spacing-xxs);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--str-agents__radius-menu);
+  outline: none;
+  background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+  color: var(--str-agents__text-primary);
+  animation: str-agents__fade-in 150ms ease;
+}
+.str-agents__history__menu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  height: 32px;
+  padding: var(--str-agents__spacing-xs);
+  border-radius: var(--str-agents__radius-md);
+  cursor: pointer;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+}
+.str-agents__history__menu-item svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__history__menu-item:is(:hover, :focus-visible) {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__history__menu-item:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__history__menu-item--destructive {
+  color: var(--str-agents__accent-error);
+}
+
+/* Asks before a delete, in the middle of the window. */
+.str-agents__history__dialog {
+  box-sizing: border-box;
+  width: 304px;
+  max-width: calc(100vw - 32px);
+  padding: var(--str-agents__spacing-xl);
+  border: 0;
+  border-radius: var(--str-agents__radius-xl);
+  outline: none;
+  background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+  color: var(--str-agents__text-primary);
+  text-align: center;
+}
+.str-agents__history__dialog::backdrop {
+  background-color: rgba(26, 27, 37, 0.5);
+}
+.str-agents__theme-dark .str-agents__history__dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.75);
+}
+.str-agents__history__dialog-title {
+  margin: 0;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+.str-agents__history__dialog-description {
+  margin: var(--str-agents__spacing-xs) 0 var(--str-agents__spacing-xl);
+  color: var(--str-agents__text-secondary);
+  overflow-wrap: anywhere;
+}
+.str-agents__history__dialog .str-agents__button {
+  width: 100%;
+  height: 40px;
+}
+.str-agents__history__dialog-delete {
+  margin-bottom: var(--str-agents__spacing-xs);
+  background-color: var(--str-agents__accent-error);
+  color: var(--str-agents__base-white);
+}
+
+/* Says that a change was refused, over the end of the list and taking no room from it. */
+.str-agents__history__notice-place {
+  position: relative;
+}
+.str-agents__history__notice {
+  position: absolute;
+  bottom: var(--str-agents__spacing-xs);
+  inset-inline: var(--str-agents__spacing-xs);
+  box-sizing: border-box;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-lg);
+  background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+  animation: str-agents__fade-in 150ms ease;
+  pointer-events: none;
 }

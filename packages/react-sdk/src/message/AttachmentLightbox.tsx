@@ -1,8 +1,8 @@
-import { useStableCallback } from '@stream-io/stream-agents/react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import { IconXmark } from '../icons.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { useModalDialog } from '../internal/useModalDialog.js';
 
 export type AttachmentLightboxProps = {
   /** The picture's address. */
@@ -24,45 +24,8 @@ export const AttachmentLightbox = ({
 }: AttachmentLightboxProps) => {
   const { t } = useAgentTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
-  // Read when it is called, so a new `onClose` on each render of the parent doesn't close and
-  // open the dialog again.
-  const close = useStableCallback(onClose);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) {
-      return;
-    }
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : undefined;
-    // A modal dialog closes on Escape through its `cancel`; without one, Escape is listened for.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      }
-    };
-    const modal = typeof element.showModal === 'function';
-    if (modal) {
-      element.showModal();
-    } else {
-      element.setAttribute('open', '');
-      document.addEventListener('keydown', onKey);
-    }
-    element.querySelector<HTMLButtonElement>('button')?.focus();
-    return () => {
-      if (!modal) {
-        document.removeEventListener('keydown', onKey);
-      }
-      if (element.open && typeof element.close === 'function') {
-        element.close();
-      }
-      if (opener?.isConnected) {
-        opener.focus();
-      }
-    };
-  }, [close]);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useModalDialog(dialog, closeButton, onClose);
   return (
     <dialog
       aria-label={name}
@@ -83,6 +46,7 @@ export const AttachmentLightbox = ({
         aria-label={t('common.close.label', 'Close')}
         className="str-agents__lightbox__close"
         onClick={onClose}
+        ref={closeButton}
         title={t('common.close.label', 'Close')}
         type="button"
       >

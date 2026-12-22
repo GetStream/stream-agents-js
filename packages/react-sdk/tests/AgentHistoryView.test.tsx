@@ -86,6 +86,42 @@ const stops = (container: HTMLElement) =>
     .map((row) => row.textContent);
 const placeholders = (container: HTMLElement) =>
   container.querySelectorAll('.str-agents__history__placeholder');
+const moreOf = (row: HTMLElement) =>
+  byLabel(row.closest('li')!, 'More options') as HTMLButtonElement;
+const menuOf = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('[role="menu"]');
+const itemsOf = (container: HTMLElement) =>
+  [...container.querySelectorAll('[role="menuitem"]')].map(
+    (each) => each.textContent,
+  );
+/** Opens the menu of the conversation `id` and chooses `label` in it. */
+const choose = (container: HTMLElement, id: string, label: string) => {
+  click(moreOf(rows(container).find(({ dataset }) => dataset.id === id)!));
+  click(buttonsNamed(menuOf(container)!, label)[0]!);
+};
+/** `ITEMS` once `id` was active today, which moves it to another group. */
+const moved = (id: string) =>
+  ITEMS.map((each) =>
+    each.id === id ? { ...each, lastActiveAt: new Date() } : each,
+  );
+/** An answer of the server's, for a test to give. */
+const deferred = () => {
+  let resolve: (isMade: boolean) => void = () => undefined;
+  const promise = new Promise<boolean>((given) => {
+    resolve = given;
+  });
+  return { promise, resolve };
+};
+const pointer = (element: Element, type: string, init: PointerEventInit = {}) =>
+  act(() => {
+    element.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerType: 'touch', ...init }),
+    );
+  });
+const scroll = (element: Element) =>
+  act(() => {
+    element.dispatchEvent(new Event('scroll'));
+  });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -200,6 +236,15 @@ describe('AgentHistoryView', () => {
       expect(document.activeElement?.textContent).toBe('Chat week');
       expect(document.activeElement?.isConnected).toBe(true);
       expect(stops(container)).toEqual(['Chat week']);
+    });
+
+    it('keeps focus on the more button of such a row too', () => {
+      const { container, state } = show();
+      act(() => moreOf(rows(container)[2]!).focus());
+
+      publish(state, { items: moved('week') });
+      const row = rows(container).find(({ dataset }) => dataset.id === 'week');
+      expect(document.activeElement).toBe(moreOf(row!));
     });
 
     it('takes no focus back once the person has left the list', () => {
@@ -568,6 +613,509 @@ describe('AgentHistoryView', () => {
       expect(container.textContent).not.toContain('No conversations');
       expect(buttonsNamed(container, 'Retry')).toHaveLength(1);
       expect(loadMore).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the row menu', () => {
+    it('opens the menu from the more button, reached with Right on a row, or a long press', () => {
+      vi.useFakeTimers();
+      const { container, onOpen } = show();
+      const [pinned, today] = rows(container);
+      const more = moreOf(today!);
+      expect(more.getAttribute('aria-haspopup')).toBe('menu');
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      // Tab stops at the row alone.
+      expect(more.tabIndex).toBe(-1);
+
+      act(() => today!.focus());
+      keyDown(today!, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(more);
+      expect(menuOf(container)).toBeNull();
+      keyDown(more, { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(today);
+
+      click(more);
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      expect(itemsOf(container)).toEqual(['Pin', 'Rename', 'Delete']);
+      expect(document.activeElement?.textContent).toBe('Pin');
+      click(more);
+      expect(menuOf(container)).toBeNull();
+      expect(document.activeElement).toBe(today);
+
+      pointer(pinned!, 'pointerdown');
+      act(() => vi.advanceTimersByTime(499));
+      expect(menuOf(container)).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      expect(itemsOf(container)).toEqual(['Unpin', 'Rename', 'Delete']);
+      // The finger lifts, which some browsers make a click of.
+      pointer(pinned!, 'pointerup');
+      click(pinned!);
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(menuOf(container)).not.toBeNull();
+    });
+
+    it('swaps Left and Right in a right-to-left page', () => {
+      const state = AgentHistoryState.preview({ items: ITEMS });
+      const { container } = render(
+        <div style={{ direction: 'rtl' }}>
+          <AgentHistoryView
+            onNewChat={() => undefined}
+            onOpen={() => undefined}
+            state={state}
+          />
+        </div>,
+      );
+      const row = rows(container)[1]!;
+      act(() => row.focus());
+      keyDown(row, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(row);
+      keyDown(row, { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(moreOf(row));
+      keyDown(moreOf(row), { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(row);
+    });
+
+    it('opens nothing for a touch that moves, scrolls, ends or is cancelled, nor for a mouse', () => {
+      vi.useFakeTimers();
+      const { container } = show();
+      const row = rows(container)[1]!;
+      const list = container.querySelector('.str-agents__history__list')!;
+      const isOpenAfter = (between: () => void, pointerType = 'touch') => {
+        pointer(row, 'pointerdown', { pointerType });
+        act(() => vi.advanceTimersByTime(300));
+        between();
+        act(() => vi.advanceTimersByTime(1000));
+        return menuOf(container) !== null;
+      };
+      expect(
+        isOpenAfter(() => pointer(row, 'pointermove', { clientY: 10 })),
+      ).toBe(false);
+      expect(isOpenAfter(() => scroll(list))).toBe(false);
+      expect(isOpenAfter(() => pointer(row, 'pointerup'))).toBe(false);
+      expect(isOpenAfter(() => pointer(row, 'pointercancel'))).toBe(false);
+      expect(isOpenAfter(() => undefined, 'mouse')).toBe(false);
+      // Something else that scrolls, such as a reply under way, says nothing of the finger.
+      const other = document.createElement('div');
+      document.body.append(other);
+      expect(
+        isOpenAfter(() => {
+          scroll(other);
+          pointer(row, 'pointermove', { clientX: 5, clientY: 5 });
+        }),
+      ).toBe(true);
+      other.remove();
+    });
+
+    it("keeps the browser's own menu from a long press, not from a right click", () => {
+      const { container } = show();
+      const row = rows(container)[1]!;
+      const isStopped = (pointerType: string) => {
+        pointer(row, 'pointerdown', { pointerType });
+        const event = new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+        });
+        act(() => row.dispatchEvent(event));
+        pointer(row, 'pointerup', { pointerType });
+        return event.defaultPrevented;
+      };
+      expect(isStopped('touch')).toBe(true);
+      expect(isStopped('mouse')).toBe(false);
+    });
+
+    it('goes through the menu with the arrows, and Escape returns to the row', () => {
+      const { container, state } = show();
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, 'chat');
+      const outer = vi.fn();
+      document.addEventListener('keydown', outer);
+      const row = rows(container)[1]!;
+      click(moreOf(row));
+
+      const press = (key: string) => {
+        keyDown(document.activeElement!, { key });
+        return document.activeElement?.textContent;
+      };
+      expect(press('ArrowDown')).toBe('Rename');
+      expect(press('End')).toBe('Delete');
+      expect(press('ArrowDown')).toBe('Pin');
+      expect(press('ArrowUp')).toBe('Delete');
+      expect(press('Home')).toBe('Pin');
+      outer.mockClear();
+      press('Escape');
+      expect(menuOf(container)).toBeNull();
+      expect(document.activeElement).toBe(row);
+      // Nothing around the view hears of it, and the search goes on.
+      expect(outer).not.toHaveBeenCalled();
+      expect(state.state.getLatestValue().search).toBe('chat');
+      document.removeEventListener('keydown', outer);
+    });
+
+    it('closes for Tab, a press outside and a scroll of the list', () => {
+      const { container } = show();
+      const row = rows(container)[1]!;
+      const more = moreOf(row);
+      const list = container.querySelector('.str-agents__history__list')!;
+
+      click(more);
+      keyDown(document.activeElement!, { key: 'Tab' });
+      expect(menuOf(container)).toBeNull();
+      // Where Tab then goes on from.
+      expect(document.activeElement).toBe(row);
+
+      click(more);
+      pointer(menuOf(container)!, 'pointerdown', { pointerType: 'mouse' });
+      expect(menuOf(container)).not.toBeNull();
+      pointer(document.body, 'pointerdown', { pointerType: 'mouse' });
+      expect(menuOf(container)).toBeNull();
+
+      click(more);
+      // As when a refresh changes what is above: the button is where it was.
+      scroll(list);
+      expect(menuOf(container)).not.toBeNull();
+      vi.spyOn(more, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, -40, 24, 24),
+      );
+      scroll(list);
+      expect(menuOf(container)).toBeNull();
+    });
+
+    it('opens under its button, and over it where the window ends', () => {
+      const { container } = show();
+      const more = moreOf(rows(container)[1]!);
+      const at = (top: number) => {
+        vi.spyOn(more, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(280, top, 24, 24),
+        );
+        click(more);
+        const menu = menuOf(container)!;
+        Object.defineProperty(menu, 'offsetHeight', { value: 104 });
+        Object.defineProperty(menu, 'offsetWidth', { value: 224 });
+        act(() => window.dispatchEvent(new Event('resize')));
+        const { left, top: placed } = menu.style;
+        click(more);
+        return [left, placed];
+      };
+      expect(at(100)).toEqual(['80px', '128px']);
+      expect(at(window.innerHeight - 30)).toEqual([
+        '80px',
+        `${window.innerHeight - 30 - 4 - 104}px`,
+      ]);
+    });
+
+    it('stays through a refresh, and closes as its row goes', () => {
+      const { container, state } = show();
+      click(moreOf(rows(container)[2]!));
+      keyDown(document.activeElement!, { key: 'ArrowDown' });
+      const inFocus = document.activeElement;
+      publish(state, { items: moved('week') });
+      expect(document.activeElement).toBe(inFocus);
+      expect(itemsOf(container)).toEqual(['Pin', 'Rename', 'Delete']);
+
+      publish(state, { items: ITEMS.filter(({ id }) => id !== 'week') });
+      expect(menuOf(container)).toBeNull();
+      expect(document.activeElement).toBe(
+        container.querySelector('.str-agents__history__list'),
+      );
+      // Nor does it come back with the row.
+      publish(state, { items: ITEMS });
+      expect(menuOf(container)).toBeNull();
+    });
+
+    it('says Unpin for a pinned conversation, and follows the row it pins', () => {
+      const { container, state } = show();
+      const setPinned = vi.spyOn(state, 'setPinned');
+      choose(container, 'week', 'Pin');
+      expect(setPinned).toHaveBeenLastCalledWith('week', true);
+      expect(menuOf(container)).toBeNull();
+      expect(titles(container).slice(0, 2)).toEqual([
+        'Chat week',
+        'Chat pinned',
+      ]);
+      expect(document.activeElement).toBe(rows(container)[0]);
+
+      choose(container, 'week', 'Unpin');
+      expect(setPinned).toHaveBeenLastCalledWith('week', false);
+      expect(document.activeElement?.textContent).toBe('Chat week');
+    });
+  });
+
+  describe('rename', () => {
+    const rename = (container: HTMLElement, id: string) => {
+      choose(container, id, 'Rename');
+      return byLabel(container, 'Conversation title') as HTMLInputElement;
+    };
+
+    it('renames in place', () => {
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'rename');
+      const field = rename(container, 'week');
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('Chat week');
+      expect([field.selectionStart, field.selectionEnd]).toEqual([9, 9]);
+
+      typeInto(field, ' Trip ');
+      keyDown(field, { key: 'Enter' });
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(sent).toHaveBeenLastCalledWith('week', 'Trip');
+      expect(field.isConnected).toBe(false);
+      expect(document.activeElement?.textContent).toBe('Trip');
+      expect(rows(container)).toContain(document.activeElement);
+
+      const again = rename(container, 'week');
+      typeInto(again, 'Flight');
+      act(() => again.blur());
+      expect(sent).toHaveBeenCalledTimes(2);
+      expect(titles(container)).toContain('Flight');
+      // The person is somewhere else by then.
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('saves as a long press on another row takes its place', () => {
+      vi.useFakeTimers();
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'rename');
+      typeInto(rename(container, 'week'), 'Trip');
+      pointer(rows(container)[1]!, 'pointerdown');
+      act(() => vi.advanceTimersByTime(500));
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(titles(container)).toContain('Trip');
+      expect(menuOf(container)?.contains(document.activeElement)).toBe(true);
+    });
+
+    it('restores the title with Escape, keeping it from the search and what is around', () => {
+      const { container, state } = show();
+      click(byLabel(container, 'Search'));
+      typeInto(container.querySelector('input')!, 'week');
+      const sent = vi.spyOn(state, 'rename');
+      const outer = vi.fn();
+      document.addEventListener('keydown', outer);
+      const field = rename(container, 'week');
+      typeInto(field, 'Trip');
+      keyDown(field, { key: 'Escape' });
+      document.removeEventListener('keydown', outer);
+
+      expect(outer).not.toHaveBeenCalled();
+      expect(sent).not.toHaveBeenCalled();
+      expect(state.state.getLatestValue().search).toBe('week');
+      expect(document.activeElement?.textContent).toBe('Chat week');
+    });
+
+    it('sends no empty or unchanged title', () => {
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'rename');
+      for (const typed of ['  ', 'Chat week', 'Chat week ']) {
+        const field = rename(container, 'week');
+        typeInto(field, typed);
+        keyDown(field, { key: 'Enter' });
+        expect(titles(container)).toContain('Chat week');
+      }
+      const untitled = rename(container, 'old');
+      expect(untitled.value).toBe('');
+      expect(untitled.placeholder).toBe('New conversation');
+      keyDown(untitled, { key: 'Enter' });
+      expect(sent).not.toHaveBeenCalled();
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('leaves the keys of an input method alone', () => {
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'rename');
+      const field = rename(container, 'week');
+      typeInto(field, '旅行');
+      keyDown(field, { isComposing: true, key: 'Enter' });
+      keyDown(field, { isComposing: true, key: 'Escape' });
+      // Safari's, sent once the composition is over.
+      keyDown(field, { key: 'Enter', keyCode: 229 });
+      expect(document.activeElement).toBe(field);
+      expect(sent).not.toHaveBeenCalled();
+
+      keyDown(field, { key: 'Enter', keyCode: 13 });
+      expect(sent).toHaveBeenCalledWith('week', '旅行');
+    });
+
+    it('keeps what is typed, and the cursor, through a refresh', () => {
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'rename').mockResolvedValue(true);
+      const field = rename(container, 'week');
+      typeInto(field, 'Trip');
+      field.setSelectionRange(2, 2);
+      publish(state, {
+        items: moved('week').map((each) =>
+          each.id === 'week' ? { ...each, title: 'Named by the agent' } : each,
+        ),
+      });
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('Trip');
+      expect(field.selectionStart).toBe(2);
+
+      keyDown(field, { key: 'Enter' });
+      expect(sent).toHaveBeenCalledWith('week', 'Trip');
+      // It goes where the refresh had it, focus with it.
+      expect(document.activeElement?.textContent).toBe('Named by the agent');
+      expect(
+        document.activeElement?.closest('section')?.querySelector('h3')
+          ?.textContent,
+      ).toBe('Today');
+    });
+  });
+
+  describe('delete', () => {
+    const ask = (container: HTMLElement, id: string) => {
+      choose(container, id, 'Delete');
+      return container.querySelector('dialog')!;
+    };
+    const confirm = (dialog: Element) =>
+      act(async () => buttonsNamed(dialog, 'Delete')[0]!.click());
+
+    it('asks before deleting, on Cancel first', async () => {
+      const { container, state } = show();
+      const sent = vi.spyOn(state, 'delete');
+      let dialog = ask(container, 'week');
+      expect(dialog.open).toBe(true);
+      expect(dialog.textContent).toContain('Delete conversation?');
+      expect(dialog.textContent).toContain(
+        "'Chat week' will be deleted for good.",
+      );
+      expect(document.activeElement).toBe(buttonsNamed(dialog, 'Cancel')[0]);
+      click(buttonsNamed(dialog, 'Cancel')[0]!);
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(document.activeElement?.textContent).toBe('Chat week');
+
+      const outer = vi.fn();
+      document.addEventListener('keydown', outer);
+      dialog = ask(container, 'week');
+      keyDown(document.activeElement!, { key: 'Escape' });
+      document.removeEventListener('keydown', outer);
+      expect(outer).not.toHaveBeenCalled();
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(document.activeElement?.textContent).toBe('Chat week');
+
+      // The browser's own way out, such as Android's back.
+      dialog = ask(container, 'week');
+      act(() => dialog.dispatchEvent(new Event('cancel')));
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(sent).not.toHaveBeenCalled();
+
+      dialog = ask(container, 'old');
+      expect(dialog.textContent).toContain("'New conversation' will be");
+      await confirm(dialog);
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(sent).toHaveBeenCalledWith('old');
+    });
+
+    it('goes to a neighbouring row after, else to New chat', async () => {
+      const { container } = show();
+      await confirm(ask(container, 'week'));
+      expect(document.activeElement?.textContent).toBe('New conversation');
+      await confirm(ask(container, 'old'));
+      expect(document.activeElement?.textContent).toBe('Chat today');
+      await confirm(ask(container, 'today'));
+      await confirm(ask(container, 'pinned'));
+      expect(document.activeElement).toBe(
+        buttonsNamed(container, 'New chat')[0],
+      );
+    });
+
+    it('stays up through a refresh, that of its own row included', () => {
+      const { container, state } = show();
+      const dialog = ask(container, 'week');
+      publish(state, { items: moved('week') });
+      publish(state, { items: ITEMS.filter(({ id }) => id !== 'week') });
+      expect(container.querySelector('dialog')).toBe(dialog);
+      expect(dialog.textContent).toContain("'Chat week'");
+      expect(document.activeElement?.textContent).toBe('Cancel');
+    });
+
+    it("deletes nothing of another agent's history that takes the place of this one", () => {
+      const view = (state: AgentHistoryState) => (
+        <AgentHistoryView
+          onNewChat={() => undefined}
+          onOpen={() => undefined}
+          state={state}
+        />
+      );
+      const { container, rerender } = render(
+        view(AgentHistoryState.preview({ items: ITEMS })),
+      );
+      ask(container, 'week');
+      rerender(view(AgentHistoryState.preview({ items: ITEMS })));
+      expect(container.querySelector('dialog')).toBeNull();
+    });
+
+    it('starts a new chat when the open conversation is deleted', async () => {
+      const { container, onNewChat, state } = show(undefined, 'week');
+      await confirm(ask(container, 'today'));
+      expect(onNewChat).not.toHaveBeenCalled();
+
+      const answer = deferred();
+      vi.spyOn(state, 'delete').mockReturnValueOnce(answer.promise);
+      await confirm(ask(container, 'week'));
+      // Not before the server has made it.
+      expect(onNewChat).not.toHaveBeenCalled();
+      await act(async () => answer.resolve(true));
+      expect(onNewChat).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays where the person is after a refused delete, or once they opened another', async () => {
+      const { container, onNewChat, select, state } = show(undefined, 'week');
+      vi.spyOn(state, 'delete').mockResolvedValueOnce(false);
+      await confirm(ask(container, 'week'));
+      expect(onNewChat).not.toHaveBeenCalled();
+
+      const answer = deferred();
+      vi.spyOn(state, 'delete').mockReturnValueOnce(answer.promise);
+      await confirm(ask(container, 'week'));
+      select('today');
+      await act(async () => answer.resolve(true));
+      expect(onNewChat).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a refused change', () => {
+    const notice = (container: HTMLElement) =>
+      container.querySelector('[role="alert"]')?.textContent;
+
+    it('says so when a change is refused, until the next one or for 5 seconds', async () => {
+      vi.useFakeTimers();
+      const { container, state } = show();
+      const setPinned = vi.spyOn(state, 'setPinned').mockResolvedValue(false);
+      const pin = () => {
+        choose(container, 'week', 'Pin');
+        // The answer.
+        return act(async () => undefined);
+      };
+      await pin();
+      expect(notice(container)).toBe("Couldn't save that change");
+      act(() => vi.advanceTimersByTime(4999));
+      expect(notice(container)).toBeDefined();
+      act(() => vi.advanceTimersByTime(1));
+      expect(notice(container)).toBeUndefined();
+
+      await pin();
+      expect(notice(container)).toBeDefined();
+      const answer = deferred();
+      setPinned.mockReturnValueOnce(answer.promise);
+      await pin();
+      expect(notice(container)).toBeUndefined();
+      await act(async () => answer.resolve(true));
+      expect(notice(container)).toBeUndefined();
+    });
+
+    it('says so for a rename and a delete too', async () => {
+      const { container, state } = show();
+      vi.spyOn(state, 'rename').mockResolvedValue(false);
+      vi.spyOn(state, 'delete').mockResolvedValue(false);
+      choose(container, 'week', 'Rename');
+      const field = byLabel(container, 'Conversation title');
+      typeInto(field as HTMLInputElement, 'Trip');
+      await act(async () => field.blur());
+      expect(notice(container)).toBe("Couldn't save that change");
+
+      choose(container, 'week', 'Delete');
+      const dialog = container.querySelector('dialog')!;
+      await act(async () => buttonsNamed(dialog, 'Delete')[0]!.click());
+      expect(notice(container)).toBe("Couldn't save that change");
     });
   });
 });

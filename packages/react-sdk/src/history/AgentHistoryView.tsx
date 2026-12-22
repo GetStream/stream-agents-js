@@ -27,10 +27,14 @@ import {
 import { cx } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
-import { HistoryRow } from './HistoryRow.js';
+import { DeleteConversationDialog } from './DeleteConversationDialog.js';
+import { HistoryRow, type HistoryRowProps } from './HistoryRow.js';
+import { HistoryRowMenu } from './HistoryRowMenu.js';
+import { moreButtonIn, rowIn, rowsIn } from './rows.js';
 import { SearchField } from './SearchField.js';
 import { useLoadMore } from './useLoadMore.js';
-import { rowsIn, useTabStop } from './useTabStop.js';
+import { useRowActions } from './useRowActions.js';
+import { useTabStop } from './useTabStop.js';
 
 export type AgentHistoryViewProps = {
   /** The conversations it lists, such as `useAgentHistoryState`'s. */
@@ -38,6 +42,7 @@ export type AgentHistoryViewProps = {
   /** The id of the conversation on screen, whose row is marked. */
   readonly selectedId?: string | undefined;
   readonly onOpen: (item: AgentHistoryItem) => void;
+  /** Called for New chat, and once the conversation on screen has been deleted. */
   readonly onNewChat: () => void;
   /** Shown under the list, such as who is signed in. */
   readonly footer?: ReactNode;
@@ -114,19 +119,27 @@ const Note = ({ children, description, icon, title }: NoteProps) => (
   </div>
 );
 
-type HistoryGroupsProps = {
+type HistoryGroupsProps = Pick<
+  HistoryRowProps,
+  'onMenu' | 'onOpen' | 'onRenamed'
+> & {
   readonly items: readonly AgentHistoryItem[];
   readonly selectedId: string | undefined;
   /** The id of the row Tab stops at. */
   readonly tabStop: string | undefined;
-  readonly onOpen: (item: AgentHistoryItem) => void;
+  /** The id of the row whose menu is open. */
+  readonly menuOf: string | undefined;
+  /** The id of the row being renamed. */
+  readonly renaming: string | undefined;
 };
 
 const HistoryGroups = ({
   items,
-  onOpen,
+  menuOf,
+  renaming,
   selectedId,
   tabStop,
+  ...handlers
 }: HistoryGroupsProps) => {
   const { t } = useAgentTranslation();
   const id = useId();
@@ -147,11 +160,13 @@ const HistoryGroups = ({
       >
         {group.items.map((item) => (
           <HistoryRow
+            isMenuOpen={item.id === menuOf}
+            isRenaming={item.id === renaming}
             isSelected={item.id === selectedId}
             isTabStop={item.id === tabStop}
             item={item}
             key={item.id}
-            onOpen={onOpen}
+            {...handlers}
           />
         ))}
       </ul>
@@ -161,7 +176,8 @@ const HistoryGroups = ({
 
 /**
  * An agent's past conversations as a sidebar: a new chat, a search, and the conversations by
- * day, with `footer` under them. Up and Down move between the rows, which are one stop for Tab.
+ * day, with `footer` under them. Each can be pinned, renamed and deleted from the menu of its row,
+ * which Right or a long press reaches. Up and Down move between the rows, one stop for Tab.
  *
  * ```tsx
  * const history = useAgentHistoryState(agent, { conversation });
@@ -187,9 +203,20 @@ export const AgentHistoryView = ({
   const value = useStateStore(state.state);
   const { isLoadingMore, search } = value;
   const body = bodyOf(value);
-  const rows = body === 'list' ? value.items : NO_ROWS;
 
   const scroller = useRef<HTMLDivElement>(null);
+  const newChatButton = useRef<HTMLButtonElement>(null);
+  const { action, refused, rows, ...actions } = useRowActions({
+    items: body === 'list' ? value.items : NO_ROWS,
+    list: scroller,
+    newChatButton,
+    onNewChat,
+    selectedId,
+    state,
+  });
+  /** The id of the row that `kind` is under way for. */
+  const rowOf = (kind: 'menu' | 'rename') =>
+    action?.kind === kind ? action.item.id : undefined;
   const { onScroll, start: isScrolled } = useOverflowEdges(scroller, 'y');
   const end = useLoadMore(state, value, scroller);
   const { stop, ...rowFocus } = useTabStop(scroller, rows, selectedId);
@@ -198,7 +225,6 @@ export const AgentHistoryView = ({
   // One made before this showed has its field too: the list is not whole.
   const isSearching = isSearchOpen || search !== '';
   const searchButton = useRef<HTMLButtonElement>(null);
-  const newChatButton = useRef<HTMLButtonElement>(null);
   const returnsFocus = useRef(false);
   useIsomorphicLayoutEffect(() => {
     const button = searchButton.current;
@@ -230,12 +256,25 @@ export const AgentHistoryView = ({
 
   const onListKeyDown = (event: KeyboardEvent) => {
     cancelOnEscape(event);
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    const buttons = rowsIn(scroller.current);
-    const at = buttons.indexOf(event.target as HTMLButtonElement);
-    if (step && at >= 0) {
+    const list = scroller.current;
+    const { id } = (event.target as HTMLElement).dataset;
+    const row = rowIn(list, id);
+    // With a modifier an arrow is the browser's, such as for going back.
+    if (!list || !row || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    const isRtl = getComputedStyle(list).direction === 'rtl';
+    const buttons = rowsIn(list);
+    const at = buttons.indexOf(row);
+    const to = {
+      ArrowDown: buttons[at + 1],
+      ArrowUp: buttons[at - 1],
+      [isRtl ? 'ArrowLeft' : 'ArrowRight']: moreButtonIn(list, id),
+      [isRtl ? 'ArrowRight' : 'ArrowLeft']: row,
+    };
+    if (event.key in to) {
       event.preventDefault();
-      buttons[at + step]?.focus();
+      to[event.key as keyof typeof to]?.focus();
     }
   };
 
@@ -294,7 +333,11 @@ export const AgentHistoryView = ({
       >
         <HistoryGroups
           items={rows}
+          menuOf={rowOf('menu')}
+          onMenu={actions.toggleMenu}
           onOpen={onOpen}
+          onRenamed={actions.endRename}
+          renaming={rowOf('rename')}
           selectedId={selectedId}
           tabStop={stop}
         />
@@ -349,6 +392,35 @@ export const AgentHistoryView = ({
           )}
         </div>
       </div>
+      <div className="str-agents__history__notice-place">
+        {refused !== undefined && (
+          <div
+            className="str-agents__history__notice"
+            key={refused}
+            role="alert"
+          >
+            {t('history.changeFailed.text', "Couldn't save that change")}
+          </div>
+        )}
+      </div>
+      {action?.kind === 'menu' && (
+        <HistoryRowMenu
+          button={() => moreButtonIn(scroller.current, action.item.id)}
+          isPinned={action.item.isPinned}
+          key={action.item.id}
+          onClose={actions.closeMenu}
+          onDelete={() => actions.askToDelete(action.item)}
+          onPin={() => actions.pin(action.item)}
+          onRename={() => actions.startRename(action.item)}
+        />
+      )}
+      {action?.kind === 'delete' && (
+        <DeleteConversationDialog
+          onCancel={actions.cancelDelete}
+          onDelete={() => void actions.confirmDelete(action.item)}
+          title={action.item.title}
+        />
+      )}
       {footer && <div className="str-agents__history__footer">{footer}</div>}
     </div>
   );

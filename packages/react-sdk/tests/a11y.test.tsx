@@ -31,7 +31,14 @@ import {
   uninstallFakeSpeechRecognition,
 } from './fakeSpeechRecognition.js';
 import { approval, toolCall } from './fixtures.js';
-import { byLabel, click, keyDown, render, typeInto } from './render.js';
+import {
+  buttonsNamed,
+  byLabel,
+  click,
+  keyDown,
+  render,
+  typeInto,
+} from './render.js';
 import { english } from './translate.js';
 
 // No axe in this package: these check what its rules would on what the views render, styled by
@@ -393,7 +400,7 @@ describe('accessibility', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('names everything in the history, its search and its groups included', () => {
+  it('names everything in the history, its search, groups, menu and dialog included', () => {
     const { container } = render(
       <AgentHistoryView
         onNewChat={() => undefined}
@@ -409,6 +416,18 @@ describe('accessibility', () => {
       />,
     );
     expect(problemsIn(container)).toEqual([]);
+
+    const choose = (label: string) => {
+      click(byLabel(container, 'More options'));
+      expect(problemsIn(container)).toEqual([]);
+      const menu = container.querySelector('[role="menu"]')!;
+      click(buttonsNamed(menu, label)[0]!);
+      expect(problemsIn(container)).toEqual([]);
+    };
+    choose('Rename');
+    keyDown(document.activeElement!, { key: 'Escape' });
+    choose('Delete');
+    keyDown(document.activeElement!, { key: 'Escape' });
 
     click(byLabel(container, 'Search'));
     typeInto(container.querySelector('input')!, 'r');

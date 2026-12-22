@@ -2,11 +2,7 @@ import type { AgentHistoryItem } from '@stream-io/stream-agents';
 import { useIsomorphicLayoutEffect } from '@stream-io/stream-agents/react';
 import { type RefObject, useRef, useState } from 'react';
 
-/** The buttons that open the conversations of `list`, in order. */
-export const rowsIn = (list: HTMLElement | null) => [
-  ...(list?.querySelectorAll<HTMLButtonElement>('.str-agents__history__open') ??
-    []),
-];
+import { moreButtonIn, rowIn } from './rows.js';
 
 /**
  * Which row Tab stops at: the one last in focus, else the open conversation's, else the first.
@@ -18,23 +14,25 @@ export const useTabStop = (
   selectedId: string | undefined,
 ) => {
   const [lastFocused, setLastFocused] = useState<string>();
-  const inFocus = useRef<string>(undefined);
+  const inFocus = useRef<{
+    readonly id: string;
+    /** Whether it is the row's more button. */
+    readonly isMore: boolean;
+  }>(undefined);
   const stop =
     [lastFocused, selectedId].find((id) =>
       items.some((item) => item.id === id),
     ) ?? items[0]?.id;
   useIsomorphicLayoutEffect(() => {
-    if (
-      inFocus.current === undefined ||
-      document.activeElement !== document.body
-    ) {
+    if (!inFocus.current || document.activeElement !== document.body) {
       return;
     }
-    const row = rowsIn(list.current).find(
-      ({ dataset }) => dataset.id === inFocus.current,
-    );
-    inFocus.current = row?.dataset.id;
-    row?.focus({ preventScroll: true });
+    const { id, isMore } = inFocus.current;
+    const button = (isMore ? moreButtonIn : rowIn)(list.current, id);
+    if (!button) {
+      inFocus.current = undefined;
+    }
+    button?.focus({ preventScroll: true });
   }, [items, list]);
   return {
     onBlur: () => {
@@ -43,7 +41,10 @@ export const useTabStop = (
     onFocus: ({ target }: { readonly target: HTMLElement }) => {
       const { id } = target.dataset;
       if (id !== undefined) {
-        inFocus.current = id;
+        inFocus.current = {
+          id,
+          isMore: target.classList.contains('str-agents__history__more'),
+        };
         setLastFocused(id);
       }
     },

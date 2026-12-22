@@ -411,6 +411,14 @@ export const IconPin = icon(
   />,
 );
 
+export const IconTrash = icon(
+  'trash',
+  <path
+    {...stroke}
+    d="M16.875 5H3.125M8.125 8.125V13.125M11.875 8.125V13.125M15.625 5V16.25C15.625 16.595 15.345 16.875 15 16.875H5C4.655 16.875 4.375 16.595 4.375 16.25V5M13.125 5V3.75C13.125 3.06 12.565 2.5 11.875 2.5H8.125C7.435 2.5 6.875 3.06 6.875 3.75V5"
+  />,
+);
+
 /** Conversations: two speech bubbles. */
 export const IconChats = icon(
   'chats',

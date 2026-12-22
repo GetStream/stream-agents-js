@@ -3,15 +3,10 @@ import {
   useIsomorphicLayoutEffect,
   useMessageComposerState,
 } from '@stream-io/stream-agents/react';
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { IconCamera, IconImage } from '../../icons.js';
+import { moveInMenu } from '../../internal/menuKeys.js';
 import { useReducedMotion } from '../../internal/utils.js';
 import { useAgentTranslation } from '../../i18n/index.js';
 import type { MessageComposerState } from '../MessageComposerState.js';
@@ -129,28 +124,6 @@ export const MessageComposerPickerView = ({
   if (!pickerShown && !closing) {
     return null;
   }
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = [
-      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-        '[role="menuitem"], [role="menuitemradio"]',
-      ),
-    ];
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const to = (
-      {
-        ArrowDown: (at + 1) % items.length,
-        // From no item, up goes to the last.
-        ArrowUp:
-          at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length,
-        Home: 0,
-        End: items.length - 1,
-      } as Record<string, number>
-    )[event.key];
-    if (to !== undefined && items.length) {
-      event.preventDefault();
-      items[to]?.focus();
-    }
-  };
   return (
     <div
       aria-hidden={pickerShown ? undefined : true}
@@ -161,7 +134,7 @@ export const MessageComposerPickerView = ({
       }
       className="str-agents__chat-options__list"
       data-closing={pickerShown ? undefined : ''}
-      onKeyDown={onKeyDown}
+      onKeyDown={moveInMenu}
       ref={menu}
       role={pickerShown ? 'menu' : undefined}
     >
