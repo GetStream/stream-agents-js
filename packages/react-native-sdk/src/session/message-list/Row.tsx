@@ -4,13 +4,20 @@ import {
   type MessageListRow,
 } from '@stream-io/stream-agents/react';
 import type { LegendListRenderItemProps } from '@legendapp/list/react-native';
-import { memo, useContext, useMemo, useState } from 'react';
+import {
+  memo,
+  type PropsWithChildren,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { primitives } from '../../internal/tokens';
 import { AIThinkingView } from '../../reasoning/StreamingReasoningView';
 import { useAgentTheme } from '../../theme/context';
 import { useComponentOverrides } from '../component-factory/context';
+import { EndContentContext } from '../chat-list/endContent';
 import {
   RiseFromComposerContext,
   RisingRow,
@@ -24,6 +31,18 @@ import { ROW_GAPS, THINKING_AFTER_RISE, THINKING_IN } from './rows';
 const reportRowError = (error: unknown) => {
   if (__DEV__)
     console.error('A message failed to show, so it is left out', error);
+};
+
+const Tail = ({ children }: PropsWithChildren) => {
+  const setEndContent = useContext(EndContentContext);
+  return (
+    <View
+      onLayout={({ nativeEvent }) => setEndContent?.(nativeEvent.layout.height)}
+      style={styles.tail}
+    >
+      {children}
+    </View>
+  );
 };
 
 export const Row = memo(({ row }: { row: MessageListRow }) => {
@@ -83,7 +102,7 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
                 ui={context.ui}
               />
             ) : (
-              <View style={styles.tail}>
+              <Tail>
                 <View />
                 {row.isThinking ? (
                   <Animated.View entering={thinkingIn}>
@@ -94,7 +113,7 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
                   showToolCalls={context.showToolCalls}
                   state={context.offers.state}
                 />
-              </View>
+              </Tail>
             )}
           </AIUIErrorBoundary>
         </AIThinkingTurnContext.Provider>

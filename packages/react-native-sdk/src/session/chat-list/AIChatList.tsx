@@ -14,6 +14,7 @@ import type {
 } from '@legendapp/list/react-native';
 
 import { EmptyLiftContext } from './emptyLift';
+import { EndContentContext } from './endContent';
 import {
   type RiseFromComposer,
   RiseFromComposerContext,
@@ -141,6 +142,7 @@ export const AIChatList = <T,>({
     listProps,
     loadsOlder,
     scrollToEnd,
+    setEndContent,
   } = useChatListController({
     anchorKey,
     bottomInset,
@@ -195,26 +197,28 @@ export const AIChatList = <T,>({
           move, so one mounted while the keyboard is up would leave the first turn under it. The
           keyboard comes up over the list, which makes room for it below the latest turn: the room
           the pinned question leaves takes it first. */}
-      <RiseFromComposerContext.Provider value={rise}>
-        <KeyboardAwareLegendList
-          {...listProps}
-          contentContainerStyle={contentContainerStyle}
-          contentInsetEndAdjustment={composerInset}
-          data={data}
-          drawDistance={DRAW_DISTANCE}
-          getItemType={getItemType}
-          initialScrollAtEnd
-          keyboardOffset={offset}
-          keyboardShouldPersistTaps="handled"
-          keyExtractor={keyExtractor}
-          ListHeaderComponent={loadsOlder ? LoadingOlder : null}
-          maintainVisibleContentPosition
-          recycleItems
-          ref={listRef}
-          renderItem={renderItem}
-          {...(testID ? { testID: `${testID}-list` } : {})}
-        />
-      </RiseFromComposerContext.Provider>
+      <EndContentContext.Provider value={setEndContent}>
+        <RiseFromComposerContext.Provider value={rise}>
+          <KeyboardAwareLegendList
+            {...listProps}
+            contentContainerStyle={contentContainerStyle}
+            contentInsetEndAdjustment={composerInset}
+            data={data}
+            drawDistance={DRAW_DISTANCE}
+            getItemType={getItemType}
+            initialScrollAtEnd
+            keyboardOffset={offset}
+            keyboardShouldPersistTaps="handled"
+            keyExtractor={keyExtractor}
+            ListHeaderComponent={loadsOlder ? LoadingOlder : null}
+            maintainVisibleContentPosition
+            recycleItems
+            ref={listRef}
+            renderItem={renderItem}
+            {...(testID ? { testID: `${testID}-list` } : {})}
+          />
+        </RiseFromComposerContext.Provider>
+      </EndContentContext.Provider>
       {isEmpty ? (
         <Animated.View
           pointerEvents="box-none"
