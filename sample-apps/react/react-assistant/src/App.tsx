@@ -142,12 +142,14 @@ function Assistant_() {
 
   /**
    * Opens a conversation, or a new one, as a page of its own that Back returns from, or in place
-   * of the current page when that one was deleted: Back must not lead to it. The sidebar asks for
-   * a new one both for New chat and once the open one is deleted.
+   * of the current page when that one is gone.
    */
-  const show = (sessionId: string | undefined) => {
+  const show = (
+    sessionId: string | undefined,
+    how: 'push' | 'replace' = 'push',
+  ) => {
     open(sessionId);
-    putConversationInUrl(sessionId, isGone ? 'replace' : 'push');
+    putConversationInUrl(sessionId, how);
   };
 
   // What the window's listeners and the open screen act on, kept current without subscribing
@@ -206,7 +208,8 @@ function Assistant_() {
         history && (
           <AgentHistoryView
             footer={<Account onTheme={setTheme} theme={theme} />}
-            onNewChat={() => show(undefined)}
+            // Asked for once the open conversation is deleted too: Back must not lead to it.
+            onNewChat={() => show(undefined, isGone ? 'replace' : 'push')}
             onOpen={({ id }) => show(id)}
             selectedId={selected}
             state={history}
@@ -257,10 +260,10 @@ function Page({
   onStartersClose: () => void;
   children: ReactNode;
 }) {
-  const isNarrow = useAgentHistoryLayout()?.isOverlay ?? false;
+  const layout = useAgentHistoryLayout();
   useSidebarShortcut();
   return (
-    <div className={`main ${isNarrow ? 'narrow' : 'wide'}`}>
+    <div className={`main ${layout?.isOverlay ? 'narrow' : 'wide'}`}>
       <header className="top-bar">
         {/* While the starters are open as a list, the leading button closes them. */}
         {startersOpen ? (
@@ -276,7 +279,8 @@ function Page({
           <AgentHistoryToggle />
         )}
         <h1>{isIncognito ? 'Incognito chat' : (title ?? 'Juno')}</h1>
-        {isNarrow && (
+        {/* The sidebar has its own while it is open. */}
+        {!layout?.isOpen && (
           <button
             aria-label="New chat"
             className="icon-button"

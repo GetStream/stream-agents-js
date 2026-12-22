@@ -186,6 +186,36 @@ describe('the sidebar', () => {
   });
 });
 
+describe('voice mode on a narrow window', () => {
+  it('stays up as Escape closes the sidebar over it', async () => {
+    width = 800;
+    await show();
+    await press('Start voice mode');
+    const isTalking = () =>
+      document.querySelector('[aria-label="Talking to Juno"]') !== null;
+    await found(isTalking);
+
+    shortcut({ metaKey: true });
+    expect(isSidebarOpen()).toBe(true);
+    const inSidebar = document.activeElement!;
+    expect(inSidebar.closest('.str-agents__history')).not.toBeNull();
+    const escape = () =>
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+    act(() => void inSidebar.dispatchEvent(escape()));
+    expect(isSidebarOpen()).toBe(false);
+    expect(isTalking()).toBe(true);
+
+    // The next one is voice mode's own.
+    act(() => (document.activeElement as HTMLElement).blur());
+    act(() => void document.body.dispatchEvent(escape()));
+    expect(isTalking()).toBe(false);
+  });
+});
+
 describe('the open conversation', () => {
   it('is a page of its own that Back returns from', async () => {
     await show();
@@ -199,6 +229,36 @@ describe('the open conversation', () => {
     expect(conversationInUrl()).toBeNull();
     expect(heading()).toBe('Juno');
     expect(push).toHaveBeenCalledTimes(2);
+  });
+
+  it('is started from the top bar while the sidebar is closed', async () => {
+    const inTopBar = () =>
+      document.querySelector<HTMLElement>('.top-bar [aria-label="New chat"]');
+    await show();
+    await press('Dinner ideas');
+    expect(inTopBar()).toBeNull();
+
+    shortcut({ metaKey: true });
+    await act(async () => inTopBar()!.click());
+    expect(conversationInUrl()).toBeNull();
+  });
+
+  it('keeps its page when a refresh leaves it out of the search it was in', async () => {
+    await show();
+    await search('Dinner');
+    await press('Dinner ideas');
+    await found(() => heading() === 'Dinner ideas');
+    // Given another title by the router, which the search doesn't find any more.
+    listed = [row('lisbon', 'Dinner in Lisbon'), row('dinner', 'Recipes')];
+    // The page reads the list again as a call is over.
+    await press('Start voice mode');
+    await press('Back to chat');
+    await found(() => !button('Dinner ideas'));
+
+    const push = vi.spyOn(window.history, 'pushState');
+    await press('Dinner in Lisbon');
+    expect(conversationInUrl()).toBe('lisbon');
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the URL without a trace once it is deleted', async () => {

@@ -13,7 +13,7 @@ interface Seen {
   readonly item: AgentHistoryItem;
   /** The search it was listed for. */
   readonly searched: string;
-  /** Whether it has gone from that same list since: it was deleted. */
+  /** Whether it has gone from that same list since, as when it is deleted. */
   readonly isGone: boolean;
 }
 
@@ -26,7 +26,8 @@ const listedIn = ({ items, searched }: AgentHistoryStateValue): Listed => ({
 
 /**
  * What the history says of the conversation `id` names: its title, or undefined until it has been
- * listed, and whether it was deleted. A search may leave it out, which changes neither.
+ * listed, and whether it has gone from the list it was in: it was deleted, or, more rarely, a
+ * refresh left it out. Another search leaving it out changes neither.
  */
 export function useOpenConversation(
   history: AgentHistoryState | undefined,
