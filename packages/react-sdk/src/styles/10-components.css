@@ -1455,13 +1455,34 @@
   background-color: var(--str-agents__background-core-elevation-1);
   box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
-  transform: translateX(-50%);
+  translate: -50%;
+  opacity: 0;
+  scale: 0.8;
+  visibility: hidden;
+  transition:
+    opacity 200ms var(--str-agents__ease-out),
+    scale 200ms var(--str-agents__ease-out),
+    visibility 0s 200ms;
+}
+.str-agents__message-list__scroll-to-latest[data-shown] {
+  opacity: 1;
+  scale: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__message-list__scroll-to-latest {
+    scale: 1;
+    transition:
+      opacity 150ms ease,
+      visibility 0s 150ms;
+  }
 }
 .str-agents__message-list__scroll-to-latest:hover:not(:disabled) {
   background-color: var(--str-agents__background-core-elevation-1);
 }
 [dir='rtl'] .str-agents__message-list__scroll-to-latest {
-  transform: translateX(50%);
+  translate: 50%;
 }
 .str-agents__user-message {
   display: flex;
@@ -1704,6 +1725,44 @@ button.str-agents__message-media__item:hover::after {
 .str-agents__media-viewer[open] {
   display: flex;
   flex-direction: column;
+  animation: str-agents__fade-in 280ms var(--str-agents__ease-out);
+}
+/* The picture grows as it opens, and shrinks as it closes. */
+.str-agents__media-viewer[open] .str-agents__media-viewer__slides {
+  animation: str-agents__media-viewer-grow 280ms var(--str-agents__ease-spring);
+}
+.str-agents__media-viewer[data-closing] {
+  animation: str-agents__media-viewer-close 200ms var(--str-agents__ease-in)
+    forwards;
+  pointer-events: none;
+}
+.str-agents__media-viewer[data-closing] .str-agents__media-viewer__slides {
+  animation: str-agents__media-viewer-shrink 200ms var(--str-agents__ease-in)
+    forwards;
+}
+@keyframes str-agents__media-viewer-grow {
+  from {
+    scale: 0.92;
+  }
+}
+@keyframes str-agents__media-viewer-close {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes str-agents__media-viewer-shrink {
+  to {
+    scale: 0.92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__media-viewer[open],
+  .str-agents__media-viewer[data-closing] {
+    animation-duration: 150ms;
+  }
+  .str-agents__media-viewer[open] .str-agents__media-viewer__slides {
+    animation: none;
+  }
 }
 .str-agents__media-viewer__header {
   box-sizing: border-box;
@@ -1766,38 +1825,62 @@ button.str-agents__message-media__item:hover::after {
   outline-offset: 0;
 }
 .str-agents__media-viewer__stage {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
-  gap: var(--str-agents__spacing-md);
+  justify-content: space-between;
   min-height: 0;
   padding: var(--str-agents__spacing-xl);
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.str-agents__media-viewer__nav {
+  z-index: 1;
+}
+/* One over the other, clear of the chevrons; the script moves them across. */
+.str-agents__media-viewer__slides {
+  position: absolute;
+  inset: var(--str-agents__spacing-xl)
+    calc(var(--str-agents__spacing-xl) + 40px + var(--str-agents__spacing-md));
+  pointer-events: none;
+}
+.str-agents__media-viewer__slides:only-child {
+  inset: var(--str-agents__spacing-xl);
+}
+.str-agents__media-viewer__slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .str-agents__media-viewer__media {
   min-width: 0;
   max-width: 100%;
   max-height: 100%;
-  margin-inline: auto;
   border-radius: var(--str-agents__attachment-radius);
   object-fit: contain;
+  pointer-events: auto;
+}
+.str-agents__media-viewer__slide[aria-hidden='true']
+  .str-agents__media-viewer__media {
+  pointer-events: none;
 }
 /* A finger swipes between them: the picture has the whole width, and the buttons are there for a
    screen reader or a keyboard. */
 @media (pointer: coarse) {
   .str-agents__media-viewer__stage {
-    position: relative;
-    padding: var(--str-agents__spacing-md);
-    touch-action: pan-y pinch-zoom;
+    padding-inline: var(--str-agents__spacing-xs);
+  }
+  .str-agents__media-viewer__slides,
+  .str-agents__media-viewer__slides:only-child {
+    inset: var(--str-agents__spacing-md);
   }
   .str-agents__media-viewer__nav {
-    position: absolute;
-    z-index: 1;
-    inset-inline-start: var(--str-agents__spacing-xs);
     opacity: 0;
     pointer-events: none;
-  }
-  .str-agents__media-viewer__nav:last-child {
-    inset-inline: auto var(--str-agents__spacing-xs);
   }
   .str-agents__media-viewer__nav:focus-visible {
     opacity: 1;

@@ -14,23 +14,79 @@ import {
 import { safeAttachmentUrl } from '../internal/urls.js';
 import { isRtl, useReducedMotion } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { useCoarsePointer } from '../internal/useCoarsePointer.js';
+import { useBackGesture } from './useBackGesture.js';
+import { usePictureSlides } from './usePictureSlides.js';
 
 export type MediaViewerProps = {
   /** The photos and videos to show, in their message's order. */
   readonly items: readonly MessageAttachment[];
   /** Which of them shows first. */
   readonly startIndex?: number | undefined;
-  /** Closes it: Escape, a press beside the picture, or its close button. */
+  /**
+   * Closes it: Escape, a press beside the picture, its close button, or a phone's back gesture.
+   * Called once it has faded away.
+   */
   readonly onClose: () => void;
 };
 
-/** How far a finger goes across, in pixels, to move to the next picture. */
-const SWIPE_DISTANCE = 48;
+/** How long it takes to fade away, as the stylesheet has it. */
+const CLOSE_MS = 200;
+
+const REDUCED_CLOSE_MS = 150;
+
+/** The space between two pictures, in pixels. */
+const GAP = 24;
+
+const PHONE_GAP = 16;
+
+/** A video of the viewer: it plays, with its controls, while it is the one shown. */
+const ViewerVideo = ({
+  label,
+  plays,
+  poster,
+  shown,
+  url,
+}: {
+  readonly label: string;
+  /** Whether it starts on its own. */
+  readonly plays: boolean;
+  readonly poster: string | undefined;
+  readonly shown: boolean;
+  readonly url: string;
+}) => {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const element = video.current;
+    if (!shown || !element) {
+      return;
+    }
+    if (plays) {
+      // A browser that won't start it leaves that to its controls.
+      element.play()?.catch(() => undefined);
+    }
+    return () => element.pause();
+  }, [plays, shown]);
+  return (
+    <video
+      aria-label={label}
+      className="str-agents__media-viewer__media"
+      controls={shown}
+      playsInline
+      poster={poster}
+      preload={shown ? 'auto' : 'metadata'}
+      ref={video}
+      src={url}
+    />
+  );
+};
 
 /**
  * A message's photos and videos, one at a time and whole, over all of the page, with its name, where it
- * is in the message ("2 of 4"), a download and the previous and next ones, from the chevrons or
- * the Left and Right arrow keys, or a swipe. Focus goes back to what opened it as it closes.
+ * is in the message ("2 of 4"), a download and the previous and next ones, from the chevrons, the
+ * Left and Right arrow keys, a drag, or a sideways scroll. Focus goes back to what opened it as it
+ * closes. On a phone it has a history entry of its own while it is open, so the back gesture closes
+ * it rather than leave the page.
  */
 export const MediaViewer = ({
   items,
@@ -40,14 +96,36 @@ export const MediaViewer = ({
   const { t } = useAgentTranslation();
   const reducedMotion = useReducedMotion();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [index, setIndex] = useState(() =>
-    Math.min(Math.max(0, startIndex), Math.max(0, items.length - 1)),
-  );
-  // Where a finger went down on the picture.
-  const swipe = useRef<{ x: number; y: number }>(undefined);
+  const stage = useRef<HTMLDivElement>(null);
+  const coarsePointer = useCoarsePointer();
+  const count = items.length;
+  const { endsDrag, index, move, slideRef, stageProps } = usePictureSlides({
+    count,
+    gap: coarsePointer ? PHONE_GAP : GAP,
+    reducedMotion,
+    stage,
+    startIndex,
+  });
   // Read when it is called, so a new `onClose` on each render of the parent doesn't close and
   // open the dialog again.
   const close = useStableCallback(onClose);
+  // It fades away before it says it closed.
+  const [closing, setClosing] = useState(false);
+  const dismiss = useStableCallback(() => setClosing(true));
+  useEffect(() => {
+    if (!closing) {
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        close();
+        setClosing(false);
+      },
+      reducedMotion ? REDUCED_CLOSE_MS : CLOSE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [close, closing, reducedMotion]);
+  useBackGesture(coarsePointer, dismiss);
   useEffect(() => {
     const element = dialog.current;
     if (!element) {
@@ -61,7 +139,7 @@ export const MediaViewer = ({
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        close();
+        dismiss();
       }
     };
     const modal = typeof element.showModal === 'function';
@@ -85,7 +163,7 @@ export const MediaViewer = ({
         opener.focus();
       }
     };
-  }, [close]);
+  }, [dismiss]);
 
   const item = items[index];
   if (!item) {
@@ -93,9 +171,6 @@ export const MediaViewer = ({
   }
   const url = safeAttachmentUrl(item.url);
   const name = attachmentDisplayName(item, t, url);
-  const count = items.length;
-  const move = (by: number) =>
-    setIndex((at) => Math.min(count - 1, Math.max(0, at + by)));
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
       return;
@@ -112,18 +187,28 @@ export const MediaViewer = ({
     <dialog
       aria-label={name}
       className="str-agents__media-viewer"
+      data-closing={closing ? '' : undefined}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
       onClick={(event) => {
+        if (endsDrag()) {
+          return;
+        }
         // A press on the backdrop, or beside the picture, lands on what holds it, not on it.
         if (
           event.target === event.currentTarget ||
           (event.target instanceof HTMLElement &&
             event.target.classList.contains('str-agents__media-viewer__stage'))
         ) {
-          onClose();
+          dismiss();
+        }
+      }}
+      onClose={(event) => {
+        // The browser can close it without a `cancel`, such as on a second back gesture.
+        if (!event.currentTarget.open) {
+          close();
         }
       }}
       onKeyDown={onKeyDown}
@@ -160,7 +245,7 @@ export const MediaViewer = ({
         <button
           aria-label={t('common.close.label', 'Close')}
           className="str-agents__media-viewer__action str-agents__media-viewer__close"
-          onClick={onClose}
+          onClick={dismiss}
           title={t('common.close.label', 'Close')}
           type="button"
         >
@@ -169,31 +254,8 @@ export const MediaViewer = ({
       </div>
       <div
         className="str-agents__media-viewer__stage"
-        onTouchEnd={(event) => {
-          const from = swipe.current;
-          const touch = event.changedTouches[0];
-          swipe.current = undefined;
-          if (!from || !touch) {
-            return;
-          }
-          const across = touch.clientX - from.x;
-          if (
-            Math.abs(across) >= SWIPE_DISTANCE &&
-            Math.abs(across) > Math.abs(touch.clientY - from.y)
-          ) {
-            move(across < 0 !== isRtl(event.currentTarget) ? 1 : -1);
-          }
-        }}
-        onTouchStart={({ target, touches }) => {
-          // Two fingers zoom, and a finger on a video works its controls.
-          const touch = touches[0];
-          swipe.current =
-            touch &&
-            touches.length === 1 &&
-            !(target instanceof HTMLVideoElement)
-              ? { x: touch.clientX, y: touch.clientY }
-              : undefined;
-        }}
+        ref={stage}
+        {...stageProps}
       >
         {count > 1 && (
           // Not `disabled` at either end: that would take the focus, and the arrow keys with it.
@@ -208,25 +270,41 @@ export const MediaViewer = ({
             <IconChevronLeft />
           </button>
         )}
-        {url && item.kind === 'video' ? (
-          <video
-            aria-label={name}
-            autoPlay={!reducedMotion}
-            className="str-agents__media-viewer__media"
-            controls
-            key={`${index}-${url}`}
-            playsInline
-            poster={safeAttachmentUrl(item.thumbnailUrl)}
-            src={url}
-          />
-        ) : url ? (
-          <img
-            alt={name}
-            className="str-agents__media-viewer__media"
-            key={`${index}-${url}`}
-            src={url}
-          />
-        ) : null}
+        <div className="str-agents__media-viewer__slides">
+          {items.map((each, at) => {
+            // The ones beside it are there to come in as it moves.
+            const source = safeAttachmentUrl(each.url);
+            if (Math.abs(at - index) > 1) {
+              return null;
+            }
+            const label = attachmentDisplayName(each, t, source);
+            return (
+              <div
+                aria-hidden={at !== index}
+                className="str-agents__media-viewer__slide"
+                key={at}
+                ref={slideRef(at)}
+              >
+                {source && each.kind === 'video' ? (
+                  <ViewerVideo
+                    label={label}
+                    plays={!reducedMotion}
+                    poster={safeAttachmentUrl(each.thumbnailUrl)}
+                    shown={at === index}
+                    url={source}
+                  />
+                ) : source ? (
+                  <img
+                    alt={label}
+                    className="str-agents__media-viewer__media"
+                    draggable={false}
+                    src={source}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
         {count > 1 && (
           <button
             aria-disabled={index === count - 1}

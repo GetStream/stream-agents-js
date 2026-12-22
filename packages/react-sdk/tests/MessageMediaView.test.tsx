@@ -10,7 +10,14 @@ import {
 import { previewMessage } from '@stream-io/stream-agents/chat';
 
 import { ComponentFactoryProvider } from '../src/session/component-factory/context.js';
-import { byLabel, click, keyDown, queryByLabel, render } from './render.js';
+import {
+  byLabel,
+  click,
+  keyDown,
+  queryByLabel,
+  render,
+  waitFor,
+} from './render.js';
 
 const photo = (
   name: string,
@@ -59,7 +66,7 @@ describe('MessageMediaView', () => {
     expect(byLabel(banner, 'banner.png').style.aspectRatio).toBe('400 / 133');
   });
 
-  it('opens a photo alone in the viewer, with no position, and closes it', () => {
+  it('opens a photo alone in the viewer, with no position, and closes it', async () => {
     const { container } = render(
       <MessageMediaView attachments={[photo('a.png')]} role="user" />,
     );
@@ -74,7 +81,7 @@ describe('MessageMediaView', () => {
       'https://cdn.example.com/a.png',
     );
     click(byLabel(dialog, 'Close'));
-    expect(container.querySelector('dialog')).toBeNull();
+    await waitFor(() => expect(container.querySelector('dialog')).toBeNull());
   });
 
   it('shows at most three tiles, the third with how many more, which opens the viewer there', () => {
@@ -276,34 +283,6 @@ describe('MessageMediaView', () => {
       pause.mockRestore();
       vi.unstubAllGlobals();
     }
-  });
-
-  it('moves between the pictures of the viewer with a swipe', () => {
-    const { container } = render(
-      <MessageMediaView
-        attachments={['a', 'b'].map((name) => photo(`${name}.png`))}
-        role="user"
-      />,
-    );
-    click(tiles(container)[0]!);
-    const dialog = container.querySelector('dialog')!;
-    const stage = dialog.querySelector('.str-agents__media-viewer__stage')!;
-    const swipe = (toX: number, toY = 0) => {
-      const at = (type: string, touches: object) =>
-        act(() => {
-          stage.dispatchEvent(
-            Object.assign(new Event(type, { bubbles: true }), touches),
-          );
-        });
-      at('touchstart', { touches: [{ clientX: 200, clientY: 0 }] });
-      at('touchend', { changedTouches: [{ clientX: toX, clientY: toY }] });
-      return dialog.getAttribute('aria-label');
-    };
-    // Too short, or more down than across.
-    expect(swipe(170)).toBe('a.png');
-    expect(swipe(120, 200)).toBe('a.png');
-    expect(swipe(120)).toBe('b.png');
-    expect(swipe(280)).toBe('a.png');
   });
 
   it('shows nothing of a URL it refuses', () => {

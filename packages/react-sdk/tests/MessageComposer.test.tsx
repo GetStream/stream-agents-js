@@ -533,6 +533,69 @@ describe('MessageComposer files', () => {
     expect(names(composer)).toEqual(['a.png']);
   });
 
+  it('takes the pictures dropped anywhere on the page, but where something else takes them', () => {
+    const composer = new MessageComposerState();
+    const other = new MessageComposerState();
+    const { container } = render(
+      <>
+        <p>The conversation</p>
+        <div
+          id="own-drop"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => event.preventDefault()}
+        />
+        <dialog open />
+        {[composer, other].map((composerState, index) => (
+          <MessageComposer
+            composerState={composerState}
+            key={index}
+            state={AgentSessionState.preview({ messages: [], reply: null })}
+          />
+        ))}
+      </>,
+    );
+    const [first, second] = container.querySelectorAll('form');
+    const send = (type: string, target: Element, file = 'a.png') => {
+      const event = withData(type, 'dataTransfer', {
+        types: ['Files'],
+        files: [png(file)],
+        dropEffect: 'none',
+      });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+      return event;
+    };
+    const dragging = () =>
+      [first!, second!].map((form) => form.hasAttribute('data-dragging'));
+
+    const page = container.querySelector('p')!;
+    expect(send('dragover', page).defaultPrevented).toBe(true);
+    expect(dragging()).toEqual([true, false]);
+    // On to the other composer, which takes what is dropped on it.
+    send('dragover', second!);
+    expect(dragging()).toEqual([false, true]);
+    send('drop', second!, 'b.png');
+    expect(names(other)).toEqual(['b.png']);
+    expect(dragging()).toEqual([false, false]);
+
+    // Out of the window.
+    send('dragover', page);
+    send('dragleave', page);
+    expect(dragging()).toEqual([false, false]);
+
+    // The app's own place for files, and a dialog over the page, keep theirs.
+    send('drop', container.querySelector('#own-drop')!);
+    expect(
+      send('drop', container.querySelector('dialog')!).defaultPrevented,
+    ).toBe(false);
+    expect(names(composer)).toEqual([]);
+
+    expect(send('drop', page, 'c.png').defaultPrevented).toBe(true);
+    expect(names(composer)).toEqual(['c.png']);
+    expect(names(other)).toEqual(['b.png']);
+  });
+
   it('takes no dropped or pasted files where attachments are off', () => {
     const composer = new MessageComposerState();
     const { container } = render(
@@ -829,6 +892,36 @@ describe('MessageComposer main button and layout', () => {
     expect(form.dataset.layout).toBe('stacked');
   });
 
+  it('grows line by line, and takes fewer lines at once', () => {
+    const { input } = setUp();
+    const heights: Record<string, number> = { auto: 32 };
+    vi.spyOn(input, 'scrollHeight', 'get').mockImplementation(
+      () => 12 + 20 * input.value.split('\n').length,
+    );
+    vi.spyOn(input, 'offsetHeight', 'get').mockImplementation(
+      () => heights[input.style.height] ?? parseFloat(input.style.height),
+    );
+    const cancel = vi.fn();
+    const animate = vi.fn(() => ({ cancel }) as unknown as Animation);
+    input.animate = animate;
+
+    typeInto(input, 'One');
+    animate.mockClear();
+    typeInto(input, 'One\nTwo');
+    expect(input.style.height).toBe('52px');
+    expect(animate.mock.calls).toEqual([
+      [
+        [{ height: '32px' }, { height: '52px' }],
+        { duration: 160, easing: 'cubic-bezier(0, 0, 0.58, 1)' },
+      ],
+    ]);
+
+    typeInto(input, '');
+    expect(input.style.height).toBe('32px');
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('shows its plus as a close button while its menu is open', () => {
     const composer = new MessageComposerState({
       chatOptions: [thinkHarderChatOption(english)],
@@ -865,13 +958,34 @@ describe('MessageComposer on a phone', () => {
     window.matchMedia = realMatchMedia;
   });
 
-  it('offers the camera before the photos, in a menu even without chat options', () => {
+  beforeEach(() => {
     window.matchMedia = ((query: string) => ({
       matches: query === '(pointer: coarse)',
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     })) as unknown as typeof window.matchMedia;
+  });
+
+  it('leaves the return key to start a new line, sending from the button alone', () => {
+    const { container, input, state } = setUp();
+    typeInto(input, 'Hello');
+    const enter = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'Enter',
+    });
+    act(() => {
+      input.dispatchEvent(enter);
+    });
+    expect(enter.defaultPrevented).toBe(false);
+    expect(asked(state)).toEqual([]);
+
+    click(byLabel(container, 'Send'));
+    expect(asked(state)).toEqual(['Hello']);
+  });
+
+  it('offers the camera before the photos, in a menu even without chat options', () => {
     const { container } = setUp();
     const camera = container.querySelector<HTMLInputElement>(
       'input[capture="environment"]',

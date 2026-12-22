@@ -417,13 +417,15 @@ const MessageListContent = ({
         data-shown={!isEndInView && turns.length > 0 ? '' : undefined}
         style={{ bottom: bottomInset }}
       />
-      {!isEndInView && turns.length > 0 && (
+      {turns.length > 0 && (
+        // It stays, out of reach, while the end is in view, so it can fade in and out.
         <button
           aria-label={t(
             'session.messageList.scrollToLatest.accessibilityLabel',
             'Scroll to bottom',
           )}
           className="str-agents__message-list__scroll-to-latest"
+          data-shown={isEndInView ? undefined : ''}
           onClick={() => scrollToEnd(true)}
           style={{ bottom: bottomInset }}
           title={t(

@@ -8,12 +8,12 @@ import {
   useDictationFlow,
   useIsomorphicLayoutEffect,
   useMessageComposerState,
+  useStableCallback,
   useStateStore,
 } from '@stream-io/stream-agents/react';
 import {
   type ClipboardEvent,
   type CSSProperties,
-  type DragEvent,
   type FormEvent,
   useEffect,
   useMemo,
@@ -33,7 +33,7 @@ import { useDictation } from './useDictation.js';
 import { DefaultMessageComposerFactory } from './composer-factory/defaults.js';
 import type { MessageComposerFactory } from './composer-factory/types.js';
 import { ComposerNotice } from './ComposerNotice.js';
-import { useCoarsePointer } from './useCoarsePointer.js';
+import { useCoarsePointer } from '../internal/useCoarsePointer.js';
 
 export type MessageComposerProps = {
   /** The conversation the person writes in. */
@@ -48,8 +48,8 @@ export type MessageComposerProps = {
   /** The hint in the empty text. "Ask anything", in the language shown, by default. */
   readonly placeholder?: string | undefined;
   /**
-   * Whether the person can add photos: from the picker, by pasting them, or by dropping them on
-   * the composer. True by default.
+   * Whether the person can add photos: from the picker, by pasting them, or by dropping them
+   * anywhere on the page. True by default.
    */
   readonly enableAttachments?: boolean | undefined;
   /** The most photos one question takes. Those picked past it are left out. No limit by default. */
@@ -320,29 +320,54 @@ export const MessageComposer = ({
     }
     addPhotos(files);
   };
-  // Files dragged over the composer: it shows it will take them, and adds the pictures dropped.
+  // Files dragged over the page: the composer shows it will take them, and adds the pictures
+  // dropped. Another composer, a place of the app's own for files, and a dialog over the page keep
+  // what is dropped on them.
   const [dragging, setDragging] = useState(false);
-  const draggingFiles = (event: DragEvent<HTMLFormElement>) =>
-    acceptsDrops && [...event.dataTransfer.types].includes('Files');
-  const onDragOver = (event: DragEvent<HTMLFormElement>) => {
-    if (draggingFiles(event)) {
+  const takesDrop = (event: globalThis.DragEvent) => {
+    const element = form.current;
+    const over = event.target instanceof Element ? event.target : undefined;
+    const taker = over?.closest('.str-agents__message-composer__form, dialog');
+    return (
+      acceptsDrops &&
+      !event.defaultPrevented &&
+      !!event.dataTransfer &&
+      [...event.dataTransfer.types].includes('Files') &&
+      !!element &&
+      (!taker || taker.contains(element))
+    );
+  };
+  const onDragOver = useStableCallback((event: globalThis.DragEvent) => {
+    const takes = takesDrop(event);
+    if (takes && event.dataTransfer) {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
-      setDragging(true);
     }
-  };
-  const onDragLeave = (event: DragEvent<HTMLFormElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+    setDragging(takes);
+  });
+  const onDragLeave = useStableCallback((event: globalThis.DragEvent) => {
+    // Out of the window, rather than on to another element of it.
+    if (!event.relatedTarget) {
       setDragging(false);
     }
-  };
-  const onDrop = (event: DragEvent<HTMLFormElement>) => {
+  });
+  const onDrop = useStableCallback((event: globalThis.DragEvent) => {
     setDragging(false);
-    if (draggingFiles(event)) {
+    if (takesDrop(event) && event.dataTransfer) {
       event.preventDefault();
       addPhotos(event.dataTransfer.files);
     }
-  };
+  });
+  useEffect(() => {
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [onDragLeave, onDragOver, onDrop]);
 
   // Back from dictation to the text: the text fades in over it. Worked out as it renders, so the
   // text is never painted whole before it fades in.
@@ -366,9 +391,6 @@ export const MessageComposer = ({
       data-dragging={dragging ? '' : undefined}
       data-layout={dictation.phase === 'idle' && stacked ? 'stacked' : 'inline'}
       data-swap={swap ? '' : undefined}
-      onDragLeave={onDragLeave}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
       onPaste={onPaste}
       onSubmit={onSubmit}
       ref={form}

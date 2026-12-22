@@ -3,7 +3,7 @@ import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { AIMessageAttachmentView, MediaViewer } from '../src/index.js';
-import { byLabel, click, render } from './render.js';
+import { byLabel, click, render, waitFor } from './render.js';
 
 const attachment = (
   fields: Partial<MessageAttachment> & Pick<MessageAttachment, 'kind'>,
@@ -196,7 +196,7 @@ describe('AIMessageAttachmentView', () => {
 });
 
 describe('AIMessageAttachmentView viewer', () => {
-  it('opens a picture full size on a click, and closes it again, leaving a modified click to the browser', () => {
+  it('opens a picture full size on a click, and closes it again, leaving a modified click to the browser', async () => {
     const { container } = render(
       <AIMessageAttachmentView
         attachment={attachment({
@@ -233,12 +233,13 @@ describe('AIMessageAttachmentView viewer', () => {
     );
 
     click(byLabel(container, 'Close'));
-    expect(container.querySelector('dialog')).toBeNull();
+    // Once it has faded away.
+    await waitFor(() => expect(container.querySelector('dialog')).toBeNull());
   });
 });
 
 describe('MediaViewer', () => {
-  it('stays open, without moving focus, as its parent renders it again with a new onClose', () => {
+  it('stays open, without moving focus, as its parent renders it again with a new onClose', async () => {
     const shown: string[] = [];
     const items = [
       attachment({
@@ -267,6 +268,6 @@ describe('MediaViewer', () => {
     expect(document.activeElement).toBe(close);
 
     click(close);
-    expect(shown).toEqual(['second']);
+    await waitFor(() => expect(shown).toEqual(['second']));
   });
 });
