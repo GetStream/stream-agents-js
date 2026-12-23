@@ -104,6 +104,7 @@
   },
   "peerDependencies": {
     "@a2ui/web_core": "~0.18.0",
+    "@react-native-camera-roll/camera-roll": "*",
     "@react-native-clipboard/clipboard": "*",
     "@react-native-community/netinfo": "*",
     "@shopify/react-native-skia": ">=2.0.0",
@@ -114,6 +115,7 @@
     "expo-audio": "*",
     "expo-clipboard": "*",
     "expo-image-picker": "*",
+    "expo-media-library": "*",
     "expo-video": "*",
     "react": "^19.0.0",
     "react-native": ">=0.80.0",
@@ -129,6 +131,9 @@
   },
   "peerDependenciesMeta": {
     "@a2ui/web_core": {
+      "optional": true
+    },
+    "@react-native-camera-roll/camera-roll": {
       "optional": true
     },
     "@react-native-clipboard/clipboard": {
@@ -156,6 +161,9 @@
       "optional": true
     },
     "expo-image-picker": {
+      "optional": true
+    },
+    "expo-media-library": {
       "optional": true
     },
     "expo-video": {
