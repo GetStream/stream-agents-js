@@ -48,6 +48,7 @@
     "android/build.gradle",
     "android/gradle.properties",
     "android/src",
+    "!android/src/test",
     "plugin",
     "app.plugin.js",
     "react-native.config.js",

@@ -135,6 +135,9 @@ dependencies {
   // The camera the agent looks through on a voice call goes off as the app goes to the
   // background, which `ProcessLifecycleOwner` tells. React Native's AppCompat has it already.
   implementation "androidx.lifecycle:lifecycle-process:2.6.2"
+
+  testImplementation "junit:junit:4.13.2"
+  testImplementation "org.robolectric:robolectric:4.14.1"
 }
 
 if (isNewArchitectureEnabled()) {
