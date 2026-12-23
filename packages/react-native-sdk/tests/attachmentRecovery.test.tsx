@@ -119,7 +119,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
   });
 
   // Defect: a photo that couldn't be read is dropped from the question without a word.
-  it('says a photo could not be added, and Retry reads it again', async () => {
+  it('says a photo failed on the photo itself, and a tap reads it again', async () => {
     const reads: Record<string, PhotoFile> = {
       'file:///pass.jpg': 'BBBB',
       'file:///gate.jpg': new Error('the photo could not be decoded'),
@@ -133,14 +133,15 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     await waitFor(() =>
       expect(statuses(composer)).toEqual(['ready', 'failed']),
     );
-    expect(screen.getByText('One photo could not be added.')).toBeTruthy();
-    expect(screen.getByLabelText('Photo 2 of 2 failed to load')).toBeTruthy();
+    expect(screen.queryByText(/could not be added/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(lastAsked(state)).toBeUndefined();
 
     reads['file:///gate.jpg'] = 'GGGG';
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Photo 2 of 2 failed to load' }),
+      );
     });
 
     expect(statuses(composer)).toEqual(['ready', 'ready']);
@@ -165,7 +166,6 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     fireEvent.press(
       screen.getByRole('button', { name: 'Remove photo 2 of 2' }),
     );
-    expect(screen.queryByText('One photo could not be added.')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
 
     await waitFor(() =>
@@ -176,7 +176,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
   });
 
   // Defect: a photo no longer on the device offers a retry that can never work.
-  it('says photo access expired, and Choose again picks a photo in its place', async () => {
+  it('picks a photo again in place of one that is gone, on a tap', async () => {
     files({ 'file:///pass.jpg': 'BBBB', 'file:///new.jpg': 'NNNN' });
     fakePicker().library = [photo('pass.jpg'), photo('gone.jpg')];
     const { composer } = setUp({ maxAttachments: 2 });
@@ -185,11 +185,12 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     await waitFor(() =>
       expect(statuses(composer)).toEqual(['ready', 'expired']),
     );
-    expect(screen.getByText('Photo access expired.')).toBeTruthy();
 
     fakePicker().library = [photo('new.jpg')];
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Choose again' }));
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Photo 2 of 2 failed to load' }),
+      );
     });
 
     expect(fakePicker().launchImageLibraryAsync).toHaveBeenLastCalledWith(
@@ -224,9 +225,6 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     expect(fakePicker().launchImageLibraryAsync).toHaveBeenLastCalledWith(
       expect.objectContaining({ selectionLimit: 2 }),
     );
-    expect(
-      screen.queryByText('Remove an attachment to add another.'),
-    ).toBeNull();
 
     fakePicker().library = [photo('b.jpg'), photo('c.jpg')];
     await pickPhotos();
@@ -234,9 +232,6 @@ describe('MessageComposer photos that cannot be sent yet', () => {
       expect.objectContaining({ selectionLimit: 1 }),
     );
     await waitFor(() => expect(statuses(composer)).toEqual(['ready', 'ready']));
-    expect(
-      screen.getByText('Remove an attachment to add another.'),
-    ).toBeTruthy();
 
     fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
     expect(screen.queryByRole('button', { name: 'Photos' })).toBeNull();

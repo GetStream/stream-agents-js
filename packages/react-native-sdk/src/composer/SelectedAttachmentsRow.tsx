@@ -1,4 +1,3 @@
-import { isImageAttachment } from '@stream-io/stream-agents/react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -10,31 +9,32 @@ import {
 import { POP_IN, POP_OUT, SETTLE } from '../internal/motion';
 import { Shimmer } from '../internal/Shimmer';
 import { primitives } from '../internal/tokens';
-import { AIMessageAttachmentView } from '../message/AIMessageAttachmentView';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
 import { ComposerSpinner } from './DictationView';
+import { isPhoto } from './files';
 import type { ComposerAttachment } from './MessageComposerState';
+import { SelectedFile } from './SelectedFile';
 
 const THUMBNAIL = 72;
-
-// An attachment without a type is a photo, as the pickers give them.
-const isImage = (attachment: ComposerAttachment) =>
-  isImageAttachment(attachment.mimeType);
 
 export type SelectedAttachmentsRowProps = {
   readonly attachments: readonly ComposerAttachment[];
   readonly onRemove: (id: string) => void;
+  /** Reads one that failed again, or picks again one that is no longer there to read. */
+  readonly onRetry?: ((id: string) => void) | undefined;
 };
 
 /**
- * The photos picked for the next question as thumbnails, in a row that scrolls sideways when
- * they don't fit, and any other file with its name, type and size. Each has a control on its
- * corner that removes it.
+ * The photos picked for the next question as thumbnails, and any other file with its type, name
+ * and size, in a row that scrolls sideways when they don't fit. Each says so itself while it is
+ * read or when it can't be sent, and has a control on its corner that removes it. A photo that
+ * failed is tapped to try it again.
  */
 export const SelectedAttachmentsRow = ({
   attachments,
   onRemove,
+  onRetry,
 }: SelectedAttachmentsRowProps) => {
   const { t } = useAgentTranslation();
   const {
@@ -63,6 +63,8 @@ export const SelectedAttachmentsRow = ({
     return null;
   }
 
+  const photos = attachments.filter(isPhoto);
+
   return (
     <ScrollView
       horizontal
@@ -71,18 +73,21 @@ export const SelectedAttachmentsRow = ({
       style={[styles.strip, attachmentsStyle]}
       testID="ai-composer-attachments"
     >
-      {attachments.map((attachment, index) => {
+      {attachments.map((attachment) => {
         const name =
           attachment.name ||
-          (isImage(attachment)
+          (isPhoto(attachment)
             ? t('message.attachment.image.label', 'Image')
             : t(
                 'composer.attachment.unknownFileName.label',
                 'Unknown file name',
               ));
-        const position = index + 1;
-        const total = attachments.length;
+        const position = photos.indexOf(attachment) + 1;
+        const total = photos.length;
         const { status } = attachment;
+        const canRetry =
+          onRetry !== undefined &&
+          (status === 'failed' || status === 'expired');
         const label =
           status === 'loading'
             ? t(
@@ -109,11 +114,8 @@ export const SelectedAttachmentsRow = ({
             layout={SETTLE}
             style={styles.slot}
           >
-            {isImage(attachment) ? (
+            {isPhoto(attachment) ? (
               <View
-                accessibilityLabel={label}
-                accessibilityRole="image"
-                accessible
                 style={styles.thumbnail}
                 testID={`ai-composer-attachment-${status ?? 'ready'}`}
               >
@@ -176,26 +178,37 @@ export const SelectedAttachmentsRow = ({
                     <ExclamationMarkIcon color={textOnAccent} />
                   </View>
                 ) : null}
+                {canRetry ? (
+                  <Pressable
+                    accessibilityHint={
+                      status === 'expired'
+                        ? t('composer.photos.chooseAgain.label', 'Choose again')
+                        : t('common.retry.label', 'Retry')
+                    }
+                    accessibilityLabel={label}
+                    accessibilityRole="button"
+                    onPress={() => onRetry(attachment.id)}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : (
+                  <View
+                    accessibilityLabel={label}
+                    accessibilityRole="image"
+                    accessible
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
               </View>
             ) : (
-              // Anything else, such as a video, can't show in an `Image`, so it shows as a file.
-              <View style={styles.file}>
-                <AIMessageAttachmentView
-                  attachment={{
-                    extraData: {},
-                    kind: 'file',
-                    mimeType: attachment.mimeType,
-                    name: attachment.name,
-                    size: attachment.size,
-                    url: attachment.uri,
-                  }}
-                  role="user"
-                />
-              </View>
+              <SelectedFile
+                attachment={attachment}
+                name={name}
+                onRetry={onRetry && (() => onRetry(attachment.id))}
+              />
             )}
             <Pressable
               accessibilityLabel={
-                isImage(attachment)
+                isPhoto(attachment)
                   ? t(
                       'composer.photo.remove.accessibilityLabel',
                       'Remove photo {{ position }} of {{ total }}',
@@ -211,6 +224,7 @@ export const SelectedAttachmentsRow = ({
               onPress={() => onRemove(attachment.id)}
               style={({ pressed }) => [
                 styles.removeTarget,
+                isPhoto(attachment) && canRetry && styles.removeTargetOverRetry,
                 { opacity: pressed ? 0.8 : 1 },
               ]}
             >
@@ -247,11 +261,6 @@ const styles = StyleSheet.create({
     start: 6,
     width: 16,
   },
-  file: {
-    height: THUMBNAIL,
-    justifyContent: 'center',
-    width: 220,
-  },
   image: {
     borderRadius: primitives.radiusLg,
     borderWidth: 1,
@@ -279,6 +288,8 @@ const styles = StyleSheet.create({
     top: 0,
     width: 48,
   },
+  // Ends above the badge in the middle of the photo, or a tap on it removes the photo.
+  removeTargetOverRetry: { height: 26 },
   retryBadge: {
     alignItems: 'center',
     alignSelf: 'center',

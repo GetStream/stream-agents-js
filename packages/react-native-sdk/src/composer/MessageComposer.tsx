@@ -2,6 +2,7 @@ import type { ImageSource } from '@stream-io/stream-agents';
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type ChatOption,
+  type ComposerSources,
   isAnswering,
   statusShown,
   useComposerSend,
@@ -43,15 +44,16 @@ import { useAgentTheme } from '../theme/context';
 import { ComposerButton } from './ComposerButton';
 import { ComposerNotice } from './ComposerNotice';
 import { DictationView } from './DictationView';
-import { mediaPicker, type PickedPhoto } from './mediaPicker';
+import { filePicker } from './filePicker';
+import { attachmentSources, isPhoto } from './files';
+import { mediaPicker, type PickedAttachment } from './mediaPicker';
 import {
   type ComposerAttachment,
   MessageComposerState,
 } from './MessageComposerState';
-import { loadPhotos } from './photoLoading';
-import { photoSources } from './photos';
+import { loadAttachments } from './photoLoading';
 import { DICTATION_DENIED, useComposerDictation } from './useComposerDictation';
-import { attachmentNotice, MAX_ATTACHMENTS } from './attachments';
+import { MAX_ATTACHMENTS } from './attachments';
 import { DefaultMessageComposerFactory } from './composer-factory/defaults';
 import type { MessageComposerFactory } from './composer-factory/types';
 
@@ -113,7 +115,15 @@ export type MessageComposerProps = {
    * `react-native-image-picker` or `expo-image-picker`. True by default.
    */
   readonly enableAttachments?: boolean | undefined;
-  /** The most photos a question is asked with. 10 by default. */
+  /**
+   * Whether they can add a file for the agent to read beside photos, where the app has
+   * `@react-native-documents/picker` or `expo-document-picker`: one PDF or Word document per
+   * question, up to 8 MB. Turn it off where the router takes none, such as for a guest, whose
+   * token may not send files, or a speech-to-speech agent. True by default, and off with
+   * `enableAttachments`.
+   */
+  readonly enableFiles?: boolean | undefined;
+  /** The most photos and files a question is asked with. 10 by default. */
   readonly maxAttachments?: number | undefined;
   /** Whether the person can dictate, where the app has the native dictation module. True by default. */
   readonly enableVoiceDictation?: boolean | undefined;
@@ -141,22 +151,25 @@ export type MessageComposerProps = {
    */
   readonly keyboardOffset?: number | undefined;
   /**
-   * The pictures a question is asked with, from the photos picked. By default each is sent
-   * inline, as a data URI of a JPEG of at most 1280 pixels a side at a quality of 0.7, made once
-   * it was picked. Pass your own to shrink or upload them, returning one image per attachment.
-   * If conversion fails or returns fewer images, the entire draft stays for retry.
+   * The pictures a question is asked with, from the photos picked, or `{ images, files }` where
+   * files were picked too. By default each is sent inline, as a data URI: a photo as a JPEG of at
+   * most 1280 pixels a side at a quality of 0.7, a file as it is, made once it was picked. Pass
+   * your own to shrink or upload them, returning one image or file per attachment. If conversion
+   * fails or returns fewer, the entire draft stays for retry.
    */
   readonly images?:
-    | ((attachments: readonly ComposerAttachment[]) => Promise<ImageSource[]>)
+    | ((
+        attachments: readonly ComposerAttachment[],
+      ) => Promise<ImageSource[] | ComposerSources>)
     | undefined;
 };
 
 /**
  * Where the person writes to the agent: the counterpart of iOS's `MessageComposer`, a pill that
- * floats over the conversation. It asks what they write, trimmed, with the photos they picked and
- * the reasoning effort of the way to ask they chose, and while the agent answers its main button
- * stops it. While the person edits a question, sending saves the edit. The plus opens a menu of
- * the camera, photos and agent actions above it; the microphone turns the pill to dictation,
+ * floats over the conversation. It asks what they write, trimmed, with the photos and files they
+ * picked and the reasoning effort of the way to ask they chose, and while the agent answers its
+ * main button stops it. While the person edits a question, sending saves the edit. The plus opens a
+ * menu of the camera, photos, files and agent actions; the microphone turns the pill to dictation,
  * which puts what they said in the text once they stop. It rides the keyboard: it needs the
  * `KeyboardProvider` of react-native-keyboard-controller above it.
  */
@@ -167,9 +180,10 @@ export const MessageComposer = ({
   dictationLanguage,
   disabled = false,
   enableAttachments = true,
+  enableFiles = true,
   enableVoiceDictation = true,
   header,
-  images = photoSources,
+  images = attachmentSources,
   keyboardOffset,
   maxAttachments = MAX_ATTACHMENTS,
   onStartVoice,
@@ -236,24 +250,46 @@ export const MessageComposer = ({
   const denied = dictation.error === DICTATION_DENIED;
 
   const offersPhotos = enableAttachments && mediaPicker !== undefined;
-  const full = offersPhotos && attachments.length >= maxAttachments;
+  const offersFiles =
+    enableAttachments && enableFiles && filePicker !== undefined;
+  const full = attachments.length >= maxAttachments;
   const canPickPhotos = offersPhotos && !full;
-  const hasPicker = offersPhotos || offered.length > 0;
-  const photosNotice = attachmentNotice(attachments, full);
+  // The router reads one per question.
+  const canPickFile = offersFiles && !full && attachments.every(isPhoto);
+  const hasPicker = offersPhotos || offersFiles || offered.length > 0;
 
-  const attach = (picked: readonly PickedPhoto[]) => {
+  const load = (added: readonly ComposerAttachment[]) =>
+    loadAttachments(composer, added, () =>
+      AccessibilityInfo.announceForAccessibility(
+        t('composer.attachments.failed.error', {
+          count: 1,
+          defaultValue_one: 'One attachment could not be added.',
+          defaultValue_other: '{{ count }} attachments could not be added.',
+        }),
+      ),
+    );
+  const attach = (picked: readonly PickedAttachment[]) => {
     const room = maxAttachments - composer.getSnapshot().attachments.length;
     const added = composer.addAttachments(picked.slice(0, Math.max(room, 0)));
-    if (added.length) {
-      AccessibilityInfo.announceForAccessibility(
-        t('composer.photos.attached.accessibilityLabel', {
-          count: composer.getSnapshot().attachments.length,
-          defaultValue_one: '{{ count }} photo attached',
-          defaultValue_other: '{{ count }} photos attached',
-        }),
-      );
-      loadPhotos(composer, added);
-    }
+    if (!added.length) return;
+    const isFile = !added.every(isPhoto);
+    const count = composer
+      .getSnapshot()
+      .attachments.filter((each) => isPhoto(each) !== isFile).length;
+    AccessibilityInfo.announceForAccessibility(
+      isFile
+        ? t('composer.files.attached.accessibilityLabel', {
+            count,
+            defaultValue_one: '{{ count }} file attached',
+            defaultValue_other: '{{ count }} files attached',
+          })
+        : t('composer.photos.attached.accessibilityLabel', {
+            count,
+            defaultValue_one: '{{ count }} photo attached',
+            defaultValue_other: '{{ count }} photos attached',
+          }),
+    );
+    load(added);
   };
   const pickPhotos = async () => {
     const room = maxAttachments - composer.getSnapshot().attachments.length;
@@ -261,30 +297,26 @@ export const MessageComposer = ({
       attach((await mediaPicker?.pickPhotos(room)) ?? []);
     }
   };
-  // A photo added while an upload is in flight can fail to load before that upload fails.
-  // Read it first. A queued retry must never submit an edit.
-  const retry = () => {
-    const draft = composer.getSnapshot();
-    const failed = draft.attachments.filter(
-      (photo) => photo.status === 'failed',
-    );
-    if (failed.length) {
-      loadPhotos(composer, failed);
-    } else if (!draft.editing && draft.conversionFailureCount) {
-      send();
+  const pickFile = async () => {
+    attach((await filePicker?.()) ?? []);
+  };
+  const retryAttachment = (id: string) => {
+    const draft = composer.getSnapshot().attachments;
+    const attachment = draft.find((each) => each.id === id);
+    if (attachment?.status === 'failed') {
+      load([attachment]);
+    } else if (attachment?.status === 'expired') {
+      draft
+        .filter(({ status: each }) => each === 'expired')
+        .forEach((expired) => composer.removeAttachment(expired.id));
+      void pickPhotos();
     }
   };
+  // The app's own `images` failed on what was picked. A queued retry must never submit an edit.
   const retryUpload =
     !editing &&
-    (photosNotice === undefined || photosNotice === 'full') &&
+    attachments.every((attachment) => !attachment.status) &&
     conversionFailureCount;
-  const chooseAgain = () => {
-    composer
-      .getSnapshot()
-      .attachments.filter((attachment) => attachment.status === 'expired')
-      .forEach(({ id }) => composer.removeAttachment(id));
-    void pickPhotos();
-  };
   const {
     ComposerInputTrailingView,
     ComposerInputView,
@@ -317,45 +349,19 @@ export const MessageComposer = ({
             {backdrop ? (
               <Backdrop below={offset.opened} color={backdrop} />
             ) : null}
-            {photosNotice === 'expired' ? (
-              <ComposerNotice
-                action={{
-                  label: t('composer.photos.chooseAgain.label', 'Choose again'),
-                  onPress: chooseAgain,
-                }}
-                kind="warning"
-                testID="ai-composer-photos-expired"
-                text={t(
-                  'composer.photos.accessExpired.error',
-                  'Photo access expired.',
-                )}
-              />
-            ) : photosNotice === 'failed' || retryUpload ? (
+            {retryUpload ? (
               <ComposerNotice
                 action={{
                   label: t('common.retry.label', 'Retry'),
-                  onPress: retry,
+                  onPress: send,
                 }}
-                kind="error"
                 testID="ai-composer-photos-failed"
-                text={t('composer.photos.failed.error', {
-                  count:
-                    retryUpload ||
-                    attachments.filter(
-                      (attachment) => attachment.status === 'failed',
-                    ).length,
-                  defaultValue_one: 'One photo could not be added.',
-                  defaultValue_other: '{{ count }} photos could not be added.',
+                text={t('composer.attachments.failed.error', {
+                  count: retryUpload,
+                  defaultValue_one: 'One attachment could not be added.',
+                  defaultValue_other:
+                    '{{ count }} attachments could not be added.',
                 })}
-              />
-            ) : photosNotice === 'full' ? (
-              <ComposerNotice
-                kind="info"
-                testID="ai-composer-attachments-full"
-                text={t(
-                  'composer.attachments.limitReached.error',
-                  'Remove an attachment to add another.',
-                )}
               />
             ) : null}
             {denied ? (
@@ -452,7 +458,11 @@ export const MessageComposer = ({
                               disabled={
                                 disabled ||
                                 !!editing ||
-                                (full && offered.length === 0)
+                                !(
+                                  canPickPhotos ||
+                                  canPickFile ||
+                                  offered.length > 0
+                                )
                               }
                               expanded={pickerShown}
                               onTap={() =>
@@ -464,6 +474,7 @@ export const MessageComposer = ({
                             <View style={styles.leadingInset} />
                           )
                         }
+                        onRetryAttachment={retryAttachment}
                         onSend={send}
                         onStartVoice={onStartVoice}
                         onStop={() => state.interrupt()}
@@ -490,6 +501,7 @@ export const MessageComposer = ({
                     <ComposerPickerView
                       composer={composer}
                       enableAttachments={canPickPhotos}
+                      onPickFiles={canPickFile ? pickFile : undefined}
                       onPickPhotos={pickPhotos}
                       onTakePhoto={async () => {
                         attach((await mediaPicker?.takePhoto()) ?? []);

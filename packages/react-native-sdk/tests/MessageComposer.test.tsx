@@ -307,7 +307,12 @@ describe('MessageComposer', () => {
       );
       await act(async () => failUpload());
       expect(composer.getSnapshot().conversionFailureCount).toBe(1);
-      fireEvent.press(screen.getByTestId('ai-composer-photos-failed-action'));
+      expect(
+        screen.queryByTestId('ai-composer-photos-failed-action'),
+      ).toBeNull();
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Photo 2 of 2 failed to load' }),
+      );
       await waitFor(() =>
         expect(composer.getSnapshot().attachments[1]?.base64).toBe('TWO'),
       );
