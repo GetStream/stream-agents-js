@@ -1,6 +1,7 @@
 import type { Session } from '@stream-io/stream-agents';
 import {
   AgentSessionState,
+  type AgentSessionStateOptions,
   type AgentSessionStateValue,
 } from '@stream-io/stream-agents/chat';
 
@@ -12,8 +13,8 @@ export type ConversationDeps = {
    * carries it on.
    */
   open: (sessionId: string | undefined) => Promise<Session>;
-  /** Opens a connector's sign-in, and says whether the person signed in. */
-  signIn: (url: string) => Promise<boolean>;
+  /** Opens a connector's sign-in, and says whether the person signed in, or what confirms it. */
+  signIn: NonNullable<AgentSessionStateOptions['signIn']>;
 };
 
 let keys = 0;

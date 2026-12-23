@@ -10,6 +10,7 @@ import {
   RouterError,
   Session,
   Socket,
+  SocketClosedError,
   ToolCallNotYoursError,
   ToolOutput,
   Tools,
@@ -854,6 +855,166 @@ describe('Session', () => {
       allowed: false,
     });
     await session.close();
+  });
+
+  describe('a consent that waits for its confirmation', () => {
+    const LAUNCH = 'https://router.example/v1/agents/connectors/oauth/launch/';
+    const page = (id: string) => `${LAUNCH}${id}#handoff_token=hand`;
+    const confirmation = (id: string) => ({
+      authorizationId: id,
+      confirmationCode: `code-of-${id}`,
+    });
+    const command = (id: string) => ({
+      type: 'confirm_consent',
+      authorization_id: id,
+      confirmation_code: `code-of-${id}`,
+    });
+    const ended = (id: string, status: string) => ({
+      type: 'consent_confirmed',
+      authorization_id: id,
+      connection_id: 'conn_1',
+      status,
+    });
+    const refused = {
+      type: 'error',
+      error: 'no consent waits for this confirmation',
+      code: 'invalid_request',
+      context: 'consent',
+    };
+
+    for (const status of ['connected', 'account_mismatch', 'failed']) {
+      it(`confirms it on the session's socket, and says it ended as ${status}`, async () => {
+        const [session, connection] = await opened();
+
+        const confirming = session.confirmConsent(
+          page('auth_1'),
+          confirmation('auth_1'),
+        );
+
+        assert.deepEqual(await connection.next(), command('auth_1'));
+        connection.send(ended('auth_other', 'connected'));
+        connection.send(ended('auth_1', status));
+        assert.equal(await confirming, status);
+        await session.close();
+      });
+    }
+
+    it('sends nothing for one whose sign-in was not the page opened, or that ended already', async () => {
+      const [session, connection] = await opened();
+      const told = new Promise<void>((resolve) => {
+        session.on('consent_confirmed', () => resolve());
+      });
+      connection.send(ended('auth_1', 'connected'));
+      await told;
+
+      assert.equal(
+        await session.confirmConsent(page('auth_2'), confirmation('auth_3')),
+        undefined,
+      );
+      assert.equal(
+        await session.confirmConsent(page('auth_1'), confirmation('auth_1')),
+        undefined,
+      );
+
+      session.declineLogin('call_9');
+      assert.equal((await connection.next())['type'], 'tool_approval');
+      await session.close();
+    });
+
+    it('fails when the router refuses the confirmation, and leaves the reply being written alone', async () => {
+      const [session, connection] = await opened();
+      router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
+        status: 202,
+        body: {
+          id: 'resp_1',
+          session_id: 'sess_1',
+          status: 'running',
+          created_at: '2026-01-01T00:00:00Z',
+        },
+      });
+      const errors: string[] = [];
+      session.on('error', (event) => errors.push(event.error));
+      const reply = await session.responses.create('Hi');
+      const confirming = session.confirmConsent(
+        page('auth_1'),
+        confirmation('auth_1'),
+      );
+      await connection.next();
+
+      connection.send(refused);
+
+      await assert.rejects(confirming, (error: unknown) => {
+        assert.ok(error instanceof RouterError);
+        assert.equal(error.code, 'invalid_request');
+        assert.equal(error.message.includes('code-of-auth_1'), false);
+        return true;
+      });
+      assert.deepEqual(errors, [refused.error], 'still told as an event');
+      assert.equal(session.state.getLatestValue().failure, undefined);
+      connection.send({ type: 'responded', text: 'Hello.' });
+      assert.equal(await reply.text(), 'Hello.');
+      await session.close();
+    });
+
+    it('sends one confirmed twice at once a single time, and tells both how it ended', async () => {
+      const [session, connection] = await opened();
+      const twice = [1, 2].map(() =>
+        session.confirmConsent(page('auth_1'), confirmation('auth_1')),
+      );
+      assert.deepEqual(await connection.next(), command('auth_1'));
+
+      connection.send(ended('auth_1', 'connected'));
+
+      assert.deepEqual(await Promise.all(twice), ['connected', 'connected']);
+      session.declineLogin('call_9');
+      assert.equal((await connection.next())['type'], 'tool_approval');
+      await session.close();
+    });
+
+    it('confirms one at a time, since a refusal names no consent', async () => {
+      const [session, connection] = await opened();
+      const first = session.confirmConsent(
+        page('auth_1'),
+        confirmation('auth_1'),
+      );
+      const second = session.confirmConsent(
+        page('auth_2'),
+        confirmation('auth_2'),
+      );
+      assert.deepEqual(await connection.next(), command('auth_1'));
+
+      connection.send(refused);
+      await assert.rejects(first, RouterError);
+
+      assert.deepEqual(await connection.next(), command('auth_2'));
+      connection.send(ended('auth_2', 'connected'));
+      assert.equal(await second, 'connected');
+      await session.close();
+    });
+
+    it('fails when the session ends before the router answers, and logs no code', async () => {
+      const lines = captureLogs();
+      try {
+        const [session, connection] = await opened();
+        const confirming = session.confirmConsent(
+          page('auth_1'),
+          confirmation('auth_1'),
+        );
+        await connection.next();
+
+        connection.send({ type: 'left' });
+        connection.socket.close(1000);
+
+        await assert.rejects(confirming, SocketClosedError);
+        await assert.rejects(
+          session.confirmConsent(page('auth_2'), confirmation('auth_2')),
+          SocketClosedError,
+        );
+        assert.equal(JSON.stringify(lines).includes('code-of-'), false);
+      } finally {
+        quiet();
+      }
+    });
   });
 
   it('keeps a transcript of what was heard and written, and what went wrong', async () => {

@@ -3,7 +3,7 @@ import { ConnectorSignInError } from '@stream-io/stream-agents/react';
 import { AIClientIdentity } from '../src/tools/AIClientIdentity';
 import { authSessionSignIn } from '../src/tools/authSessionSignIn';
 
-type Person = 'connects' | 'denies' | 'closes' | Error;
+type Person = 'connects' | 'must confirm' | 'denies' | 'closes' | Error;
 
 // The platform's web authentication session and the router's launch page, as far as a sign-in
 // reaches them: the session only comes back on a bare scheme (any other never matches, so the
@@ -19,6 +19,8 @@ const browser = (person: Person) => ({
       : person === 'connects'
         ? 'connected'
         : 'denied';
+    if (hasToken && person === 'must confirm')
+      return `${scheme}://signed-in?connection_id=conn-1&status=awaiting_confirmation&authorization_id=abc&confirmation_code=c%2Bd`;
     return `${scheme}://signed-in?connection_id=conn-1&status=${status}`;
   },
 });
@@ -56,6 +58,13 @@ describe('authSessionSignIn', () => {
     await expect(
       authSessionSignIn({ callbackScheme: 'myapp' })(launchPage),
     ).resolves.toBe(false);
+  });
+
+  it('hands over what confirms the sign-in when the router waits for that', async () => {
+    mockAgent = browser('must confirm');
+    await expect(
+      authSessionSignIn({ callbackScheme: 'myapp' })(launchPage),
+    ).resolves.toEqual({ authorizationId: 'abc', confirmationCode: 'c+d' });
   });
 
   it("takes the app's scheme written as the start of a URL", async () => {

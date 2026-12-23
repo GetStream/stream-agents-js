@@ -1,6 +1,7 @@
 import { EventsOverrunError, RouterError } from '../errors/index.js';
 import type { Items } from './responses/items.js';
 import type { SessionEvent } from './types.js';
+import { isConsentRefusal } from './consent.js';
 import { nested, text } from '../socket/fields.js';
 
 /** The answer across all steps of one question, including any work after tool calls. */
@@ -42,7 +43,8 @@ export class LiveResponse {
   }
 
   push(event: SessionEvent): void {
-    if (this.result) return;
+    // A confirmation the router refused is of a sign-in, not of this reply.
+    if (this.result || isConsentRefusal(event.frame)) return;
     const command = nested(event.frame, 'command');
     const requestId = text(
       command ?? nested(event.frame, 'message') ?? event.frame,

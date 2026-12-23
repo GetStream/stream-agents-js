@@ -306,6 +306,42 @@ describe('Session reconnecting', () => {
     await session.close();
   });
 
+  it('confirms a consent on the socket that comes back, whether or not it went out before the drop', async () => {
+    const [session, first] = await opened();
+    const confirm = (id: string) =>
+      session.confirmConsent(
+        `https://router.example/v1/agents/connectors/oauth/launch/${id}`,
+        { authorizationId: id, confirmationCode: 'secret' },
+      );
+    const written = confirm('auth_1');
+    assert.equal((await first.next())['authorization_id'], 'auth_1');
+    first.socket.terminate();
+    await until(
+      () => session.state.getLatestValue().connection.kind === 'reconnecting',
+    );
+    const held = confirm('auth_2');
+
+    const second = await router.socket();
+    for (const [id, confirming] of [
+      ['auth_1', written],
+      ['auth_2', held],
+    ] as const) {
+      assert.deepEqual(await second.next(), {
+        type: 'confirm_consent',
+        authorization_id: id,
+        confirmation_code: 'secret',
+      });
+      second.send({
+        type: 'consent_confirmed',
+        authorization_id: id,
+        connection_id: 'conn_1',
+        status: 'connected',
+      });
+      assert.equal(await confirming, 'connected');
+    }
+    await session.close();
+  });
+
   it('dials a dropped socket again after the last frame it read, and carries on reading', async () => {
     router.serve('POST', '/v1/agents/sessions/sess_1/responses', {
       body: { id: 'resp_1' },

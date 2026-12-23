@@ -412,6 +412,10 @@ interface ConnectorScopeRequired
     name: string
     scopes: ReadonlyArray<string>
 function connectorScopeRequiredOf: (event: SessionEvent) => ConnectorScopeRequired | undefined
+interface ConsentConfirmation
+    authorizationId: string
+    confirmationCode: string
+type ConsentStatus = 'failed' | 'connected' | 'account_mismatch'
 class Conversations: typeof Conversations
     new(client: StreamAgents): Conversations
     answerToolApproval: (cid: string, answer: ToolApprovalAnswer) => Promise<void>
@@ -1320,6 +1324,7 @@ type Schemas = {…}
     ClassifyResult: { readonly answers: { readonly [key: string]: components['schemas']['ClassifyAnswer']; }; readonly model: string; readonly provider: string; readonly usage: components['schemas']['ClassifyUsage']; }
     ClassifyUsage: { readonly cost_micros?: number; readonly input_tokens: number; readonly output_tokens: number; }
     CommandReceipt: { readonly assistant_message_id: string; readonly duplicate: boolean; readonly request_id: string; readonly state: string; readonly user_message_id: string; }
+    ConfirmConsentCommand: { readonly authorization_id: string; readonly confirmation_code: string; readonly type: 'confirm_consent'; }
     ConnectChannelRequest: { readonly account_id?: string; readonly challenge?: string; readonly kind: string; readonly number: string; readonly signing?: string; readonly token?: string; }
     Connection: { readonly account_id?: string; readonly auth_scheme: string; readonly client?: components['schemas']['ConnectionClient']; readonly connector_id: string; readonly created_at: string; readonly definition_broken_reason?: string; readonly definition_revision: number; readonly definition_status: components['schemas']['ConnectionDefinitionStatus']; readonly expires_at?: string; readonly granted_scopes: readonly string[] | null; readonly id: string; readonly inputs: { readonly [key: string]: string; }; readonly label?: string; readonly last_validation?: components['schemas']['ConnectionLastValidation']; readonly metadata: { readonly [key: string]: string; }; readonly owner: components['schemas']['ConnectionOwner']; readonly revision: number; readonly status: components['schemas']['ConnectionStatus']; readonly updated_at: string; readonly used_by: readonly components['schemas']['ConnectionUse'][] | null; }
     ConnectionClient: { readonly client_id: string; readonly registration: components['schemas']['ConnectorClientRegistrationMethod']; }
@@ -1529,7 +1534,7 @@ type Schemas = {…}
     PhoneVendor: { readonly capabilities: readonly components['schemas']['PhoneCapability'][]; readonly implemented: boolean; readonly missing_credentials?: readonly string[]; readonly operations?: readonly components['schemas']['PhoneOperation'][]; readonly ready: boolean; readonly vendor: string; }
     PlaceCallRequest: { readonly custom?: { readonly [key: string]: string; }; readonly detect_voicemail?: boolean; readonly from: string; readonly headers?: { readonly [key: string]: string; }; readonly initial_digits?: string; readonly ring_timeout_seconds?: number; readonly session_id?: string; readonly tags?: { readonly [key: string]: string; }; readonly to: string; }
     PlacedCall: { readonly session_id?: string; readonly status: string; readonly vendor?: string; readonly vendor_call_id: string; }
-    Policy: { readonly allowed_models?: readonly string[]; readonly allowed_return_urls?: readonly string[] | null; readonly balance_warning_micros?: number; readonly budget?: { readonly [key: string]: unknown; }; readonly data_policy?: components['schemas']['PolicyDataPolicy']; readonly prompt_injection?: boolean; readonly prompt_injection_fail_closed?: boolean; readonly quota?: components['schemas']['Quota']; readonly require_own_stream_app?: boolean; readonly resume_history?: components['schemas']['ResumeHistory']; readonly tags?: { readonly [key: string]: string; }; readonly tool_output_retention?: string; }
+    Policy: { readonly allowed_models?: readonly string[]; readonly allowed_return_urls?: readonly string[] | null; readonly balance_warning_micros?: number; readonly budget?: { readonly [key: string]: unknown; }; readonly data_policy?: components['schemas']['PolicyDataPolicy']; readonly prompt_injection?: boolean; readonly prompt_injection_fail_closed?: boolean; readonly quota?: components['schemas']['Quota']; readonly require_consent_confirmation?: boolean; readonly require_own_stream_app?: boolean; readonly resume_history?: components['schemas']['ResumeHistory']; readonly tags?: { readonly [key: string]: string; }; readonly tool_output_retention?: string; }
     PolicyDataPolicy: { readonly allow_training?: boolean; readonly retention?: string; }
     PolicyScope: 'app' | 'user' | 'organization'
     PostalAddress: { readonly city?: string; readonly country?: string; readonly postal_code?: string; readonly state?: string; readonly street?: string; }
@@ -1861,8 +1866,10 @@ class Session: typeof Session
     close: () => Promise<void>
     closing: any
     comingBack: any
+    confirmConsent: (launchUrl: string, confirmation: ConsentConfirmation) => Promise<ConsentStatus | undefined>
     confirmedGone: any
     connected: any
+    consents: any
     conversationId: string
     current: any
     cursor: any
@@ -2720,7 +2727,7 @@ type AgentSessionStateOptions = {…}
     replyTimeoutMs?: number | null | undefined
     session?: Omit<CreateSessionOptions, 'tools'> | undefined
     sessionId?: string | undefined
-    signIn?: ((url: string) => Promise<boolean>) | undefined
+    signIn?: ((url: string) => Promise<boolean | ConsentConfirmation>) | undefined
     startsImmediately?: boolean | undefined
     tools?: Tools | undefined
 type AgentSessionStateValue = {…}
@@ -3530,6 +3537,7 @@ type ComposerInputTrailingParams<Composer> = {…}
 type ComposerSources = {…}
     files: Array<{ readonly name?: string; readonly url: string; }>
     images: Array<{ readonly detail?: 'auto' | 'low' | 'high'; readonly url: string; }>
+type ConnectorSignInConfirmation = ConsentConfirmation & { readonly connectionId: string; readonly status: 'awaiting_confirmation'; }
 class ConnectorSignInError: typeof ConnectorSignInError
     new(reason: ConnectorSignInError['reason'], message?: string): ConnectorSignInError
     cause?: unknown
@@ -3537,10 +3545,11 @@ class ConnectorSignInError: typeof ConnectorSignInError
     name: string
     reason: 'failed' | 'blocked' | 'unavailable' | 'unreachable'
     stack?: string
-type ConnectorSignInResult = {…}
-    connectionId: string
-    status: ConnectorSignInStatus
-type ConnectorSignInStatus = 'failed' | 'connected' | 'denied' | 'account_mismatch'
+type ConnectorSignInResult = ConnectorSignInConfirmation | { readonly connectionId: string; readonly status: ConnectorSignInStatus; }
+type ConnectorSignInStatus = 'failed' | 'connected' | 'account_mismatch' | 'denied'
+interface ConsentConfirmation
+    authorizationId: string
+    confirmationCode: string
 type CopiedFlag = {…}
     isCopied: boolean
     markCopied: () => void
@@ -4604,6 +4613,7 @@ function historyGroups: (items: readonly AgentHistoryItem[], now?: Date) => read
 function hostOf: (url: string) => string
 function isAnswering: (status: ThinkingStatus) => boolean
 function isConnectorSignInStatus: (value: unknown) => value is ConnectorSignInStatus
+function isConsentOf: (launchUrl: string, authorizationId: string) => boolean
 function isImageAttachment: (mimeType: string | undefined) => boolean
 function isLongToolArguments: (text: string) => boolean
 function isMediaAttachment: (attachment: MessageAttachment) => boolean

@@ -303,6 +303,33 @@ describe('readConnectorSignInResult', () => {
     assert.equal(readConnectorSignInResult('myapp://x'), null);
   });
 
+  it('reads a sign-in that waits for its confirmation, only with what confirms it', () => {
+    const back = 'com.example.app:/signed-in?connection_id=conn-1';
+    assert.deepEqual(
+      readConnectorSignInResult(
+        `${back}&status=awaiting_confirmation&authorization_id=auth-1&confirmation_code=a%2Bb`,
+      ),
+      {
+        connectionId: 'conn-1',
+        status: 'awaiting_confirmation',
+        authorizationId: 'auth-1',
+        confirmationCode: 'a+b',
+      },
+    );
+    for (const missing of [
+      'authorization_id=auth-1',
+      'confirmation_code=abc',
+      'authorization_id=a/b&confirmation_code=abc',
+    ]) {
+      assert.equal(
+        readConnectorSignInResult(
+          `${back}&status=awaiting_confirmation&${missing}`,
+        ),
+        null,
+      );
+    }
+  });
+
   it("reads only an outcome the router sends, from the return page's query", () => {
     assert.deepEqual(
       readConnectorSignInResult(

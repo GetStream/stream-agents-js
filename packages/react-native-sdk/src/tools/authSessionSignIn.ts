@@ -1,4 +1,5 @@
 import {
+  type ConsentConfirmation,
   ConnectorSignInError,
   readConnectorSignInResult,
 } from '@stream-io/stream-agents/react';
@@ -39,10 +40,16 @@ export type AuthSessionSignInOptions = {
  * It resolves `true` when the return URL says the account is connected, and `false` when the
  * person closed the sign-in or it ended otherwise, so the card offers it again. It rejects with a
  * `ConnectorSignInError` when the sign-in couldn't be opened.
+ *
+ * When the app policy sets `require_consent_confirmation`, it resolves with what confirms the
+ * sign-in instead: nothing is saved until then. The state confirms it on its session. For a
+ * sign-in you open yourself, give it to `session.confirmConsent` with the page you opened.
  */
 export const authSessionSignIn = ({
   callbackScheme: written,
-}: AuthSessionSignInOptions): ((url: string) => Promise<boolean>) => {
+}: AuthSessionSignInOptions): ((
+  url: string,
+) => Promise<boolean | ConsentConfirmation>) => {
   // The scheme alone, as iOS's web authentication session takes it: `com.example.app://` would
   // never match the return URL there, or be refused.
   const callbackScheme = written.trim().replace(/:\/*$/, '');
@@ -62,6 +69,11 @@ export const authSessionSignIn = ({
     }
     // Nothing comes back when the person closed the sheet or the tab.
     if (returned === '') return false;
-    return readConnectorSignInResult(returned)?.status === 'connected';
+    const result = readConnectorSignInResult(returned);
+    if (result?.status === 'awaiting_confirmation') {
+      const { authorizationId, confirmationCode } = result;
+      return { authorizationId, confirmationCode };
+    }
+    return result?.status === 'connected';
   };
 };

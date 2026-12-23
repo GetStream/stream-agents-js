@@ -4,6 +4,7 @@ import type {
   ImageSource,
   UIAction,
 } from '../session/responses/types.js';
+import type { ConsentConfirmation } from '../session/consent.js';
 import type { Session } from '../session/session.js';
 import type { CreateSessionOptions } from '../resources/sessions/types.js';
 import type { Tools } from '../tools/tools.js';
@@ -347,8 +348,14 @@ export type AgentSessionStateOptions = {
    * native app's web authentication session opens it as it is, and a page's popup hands the
    * token to the launch page once that asks for it. False takes the answer back, so the card
    * offers it again.
+   *
+   * A sign-in the router holds until the app confirms it (the app policy's
+   * `require_consent_confirmation`) comes back with the status `awaiting_confirmation`: resolve
+   * with what confirms it, as `popupSignIn` and `authSessionSignIn` do and
+   * `readConnectorSignInResult` reads it, and the state confirms it on the session.
    */
-  signIn?: ((url: string) => Promise<boolean>) | undefined;
+  signIn?:
+    ((url: string) => Promise<boolean | ConsentConfirmation>) | undefined;
   /** How many of the channel's messages are read at a time. */
   pageSize?: number | undefined;
   /**

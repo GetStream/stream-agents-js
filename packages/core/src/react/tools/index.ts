@@ -13,4 +13,9 @@ export {
   type ConnectorSignInStatus,
   isConnectorSignInStatus,
   readConnectorSignInResult,
+  type ConnectorSignInConfirmation,
 } from './signIn.js';
+export {
+  type ConsentConfirmation,
+  isConsentOf,
+} from '../../session/consent.js';
