@@ -4,11 +4,14 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { Image, Keyboard, Platform, Pressable, Text } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
@@ -19,7 +22,11 @@ import {
 import { MessageComposerState } from '../src/composer/MessageComposerState';
 import { type SuggestionContentProps } from '../src/composer/suggestions/SuggestionCardContent';
 import { useSuggestionCard } from '../src/composer/suggestions/context';
-import { SuggestionCardDeck } from '../src/composer/suggestions/SuggestionCardDeck';
+import {
+  SuggestionCardDeck,
+  type SuggestionCardDeckProps,
+} from '../src/composer/suggestions/SuggestionCardDeck';
+import { useStarters } from '../src/composer/useStarters';
 import { ComponentFactoryProvider } from '../src/session/component-factory/context';
 import { englishT, question, reply } from './fixtures';
 import { givePhotoFiles } from './photoFiles';
@@ -693,121 +700,125 @@ describe('SuggestionCardDeck', () => {
     'Cook',
     'Remind me',
   ];
+  const deck = (props: SuggestionCardDeckProps, factory = {}) => (
+    <GestureHandlerRootView>
+      <ComponentFactoryProvider componentFactory={factory}>
+        <SuggestionCardDeck {...props} />
+      </ComponentFactoryProvider>
+    </GestureHandlerRootView>
+  );
+  const buttons = () => screen.queryAllByRole('button');
+  const openStack = () => {
+    layOutSuggestions();
+    fireEvent.press(screen.getByRole('button'));
+    layOutSuggestions();
+  };
 
-  // Defect: the stack asked its front card on a tap, another card's prompt handed over, the list
-  // staying over the conversation after a pick, or not stacking again once closed.
-  it('opens the stack into the list, hands the picked prompt over leaving only its card, and stacks again once closed', async () => {
+  // Defect: the stack asked its front card on a tap, another card's prompt handed over, the
+  // starters staying over the conversation once there are none, or not coming back after.
+  it('opens the stack into the list, closes it on a pick, and stacks the starters again once they were away', async () => {
     const tapped: string[] = [];
-    const opened: boolean[] = [];
     const props = {
-      onExpandedChange: (open: boolean) => opened.push(open),
       onSuggestionTap: (prompt: string) => tapped.push(prompt),
       suggestions: starters,
     };
-    const { rerender } = render(<SuggestionCardDeck {...props} />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    const { rerender } = render(deck(props));
+    expect(buttons()).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: /^Plan a weekend in Lisbon/ }),
     ).toBeTruthy();
     expect(screen.queryByText('Cook')).toBeNull();
 
-    fireEvent.press(screen.getByRole('button'));
+    openStack();
     expect(tapped).toEqual([]);
-    expect(opened).toEqual([true]);
-    rerender(<SuggestionCardDeck {...props} isExpanded />);
-    layOutSuggestions();
-    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(buttons()).toHaveLength(3);
 
     fireEvent.press(screen.getByRole('button', { name: /^Cook/ }));
     await waitFor(() => expect(tapped).toEqual(['Cook']));
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(
-      screen.getByText('Cook', { includeHiddenElements: false }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText('Plan a weekend in Lisbon', {
-        includeHiddenElements: false,
-      }),
-    ).toBeNull();
+    expect(buttons()).toHaveLength(1);
+    expect(screen.queryByText('Cook')).toBeNull();
 
-    rerender(<SuggestionCardDeck {...props} isExpanded={false} />);
-    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
+    rerender(deck({ ...props, suggestions: [] }));
+    expect(buttons()).toHaveLength(0);
+    rerender(deck(props));
+    expect(buttons()).toHaveLength(1);
+    expect(tapped).toEqual(['Cook']);
   });
 
-  // Defect: a card's button filling the composer rather than asking, asking another card's prompt,
-  // or a button shown with nothing to send it.
-  it("asks a card's prompt at once from its button, and still hands it over from the card", async () => {
+  // Defect: a card's button doing something else than its card, or a card without one showing it.
+  it('picks a card from its button as from the card', async () => {
     const tapped: string[] = [];
-    const sent: string[] = [];
-    const cards = [
-      {
-        actionTitle: 'Check my calendar',
-        description: "List today's meetings",
-        prompt: "What's on my calendar today?",
-        title: 'My calendar',
-      },
-      { actionTitle: 'Summarize inbox', title: 'Catch me up on my inbox' },
-      'Cook',
-    ];
-    const props = {
-      onSuggestionSend: (prompt: string) => sent.push(prompt),
-      onSuggestionTap: (prompt: string) => tapped.push(prompt),
-      isExpanded: true,
-      suggestions: cards,
-    };
-    const { rerender } = render(<SuggestionCardDeck {...props} />);
-    layOutSuggestions();
-
-    expect(
-      screen.getByRole('button', {
-        name: "My calendar, List today's meetings",
-      }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Cook' })).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Summarize inbox' }));
-    expect(sent).toEqual(['Catch me up on my inbox']);
-    expect(tapped).toEqual([]);
-
-    fireEvent.press(
-      screen.getByRole('button', {
-        name: "My calendar, List today's meetings",
+    render(
+      deck({
+        onSuggestionTap: (prompt) => tapped.push(prompt),
+        suggestions: [
+          {
+            actionTitle: 'Check my calendar',
+            id: 'calendar',
+            prompt: "What's on my calendar today?",
+            title: 'My calendar',
+          },
+          'Cook',
+        ],
       }),
     );
+    openStack();
+    expect(screen.queryAllByTestId(/^ai-suggestion-action-/)).toHaveLength(1);
+
+    fireEvent.press(screen.getByTestId('ai-suggestion-action-calendar'));
     await waitFor(() =>
       expect(tapped).toEqual(["What's on my calendar today?"]),
     );
-    expect(sent).toEqual(['Catch me up on my inbox']);
-    expect(
-      screen.queryByText('Check my calendar', { includeHiddenElements: false }),
-    ).toBeNull();
-    expect(
-      screen.getByText('Summarize inbox', { includeHiddenElements: true }),
-    ).toBeTruthy();
+    expect(buttons()).toHaveLength(1);
+  });
 
-    rerender(<SuggestionCardDeck {...props} onSuggestionSend={undefined} />);
-    expect(screen.queryByText('Check my calendar')).toBeNull();
+  // Defect: the stack only opening on a tap, a short swipe leaving the cards halfway, or no way back
+  // from the list.
+  it('opens the list with a swipe up and closes it with a pull down, unless it is short', async () => {
+    render(deck({ onSuggestionTap: () => {}, suggestions: starters }));
+    layOutSuggestions();
+    const swipe = (id: string, translationY: number) =>
+      act(async () => {
+        const { handlers } = getByGestureTestId(id) as unknown as {
+          handlers: Record<
+            'onBegin' | 'onFinalize' | 'onStart' | 'onUpdate',
+            (event: object, success?: boolean) => void
+          >;
+        };
+        handlers.onBegin({ absoluteY: 0 });
+        handlers.onStart({ translationY: 0 });
+        handlers.onUpdate({ absoluteY: translationY, translationY });
+        handlers.onFinalize({ translationY, velocityY: 0 }, true);
+      });
+
+    await swipe('ai-suggestions-open', -10);
+    expect(buttons()).toHaveLength(1);
+    await swipe('ai-suggestions-open', -60);
+    await waitFor(() => {
+      layOutSuggestions();
+      expect(buttons()).toHaveLength(3);
+    });
+
+    await swipe('ai-suggestions-close', 10);
+    expect(buttons()).toHaveLength(3);
+    await swipe('ai-suggestions-close', 80);
+    await waitFor(() => expect(buttons()).toHaveLength(1));
   });
 
   // Defect: a lone starter opening a list of one, or the prompt lost for the title.
   it('picks a lone starter from the stack, and shows nothing without any', async () => {
     const tapped: string[] = [];
-    const { rerender } = render(
-      <SuggestionCardDeck
-        onSuggestionTap={(prompt) => tapped.push(prompt)}
-        suggestions={[starters[0]!]}
-      />,
+    const onSuggestionTap = (prompt: string) => tapped.push(prompt);
+    const { unmount } = render(
+      deck({ onSuggestionTap, suggestions: [starters[0]!] }),
     );
     fireEvent.press(screen.getByRole('button'));
     await waitFor(() =>
       expect(tapped).toEqual(['Plan a weekend in Lisbon for me']),
     );
+    unmount();
 
-    rerender(
-      <SuggestionCardDeck
-        onSuggestionTap={(prompt) => tapped.push(prompt)}
-        suggestions={[]}
-      />,
-    );
+    render(deck({ onSuggestionTap, suggestions: [] }));
     expect(screen.queryByTestId('ai-suggestions')).toBeNull();
   });
 
@@ -824,38 +835,50 @@ describe('SuggestionCardDeck', () => {
       }, [card.title]);
       return <Text testID={`inside ${card.title}`}>{card.title}</Text>;
     };
-    const factory = { SuggestionContent: Inside };
-    const view = (open: boolean) => (
-      <ComponentFactoryProvider componentFactory={factory}>
-        <SuggestionCardDeck
-          onSuggestionTap={() => {}}
-          isExpanded={open}
-          suggestions={starters}
-        />
-      </ComponentFactoryProvider>
-    );
-    const { rerender } = render(view(false));
-    rerender(view(true));
-    layOutSuggestions();
-    for (const title of ['Plan a weekend in Lisbon', 'Cook', 'Remind me']) {
-      fireEvent(
-        screen.getByTestId(`inside ${title}`, { includeHiddenElements: true }),
-        'layout',
-        { nativeEvent: { layout: { height: 100, width: 368, x: 0, y: 0 } } },
+    const view = (suggestions: SuggestionCardDeckProps['suggestions']) =>
+      deck(
+        { onSuggestionTap: () => {}, suggestions },
+        { SuggestionContent: Inside },
       );
-    }
-    await waitFor(() => expect(progress.Cook?.value).toBe(1), {
+    const { rerender } = render(view(starters));
+    openStack();
+    await waitFor(() => expect(progress['Remind me']?.value).toBe(1), {
       timeout: 3000,
     });
 
-    rerender(view(false));
-    await waitFor(() => expect(progress.Cook?.value).toBe(0), {
+    rerender(view([]));
+    await waitFor(() => expect(progress['Remind me']?.value).toBe(0), {
       timeout: 3000,
     });
+    rerender(view(starters));
     expect(mounts.sort()).toEqual([
       'Cook',
       'Plan a weekend in Lisbon',
       'Remind me',
     ]);
+  });
+});
+
+describe('useStarters', () => {
+  // Defect: starters left over the greeting once one filled the composer, or gone for good.
+  it('offers the starters only while the composer is empty', () => {
+    const composer = new MessageComposerState();
+    const suggestions = ['Cook'];
+    const { result } = renderHook(() => useStarters(composer, suggestions));
+    const offered = () => result.current.suggestions.length > 0;
+    expect(offered()).toBe(true);
+
+    act(() => composer.setText('Where'));
+    expect(offered()).toBe(false);
+    act(() => composer.setText(''));
+    expect(offered()).toBe(true);
+
+    let photo = '';
+    act(() => {
+      photo = composer.addAttachments([{ uri: 'file://photo.jpg' }])[0]!.id;
+    });
+    expect(offered()).toBe(false);
+    act(() => composer.removeAttachment(photo));
+    expect(offered()).toBe(true);
   });
 });

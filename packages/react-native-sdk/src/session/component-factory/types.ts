@@ -32,14 +32,9 @@ export type {
   UserMessageParams,
 };
 
-/**
- * What the `TopBar` slot renders: whether the conversation has messages, and whether the starters
- * show as a list, with the way to close it, which the design puts in the bar's leading button.
- */
+/** What the `TopBar` slot renders: whether the conversation has messages. */
 export type TopBarProps = {
   readonly hasMessages: boolean;
-  readonly suggestionsOpen: boolean;
-  readonly closeSuggestions: () => void;
 };
 
 /** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
