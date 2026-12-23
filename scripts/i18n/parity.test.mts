@@ -104,7 +104,6 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'composer.photo.remove.accessibilityLabel',
   'composer.photos.accessExpired.error',
   'composer.photos.chooseAgain.label',
-  'composer.photos.loading.error',
   'message.unsupportedStep.text',
   'toolCall.authorization.expiredTryAgain.text',
   'toolCall.authorization.failed.title',

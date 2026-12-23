@@ -348,15 +348,6 @@ export const MessageComposer = ({
                   defaultValue_other: '{{ count }} photos could not be added.',
                 })}
               />
-            ) : photosNotice === 'loading' ? (
-              <ComposerNotice
-                kind="info"
-                testID="ai-composer-photos-loading"
-                text={t(
-                  'composer.photos.loading.error',
-                  'Sending is paused until photos finish loading.',
-                )}
-              />
             ) : photosNotice === 'full' ? (
               <ComposerNotice
                 kind="info"

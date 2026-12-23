@@ -47,7 +47,6 @@ export type TranslationCatalog = {
   'composer.photos.failed.error_one': 'One photo could not be added.';
   'composer.photos.failed.error_other': '{{ count }} photos could not be added.';
   'composer.photos.label': 'Photos';
-  'composer.photos.loading.error': 'Sending is paused until photos finish loading.';
   'composer.send.accessibilityLabel': 'Send';
   'composer.startVoice.accessibilityLabel': 'Start voice mode';
   'composer.stop.accessibilityLabel': 'Stop';
