@@ -330,11 +330,6 @@ export interface StartCallOptions extends CallOptions {
   ringTimeout?: number | undefined;
   /** Keys to press after the person answers, for example `"ww1234#"`. */
   initialDigits?: string | undefined;
-  /**
-   * Custom SIP headers. A vendor that cannot send them refuses the call with a 400, so the call
-   * is not placed.
-   */
-  headers?: Readonly<Record<string, string>> | undefined;
   /** Data on the Stream call, which the agent in the call can read. */
   custom?: Readonly<Record<string, string>> | undefined;
 }

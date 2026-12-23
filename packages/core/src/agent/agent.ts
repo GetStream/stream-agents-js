@@ -220,14 +220,8 @@ export class Agent {
         'a call needs a number to ring from and one to ring',
       );
     }
-    const {
-      voicemail,
-      ringTimeout,
-      initialDigits,
-      headers,
-      custom,
-      ...holding
-    } = options;
+    const { voicemail, ringTimeout, initialDigits, custom, ...holding } =
+      options;
     if (voicemail !== undefined) checkVoicemail(voicemail, ringTimeout);
 
     // Placing the call makes its own routing rule pinned to the call of the session it names,
@@ -238,7 +232,6 @@ export class Agent {
       to,
       ringTimeout,
       initialDigits,
-      headers,
       custom,
       detectVoicemail: voicemail !== undefined,
       tags: this.options.costTracking,

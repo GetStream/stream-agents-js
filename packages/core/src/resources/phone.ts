@@ -40,11 +40,6 @@ export interface PlaceCallOptions {
   readonly ringTimeout?: number | undefined;
   /** Keys to press after the person answers, for example `"ww1234#"`. */
   readonly initialDigits?: string | undefined;
-  /**
-   * Custom SIP headers. A vendor that cannot send them refuses the call with a 400, so the
-   * call is not placed.
-   */
-  readonly headers?: Readonly<Record<string, string>> | undefined;
   /** Data on the Stream call, which the agent in the call can read. */
   readonly custom?: Readonly<Record<string, string>> | undefined;
   /**
@@ -349,9 +344,6 @@ export function placeCallBody(
       ? { ring_timeout_seconds: Math.round(options.ringTimeout) }
       : {}),
     ...(options.initialDigits ? { initial_digits: options.initialDigits } : {}),
-    ...(options.headers && Object.keys(options.headers).length
-      ? { headers: options.headers }
-      : {}),
     ...(options.custom && Object.keys(options.custom).length
       ? { custom: options.custom }
       : {}),

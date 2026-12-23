@@ -61,7 +61,6 @@ describe('client.phone', () => {
       sessionId: 'sess_1',
       ringTimeout: 30,
       initialDigits: 'ww1#',
-      headers: { 'X-Ref': '1' },
       custom: { order: '42' },
       detectVoicemail: true,
       tags: { team: 'sales' },
@@ -73,7 +72,6 @@ describe('client.phone', () => {
       session_id: 'sess_1',
       ring_timeout_seconds: 30,
       initial_digits: 'ww1#',
-      headers: { 'X-Ref': '1' },
       custom: { order: '42' },
       detect_voicemail: true,
       tags: { team: 'sales' },
@@ -110,7 +108,7 @@ describe('client.phone', () => {
       status: 400,
       body: {
         error: {
-          message: 'headers are not supported',
+          message: 'the number is not yours',
           type: 'bad_request',
           code: 'unsupported',
         },
@@ -122,7 +120,6 @@ describe('client.phone', () => {
         api.phone.calls.create({
           from: '+15125550100',
           to: '+15125550123',
-          headers: { 'X-Ref': '1' },
         }),
       (error: unknown) => error instanceof RouterError && error.status === 400,
     );

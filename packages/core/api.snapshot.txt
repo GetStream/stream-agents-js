@@ -900,7 +900,6 @@ interface PlaceCallOptions
     custom?: Readonly<Record<string, string>> | undefined
     detectVoicemail?: boolean | undefined
     from: string
-    headers?: Readonly<Record<string, string>> | undefined
     initialDigits?: string | undefined
     ringTimeout?: number | undefined
     sessionId?: string | undefined
@@ -2291,7 +2290,6 @@ interface StandardToolSchema<Input, Output>
 interface StartCallOptions
     custom?: Readonly<Record<string, string>> | undefined
     decisions?: boolean
-    headers?: Readonly<Record<string, string>> | undefined
     initialDigits?: string | undefined
     interim?: boolean
     reconnect?: false | ReconnectOptions
