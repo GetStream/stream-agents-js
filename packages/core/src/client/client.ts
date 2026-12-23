@@ -34,6 +34,7 @@ import { SpendLimits } from '../resources/spend-limits/spend-limits.js';
 import type { ClientState } from '../session/state-types.js';
 import { StreamPeers } from '../stream/peers.js';
 import { type StreamClients } from '../stream/types.js';
+import { Phone } from '../resources/phone.js';
 import { Teams } from '../resources/teams.js';
 import { Tools } from '../tools/tools.js';
 import {
@@ -191,6 +192,8 @@ export class StreamAgents {
   readonly spendLimits: SpendLimits;
   /** The organization's teams and their spend limits. Server side only. */
   readonly teams: Teams;
+  /** Your phone numbers and the calls placed from them. Server side only. */
+  readonly phone: Phone;
   /** The accounts the app and its users hold at connectors, such as a user's Linear. Server side only. */
   readonly connections: Connections;
   /** The conversations agents hold in chat channels, reached without a live session. */
@@ -238,6 +241,7 @@ export class StreamAgents {
     this.scheduledTasks = new ScheduledTasks(this);
     this.spendLimits = new SpendLimits(this);
     this.teams = new Teams(this, this.spendLimits);
+    this.phone = new Phone(this);
     this.connections = new Connections(this);
     this.conversations = new Conversations(this);
     this.peers = new StreamPeers(this.backend);

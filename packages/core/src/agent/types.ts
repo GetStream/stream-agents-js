@@ -2,6 +2,7 @@ import type { BackendOptions } from '../backend/options.js';
 import type { StreamAgents } from '../client/client.js';
 import type { Schemas } from '../client/client.js';
 import type { Edge } from './edge.js';
+import type { Voicemail } from '../resources/phone.js';
 import type { SessionOptions } from '../session/types.js';
 import type { Tools } from '../tools/tools.js';
 import type { UIDeclaration } from '../ui/types.js';
@@ -311,6 +312,29 @@ export interface CallOptions extends SessionOptions {
    * `invalid_timezone`, and the session is not opened.
    */
   timezone?: string;
+}
+
+/** The options of `startCall`: how it places the call, plus the options of the session it opens. */
+export interface StartCallOptions extends CallOptions {
+  /**
+   * What the agent does when an answering machine answers: `hang_up` or `leave_message`. The
+   * vendor reports the machine, or the router decides from the first words when the vendor
+   * cannot. A message must have 1 to 1000 characters, not only spaces. `leave_message` does not
+   * work with a speech-to-speech agent. `startCall` refuses these before it places the call.
+   */
+  voicemail?: Voicemail | undefined;
+  /**
+   * How long the phone rings before the call stops, in seconds. Empty keeps the default of the
+   * vendor, which is long enough to reach voicemail.
+   */
+  ringTimeout?: number | undefined;
+  /** Keys to press after the person answers, for example `"ww1234#"`. */
+  initialDigits?: string | undefined;
+  /**
+   * Custom data for the Stream call, as string pairs. The agent in the call can read it. Do not
+   * use the key `phone_number`.
+   */
+  custom?: Readonly<Record<string, string>> | undefined;
 }
 
 /** How the next call to a number is waited for, and then held. */

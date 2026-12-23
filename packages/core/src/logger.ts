@@ -6,7 +6,7 @@ import { RouterError, SocketClosedError } from './errors/index.js';
  *
  * - `agents:dispatch`: a worker running the app's tools, the tools it runs and how their calls went.
  * - `agents:router`: a session's socket to the router connecting, failing and closing, as
- *   `@stream-io/ws` says it.
+ *   `@stream-io/ws` says it, and the transfers and key presses of `client.phone`.
  * - `agents:session`: what a session makes of its socket dropping, the dials after it and
  *   resuming, and the app's own listeners that threw.
  * - `agents:stream`: the Stream Chat and Video clients built for the user.
