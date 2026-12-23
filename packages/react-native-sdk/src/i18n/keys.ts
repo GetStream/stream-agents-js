@@ -10,6 +10,7 @@
  * pass `count`.
  */
 export type TranslationCatalog = {
+  'common.cancel.label': 'Cancel';
   'common.close.label': 'Close';
   'common.copied.label': 'Copied';
   'common.copy.label': 'Copy';
@@ -52,6 +53,32 @@ export type TranslationCatalog = {
   'composer.stop.accessibilityLabel': 'Stop';
   'composer.suggestions.label': 'Suggestions';
   'composer.suggestions.showAll.description': 'Shows all the suggestions';
+  'history.changeFailed.text': "Couldn't save that change";
+  'history.delete.description': "'{{ title }}' will be deleted for good.";
+  'history.delete.title': 'Delete conversation?';
+  'history.empty.description': 'Start a chat and it will show up here';
+  'history.empty.title': 'No conversations yet';
+  'history.failed.title': "Couldn't load conversations";
+  'history.group.earlier': 'Earlier';
+  'history.group.pinned': 'Pinned';
+  'history.group.previous7Days': 'Previous 7 Days';
+  'history.group.today': 'Today';
+  'history.header.title': 'Chats';
+  'history.newChat.label': 'New chat';
+  'history.noResults.description': 'Try another word or check the spelling';
+  'history.noResults.title': 'No conversations found';
+  'history.open.label': 'Open sidebar';
+  'history.rename.label': 'Conversation title';
+  'history.rename.save.label': 'Save';
+  'history.rename.title': 'Rename conversation';
+  'history.row.delete.label': 'Delete';
+  'history.row.more.label': 'More options';
+  'history.row.pin.label': 'Pin';
+  'history.row.rename.label': 'Rename';
+  'history.row.unpin.label': 'Unpin';
+  'history.search.clear.accessibilityLabel': 'Clear search';
+  'history.search.label': 'Search';
+  'history.untitled.label': 'New conversation';
   'message.actions.accessibilityLabel': 'Reply actions';
   'message.actions.rateNegative.label': 'Bad response';
   'message.actions.ratePositive.label': 'Good response';

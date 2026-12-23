@@ -184,6 +184,19 @@ export {
   useSuggestionCard,
 } from './composer/suggestions/context';
 
+export {
+  AgentHistoryView,
+  type AgentHistoryViewProps,
+} from './history/AgentHistoryView';
+export {
+  AgentHistoryMenuButton,
+  type AgentHistoryMenuButtonProps,
+} from './history/AgentHistoryMenuButton';
+export {
+  AgentHistoryToggle,
+  type AgentHistoryToggleProps,
+} from './history/AgentHistoryToggle';
+
 export * from './dictation';
 
 export * from './generative-ui/index';
@@ -217,6 +230,7 @@ export * from './shared/message';
 export * from './shared/tools';
 export * from './shared/generative-ui';
 export * from './shared/composer';
+export * from './shared/history';
 export {
   network,
   type ForegroundReporter,
