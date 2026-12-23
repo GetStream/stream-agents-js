@@ -13,11 +13,13 @@ export type OverflowEdges = { readonly start: boolean; readonly end: boolean };
 const NONE: OverflowEdges = { end: false, start: false };
 
 /**
- * Whether a row has more to scroll to before and after what is in view: for fading the edges that hide it. Measured after each render, as the scroller resizes, and on the
+ * Whether there is more to scroll to before and after what is in view, along `axis`: for fading
+ * the edges that hide it. Measured after each render, as the scroller resizes, and on the
  * `onScroll` it returns, which the scroller calls. Right-to-left rows count from their start.
  */
 export const useOverflowEdges = (
   scroller: RefObject<HTMLElement | null>,
+  axis: 'x' | 'y' = 'x',
 ): OverflowEdges & { readonly onScroll: () => void } => {
   const [edges, setEdges] = useState(NONE);
   const onScroll = useCallback(() => {
@@ -25,13 +27,15 @@ export const useOverflowEdges = (
     if (!element) {
       return;
     }
-    const at = Math.abs(element.scrollLeft);
+    const at = Math.abs(axis === 'x' ? element.scrollLeft : element.scrollTop);
+    const seen = axis === 'x' ? element.clientWidth : element.clientHeight;
+    const whole = axis === 'x' ? element.scrollWidth : element.scrollHeight;
     const start = at > 1;
-    const end = at + element.clientWidth < element.scrollWidth - 1;
+    const end = at + seen < whole - 1;
     setEdges((was) =>
       was.start === start && was.end === end ? was : { end, start },
     );
-  }, [scroller]);
+  }, [axis, scroller]);
   // What it holds may change with any render, and the scroller itself may come and go.
   const observed = useRef<{ element: HTMLElement; observer: ResizeObserver }>(
     undefined,

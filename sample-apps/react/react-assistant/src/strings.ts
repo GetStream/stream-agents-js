@@ -2,7 +2,6 @@ import type { TranslationDictionary } from '@stream-io/stream-agents-react';
 
 /** The words of Stream's views that name the assistant, which here is Juno rather than "the agent". */
 export const JUNO_ENGLISH = {
-  'composer.input.placeholder': 'Ask Juno',
   'voice.trouble.cantHear.text':
     "Juno can't hear you right now: speech recognition isn't working.",
   'voice.trouble.cantAnswer.text':
@@ -51,7 +50,7 @@ export const JUNO_ITALIAN = {
   'common.tryAgain.label': 'Riprova',
 
   // The composer.
-  'composer.input.placeholder': 'Chiedi a Juno',
+  'composer.input.placeholder': 'Chiedi qualsiasi cosa',
   'composer.input.accessibilityLabel': 'Messaggio',
   'composer.send.accessibilityLabel': 'Invia',
   'composer.stop.accessibilityLabel': 'Interrompi',
@@ -107,6 +106,36 @@ export const JUNO_ITALIAN = {
     'Il riconoscimento vocale non è consentito. Controlla le autorizzazioni del browser.',
   'composer.suggestions.label': 'Suggerimenti',
   'composer.suggestions.showAll.description': 'Mostra tutti i suggerimenti',
+
+  // The history.
+  'history.open.label': 'Apri la barra laterale',
+  'history.close.label': 'Chiudi la barra laterale',
+  'history.sidebar.label': 'Conversazioni',
+  'history.header.title': 'Chat',
+  'history.newChat.label': 'Nuova chat',
+  'history.search.label': 'Cerca',
+  'history.search.clear.accessibilityLabel': 'Cancella la ricerca',
+  'history.group.pinned': 'In evidenza',
+  'history.group.today': 'Oggi',
+  'history.group.previous7Days': 'Ultimi 7 giorni',
+  'history.group.earlier': 'Meno recenti',
+  'history.untitled.label': 'Nuova conversazione',
+  'history.row.more.label': 'Altre opzioni',
+  'history.row.pin.label': 'Metti in evidenza',
+  'history.row.unpin.label': 'Togli da In evidenza',
+  'history.row.rename.label': 'Rinomina',
+  'history.row.delete.label': 'Elimina',
+  'history.rename.label': 'Titolo della conversazione',
+  'history.delete.title': 'Eliminare la conversazione?',
+  'history.delete.description':
+    '«{{ title }}» verrà eliminata definitivamente.',
+  'history.empty.title': 'Ancora nessuna conversazione',
+  'history.empty.description': 'Inizia una chat e la troverai qui',
+  'history.noResults.title': 'Nessuna conversazione trovata',
+  'history.noResults.description':
+    "Prova un'altra parola o controlla l'ortografia",
+  'history.failed.title': 'Non è stato possibile caricare le conversazioni',
+  'history.changeFailed.text': 'Non è stato possibile salvare la modifica',
 
   // Messages.
   'message.actions.accessibilityLabel': 'Azioni sulla risposta',
@@ -203,6 +232,7 @@ export const JUNO_ITALIAN = {
   'voice.mute.accessibilityLabel': 'Disattiva il microfono',
   'voice.unmute.accessibilityLabel': 'Attiva il microfono',
   'voice.hangUp.accessibilityLabel': 'Riaggancia',
+  'voice.muted.text': 'Il tuo microfono è disattivato',
   'voice.trouble.cantHear.text':
     'Juno non riesce a sentirti: il riconoscimento vocale non funziona.',
   'voice.trouble.cantAnswer.text':

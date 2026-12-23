@@ -6,8 +6,7 @@
   --border: #e3e5ea;
   --accent: #005fff;
   --danger: #d92f26;
-  --sidebar: #f7f8fa;
-  --sidebar-hover: #eaecf0;
+  --hover: #eaecf0;
   /* One curve for everything that moves: quick to start, gentle to land. */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration: 260ms;
@@ -30,8 +29,7 @@
     --text: #eceef2;
     --muted: #9aa0ab;
     --border: #2c2f36;
-    --sidebar: #16171b;
-    --sidebar-hover: #24262c;
+    --hover: #24262c;
     color-scheme: dark;
   }
 }
@@ -42,8 +40,7 @@
   --text: #eceef2;
   --muted: #9aa0ab;
   --border: #2c2f36;
-  --sidebar: #16171b;
-  --sidebar-hover: #24262c;
+  --hover: #24262c;
   color-scheme: dark;
 }
 
@@ -66,14 +63,9 @@ button {
   cursor: pointer;
 }
 
-.app {
-  display: flex;
-  height: 100%;
-}
-
+/* Beside the sidebar, or under it on a narrow window. */
 .main {
-  flex: 1;
-  min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -82,8 +74,10 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 56px;
-  padding: 8px 12px;
+  flex: none;
+  /* As the sidebar's own header is, so the button that opens it is where the one that closes it was. */
+  height: 72px;
+  padding: 0 16px;
 }
 
 .top-bar h1 {
@@ -97,17 +91,14 @@ button {
   text-overflow: ellipsis;
 }
 
-/* On a phone the title sits between the menu and new chat buttons, as the apps have it. */
+/* On a narrow window the title sits between the sidebar's and new chat buttons, as the phones'
+   apps have it. The line is a shadow, to leave the buttons in the middle of the bar. */
 .narrow .top-bar {
-  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 -1px var(--border);
 }
 
 .narrow .top-bar h1 {
   text-align: center;
-}
-
-.wide .top-bar {
-  padding: 8px 20px;
 }
 
 .wide .top-bar h1 {
@@ -127,9 +118,6 @@ button {
 }
 
 .icon-button,
-.new-chat,
-.sections li,
-.sections .delete,
 .control {
   transition:
     background-color var(--duration-fast) ease,
@@ -139,7 +127,7 @@ button {
 }
 
 .icon-button:hover {
-  background: var(--sidebar-hover);
+  background: var(--hover);
   color: var(--text);
 }
 
@@ -156,201 +144,23 @@ button {
   display: flex;
 }
 
-/* Beside the conversation on a wide window. Its width moves as it folds, and the list keeps
-   its own width meanwhile, so it slides under the edge rather than squeezing. */
-.sidebar {
-  width: 272px;
-  flex: none;
-  display: flex;
-  overflow: hidden;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
-  transition: width var(--duration) var(--ease);
-}
-
-.sidebar.collapsed {
-  width: 56px;
-}
-
-.sidebar > .conversation-list {
-  width: 272px;
-  flex: none;
-  animation: fade-in var(--duration) var(--ease) backwards;
-}
-
-/* Folded on a wide window: enough to open it again or start a conversation. */
-.sidebar-rail {
-  width: 56px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 0 12px;
-  animation: fade-in var(--duration) var(--ease) backwards;
-}
-
-.rail-bottom {
-  margin-top: auto;
-}
-
-/* Over the conversation on a narrow one. */
-.drawer {
-  position: fixed;
-  inset: 0 auto 0 0;
-  width: min(300px, 85vw);
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
-  transform: translateX(-100%);
-  transition:
-    transform var(--duration) var(--ease),
-    box-shadow var(--duration) var(--ease);
-  z-index: 20;
-}
-
-.drawer.open {
-  transform: none;
-  box-shadow: 8px 0 32px rgb(0 0 0 / 0.12);
-}
-
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: rgb(0 0 0 / 0.3);
-  z-index: 10;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration) var(--ease);
-}
-
-.scrim.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.conversation-list {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 10px 8px 8px;
-  gap: 4px;
-}
-
-.sidebar-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 2px 6px;
-}
-
-.brand {
-  font-weight: 600;
-}
-
-.new-chat {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  font-weight: 500;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-}
-
-.new-chat:hover {
-  background: var(--sidebar-hover);
-}
-
-.search {
-  margin: 2px 2px 6px;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.sections {
-  overflow-y: auto;
-  flex: 1;
-  margin: 0 -8px;
-  padding: 0 8px;
-}
-
-.sections h3 {
-  margin: 14px 10px 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.sections ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.sections li {
-  display: flex;
-  align-items: center;
-  border-radius: 8px;
-}
-
-.sections li:hover,
-.sections li.selected {
-  background: var(--sidebar-hover);
-}
-
-.sections .open {
+/* The sidebar's footer, in the colors of Stream's sidebar around it. */
+.account {
   flex: 1;
   min-width: 0;
-  text-align: left;
-  padding: 7px 10px;
-  border: none;
-  background: transparent;
-  font-size: 0.9rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sections .delete {
-  display: grid;
-  place-items: center;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  opacity: 0;
-  padding: 6px 8px;
-}
-
-.sections .delete:hover {
-  color: var(--danger);
-}
-
-.sections li:hover .delete,
-.sections li.selected .delete,
-.sections .delete:focus-visible {
-  opacity: 1;
-}
-
-/* There is no hover on a phone, so the delete button stays in sight. */
-@media (hover: none) {
-  .sections .delete {
-    opacity: 1;
-  }
-}
-
-.signed-in {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 8px 4px;
-  border-top: 1px solid var(--border);
+  color: var(--str-agents__text-primary);
+}
+
+.account .icon-button {
+  color: var(--str-agents__text-secondary);
+}
+
+.account .icon-button:hover {
+  background: var(--str-agents__background-utility-hover);
+  color: var(--str-agents__text-primary);
 }
 
 .avatar {
@@ -365,32 +175,29 @@ button {
   font-weight: 600;
 }
 
-.signed-in-text {
+.account-text {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.signed-in-name {
-  font-weight: 500;
-  font-size: 0.9rem;
-}
-
-.signed-in-id {
-  color: var(--muted);
-  font-size: 0.8rem;
+.account-name,
+.account-id {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.list-empty {
-  margin: 16px 10px;
-  color: var(--muted);
-  font-size: 0.85rem;
+.account-name {
+  font-weight: 500;
 }
 
-.list-failure,
+.account-id {
+  color: var(--str-agents__text-secondary);
+  font-size: 0.8rem;
+}
+
 .failure-pill {
   color: var(--danger);
   font-size: 0.85rem;
@@ -613,18 +420,23 @@ button {
   animation: rise 360ms 80ms var(--ease) backwards;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 24px;
 }
 
 .control {
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   border: none;
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--str-agents__button-secondary-bg);
+  color: var(--str-agents__text-primary);
   display: grid;
   place-items: center;
+}
+
+.control svg {
+  width: 32px;
+  height: 32px;
 }
 
 .control:active:not(:disabled) {
@@ -632,7 +444,7 @@ button {
 }
 
 .control:hover:not(:disabled) {
-  background: var(--sidebar-hover);
+  background: var(--hover);
 }
 
 .control:focus-visible {
@@ -693,11 +505,6 @@ button {
 
 /* Somebody who asked their system for less motion gets the same page without it. */
 @media (prefers-reduced-motion: reduce) {
-  .sidebar,
-  .sidebar > .conversation-list,
-  .sidebar-rail,
-  .drawer,
-  .scrim,
   .chat,
   .voice-mode,
   .call-controls,
@@ -1024,9 +831,4 @@ button {
   margin: 0 auto;
   padding: 0 16px;
   overflow-y: auto;
-}
-
-/* The starters step aside while the person dictates, as in the SDK's AgentSessionView. */
-.chat:has(.composer-bar .str-agents__dictation) .str-agents__suggestions {
-  display: none;
 }

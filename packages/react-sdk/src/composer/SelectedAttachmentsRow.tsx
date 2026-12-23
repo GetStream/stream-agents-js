@@ -10,11 +10,12 @@ import {
   useIsomorphicLayoutEffect,
 } from '@stream-io/stream-agents/react';
 
-import { IconFile, IconXmark } from '../icons.js';
+import { IconXmark } from '../icons.js';
 import { cx, isRtl } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { isPicture } from './files.js';
+import { FileTypeIcon } from './FileTypeIcon.js';
 import type { ComposerAttachment } from './MessageComposerState.js';
 
 // An object URL per picked picture, made once and revoked once it is removed or the row goes.
@@ -120,10 +121,10 @@ export type SelectedAttachmentsRowProps = {
 
 /**
  * The files picked for the next question, in one row that scrolls sideways: pictures as square
- * thumbnails, others with their name and size, each with a remove button that shows on hover and
- * focus (always, on a touch screen). Left and Right move between the remove buttons. A file pops
- * in as it is added, and a screen reader hears of each one added or removed. A picture whose
- * `status` is `failed`, as it couldn't be read, says so.
+ * thumbnails, others as a card with their type, name and size, each with a remove button. Left and
+ * Right move between the remove buttons. A file pops in as it is added, and a screen reader hears
+ * of each one added or removed. A picture whose `status` is `failed`, as it couldn't be read, says
+ * so.
  */
 export const SelectedAttachmentsRow = ({
   attachments,
@@ -224,7 +225,7 @@ export const SelectedAttachmentsRow = ({
                   />
                 ) : (
                   <div className="str-agents__attachment-preview__item-content">
-                    <IconFile />
+                    <FileTypeIcon name={name} />
                     <div className="str-agents__attachment-preview__file-metadata">
                       <div
                         className="str-agents__attachment-preview__file-name"

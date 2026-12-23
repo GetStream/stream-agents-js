@@ -1,6 +1,6 @@
 import type { DictationPhase } from '@stream-io/stream-agents/react';
 
-import { IconLoading, IconSend, IconStopFill, IconXmark } from '../icons.js';
+import { IconLoading, IconSend, IconStopCircle, IconXmark } from '../icons.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { VoiceWaveform } from './VoiceWaveform.js';
 
@@ -80,7 +80,7 @@ export const DictationView = ({
             )}
             type="button"
           >
-            <IconStopFill />
+            <IconStopCircle />
           </button>
         </>
       ) : (

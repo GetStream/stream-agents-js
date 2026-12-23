@@ -1,0 +1,631 @@
+/* The history sidebar: past conversations by day, their search, and what shows without any.
+ * Written for this package. */
+
+.str-agents__history {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-inline-end: 1px solid var(--str-agents__border-core-default);
+  background-color: var(--str-agents__background-core-elevation-1);
+  font-size: var(--str-agents__typography-font-size-sm);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+
+.str-agents__history__header {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  height: 72px;
+  padding-inline: var(--str-agents__spacing-md);
+}
+.str-agents__history__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--str-agents__typography-font-size-lg);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-relaxed);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.str-agents__history__icon-button {
+  all: unset;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--str-agents__radius-full);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+}
+.str-agents__history__icon-button svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+.str-agents__history__icon-button:hover {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__history__icon-button:active {
+  background-color: var(--str-agents__background-utility-pressed);
+}
+
+/* New chat and the search, which stay as the list scrolls. */
+.str-agents__history__controls {
+  flex-shrink: 0;
+}
+/* The divider over a list that has scrolled, which takes no room. */
+.str-agents__history__controls[data-scrolled] {
+  box-shadow: 0 1px 0 var(--str-agents__border-core-default);
+}
+/* A row like the conversations', 40px with the 2px over and under it. */
+.str-agents__history__new-chat {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-sm);
+  width: calc(100% - 2 * var(--str-agents__spacing-xxs));
+  height: 36px;
+  margin: 2px var(--str-agents__spacing-xxs) 10px;
+  padding-inline: var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-md);
+  cursor: pointer;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+}
+.str-agents__history__new-chat svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__history__new-chat:hover {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__history__new-chat:active {
+  background-color: var(--str-agents__background-utility-pressed);
+}
+.str-agents__history__search {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  height: 40px;
+  margin: 0 var(--str-agents__spacing-md) var(--str-agents__spacing-xs);
+  padding-inline: var(--str-agents__spacing-sm) var(--str-agents__spacing-xs);
+  border: 1px solid var(--str-agents__border-core-default);
+  border-radius: var(--str-agents__radius-full);
+}
+.str-agents__history__search:focus-within {
+  border-color: var(--str-agents__accent-primary);
+  box-shadow: 0 0 0 2px var(--str-agents__border-utility-focused);
+}
+.str-agents__history__search:has(:disabled) {
+  border-color: var(--str-agents__border-utility-disabled);
+  color: var(--str-agents__text-disabled);
+}
+.str-agents__history__search svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__history__search-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--str-agents__text-primary);
+  font: inherit;
+  appearance: none;
+  caret-color: var(--str-agents__system-caret);
+}
+.str-agents__history__search-input::placeholder {
+  color: var(--str-agents__input-text-placeholder);
+  opacity: 1;
+}
+.str-agents__history__search-input:disabled {
+  cursor: not-allowed;
+}
+.str-agents__history__search-input:disabled::placeholder {
+  color: inherit;
+}
+/* The field has a clear button of its own. */
+.str-agents__history__search-input::-webkit-search-cancel-button {
+  display: none;
+}
+.str-agents__history__search-clear {
+  all: unset;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--str-agents__radius-full);
+  cursor: pointer;
+}
+.str-agents__history__search-clear:hover {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__history__icon-button:focus-visible,
+.str-agents__history__search-clear:focus-visible,
+.str-agents__history__new-chat:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+/* The rows, the only part that scrolls. */
+.str-agents__history__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+.str-agents__history__group {
+  margin: 0;
+  padding: var(--str-agents__spacing-md) var(--str-agents__spacing-md)
+    var(--str-agents__spacing-xs);
+  color: var(--str-agents__text-tertiary);
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-tight);
+}
+/* The room over the divider is part of the first heading's. */
+.str-agents__history__list > :first-child > .str-agents__history__group {
+  padding-top: var(--str-agents__spacing-xs);
+}
+.str-agents__history__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.str-agents__history__row {
+  /* Beside the title: more once the more button shows. */
+  --_str-agents-history-title-end: var(--str-agents__spacing-sm);
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding-inline: var(--str-agents__spacing-xxs);
+}
+.str-agents__history__open {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 10px var(--_str-agents-history-title-end) 10px
+    var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* A long press opens the menu, and nothing of the browser's. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* On the app's side whatever direction its title takes, so not `start`. */
+.str-agents__history__row:dir(rtl) > .str-agents__history__open {
+  padding-right: var(--str-agents__spacing-sm);
+  padding-left: var(--_str-agents-history-title-end);
+  text-align: right;
+}
+.str-agents__history__open[aria-current] {
+  height: 36px;
+  padding-block: var(--str-agents__spacing-xs);
+  background-color: var(--str-agents__background-utility-selected);
+}
+/* Not on touch, where a row would stay hovered after a tap. */
+@media (hover: hover) {
+  .str-agents__history__row:hover
+    > .str-agents__history__open:not([aria-current], :focus-visible) {
+    background-color: var(--str-agents__background-utility-hover);
+  }
+}
+.str-agents__history__open:active:not([aria-current]) {
+  background-color: var(--str-agents__background-utility-pressed);
+}
+/* Inside the row, whose edges the list would cut off, and with no fill, which would hide it. */
+.str-agents__history__open:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: -2px;
+  background-color: transparent;
+}
+/* Over the row's end. It shows for a mouse on the row, for the keyboard, and while its menu is
+   open: on touch, only then. */
+.str-agents__history__more {
+  all: unset;
+  position: absolute;
+  inset-inline-end: var(--str-agents__spacing-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--str-agents__radius-full);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+.str-agents__history__more svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__history__open:focus-visible + .str-agents__history__more,
+.str-agents__history__more:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.str-agents__history__row:has(
+  > :focus-visible,
+  > .str-agents__history__more[aria-expanded='true']
+) {
+  --_str-agents-history-title-end: 48px;
+}
+@media (hover: hover) {
+  .str-agents__history__row:hover {
+    --_str-agents-history-title-end: 48px;
+  }
+  .str-agents__history__row:hover > .str-agents__history__more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .str-agents__history__more:hover {
+    background-color: var(--str-agents__background-utility-hover);
+  }
+}
+.str-agents__history__more[aria-expanded='true'] {
+  background-color: var(--str-agents__background-utility-selected);
+}
+.str-agents__history__more:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+/* The list stays put as a refresh adds rows above, and the menu follows its row. The browser's
+   own adjusting would be a scroll, which closes the menu. */
+.str-agents__history__list:has([aria-expanded='true']) {
+  overflow-anchor: none;
+}
+
+/* Room for the notice over its end, so that the last row can be scrolled clear of it. */
+.str-agents__history__list:has(
+  + .str-agents__history__notice-place > .str-agents__history__notice
+) {
+  padding-bottom: 52px;
+  scroll-padding-bottom: 52px;
+}
+
+/* The title as a field, in the place of the row. */
+.str-agents__history__rename {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  /* 32px tall. With a height instead, Chrome draws the text 1px under where the row had it. */
+  padding: 6px var(--str-agents__spacing-sm);
+  border: 0;
+  border-radius: var(--str-agents__radius-md);
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: -2px;
+  background: transparent;
+  color: var(--str-agents__text-primary);
+  font: inherit;
+  text-align: left;
+  caret-color: var(--str-agents__system-caret);
+}
+.str-agents__history__row:dir(rtl) > .str-agents__history__rename {
+  text-align: right;
+}
+.str-agents__history__rename::placeholder {
+  color: var(--str-agents__input-text-placeholder);
+  opacity: 1;
+}
+
+/* In focus once Retry is pressed, or as the row of an open menu goes. */
+.str-agents__history__list:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: -2px;
+}
+/* Watched for coming into view, which something without a height may never do. */
+.str-agents__history__end {
+  flex-shrink: 0;
+  height: 1px;
+}
+
+/* In place of the next page, which could not be read. */
+.str-agents__history__page-failed {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--str-agents__spacing-sm);
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
+}
+
+.str-agents__history__placeholder {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 40px;
+  padding-inline: var(--str-agents__spacing-md);
+}
+.str-agents__history__placeholder-bar {
+  width: 200px;
+  height: 16px;
+  border-radius: var(--str-agents__radius-full);
+  background: linear-gradient(
+    to right,
+    var(--str-agents__background-core-surface-default),
+    transparent
+  );
+}
+.str-agents__history__placeholder-bar:dir(rtl) {
+  background: linear-gradient(
+    to left,
+    var(--str-agents__background-core-surface-default),
+    transparent
+  );
+}
+
+/* What shows in the place of the rows, in the middle of their room. */
+.str-agents__history__message:not(:empty) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: var(--str-agents__spacing-xl);
+}
+.str-agents__history__note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.str-agents__history__note-icon {
+  display: inline-flex;
+  margin-bottom: var(--str-agents__spacing-sm);
+  color: var(--str-agents__text-tertiary);
+}
+.str-agents__history__note-icon svg {
+  width: 32px;
+  height: 32px;
+}
+.str-agents__history__note-title {
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+}
+.str-agents__history__note-description {
+  margin-top: var(--str-agents__spacing-xxs);
+  color: var(--str-agents__text-secondary);
+}
+.str-agents__history__note .str-agents__button {
+  margin-top: var(--str-agents__spacing-sm);
+}
+
+.str-agents__history__footer {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 60px;
+  padding-inline: var(--str-agents__spacing-md);
+  border-top: 1px solid var(--str-agents__border-core-default);
+}
+
+/* The menu of a row, in the top layer of the page and put beside its button by the view. */
+.str-agents__history__menu {
+  position: fixed;
+  inset: auto;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--str-agents__spacing-xxxs);
+  width: 224px;
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: var(--str-agents__spacing-xxs);
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--str-agents__radius-menu);
+  outline: none;
+  background-color: var(--str-agents__background-core-elevation-2);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+  color: var(--str-agents__text-primary);
+  animation: str-agents__fade-in 150ms ease;
+}
+.str-agents__history__menu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  height: 32px;
+  padding: var(--str-agents__spacing-xs);
+  /* The menu's corner less the padding, so that the two run side by side whatever a brand's is. */
+  border-radius: max(
+    0px,
+    var(--str-agents__radius-menu) - var(--str-agents__spacing-xxs)
+  );
+  cursor: pointer;
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+}
+.str-agents__history__menu-item svg {
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+  color: var(--str-agents__text-secondary);
+}
+.str-agents__history__menu-item:is(:hover, :focus-visible) {
+  background-color: var(--str-agents__background-utility-hover);
+}
+.str-agents__history__menu-item:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+.str-agents__history__menu-item--destructive,
+.str-agents__history__menu-item--destructive svg {
+  color: var(--str-agents__accent-error);
+}
+
+/* Asks before a delete, in the middle of the window. */
+.str-agents__history__dialog {
+  box-sizing: border-box;
+  width: 304px;
+  max-width: calc(100vw - 32px);
+  padding: var(--str-agents__spacing-xl);
+  border: 0;
+  border-radius: var(--str-agents__radius-xl);
+  outline: none;
+  background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-3);
+  color: var(--str-agents__text-primary);
+  text-align: center;
+}
+.str-agents__history__dialog::backdrop {
+  background-color: rgba(26, 27, 37, 0.5);
+}
+.str-agents__theme-dark .str-agents__history__dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.75);
+}
+.str-agents__history__dialog-title {
+  margin: 0;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+.str-agents__history__dialog-description {
+  margin: var(--str-agents__spacing-xs) 0 var(--str-agents__spacing-xl);
+  color: var(--str-agents__text-secondary);
+  overflow-wrap: anywhere;
+}
+.str-agents__history__dialog .str-agents__button {
+  width: 100%;
+  height: 40px;
+}
+.str-agents__history__dialog-delete {
+  margin-bottom: var(--str-agents__spacing-xs);
+  background-color: var(--str-agents__accent-error);
+  color: var(--str-agents__base-white);
+}
+
+/* Says that a change was refused, over the end of the list. */
+.str-agents__history__notice-place {
+  position: relative;
+}
+.str-agents__history__notice {
+  position: absolute;
+  bottom: var(--str-agents__spacing-xs);
+  inset-inline: var(--str-agents__spacing-xs);
+  box-sizing: border-box;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-lg);
+  background-color: var(--str-agents__background-core-elevation-1);
+  box-shadow: var(--str-agents__shadow-elevation-2);
+  animation: str-agents__fade-in 150ms ease;
+  pointer-events: none;
+}
+
+/* The sidebar beside the conversation, or over it in a narrow layout. */
+.str-agents__history-layout {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  /* Never as wide as what is in it, such as a long line of code: its width says whether the
+     sidebar is an overlay. */
+  min-width: 0;
+  min-height: 0;
+  /* Not `hidden`, which could still be scrolled, as to a row in the closed sidebar. */
+  overflow: clip;
+}
+.str-agents__history-layout__sidebar {
+  flex-shrink: 0;
+  width: 320px;
+  max-width: 100%;
+  outline: none;
+}
+/* Hidden once it is out, and not only moved: nothing in it is reached or read. */
+.str-agents__history-layout:not([data-open])
+  > .str-agents__history-layout__sidebar {
+  margin-inline-start: -320px;
+  visibility: hidden;
+}
+/* Under the sidebar and its scrim whatever is raised in it, such as the composer. */
+.str-agents__history-layout__content {
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
+}
+/* A conversation directly in it takes the room its header leaves. Only then a column, in which
+   what an app centers with auto margins would be as narrow as its text. */
+.str-agents__history-layout__content:has(> .str-agents__session) {
+  display: flex;
+  flex-direction: column;
+}
+/* It gives way, not the header. `:where`, so that any rule of the app's wins. */
+:where(
+  .str-agents__history-layout__content:has(> .str-agents__session)
+    > :not(.str-agents__session)
+) {
+  flex-shrink: 0;
+}
+.str-agents__history-layout__scrim {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background-color: rgba(26, 27, 37, 0.5);
+}
+.str-agents__theme-dark .str-agents__history-layout__scrim {
+  background-color: rgba(0, 0, 0, 0.75);
+}
+.str-agents__history-layout[data-overlay] > .str-agents__history-layout__scrim {
+  display: block;
+}
+.str-agents__history-layout:not([data-open])
+  > .str-agents__history-layout__scrim {
+  opacity: 0;
+  visibility: hidden;
+}
+.str-agents__history-layout[data-overlay]
+  > .str-agents__history-layout__sidebar {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: 0;
+}
+/* Only as it is opened or closed, not as a change of width does. Closing, it is hidden at the
+   end; opening, it shows at once, so that it can take focus. */
+@media (prefers-reduced-motion: no-preference) {
+  .str-agents__history-layout[data-slides]
+    > :is(
+      .str-agents__history-layout__sidebar,
+      .str-agents__history-layout__scrim
+    ) {
+    transition:
+      margin-inline-start 240ms ease-out,
+      opacity 240ms ease-out,
+      visibility 0s 240ms;
+  }
+  .str-agents__history-layout[data-slides][data-open]
+    > :is(
+      .str-agents__history-layout__sidebar,
+      .str-agents__history-layout__scrim
+    ) {
+    transition-delay: 0s;
+  }
+}

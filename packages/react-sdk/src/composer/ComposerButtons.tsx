@@ -1,5 +1,5 @@
 import {
-  IconMicrophoneSolid,
+  IconMicrophone,
   IconPlus,
   IconSend,
   IconStopFill,
@@ -152,7 +152,7 @@ export const ComposerDictationButton = ({
       )}
       type="button"
     >
-      <IconMicrophoneSolid />
+      <IconMicrophone />
     </button>
   );
 };
