@@ -293,6 +293,38 @@ export type AgentTheme = {
     action?: ViewStyle;
     actionTitleText?: TextStyle;
   };
+  /**
+   * `AgentHistoryView`: the past conversations, and `AgentHistoryMenuButton`'s menu and dialogs.
+   * Optional, as above.
+   */
+  history?: {
+    container?: ViewStyle;
+    header?: ViewStyle;
+    title?: TextStyle;
+    /** The round buttons: New chat, and the two for the conversation's header. */
+    button?: ViewStyle;
+    search?: ViewStyle;
+    searchInput?: TextStyle;
+    groupTitle?: TextStyle;
+    row?: ViewStyle;
+    /** The row of the conversation on screen, over `row`. */
+    selectedRow?: ViewStyle;
+    rowTitle?: TextStyle;
+    /** What shows without any conversations to list. */
+    note?: ViewStyle;
+    noteTitle?: TextStyle;
+    noteDescription?: TextStyle;
+    footer?: ViewStyle;
+    menu?: ViewStyle;
+    menuItem?: ViewStyle;
+    menuItemLabel?: TextStyle;
+    dialog?: ViewStyle;
+    dialogTitle?: TextStyle;
+    dialogDescription?: TextStyle;
+    dialogInput?: TextStyle;
+    dialogButton?: ViewStyle;
+    dialogButtonText?: TextStyle;
+  };
   /** The UI the agent generates for a reply, in place of its text. Optional, as above. */
   generatedUI?: {
     /** What a reply's generated UI sits in, as wide as the reply. */
