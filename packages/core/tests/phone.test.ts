@@ -346,6 +346,20 @@ describe('Agent.startCall with call options', () => {
     await call.session.wait();
   });
 
+  it('counts a voicemail message in characters, as the router does', async () => {
+    const agent = new Agent({ name: 'John', client: api });
+
+    const opening = agent.startCall('+15125550100', '+15125550123', {
+      voicemail: { action: 'leave_message', message: '📞'.repeat(1000) },
+    });
+    const connection = await router.socket();
+    const call = await opening;
+
+    assert.equal(router.requestsTo('POST', '/v1/phone/calls').length, 1);
+    connection.socket.close();
+    await call.session.wait();
+  });
+
   for (const [name, voicemail, ringTimeout] of [
     ['an empty message', { action: 'leave_message', message: ' ' }, undefined],
     [

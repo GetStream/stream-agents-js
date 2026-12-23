@@ -398,7 +398,8 @@ export function checkVoicemail(
     if (
       typeof message !== 'string' ||
       !message.trim() ||
-      message.length > MAX_VOICEMAIL_MESSAGE
+      // The router counts characters, not UTF-16 units: an emoji is one.
+      [...message].length > MAX_VOICEMAIL_MESSAGE
     ) {
       throw new ConfigurationError(
         `a voicemail message must have 1 to ${MAX_VOICEMAIL_MESSAGE} characters, not only spaces`,
