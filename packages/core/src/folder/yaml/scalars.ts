@@ -79,6 +79,15 @@ export function typedScalar(word: string, key: string, where: string): Leaf {
   return word;
 }
 
+/**
+ * A scalar kept as the text it is written as, so a phone number keeps its plus: a quoted one
+ * unescaped as `typedScalar` does, and null for none.
+ */
+export function writtenScalar(word: string, key: string, where: string): Leaf {
+  const typed = typedScalar(word, key, where);
+  return typed === null || typeof typed === 'string' ? typed : word;
+}
+
 /** One value, unquoted. Nothing, `~` and `null` read as unset. */
 export function scalar(value: string): string | undefined {
   if (value === '' || value === '~' || value === 'null') {

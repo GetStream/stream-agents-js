@@ -167,7 +167,8 @@ const takeHeld = (signIn: PendingSignIn) => {
 /**
  * Opens a connector's sign-in in a popup and says whether the person signed in: give it to
  * `AgentSessionState.create` as `signIn`, with the sessions' `returnUrl` a page of this origin
- * that runs `completeConnectorSignIn()`.
+ * that runs `completeConnectorSignIn()`. The router takes that page only when the app policy lists
+ * it in `allowed_return_urls`.
  *
  * ```ts
  * const state = AgentSessionState.create(agent, { session: { returnUrl }, signIn: popupSignIn() });

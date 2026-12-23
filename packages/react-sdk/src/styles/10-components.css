@@ -2175,7 +2175,6 @@ button.str-agents__message-media__item:hover::after {
 /* A press on the stack sinks its front card a little; it springs back on release. */
 .str-agents__suggestions__card {
   transition:
-    background-color 0.1s ease-in-out,
     box-shadow 0.24s ease-out,
     scale 240ms var(--str-agents__ease-spring),
     translate 240ms var(--str-agents__ease-spring);
@@ -2184,11 +2183,11 @@ button.str-agents__message-media__item:hover::after {
     > .str-agents__suggestions__item:active
   ) {
   scale: 0.97;
-  transition-duration: 0.1s, 0.24s, 120ms, 120ms;
+  transition-duration: 0.24s, 120ms, 120ms;
   transition-timing-function:
-    ease-in-out, ease-out, var(--str-agents__ease-out),
-    var(--str-agents__ease-out);
+    ease-out, var(--str-agents__ease-out), var(--str-agents__ease-out);
 }
+/* Under the pointer a card rises on a larger shadow, and keeps its color. */
 @media (hover: hover) {
   .str-agents__suggestions__card:hover:not(
       :has(> .str-agents__suggestions__item:active)
@@ -2262,7 +2261,7 @@ button.str-agents__message-media__item:hover::after {
     ) {
     scale: none;
     translate: none;
-    transition: background-color 0.1s ease-in-out;
+    transition: none;
   }
 }
 @keyframes str-agents__fade-in {
@@ -2305,13 +2304,6 @@ button.str-agents__message-media__item:hover::after {
   box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
   text-align: start;
-}
-.str-agents__suggestions__card:hover {
-  background-color: color-mix(
-    in srgb,
-    var(--str-agents__composer-bg),
-    var(--str-agents__text-primary) 4%
-  );
 }
 .str-agents__suggestions__card:has(
   > .str-agents__suggestions__item:focus-visible

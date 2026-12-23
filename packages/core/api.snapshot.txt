@@ -28,7 +28,7 @@ class Agent: typeof Agent
     sync: () => Promise<Schemas['SyncAgentResult']>
     tools: Tools
     userId: string
-    waitForCall: (number: string, options?: CallOptions) => Promise<Session>
+    waitForCall: (number: string, options?: WaitForCallOptions) => Promise<Session>
 type AgentFailure = {…}
     at: number
     code: string
@@ -479,7 +479,9 @@ interface CreateSessionOptions
     watch?: boolean
 function daytona: () => Sandbox
 interface Declaration
+    calls?: { readonly end_call?: components['schemas']['EndCallSettings']; readonly keypad?: components['schemas']['KeypadSettings']; readonly press?: components['schemas']['PressSettings']; readonly transfer?: components['schemas']['TransferSettings']; }
     channels?: { readonly identity?: components['schemas']['ChannelIdentity']; readonly imessage?: components['schemas']['ChannelLineRequest']; readonly sms?: components['schemas']['ChannelLineRequest']; readonly whatsapp?: components['schemas']['ChannelLineRequest']; }
+    chatChannels?: Array<{ readonly answer?: components['schemas']['ChatChannelAnswer']; readonly type: string; }>
     connectors?: Array<ConnectorDeclaration>
     description?: string
     dispatch?: { readonly incoming_call?: components['schemas']['DispatchSetting']; readonly text?: components['schemas']['DispatchSetting']; }
@@ -494,6 +496,7 @@ interface Declaration
     name?: string
     promptCacheTtl?: '5m' | '1h'
     region?: string
+    role?: 'agent_moderator'
     sandbox?: 'daytona'
     sandboxOptions?: { readonly allowed_domains?: readonly string[]; readonly cpu?: number; readonly disk_gb?: number; readonly image?: string; readonly memory_gb?: number; readonly network?: boolean; readonly network_allow_list?: readonly string[]; readonly setup?: readonly string[]; readonly timeout_ms?: number; }
     scheduling?: { readonly default_timezone?: string; readonly enabled?: boolean; readonly max_tasks_per_user?: number; }
@@ -2574,6 +2577,14 @@ class Voice: typeof Voice
     settled: any
     start: () => Promise<Schemas['Session']>
     stop: () => Promise<Schemas['Session']>
+interface WaitForCallOptions
+    decisions?: boolean
+    interim?: boolean
+    onAttached?: (attached: Schemas['AttachedNumber']) => void | Promise<void>
+    reconnect?: false | ReconnectOptions
+    timezone?: string
+    tools?: Tools
+    watch?: boolean
 interface WaitOptions
     signal?: AbortSignal | undefined
 type WebSocketConstructor = new (url: string, protocols?: string | string[]) => WebSocketLike

@@ -36,6 +36,7 @@ export function declaredRequest(
     ...(declared.voice ? { voice: declared.voice } : {}),
     ...(declared.llm ? { llm: declared.llm } : {}),
     ...(declared.harness ? { harness: declared.harness } : {}),
+    ...(declared.role ? { role: declared.role } : {}),
     ...(declared.search ? { search: declared.search } : {}),
     ...(declared.image === undefined ? {} : { image: declared.image }),
     ...(declared.promptCacheTtl
@@ -45,6 +46,9 @@ export function declaredRequest(
     // An empty list is sent, since that is how a file removes the stored groups.
     ...(declared.tools ? { tools: declared.tools } : {}),
     ...(declared.channels ? { channels: declared.channels } : {}),
+    // An empty list is sent, since that is how a file leaves the agent its own channel alone.
+    ...(declared.chatChannels ? { chat_channels: declared.chatChannels } : {}),
+    ...(declared.calls ? { calls: declared.calls } : {}),
     ...(declared.scheduling ? { scheduling: declared.scheduling } : {}),
     ...(declared.floorControl ? { floor_control: declared.floorControl } : {}),
     // An empty object is sent, since that is how a file sets every limit back to its default.

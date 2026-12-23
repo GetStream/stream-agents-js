@@ -306,6 +306,7 @@ export {
   type Pipeline,
   type Skill,
   type SyncStamp,
+  type WaitForCallOptions,
 } from './agent/types.js';
 
 export {

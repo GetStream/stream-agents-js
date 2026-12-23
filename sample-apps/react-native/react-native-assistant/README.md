@@ -60,6 +60,23 @@ adb reverse tcp:8080 tcp:8080
 adb reverse tcp:8098 tcp:8098
 ```
 
+The router takes a sign-in's return URL from a phone only when the app policy lists it, and refuses
+every new conversation with a 400 `validation_failed` otherwise. List the app's once, from this
+folder, after `yarn install` and `yarn build:libs`. An update replaces the whole policy, so this
+reads it first and adds to it:
+
+```bash
+STREAM_ACCELERATION_URL=http://localhost:8080 \
+STREAM_ACCELERATION_CUSTOMER_ID=examples \
+node --input-type=module -e '
+import { StreamAgents } from "@stream-io/stream-agents";
+const api = new StreamAgents();
+const policy = await api.get("/v1/policies/app");
+const allowed = new Set(policy.allowed_return_urls).add("io.getstream.expochatgptsample://sign-in");
+await api.put("/v1/policies/app", { body: { ...policy, allowed_return_urls: [...allowed] } });
+'
+```
+
 ### On a physical iPhone
 
 An iPhone has no `adb reverse`, so it reaches the Mac over the network. The simulator reaches the
