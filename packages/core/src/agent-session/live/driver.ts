@@ -15,6 +15,10 @@ import {
   waitsForPerson,
 } from '../../chat/messages/status.js';
 import { signInPageOf } from '../../chat/messages/sign-in.js';
+import {
+  type ConsentConfirmation,
+  isConsentOf,
+} from '../../session/consent.js';
 import type {
   AgentSessionResponseOptions,
   AgentSessionStateOptions,
@@ -27,7 +31,7 @@ import type {
   SessionConnectionState,
   ThinkingStatus,
 } from '../types.js';
-import { ConfigurationError } from '../../errors/index.js';
+import { ConfigurationError, RouterError } from '../../errors/index.js';
 import { publishChanged, sameItems } from '../../internal/state.js';
 import { followNetwork } from '../../socket/network.js';
 import type { ImageSource } from '../../session/responses/types.js';
@@ -60,6 +64,7 @@ import {
   SENDING,
 } from './decisions.js';
 import { Exchange } from './exchange.js';
+import { keptConsents } from './kept-consents.js';
 import {
   effortOf,
   followed,
@@ -93,7 +98,8 @@ export class LiveDriver implements Driver {
   /**
    * Follows the conversation `sessionId` names, or a new one without, in place of the one followed
    * now, which is detached. The store starts over empty and fills in from the next one, which opens
-   * at once unless `startsImmediately` is false. Resolves once the one before is detached.
+   * at once unless `startsImmediately` is false. Resolves once the one before is detached. The
+   * one followed already is not replaced, which would delete it with nothing said in it yet.
    */
   async reset(sessionId?: string): Promise<void> {
     if (this.closed) {
@@ -105,6 +111,10 @@ export class LiveDriver implements Driver {
       throw new ConfigurationError(
         'a conversation made from a session follows only that session: make it with AgentSessionState.create(agent) to start or switch conversations',
       );
+    }
+    if (sessionId !== undefined && this.current.sessionId === sessionId) {
+      this.current.carryOn();
+      return;
     }
     // The next one takes over at once, so what the person asks from here on goes to it, and the
     // one before stops showing before it lets go of its session.
@@ -127,6 +137,10 @@ export class LiveDriver implements Driver {
     } finally {
       this.lettingGo.delete(lettingGo);
     }
+  }
+
+  get conversation(): object {
+    return this.current;
   }
 
   send(question: string, options: AgentSessionResponseOptions): void {
@@ -215,7 +229,7 @@ export class LiveDriver implements Driver {
 class LiveConversation {
   private readonly chat: AgentChat;
   private readonly transport: Required<AgentTransport<AIMessage>>;
-  private readonly signIn: ((url: string) => Promise<boolean>) | undefined;
+  private readonly signIn: AgentSessionStateOptions['signIn'];
   private readonly replyTimeoutMs: number | null;
   private readonly stops: (() => void)[] = [];
   /** The session the chat was last given, which reading its messages takes who is who from. */
@@ -223,6 +237,8 @@ class LiveConversation {
   private closed = false;
   /** Whether `reset` let go of it for another: detached, and leaving the store to the next one. */
   private replaced = false;
+  /** Whether the app handed its id back (`carryOn`), so it is somebody's to come back to. */
+  private carriedOn = false;
   private closing: Promise<void> | undefined;
   /** Lets go of a session handed over (`fromSession`) that `close()` finds never opened. */
   private releaseUnopened: (() => Promise<void>) | undefined;
@@ -297,7 +313,7 @@ class LiveConversation {
   constructor(
     private readonly state: StateStore<AgentSessionStateValue>,
     source: LiveSource,
-    options: AgentSessionStateOptions,
+    private readonly options: AgentSessionStateOptions,
     networkGone = false,
   ) {
     this.networkGone = networkGone;
@@ -313,11 +329,16 @@ class LiveConversation {
     ) => {
       if (done && this.replaced) {
         // Let go of for another conversation: kept to come back to, unless nothing happened in it.
-        await (created && source.createsSession && this.isUnused
+        await (created &&
+        source.createsSession &&
+        !this.carriedOn &&
+        this.isUnused
           ? session.delete()
           : session.detach());
       } else if (done) {
-        await (source.closeOnDispose ? session.close() : session.detach());
+        await (source.closeOnDispose && !this.carriedOn
+          ? session.close()
+          : session.detach());
       } else if (!source.keepsSession) {
         // A new conversation whose channel could not be read is deleted, so opening again
         // doesn't leave an empty one listed for each try.
@@ -410,7 +431,26 @@ class LiveConversation {
         this.refresh();
       }),
     );
-    if (options.startsImmediately ?? true) {
+    this.stops.push(keptConsents.follow(() => this.confirmKept()));
+    this.openAtOnce();
+  }
+
+  /** Its session's id, undefined for a new conversation until its session is open. */
+  get sessionId(): string | undefined {
+    return this.chat.id;
+  }
+
+  /**
+   * Goes on as a conversation carried on by its id: detached from now on, never ended or deleted,
+   * and opened again when it could not be.
+   */
+  carryOn(): void {
+    this.carriedOn = true;
+    this.openAtOnce();
+  }
+
+  private openAtOnce(): void {
+    if (this.options.startsImmediately ?? true) {
       this.open();
     }
   }
@@ -422,6 +462,7 @@ class LiveConversation {
     const custom = {
       ...(options.uiAction ? { uiAction: options.uiAction } : {}),
       ...(options.audio ? { audio: options.audio } : {}),
+      ...(options.files?.length ? { files: options.files } : {}),
     };
     this.start({
       kind: 'message',
@@ -574,7 +615,78 @@ class LiveConversation {
       return;
     }
     this.deciding(toolCallId);
-    this.answer(toolCallId, () => signIn(page));
+    this.answer(toolCallId, async () => {
+      // One that came back already is confirmed instead: its page opens once only.
+      const outcome = keptConsents.take(page) ?? (await signIn(page));
+      if (!outcome || outcome === true) {
+        return outcome;
+      }
+      return (
+        isConsentOf(page, outcome.authorizationId) &&
+        this.confirmConsent(toolCallId, page, outcome)
+      );
+    });
+  }
+
+  /**
+   * Confirms the sign-in at `page` that call `toolCallId` waits for, and says whether it connected
+   * the account. The confirmation is kept while it may still be good, for the next try.
+   */
+  private async confirmConsent(
+    toolCallId: string,
+    page: string,
+    confirmation: ConsentConfirmation,
+  ): Promise<boolean> {
+    let isSpent = false;
+    try {
+      if (this.closed) {
+        return false;
+      }
+      const session = await this.connect();
+      if (this.closed) {
+        return false;
+      }
+      // Only while the call still waits for that sign-in, whatever else of its page changed
+      // meanwhile.
+      const waitsAt = signInPageOf(this.received, toolCallId);
+      if (!waitsAt || !isConsentOf(waitsAt, confirmation.authorizationId)) {
+        isSpent = true;
+        return false;
+      }
+      const status = await session.confirmConsent(page, confirmation);
+      isSpent = true;
+      return status === 'connected';
+    } catch (error) {
+      // The router has no such sign-in to confirm. Any other failure says nothing of the code.
+      isSpent =
+        error instanceof RouterError && error.type === 'invalid_request';
+      throw error;
+    } finally {
+      if (!isSpent) {
+        keptConsents.keep(confirmation, this.closed);
+      }
+    }
+  }
+
+  /** Confirms the sign-ins its calls wait for that came back while it was not open. */
+  private confirmKept(): void {
+    if (this.closed) {
+      return;
+    }
+    for (const message of this.received) {
+      for (const part of message.parts) {
+        if (part.type !== 'tool' || this.decisions.has(part.call.id)) {
+          continue;
+        }
+        const { id } = part.call;
+        const page = signInPageOf(this.received, id);
+        const kept = page && keptConsents.take(page);
+        if (kept) {
+          this.deciding(id);
+          this.answer(id, () => this.confirmConsent(id, page, kept));
+        }
+      }
+    }
   }
 
   declineToolAuthorization(toolCallId: string): void {
@@ -929,6 +1041,7 @@ class LiveConversation {
         }
       }
     }
+    this.confirmKept();
     this.refresh();
   }
 

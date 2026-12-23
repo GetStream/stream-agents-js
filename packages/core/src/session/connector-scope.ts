@@ -12,6 +12,9 @@ import type { SessionEvent } from './types.js';
  * in its web authentication session with that scheme as the callback instead, and the router
  * carries the consent back to the app. In a session opened with no `return_url`, the launch page
  * waits for a page of the dashboard to hand it the token, so neither can finish it.
+ *
+ * A consent that comes back with the status `awaiting_confirmation` is not saved yet: give what
+ * confirms it to `session.confirmConsent`, with the page that was opened.
  */
 export interface ConnectorScopeRequired {
   /** The binding's alias. */

@@ -13,7 +13,7 @@ import { IconFile } from '../icons.js';
 import { safeAttachmentUrl } from '../internal/urls.js';
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
-import { AttachmentLightbox } from './AttachmentLightbox.js';
+import { MediaViewer } from './MediaViewer.js';
 
 export { safeAttachmentUrl } from '../internal/urls.js';
 
@@ -74,10 +74,9 @@ export const AIMessageAttachmentView = ({
           />
         </a>
         {enlarged && (
-          <AttachmentLightbox
-            name={name}
+          <MediaViewer
+            items={[attachment]}
             onClose={() => setEnlarged(false)}
-            url={url}
           />
         )}
       </>

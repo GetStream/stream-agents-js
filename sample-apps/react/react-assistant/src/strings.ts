@@ -2,7 +2,6 @@ import type { TranslationDictionary } from '@stream-io/stream-agents-react';
 
 /** The words of Stream's views that name the assistant, which here is Juno rather than "the agent". */
 export const JUNO_ENGLISH = {
-  'composer.input.placeholder': 'Ask Juno',
   'voice.trouble.cantHear.text':
     "Juno can't hear you right now: speech recognition isn't working.",
   'voice.trouble.cantAnswer.text':
@@ -51,7 +50,7 @@ export const JUNO_ITALIAN = {
   'common.tryAgain.label': 'Riprova',
 
   // The composer.
-  'composer.input.placeholder': 'Chiedi a Juno',
+  'composer.input.placeholder': 'Chiedi qualsiasi cosa',
   'composer.input.accessibilityLabel': 'Messaggio',
   'composer.send.accessibilityLabel': 'Invia',
   'composer.stop.accessibilityLabel': 'Interrompi',
@@ -59,6 +58,7 @@ export const JUNO_ITALIAN = {
   'composer.addAttachments.accessibilityLabel': 'Aggiungi allegati',
   'composer.camera.label': 'Fotocamera',
   'composer.photos.label': 'Foto',
+  'composer.files.label': 'File',
   'composer.agentActions.accessibilityLabel': 'Azioni di Juno',
   'composer.chatOptions.accessibilityLabel': 'Opzioni della chat',
   'composer.chatOptions.remove.accessibilityLabel': 'Rimuovi {{ title }}',
@@ -71,9 +71,23 @@ export const JUNO_ITALIAN = {
   'composer.attachments.limitReached.error':
     'Rimuovi un allegato per aggiungerne un altro.',
   'composer.attachments.leftOut.error_one':
-    'A un messaggio si può allegare una sola foto.',
+    'A un messaggio si può aggiungere un solo allegato.',
   'composer.attachments.leftOut.error_other':
-    'A un messaggio si possono allegare al massimo {{ count }} foto. Le altre sono state escluse.',
+    'A un messaggio si possono aggiungere al massimo {{ count }} allegati. Gli altri sono stati esclusi.',
+  'composer.attachments.failed.error_one':
+    'Non è stato possibile aggiungere un allegato.',
+  'composer.attachments.failed.error_other':
+    'Non è stato possibile aggiungere {{ count }} allegati.',
+  'composer.files.attached.accessibilityLabel_one': '{{ count }} file allegato',
+  'composer.files.attached.accessibilityLabel_other':
+    '{{ count }} file allegati',
+  'composer.files.onlyOne.error':
+    'A un messaggio si può allegare un solo file PDF o Word.',
+  'composer.files.tooLarge.error':
+    '{{ name }} è troppo grande. Un file può pesare al massimo {{ megabytes }} MB.',
+  'composer.files.unsupported.error':
+    'Si possono aggiungere solo foto, PDF e file Word.',
+  'composer.photos.unsupported.error': 'Si possono aggiungere solo foto.',
   'composer.photo.failed.accessibilityLabel':
     'Impossibile caricare la foto {{ position }} di {{ total }}',
   'composer.photos.attached.accessibilityLabel_one':
@@ -93,6 +107,36 @@ export const JUNO_ITALIAN = {
   'composer.suggestions.label': 'Suggerimenti',
   'composer.suggestions.showAll.description': 'Mostra tutti i suggerimenti',
 
+  // The history.
+  'history.open.label': 'Apri la barra laterale',
+  'history.close.label': 'Chiudi la barra laterale',
+  'history.sidebar.label': 'Conversazioni',
+  'history.header.title': 'Chat',
+  'history.newChat.label': 'Nuova chat',
+  'history.search.label': 'Cerca',
+  'history.search.clear.accessibilityLabel': 'Cancella la ricerca',
+  'history.group.pinned': 'In evidenza',
+  'history.group.today': 'Oggi',
+  'history.group.previous7Days': 'Ultimi 7 giorni',
+  'history.group.earlier': 'Meno recenti',
+  'history.untitled.label': 'Nuova conversazione',
+  'history.row.more.label': 'Altre opzioni',
+  'history.row.pin.label': 'Metti in evidenza',
+  'history.row.unpin.label': 'Togli da In evidenza',
+  'history.row.rename.label': 'Rinomina',
+  'history.row.delete.label': 'Elimina',
+  'history.rename.label': 'Titolo della conversazione',
+  'history.delete.title': 'Eliminare la conversazione?',
+  'history.delete.description':
+    '«{{ title }}» verrà eliminata definitivamente.',
+  'history.empty.title': 'Ancora nessuna conversazione',
+  'history.empty.description': 'Inizia una chat e la troverai qui',
+  'history.noResults.title': 'Nessuna conversazione trovata',
+  'history.noResults.description':
+    "Prova un'altra parola o controlla l'ortografia",
+  'history.failed.title': 'Non è stato possibile caricare le conversazioni',
+  'history.changeFailed.text': 'Non è stato possibile salvare la modifica',
+
   // Messages.
   'message.actions.accessibilityLabel': 'Azioni sulla risposta',
   'message.actions.regenerate.label': 'Rigenera',
@@ -101,12 +145,24 @@ export const JUNO_ITALIAN = {
   'message.edit.accessibilityLabel': 'Modifica il messaggio',
   'message.attachment.image.label': 'Immagine',
   'message.attachment.file.label': 'File',
-  'message.attachment.openOriginal.label': "Apri l'originale",
   'message.branchSwitcher.previous.accessibilityLabel': 'Versione precedente',
   'message.branchSwitcher.next.accessibilityLabel': 'Versione successiva',
   'message.branchSwitcher.versionOf.accessibilityLabel':
     'Versione {{ index }} di {{ total }}',
   'message.markdown.footnotes.label': 'Note',
+  'message.media.download.label': 'Scarica',
+  'message.media.imageTile.accessibilityLabel':
+    'Immagine {{ index }} di {{ count }}',
+  'message.media.loading.label': 'Caricamento del video',
+  'message.media.next.label': 'Successiva',
+  'message.media.pauseVideo.label': 'Metti in pausa il video',
+  'message.media.playVideo.label': 'Riproduci il video',
+  'message.media.position.label': '{{ index }} di {{ count }}',
+  'message.media.previous.label': 'Precedente',
+  'message.media.showMore.accessibilityLabel': 'Mostra altri {{ count }}',
+  'message.media.videoFailed.accessibilityLabel': 'Ricarica il video',
+  'message.media.videoTile.accessibilityLabel':
+    'Video {{ index }} di {{ count }}',
   'message.markdown.footnoteBack.accessibilityLabel':
     'Torna al riferimento {{ label }}',
   'message.markdown.imageLink.accessibilityLabel':
@@ -176,6 +232,7 @@ export const JUNO_ITALIAN = {
   'voice.mute.accessibilityLabel': 'Disattiva il microfono',
   'voice.unmute.accessibilityLabel': 'Attiva il microfono',
   'voice.hangUp.accessibilityLabel': 'Riaggancia',
+  'voice.muted.text': 'Il tuo microfono è disattivato',
   'voice.trouble.cantHear.text':
     'Juno non riesce a sentirti: il riconoscimento vocale non funziona.',
   'voice.trouble.cantAnswer.text':

@@ -93,6 +93,8 @@ export class VoiceState {
       canStart: true,
       isMuted: false,
       isCallJoined: false,
+      isCameraEnabled: false,
+      isCameraStarting: false,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
@@ -192,6 +194,8 @@ export class VoiceState {
         canStart: options.canStart ?? true,
         isMuted: options.isMuted ?? false,
         isCallJoined: options.isCallJoined ?? isActive(phase),
+        isCameraEnabled: false,
+        isCameraStarting: false,
         call: undefined,
         caption: options.caption,
         pendingApproval: options.pendingApproval,
@@ -272,6 +276,20 @@ export class VoiceState {
 
   toggleMute(): void {
     this.setMuted(!this.state.getLatestValue().isMuted);
+  }
+
+  /**
+   * Turns this device's camera on or off, on the call. While it is on, the agent can look
+   * through it: its vision skill asks what the camera showed, and the session answers. It asks
+   * for the camera permission first; a camera that can't be had shows in `error`.
+   */
+  setCameraEnabled(enabled: boolean): void {
+    if (this.mode.kind === 'preview') {
+      this.change({ isCameraEnabled: enabled });
+      return;
+    }
+    // A failure is in the voice session's state, which `follow` shows.
+    this.voice?.setCameraEnabled(enabled).catch(() => undefined);
   }
 
   /**
@@ -369,6 +387,8 @@ export class VoiceState {
       ...(endingSession && mode.oneSession ? { canStart: false } : {}),
       isMuted: false,
       isCallJoined: false,
+      isCameraEnabled: false,
+      isCameraStarting: false,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
@@ -408,12 +428,26 @@ export class VoiceState {
     >();
     let wasJoined = false;
     const call = voice.state.subscribeWithSelector(
-      ({ call: activeCall, isMuted, failure }) => ({
+      ({
         call: activeCall,
         isMuted,
+        isCameraEnabled,
+        isCameraStarting,
+        failure,
+      }) => ({
+        call: activeCall,
+        isMuted,
+        isCameraEnabled,
+        isCameraStarting,
         failure,
       }),
-      ({ call: activeCall, isMuted, failure }) => {
+      ({
+        call: activeCall,
+        isMuted,
+        isCameraEnabled,
+        isCameraStarting,
+        failure,
+      }) => {
         this.callTrouble = failure;
         if (activeCall !== this.state.getLatestValue().call) {
           this.metering?.();
@@ -429,6 +463,8 @@ export class VoiceState {
             call: activeCall,
             isCallJoined: true,
             isMuted,
+            isCameraEnabled,
+            isCameraStarting,
             phase:
               phase.kind === 'connecting' || !isActive(phase) ? READY : phase,
           });
@@ -438,6 +474,8 @@ export class VoiceState {
             call: undefined,
             isCallJoined: false,
             isMuted,
+            isCameraEnabled,
+            isCameraStarting,
             phase: FAILED,
             caption: undefined,
           });

@@ -14,6 +14,7 @@ import type {
   SessionState,
   ToolCall,
 } from '../state-types.js';
+import { isConsentRefusal } from '../consent.js';
 import { toolCallStateOf } from '../tool-calls.js';
 import { sameItems } from '../../internal/state.js';
 import type { SessionFoldOptions, SessionInput } from './inputs.js';
@@ -685,6 +686,10 @@ export class SessionFold {
         return;
       }
       case 'error': {
+        if (isConsentRefusal(frame)) {
+          // `confirmConsent` answers it: nothing of the conversation failed.
+          return;
+        }
         const failure: AgentFailure = Object.freeze({
           message: text(frame, 'error'),
           code: text(frame, 'code'),

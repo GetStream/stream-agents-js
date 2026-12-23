@@ -9,4 +9,15 @@
     </intent>
   </queries>
 
+  <application>
+    <!-- Opens a sign-in's Custom Tab above itself, in a task of its own: no affinity, so never the
+         app's. It shows nothing, and is not opened again from Recents after a restart. -->
+    <activity
+      android:name="io.getstream.agents.reactnative.agent.SignInTabActivity"
+      android:exported="false"
+      android:persistableMode="persistNever"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+  </application>
+
 </manifest>

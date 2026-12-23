@@ -1,15 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-import type { Tools } from '@stream-io/stream-agents';
 import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import type { AgentHistoryItem, Tools } from '@stream-io/stream-agents';
+import type { AgentSessionState } from '@stream-io/stream-agents/chat';
+import {
+  AgentHistoryLayout,
+  AgentHistoryToggle,
+  AgentHistoryView,
   AgentTranslationProvider,
   AIMarkdownPluginsProvider,
-  isAnswering,
   popupSignIn,
+  useAgentHistoryLayout,
+  useAgentHistoryState,
 } from '@stream-io/stream-agents-react';
 import { aiChartsPlugin } from '@stream-io/stream-agents-react/plugins/charts';
 import { aiCodePlugin } from '@stream-io/stream-agents-react/plugins/code';
 
+import { Account } from './Account';
 import { agents, Assistant, signIn } from './assistant';
 import {
   type ChatScreen,
@@ -17,13 +30,12 @@ import {
   useChatScreen,
 } from './chatScreen';
 import { ChatView } from './ChatView';
-import { ConversationList, SidebarRail } from './ConversationList';
-import { Conversations, displayTitle, type SessionRow } from './conversations';
 import { messageOf } from './errors';
 import { cardsInNewConversations, ReplyFormatMenu } from './ReplyFormatMenu';
 import { deviceTools } from './deviceTools';
-import { CloseIcon, IncognitoIcon, MenuIcon, NewChatIcon } from './icons';
-import { useMediaQuery, useStoredFlag, useTheme, WIDE } from './layout';
+import { IncognitoIcon, NewChatIcon } from './icons';
+import { useStoredFlag, useTheme } from './layout';
+import { useOpenConversation } from './openConversation';
 import { scheduleReminders } from './reminders';
 import { useStore } from './store';
 import { JUNO_TRANSLATIONS, pageLanguage } from './strings';
@@ -33,9 +45,12 @@ import { VoiceMode } from './VoiceMode';
 // Juno's replies draw charts and highlight code: the plugins the views opt into.
 const MARKDOWN_PLUGINS = [aiChartsPlugin(), aiCodePlugin()];
 
+/** The agent the page talks to: the same handle all along, which its history is kept for. */
+const JUNO = agents.agent(Assistant.agentName);
+
 /**
- * The conversation in front, and the ones there were in a sidebar beside it, or, on a narrow
- * window, in a drawer that slides over it.
+ * The conversation in front, and the ones there were in Stream's history sidebar beside it, or,
+ * on a narrow window, over it.
  *
  * There is no agent picker. Reading the configs is server-side only, so a page cannot ask which
  * agents exist; it is told which one it talks to, in `Assistant.agentName`.
@@ -83,82 +98,36 @@ export function App() {
 }
 
 function Assistant_() {
-  const conversations = useMemo(() => new Conversations(), []);
   const tools = useMemo(() => deviceTools(), []);
   const deps = useMemo(() => screenDeps(tools, false), [tools]);
   // An incognito chat's session keeps nothing, so it is never listed, linked to or carried on.
   const incognitoDeps = useMemo(() => screenDeps(tools, true), [tools]);
   const [isIncognito, setIncognito] = useState(false);
-  // A wide window keeps the conversations beside the chat, folded to a rail when the person
-  // chooses; a narrow one slides them over it from the menu button, as the phones do.
-  const isWide = useMediaQuery(WIDE);
+  // Remembering is the app's: the layout only says when the sidebar is opened or closed.
   const [isCollapsed, setCollapsed] = useStoredFlag(
     'juno.sidebar-collapsed',
     false,
   );
-  const [isMenuOpen, setMenuOpen] = useState(false);
-  // Whether the starters are open as a list: the top bar's leading button closes them then.
-  const [startersOpen, setStartersOpen] = useState(false);
-  const isListShown = isWide ? !isCollapsed : isMenuOpen;
   const [theme, setTheme] = useTheme();
   /** The conversation open, or undefined for a new one. A link to one opens it. */
   const [selected, setSelected] = useState<string | undefined>(
     conversationInUrl,
   );
-  // A new conversation goes in the URL once it has a session, in place of the empty one it was
-  // started on, so reloading or bookmarking it comes back to it.
-  const started = (sessionId: string) => {
-    setSelected(sessionId);
-    putConversationInUrl(sessionId, 'replace');
-  };
   // What the screen was opened for. It changes only when the person picks a conversation, so a
   // new conversation getting its session keeps the screen it was started on. `key` makes each
   // pick a screen of its own, a new conversation from a new one and an incognito one included.
   const [opening, setOpening] = useState<{ key: number }>({ key: 0 });
-  const { items } = useStore(conversations);
 
-  useEffect(() => {
-    // A page put away whole by the browser and brought back by Back left its conversation as it
-    // went, so it opens it again rather than showing one whose session is closed.
-    const reopen = (event: PageTransitionEvent) => {
-      if (event.persisted) latest.current.open(latest.current.selected);
-    };
-    window.addEventListener('pageshow', reopen);
-    return () => window.removeEventListener('pageshow', reopen);
-  }, []);
-
-  useEffect(() => {
-    // The router titles a conversation as it goes, so the list is read again each time it is shown.
-    if (isListShown) void conversations.reload();
-  }, [conversations, isListShown]);
-
-  // And when the conversation open is not in it: a new one that just got its session, or one
-  // opened from a link.
-  const isListed =
-    selected === undefined || items.some((each) => each.id === selected);
-  useEffect(() => {
-    if (isListShown && !isListed) void conversations.reload();
-  }, [conversations, isListShown, isListed]);
-
-  // And once each reply is written, which is when a new conversation has its title.
-  const answered = () => {
-    if (isListShown) void conversations.reload();
-  };
-
-  useEffect(() => {
-    if (!isMenuOpen) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [isMenuOpen]);
+  // Followed by the history, which reads its list again as each reply ends.
+  const [conversation, setConversation] = useState<AgentSessionState>();
+  const history = useAgentHistoryState(JUNO, { conversation });
+  const [found, setFound] = useState<AgentHistoryItem>();
+  const { title, isGone } = useOpenConversation(history, selected, found);
 
   const open = (sessionId: string | undefined) => {
     setSelected(sessionId);
     setIncognito(false);
     setOpening(({ key }) => ({ key: key + 1 }));
-    setMenuOpen(false);
   };
 
   /**
@@ -175,16 +144,42 @@ function Assistant_() {
    * of the current page when that one is gone.
    */
   const show = (
-    session: SessionRow | undefined,
+    sessionId: string | undefined,
     how: 'push' | 'replace' = 'push',
   ) => {
-    open(session?.id);
-    putConversationInUrl(session?.id, how);
+    open(sessionId);
+    putConversationInUrl(sessionId, how);
   };
 
-  // What the window's listeners act on, kept current without subscribing them again each render.
-  const latest = useRef({ open, selected });
-  latest.current = { open, selected };
+  // What the window's listeners and the open screen act on, kept current without subscribing
+  // them again each render.
+  const latest = useRef({ history, open, selected });
+  latest.current = { history, open, selected };
+
+  /**
+   * Reads the list again where no reply ends for the history to follow: as a new conversation is
+   * first used, which may be on a call, or left before its first reply is written, and as a call
+   * is over, by when the router may have titled it.
+   */
+  const refresh = useCallback(() => void latest.current.history?.reload(), []);
+
+  // A new conversation goes in the URL once it has a session, in place of the empty one it was
+  // started on, so reloading or bookmarking it comes back to it.
+  const started = (sessionId: string) => {
+    setSelected(sessionId);
+    putConversationInUrl(sessionId, 'replace');
+    refresh();
+  };
+
+  useEffect(() => {
+    // A page put away whole by the browser and brought back by Back left its conversation as it
+    // went, so it opens it again rather than showing one whose session is closed.
+    const reopen = (event: PageTransitionEvent) => {
+      if (event.persisted) latest.current.open(latest.current.selected);
+    };
+    window.addEventListener('pageshow', reopen);
+    return () => window.removeEventListener('pageshow', reopen);
+  }, []);
 
   useEffect(() => {
     // Back and Forward go between the conversations opened, as between pages.
@@ -196,137 +191,130 @@ function Assistant_() {
     return () => window.removeEventListener('popstate', followUrl);
   }, []);
 
-  const title = items.find((each) => each.id === selected);
-
   useEffect(() => {
     // What a bookmark or a tab is called.
-    document.title = title ? `${displayTitle(title)} · Juno` : 'Juno';
+    document.title = title ? `${title} · Juno` : 'Juno';
   }, [title]);
-  const list = (
-    <ConversationList
-      conversations={conversations}
-      onClose={() => (isWide ? setCollapsed(true) : setMenuOpen(false))}
-      onDelete={(session) => {
-        void conversations.delete(session.id);
-        // Back must not lead to a conversation that is gone.
-        if (session.id === selected) show(undefined, 'replace');
-      }}
-      onNew={() => show(undefined)}
-      onOpen={(session) => show(session)}
-      onTheme={setTheme}
-      selected={selected}
-      theme={theme}
-    />
-  );
 
   return (
-    <div className={`app ${isWide ? 'wide' : 'narrow'}`}>
-      {isWide ? (
-        // One sidebar whose width moves between the list and the rail, so folding it is seen.
-        <aside className={`sidebar${isCollapsed ? ' collapsed' : ''}`}>
-          {isCollapsed ? (
-            <SidebarRail
-              onExpand={() => setCollapsed(false)}
-              onNew={() => show(undefined)}
-              onTheme={setTheme}
-              theme={theme}
-            />
-          ) : (
-            list
-          )}
-        </aside>
-      ) : (
-        <>
-          {/* Always there, so it can fade out as well as in. */}
-          <div
-            aria-hidden
-            className={`scrim${isMenuOpen ? ' open' : ''}`}
-            onClick={() => setMenuOpen(false)}
+    <AgentHistoryLayout
+      defaultOpen={!isCollapsed}
+      onOpenChange={(isOpen, { isOverlay }) => {
+        // One over the conversation starts closed each time, so there is nothing to remember.
+        if (!isOverlay) setCollapsed(!isOpen);
+        // Conversations may have been started on another device since.
+        if (isOpen) refresh();
+      }}
+      sidebar={
+        history && (
+          <AgentHistoryView
+            footer={<Account onTheme={setTheme} theme={theme} />}
+            // Asked for once the open conversation is deleted too: Back must not lead to it.
+            onNewChat={() => show(undefined, isGone ? 'replace' : 'push')}
+            onOpen={(item) => {
+              const { items } = history.state.getLatestValue();
+              // A search also finds those that the list has not loaded yet.
+              setFound(
+                items.some(({ id }) => id === item.id) ? undefined : item,
+              );
+              show(item.id);
+            }}
+            selectedId={selected}
+            state={history}
           />
-          <aside
-            className={`drawer${isMenuOpen ? ' open' : ''}`}
-            inert={!isMenuOpen}
+        )
+      }
+    >
+      <Page
+        isIncognito={isIncognito}
+        // Offered on a new chat, as an incognito one is: a kept conversation can't become one.
+        onIncognito={selected === undefined ? toggleIncognito : undefined}
+        onNewChat={() => show(undefined)}
+        title={title}
+      >
+        <ConversationPane
+          deps={isIncognito ? incognitoDeps : deps}
+          key={opening.key}
+          onCallOver={refresh}
+          onConversation={setConversation}
+          onStarted={isIncognito ? () => undefined : started}
+          sessionId={selected}
+        />
+      </Page>
+    </AgentHistoryLayout>
+  );
+}
+
+/** What the sidebar is beside, or over on a narrow window: the top bar and the conversation. */
+function Page({
+  title,
+  isIncognito,
+  onIncognito,
+  onNewChat,
+  children,
+}: {
+  title: string | undefined;
+  isIncognito: boolean;
+  /** Goes into an incognito chat or out of it, or undefined where that is not offered. */
+  onIncognito: (() => void) | undefined;
+  onNewChat: () => void;
+  children: ReactNode;
+}) {
+  const layout = useAgentHistoryLayout();
+  useSidebarShortcut();
+  return (
+    <div className={`main ${layout?.isOverlay ? 'narrow' : 'wide'}`}>
+      <header className="top-bar">
+        <AgentHistoryToggle />
+        <h1>{isIncognito ? 'Incognito chat' : (title ?? 'Juno')}</h1>
+        {/* The sidebar has its own while it is open. */}
+        {!layout?.isOpen && (
+          <button
+            aria-label="New chat"
+            className="icon-button"
+            onClick={onNewChat}
+            type="button"
           >
-            {list}
-          </aside>
-        </>
-      )}
-      <div className="main">
-        <header className="top-bar">
-          {/* While the starters are open as a list, the leading button closes them. */}
-          {startersOpen ? (
-            <button
-              aria-label="Close suggestions"
-              className="icon-button"
-              key="close-starters"
-              onClick={() => setStartersOpen(false)}
-              type="button"
-            >
-              <CloseIcon />
-            </button>
-          ) : (
-            !isWide && (
-              <button
-                aria-label="Open sidebar"
-                className="icon-button"
-                key="open-sidebar"
-                onClick={() => setMenuOpen(true)}
-                type="button"
-              >
-                <MenuIcon />
-              </button>
-            )
-          )}
-          <h1>
-            {isIncognito
-              ? 'Incognito chat'
-              : title
-                ? displayTitle(title)
-                : 'Juno'}
-          </h1>
-          {!isWide && (
-            <button
-              aria-label="New chat"
-              className="icon-button"
-              onClick={() => show(undefined)}
-              type="button"
-            >
-              <NewChatIcon />
-            </button>
-          )}
-          {/* Offered on a new chat, as an incognito one is: a kept conversation can't become one. */}
-          {selected === undefined && (
-            <button
-              aria-label="Incognito chat"
-              aria-pressed={isIncognito}
-              className="icon-button"
-              onClick={toggleIncognito}
-              title={
-                isIncognito
-                  ? 'Leave incognito'
-                  : 'Incognito chat: not saved, nothing remembered'
-              }
-              type="button"
-            >
-              <IncognitoIcon />
-            </button>
-          )}
-          <ReplyFormatMenu />
-        </header>
-        <main className="content">
-          <ConversationPane
-            deps={isIncognito ? incognitoDeps : deps}
-            key={opening.key}
-            onAnswered={answered}
-            onStarted={isIncognito ? () => undefined : started}
-            onStartersOpenChange={setStartersOpen}
-            startersOpen={startersOpen}
-            sessionId={selected}
-          />
-        </main>
-      </div>
+            <NewChatIcon />
+          </button>
+        )}
+        {onIncognito && (
+          <button
+            aria-label="Incognito chat"
+            aria-pressed={isIncognito}
+            className="icon-button"
+            onClick={onIncognito}
+            title={
+              isIncognito
+                ? 'Leave incognito'
+                : 'Incognito chat: not saved, nothing remembered'
+            }
+            type="button"
+          >
+            <IncognitoIcon />
+          </button>
+        )}
+        <ReplyFormatMenu />
+      </header>
+      <main className="content">{children}</main>
     </div>
   );
+}
+
+/** Opens and closes the sidebar with Cmd+. or Ctrl+., which is the page's: the layout has no keys. */
+function useSidebarShortcut() {
+  const toggle = useAgentHistoryLayout()?.toggle;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '.' || event.altKey) return;
+      if (!event.metaKey && !event.ctrlKey) return;
+      event.preventDefault();
+      // Once for a press, however long the keys are held.
+      if (!event.repeat) toggle?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggle]);
 }
 
 /**
@@ -337,66 +325,50 @@ function ConversationPane({
   sessionId,
   deps,
   onStarted,
-  onAnswered,
-  onStartersOpenChange,
-  startersOpen,
+  onConversation,
+  onCallOver,
 }: {
   sessionId: string | undefined;
   deps: ChatScreenDeps;
   onStarted: (sessionId: string) => void;
-  /** Told each time a reply is written. */
-  onAnswered: () => void;
-  /** Whether the starters are open as a list, and what hears them open and close. */
-  startersOpen: boolean;
-  onStartersOpenChange: (open: boolean) => void;
+  /** Hears the conversation's state once it is made, and undefined as it is left. */
+  onConversation: (state: AgentSessionState | undefined) => void;
+  /** Hears voice mode close, or the conversation left during a call. */
+  onCallOver: () => void;
 }) {
   const screen = useChatScreen({ sessionId, deps, onStarted });
-  const latest = useRef(onAnswered);
-  latest.current = onAnswered;
 
   useEffect(() => {
     if (!screen) return;
     const leave = () => screen.leave();
     window.addEventListener('pagehide', leave);
-    let wasAnswering = false;
-    const stop = screen.state.state.subscribe(({ status }) => {
-      const answering = isAnswering(status);
-      if (wasAnswering && !answering) latest.current();
-      wasAnswering = answering;
-    });
+    onConversation(screen.state);
     return () => {
       window.removeEventListener('pagehide', leave);
-      stop();
+      onConversation(undefined);
     };
-  }, [screen]);
+  }, [screen, onConversation]);
 
   return screen ? (
-    <OpenConversation
-      onStartersOpenChange={onStartersOpenChange}
-      screen={screen}
-      startersOpen={startersOpen}
-    />
+    <OpenConversation onCallOver={onCallOver} screen={screen} />
   ) : null;
 }
 
 function OpenConversation({
   screen,
-  onStartersOpenChange,
-  startersOpen,
+  onCallOver,
 }: {
   screen: ChatScreen;
-  startersOpen: boolean;
-  onStartersOpenChange: (open: boolean) => void;
+  onCallOver: () => void;
 }) {
   const { session, isVoiceShown } = useStore(screen);
+  useEffect(() => {
+    return isVoiceShown ? onCallOver : undefined;
+  }, [isVoiceShown, onCallOver]);
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.
     <ChatScreenContext value={screen}>
-      <ChatView
-        onStartersOpenChange={onStartersOpenChange}
-        screen={screen}
-        startersOpen={startersOpen}
-      />
+      <ChatView screen={screen} />
       {/* Over the conversation in this pane on a wide window, over everything on a narrow one.
           Picking another conversation in the sidebar hangs up, as leaving this one does. */}
       {isVoiceShown && <VoiceMode session={session} screen={screen} />}
@@ -411,7 +383,7 @@ function OpenConversation({
  * transcript, no memories.
  */
 function screenDeps(tools: Tools, incognito: boolean): ChatScreenDeps {
-  const sessions = agents.agent(Assistant.agentName).sessions;
+  const { sessions } = JUNO;
   return {
     open: (sessionId) =>
       sessionId
@@ -464,13 +436,7 @@ function putConversationInUrl(
   }
 }
 
-function Notice({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="notice">
       <h2>{title}</h2>

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { inspect } from 'node:util';
 
 import {
@@ -21,11 +22,13 @@ import {
   Edge,
   type Folder,
   type Schemas,
+  SocketClosedError,
   StreamAgents,
   userIdOf,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
 import { inPage } from './device.js';
+import { captureLogs, quiet } from './logs.js';
 import { TestRouter } from './router.js';
 import { USER_KEY } from '../src/agent/agent.js';
 
@@ -498,6 +501,151 @@ describe('Agent', () => {
 
     connection.socket.close();
     await held.wait();
+  });
+
+  it('takes a call that rings while the login of its SIP trunk is saved, and answers it after', async () => {
+    const attached = {
+      route_id: 'r_1',
+      trunk_id: 't_1',
+      sip_uri: 'sip:+15551234567@sip.example.com',
+      sip_username: 'carrier',
+      sip_password: 'only-once',
+    };
+    router.serve('POST', '/v1/phone/numbers/%2B15551234567/attach', {
+      body: attached,
+    });
+    const agent = new Agent({ name: 'John', client: api });
+
+    let handed: (number: unknown) => void = () => undefined;
+    const given = new Promise<unknown>((resolve) => {
+      handed = resolve;
+    });
+    let saved: () => void = () => undefined;
+    const saving = new Promise<void>((resolve) => {
+      saved = resolve;
+    });
+    const waiting = agent.waitForCall('+15551234567', {
+      onAttached: (number) => {
+        handed(number);
+        return saving;
+      },
+    });
+    assert.deepEqual(await given, attached);
+    // The number can ring as soon as the carrier has the login, which is while it is being saved.
+    const dispatch = await router.socket();
+    dispatch.send({
+      type: 'call',
+      work_id: 'work_1',
+      call_id: 'sess_1',
+      call_type: 'agent',
+      session_id: 'sess_1',
+      called_number: '+15551234567',
+    });
+    assert.equal(
+      await router.socketWithin(50),
+      undefined,
+      'it waits for the login to be saved before it answers',
+    );
+
+    saved();
+    const connection = await router.socket();
+    connection.send({ type: 'heard', text: 'hello?' });
+    const held = await waiting;
+    connection.socket.close();
+    await held.wait();
+  });
+
+  it('stops waiting for a call when the SIP login could not be saved', async () => {
+    router.serve('POST', '/v1/phone/numbers/%2B15551234567/attach', {
+      body: { route_id: 'r_1', trunk_id: 't_1', sip_uri: 'sip:x' },
+    });
+    const agent = new Agent({ name: 'John', client: api });
+
+    let fail: (cause: Error) => void = () => undefined;
+    const saving = new Promise<void>((_, reject) => {
+      fail = reject;
+    });
+    const waiting = agent.waitForCall('+15551234567', {
+      onAttached: () => saving,
+    });
+    const refused = assert.rejects(waiting, /the vault is down/);
+    const dispatch = await router.socket();
+    const closed = new Promise((resolve) => {
+      dispatch.socket.once('close', resolve);
+    });
+
+    fail(new Error('the vault is down'));
+    await refused;
+    await closed;
+  });
+
+  it('lets the SIP login be saved before it says the router cannot be reached', async () => {
+    router.serve('POST', '/v1/phone/numbers/%2B15551234567/attach', {
+      body: { route_id: 'r_1', trunk_id: 't_1', sip_uri: 'sip:x' },
+    });
+    const agent = new Agent({ name: 'John', client: api });
+
+    let saved: () => void = () => undefined;
+    const saving = new Promise<void>((resolve) => {
+      saved = resolve;
+    });
+    let settled = false;
+    const refused = assert
+      .rejects(
+        agent.waitForCall('+15551234567', { onAttached: () => saving }),
+        SocketClosedError,
+      )
+      .finally(() => {
+        settled = true;
+      });
+    const dispatch = await router.socket();
+    dispatch.socket.close(1000);
+    await delay(50);
+    assert.equal(settled, false);
+
+    saved();
+    await refused;
+  });
+
+  it('says when a SIP password that is given only once goes unread, without the password', async () => {
+    router.serve('POST', '/v1/phone/numbers/%2B15551234567/attach', {
+      body: {
+        route_id: 'r_1',
+        trunk_id: 't_1',
+        sip_uri: 'sip:x',
+        sip_username: 'carrier',
+        sip_password: 'only-once',
+      },
+    });
+    const agent = new Agent({ name: 'John', client: api });
+
+    const lines = captureLogs();
+    try {
+      const waiting = agent.waitForCall('+15551234567');
+      const dispatch = await router.socket();
+      dispatch.send({
+        type: 'call',
+        work_id: 'work_1',
+        call_id: 'sess_1',
+        call_type: 'agent',
+        session_id: 'sess_1',
+        called_number: '+15551234567',
+      });
+      const connection = await router.socket();
+      connection.send({ type: 'heard', text: 'hello?' });
+      const held = await waiting;
+      connection.socket.close();
+      await held.wait();
+    } finally {
+      quiet();
+    }
+
+    const said = lines.filter(
+      ({ level, message }) =>
+        level === 'warn' && message.includes('onAttached'),
+    );
+    assert.equal(said.length, 1);
+    assert.equal(JSON.stringify(lines).includes('only-once'), false);
   });
 
   it("builds a link to the session's own call, as a listener of its own", async () => {
@@ -1357,6 +1505,29 @@ describe('Agent', () => {
 
           assert.deepEqual(body['limits'], sent, declared);
           assert.equal('limits' in body, sent !== undefined, declared);
+        }
+      });
+
+      it('sends calls, role and chat_channels, and none of them when agent.yaml names none', async () => {
+        const body = await synced(
+          'name: jean\nrole: agent_moderator\nchat_channels: []\ncalls:\n  transfer:\n    destinations:\n      - {name: desk, number: "+15125550199"}\n',
+        );
+        assert.equal(body['role'], 'agent_moderator');
+        assert.deepEqual(body['chat_channels'], []);
+        assert.deepEqual(body['calls'], {
+          end_call: { enabled: false },
+          press: { enabled: true },
+          keypad: { enabled: false },
+          transfer: {
+            enabled: true,
+            destinations: [{ name: 'desk', number: '+15125550199' }],
+            sip_destinations: [],
+          },
+        });
+
+        const silent = await synced('name: jean\nllm: llm-fast\n');
+        for (const key of ['calls', 'role', 'chat_channels']) {
+          assert.equal(key in silent, false, key);
         }
       });
 

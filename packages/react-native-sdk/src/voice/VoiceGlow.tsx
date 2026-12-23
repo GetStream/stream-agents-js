@@ -2,7 +2,8 @@ import { useDerivedValue } from 'react-native-reanimated';
 
 import { Canvas, Fill, Shader } from '@shopify/react-native-skia';
 
-import { driverReact, driverScale } from './driver';
+import { driverScale } from './driver';
+import { glowFrame } from './glowFrame';
 import { getGlowEffect } from './glowShader';
 import { GLOW_STYLE } from './styles';
 import type { VoiceVisualizationProps } from './types';
@@ -22,38 +23,15 @@ const GlowCanvas = ({
   visualization: VoiceVisualization;
 }) => {
   const effect = getGlowEffect();
-  const uniforms = useDerivedValue(() => {
-    const d = driver.value;
-    const color = (i: number) => {
-      const { hue, saturation, value } = d.colors[i]!;
-      return [hue, saturation, value, 0];
-    };
-    return {
-      bright: d.bright,
-      col0: color(0),
-      col1: color(1),
-      col2: color(2),
-      col3: color(3),
-      col4: color(4),
-      count: d.count,
-      dark: dark.value,
-      flow: d.flow,
-      flowSpin: d.flowSpin,
-      hover: [d.hoverX, d.hoverY],
-      hoverAmt: d.hoverAmount,
-      load: d.load,
-      mic: d.mic,
-      orbSpin: d.orbSpin,
-      react: driverReact(d),
-      resolution: [width, height],
-      sat: d.sat,
-      scale: driverScale(d),
-      tap: [d.tapX, d.tapY],
-      tapTime: d.tapAge,
-      time: d.time,
-      voice: d.voice,
-    };
-  });
+  const uniforms = useDerivedValue(() =>
+    glowFrame(
+      driver.value,
+      dark.value,
+      width,
+      height,
+      driverScale(driver.value),
+    ),
+  );
 
   if (!effect) return null;
 

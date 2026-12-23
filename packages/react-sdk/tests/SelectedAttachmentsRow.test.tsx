@@ -116,6 +116,37 @@ describe('SelectedAttachmentsRow', () => {
     expect(objectURLs.made).toEqual([]);
   });
 
+  it("shows a file's type in its color, with its extension where that fits", () => {
+    const { container } = render(
+      <SelectedAttachmentsRow
+        attachments={[
+          'Report.PDF',
+          'letter.docx',
+          'notes.txt',
+          'sums.numbers',
+          'README',
+        ].map((name) => notes(name, name))}
+        onRemove={() => undefined}
+      />,
+    );
+
+    const icons = [
+      ...container.querySelectorAll('.str-agents__file-type-icon'),
+    ];
+    expect(icons.map((icon) => icon.textContent)).toEqual([
+      'pdf',
+      'docx',
+      'txt',
+      '',
+      '',
+    ]);
+    const colors = icons.map((icon) =>
+      icon.querySelector('path')?.getAttribute('fill'),
+    );
+    expect(new Set(colors.slice(0, 3)).size).toBe(3);
+    expect(new Set(colors.slice(2)).size).toBe(1);
+  });
+
   it('names a file without a name Unknown file name', () => {
     const { container } = render(
       <SelectedAttachmentsRow
@@ -216,6 +247,25 @@ describe('SelectedAttachmentsRow', () => {
     expect(status()).toBe('3 photos attached');
     expect(container.querySelector('[role="status"] > span')).not.toBe(first4);
     expect(first4).not.toBe(line);
+  });
+
+  it('counts files, not photos, once there is a file among them', () => {
+    const { container, rerender } = render(
+      <SelectedAttachmentsRow
+        attachments={[picture('p1')]}
+        onRemove={() => undefined}
+      />,
+    );
+    const file = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' });
+    rerender(
+      <SelectedAttachmentsRow
+        attachments={[picture('p1'), { id: 'f1', file }]}
+        onRemove={() => undefined}
+      />,
+    );
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      '2 files attached',
+    );
   });
 
   it('moves between the remove buttons with the arrow keys', () => {

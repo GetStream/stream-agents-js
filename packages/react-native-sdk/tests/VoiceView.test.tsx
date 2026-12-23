@@ -2,7 +2,7 @@
  * @jest-environment ./tests/skiaEnvironment.js
  */
 import { VoiceState } from '@stream-io/stream-agents/voice';
-import { PermissionsAndroid, Platform, Text } from 'react-native';
+import { PermissionsAndroid, Platform, StyleSheet, Text } from 'react-native';
 
 import {
   act,
@@ -12,7 +12,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 
-import { VoiceView } from '../src/voice';
+import { VoiceCameraPreview, VoiceView } from '../src/voice';
 
 jest.mock('@shopify/react-native-skia', () =>
   require('@shopify/react-native-skia/lib/module/mock').Mock(
@@ -193,6 +193,89 @@ describe('VoiceView', () => {
     );
     expect(screen.getByText('Back to chat')).toBeTruthy();
     expect(screen.getByLabelText('Hang up')).toBeTruthy();
+  });
+});
+
+describe('the camera on a call', () => {
+  /** The native camera previews drawn now. */
+  const previews = () =>
+    screen.UNSAFE_root.findAll(
+      (node) => (node.type as unknown) === 'StreamAgentsCameraPreview',
+    );
+
+  it('shows no camera button unless asked to', () => {
+    render(<VoiceView voice={VoiceState.preview({ isCallJoined: true })} />);
+    expect(screen.queryByLabelText('Turn camera on')).toBeNull();
+    expect(previews()).toHaveLength(0);
+  });
+
+  it('turns the camera on and off, showing what it shows while on', () => {
+    const voice = VoiceState.preview({ isCallJoined: true });
+    render(<VoiceView camera voice={voice} />);
+    expect(previews()).toHaveLength(0);
+
+    fireEvent.press(screen.getByLabelText('Turn camera on'));
+    expect(voice.state.getLatestValue().isCameraEnabled).toBe(true);
+    expect(previews()).toHaveLength(1);
+
+    fireEvent.press(screen.getByLabelText('Turn camera off'));
+    expect(voice.state.getLatestValue().isCameraEnabled).toBe(false);
+    expect(previews()).toHaveLength(0);
+  });
+
+  it('takes the camera back when pressed again while it is coming on', () => {
+    const voice = VoiceState.preview({ isCallJoined: true });
+    const asked = jest.spyOn(voice, 'setCameraEnabled');
+    render(<VoiceView camera voice={voice} />);
+    act(() => voice.state.partialNext({ isCameraStarting: true }));
+    expect(previews()).toHaveLength(0);
+
+    fireEvent.press(screen.getByLabelText('Turn camera off'));
+    expect(asked).toHaveBeenLastCalledWith(false);
+  });
+
+  it('offers the camera only on the call', () => {
+    render(
+      <VoiceView camera voice={VoiceState.preview({ isCallJoined: false })} />,
+    );
+    const button = screen.getByLabelText('Turn camera on');
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe('VoiceCameraPreview', () => {
+  it('draws the camera only while the call has it on', () => {
+    const voice = VoiceState.preview();
+    render(<VoiceCameraPreview voice={voice} />);
+    const drawn = () =>
+      screen.UNSAFE_root.findAll(
+        (node) => (node.type as unknown) === 'StreamAgentsCameraPreview',
+      );
+    expect(drawn()).toHaveLength(0);
+    act(() => voice.setCameraEnabled(true));
+    expect(drawn()).toHaveLength(1);
+  });
+
+  it('keeps its style off the native view, which cannot have a background on Android', () => {
+    const voice = VoiceState.preview();
+    act(() => voice.setCameraEnabled(true));
+    render(
+      <VoiceCameraPreview
+        style={{ backgroundColor: 'black', borderRadius: 8 }}
+        voice={voice}
+      />,
+    );
+    const [native] = screen.UNSAFE_root.findAll(
+      (node) => (node.type as unknown) === 'StreamAgentsCameraPreview',
+    );
+    const style = StyleSheet.flatten(native!.props.style);
+    expect(style).not.toHaveProperty('backgroundColor');
+    expect(style).not.toHaveProperty('borderRadius');
+    expect(screen.toJSON()).toMatchObject({
+      props: {
+        style: [{ overflow: 'hidden' }, { backgroundColor: 'black' }],
+      },
+    });
   });
 });
 

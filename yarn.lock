@@ -4696,7 +4696,7 @@ __metadata:
     "@react-native-clipboard/clipboard": "*"
     "@react-native-community/netinfo": "*"
     "@shopify/react-native-skia": ">=2.0.0"
-    "@stream-io/react-native-webrtc": ">=156.0.0"
+    "@stream-io/react-native-webrtc": ^156.0.0
     "@stream-io/react-native-webrtc-audio-only": ^156.0.2
     "@stream-io/stream-agents": "workspace:^"
     expo: ">=53.0.0"
@@ -4704,7 +4704,7 @@ __metadata:
     expo-clipboard: "*"
     expo-image-picker: "*"
     expo-video: "*"
-    react: ">=19"
+    react: ^19.0.0
     react-native: ">=0.80.0"
     react-native-gesture-handler: ">=2.18.0"
     react-native-image-picker: "*"
@@ -4786,8 +4786,8 @@ __metadata:
     chart.js: ^4.4.0
     prism-react-renderer: ^2.4.0
     prismjs: ^1.29.0
-    react: ">=18"
-    react-dom: ">=18"
+    react: ^18.0.0 || ^19.0.0
+    react-dom: ^18.0.0 || ^19.0.0
     zod: ^4.2.0
   peerDependenciesMeta:
     "@a2ui/react":
@@ -4845,7 +4845,7 @@ __metadata:
   peerDependencies:
     "@a2ui/web_core": ~0.18.0
     "@stream-io/video-client": ^1.0.0
-    react: ">=18"
+    react: ^18.0.0 || ^19.0.0
     stream-chat: ^9.0.0 || ^10.0.2
   peerDependenciesMeta:
     "@a2ui/web_core":

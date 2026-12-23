@@ -24,7 +24,7 @@ export {
   type TrailingComposerParams,
 } from './params.js';
 export { fitWithin, LONGEST_PHOTO_SIDE, PHOTO_QUALITY } from './photos.js';
-export { statusShown, useComposerSend } from './send.js';
+export { type ComposerSources, statusShown, useComposerSend } from './send.js';
 export {
   type ChatOption,
   type ComposerEditing,

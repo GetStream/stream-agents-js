@@ -21,7 +21,7 @@ export type TranslationCatalog = {
   'common.search.label': 'Search';
   'common.share.label': 'Share';
   'common.tryAgain.label': 'Try again';
-  'composer.addAttachments.accessibilityLabel': 'Add attachments';
+  'composer.addAttachments.accessibilityLabel': 'Add files';
   'composer.attachment.remove.accessibilityLabel': 'Remove {{ name }}';
   'composer.attachment.unknownFileName.label': 'Unknown file name';
   'composer.attachments.limitReached.error': 'Remove an attachment to add another.';
@@ -64,10 +64,10 @@ export type TranslationCatalog = {
   'message.sources.label': 'Sources';
   'message.unsupportedStep.text': "A step this app version can't show";
   'session.connecting.label': 'Connecting…';
-  'session.emptyState.description': 'Ask anything to start the conversation.';
+  'session.emptyState.description': 'Ask anything to start the conversation';
   'session.emptyState.title': 'How can I help?';
   'session.messageList.loadingOlder.accessibilityLabel': 'Loading older messages';
-  'session.messageList.scrollToLatest.accessibilityLabel': 'Scroll to latest';
+  'session.messageList.scrollToLatest.accessibilityLabel': 'Scroll to bottom';
   'session.offlineBanner.text': "You're offline. Messages will send when you're back.";
   'toolCall.approval.allow.label': 'Allow';
   'toolCall.approval.answerNotSent.error': "Your answer couldn't be sent. Try again.";
@@ -78,6 +78,8 @@ export type TranslationCatalog = {
   'toolCall.authorization.couldntOpen.error': "The sign-in couldn't be opened. Try again.";
   'toolCall.authorization.notNow.label': 'Not now';
   'toolCall.status.declined.label': 'Declined';
+  'voice.cameraOff.accessibilityLabel': 'Turn camera off';
+  'voice.cameraOn.accessibilityLabel': 'Turn camera on';
   'voice.hangUp.accessibilityLabel': 'Hang up';
   'voice.microphoneNeeded.error': 'Microphone permission is required to talk to the agent.';
   'voice.mute.accessibilityLabel': 'Mute microphone';

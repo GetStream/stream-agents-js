@@ -58,7 +58,7 @@ export type MessageListProps = {
   readonly bottomInset?: number | undefined;
   /**
    * Shown under `EmptyView` while the conversation is empty, such as the starters, as a
-   * `SuggestionCardDeck`. `AgentSessionView` puts its starters above the composer instead.
+   * `SuggestionCardDeck`. `AgentSessionView` puts its starters here.
    */
   readonly suggestionsView?: ReactNode | undefined;
   readonly className?: string | undefined;
@@ -417,18 +417,20 @@ const MessageListContent = ({
         data-shown={!isEndInView && turns.length > 0 ? '' : undefined}
         style={{ bottom: bottomInset }}
       />
-      {!isEndInView && turns.length > 0 && (
+      {turns.length > 0 && (
+        // It stays, out of reach, while the end is in view, so it can fade in and out.
         <button
           aria-label={t(
             'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to latest',
+            'Scroll to bottom',
           )}
           className="str-agents__message-list__scroll-to-latest"
+          data-shown={isEndInView ? undefined : ''}
           onClick={() => scrollToEnd(true)}
           style={{ bottom: bottomInset }}
           title={t(
             'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to latest',
+            'Scroll to bottom',
           )}
           type="button"
         >

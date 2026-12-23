@@ -30,6 +30,12 @@ import {
   extensionOf,
   formatFileSize,
 } from '../src/react/message/attachments.js';
+import {
+  fitMedia,
+  formatMediaDuration,
+  isMediaAttachment,
+  mediaSizeOf,
+} from '../src/react/message/media.js';
 import { linkScheme } from '../src/react/message/links.js';
 import { english } from './translate.js';
 import { hooked } from './hooked.js';
@@ -464,6 +470,68 @@ describe('attachments', () => {
         'application/pdf',
       ].map(isImageAttachment),
       [true, true, true, true, false, false, false],
+    );
+  });
+});
+
+describe('media', () => {
+  const PHONE = { maxWidth: 280, maxHeight: 320 };
+  const fit = (width: number, height: number, box = PHONE) => {
+    const { width: w, height: h } = fitMedia({ width, height }, box);
+    return [w, h];
+  };
+
+  it('fits a picture alone to its box at its own aspect ratio', () => {
+    assert.deepEqual(fit(4, 3), [280, 210], 'the width hits the max first');
+    assert.deepEqual(fit(4, 3, { maxWidth: 262, maxHeight: 320 }), [262, 197]);
+    assert.deepEqual(fit(1, 1), [280, 280]);
+    assert.deepEqual(fit(9, 16), [180, 320], 'a 9:16 video');
+    assert.deepEqual(fit(9, 21), [137, 320], 'the height hits the max first');
+    assert.deepEqual(fit(21, 9), [280, 120]);
+    assert.deepEqual(fit(9, 16, { maxWidth: 400, maxHeight: 400 }), [225, 400]);
+  });
+
+  it('crops one wider than 3:1 or taller than 1:3 at its center', () => {
+    assert.deepEqual(fit(1, 4), [107, 320]);
+    assert.deepEqual(fit(4, 1), [280, 93]);
+  });
+
+  it('gives a picture of no known size a square', () => {
+    assert.deepEqual(fitMedia(undefined, PHONE), { width: 280, height: 280 });
+  });
+
+  it("reads a picture's size only when it has both", () => {
+    const photo = (extra: Partial<MessageAttachment>): MessageAttachment => ({
+      kind: 'image',
+      url: 'https://cdn.example/a.png',
+      name: undefined,
+      size: undefined,
+      mimeType: undefined,
+      extraData: {},
+      ...extra,
+    });
+    assert.deepEqual(mediaSizeOf(photo({ width: 4, height: 3 })), {
+      width: 4,
+      height: 3,
+    });
+    assert.equal(mediaSizeOf(photo({ width: 4 })), undefined);
+    assert.equal(mediaSizeOf(photo({})), undefined);
+    assert.deepEqual(
+      [
+        photo({}),
+        photo({ kind: 'video' }),
+        photo({ url: undefined }),
+        photo({ kind: 'file' }),
+        photo({ kind: 'audio' }),
+      ].map(isMediaAttachment),
+      [true, true, false, false, false],
+    );
+  });
+
+  it('writes a length as a clock reads it', () => {
+    assert.deepEqual(
+      [0, 11.9, 15, 65, 605, 3723, -4, Number.NaN].map(formatMediaDuration),
+      ['0:00', '0:11', '0:15', '1:05', '10:05', '1:02:03', '0:00', '0:00'],
     );
   });
 });

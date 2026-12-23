@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { AgentHistoryState } from '@stream-io/stream-agents';
 import {
   AgentSessionState,
   previewMessage,
@@ -16,6 +17,7 @@ import {
 } from 'vitest';
 
 import {
+  AgentHistoryView,
   AgentSessionView,
   AIReplyActionsView,
   AITypingIndicatorView,
@@ -29,7 +31,14 @@ import {
   uninstallFakeSpeechRecognition,
 } from './fakeSpeechRecognition.js';
 import { approval, toolCall } from './fixtures.js';
-import { byLabel, click, keyDown, render } from './render.js';
+import {
+  buttonsNamed,
+  byLabel,
+  click,
+  keyDown,
+  render,
+  typeInto,
+} from './render.js';
 import { english } from './translate.js';
 
 // No axe in this package: these check what its rules would on what the views render, styled by
@@ -81,7 +90,9 @@ const accessibleName = (element: Element): string => {
   if (labelledBy) {
     return labelledBy
       .split(/\s+/)
-      .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      .map((id) => document.getElementById(id))
+      .map((by) => by?.getAttribute('aria-label') ?? by?.textContent)
+      .map((name) => name?.trim() ?? '')
       .join(' ')
       .trim();
   }
@@ -293,9 +304,7 @@ describe('accessibility', () => {
       </>,
     );
     click(container.querySelector('.str-agents__reasoning__header')!);
-    click(
-      [...container.querySelectorAll('[aria-label="Add attachments"]')].at(-1)!,
-    );
+    click([...container.querySelectorAll('[aria-label="Add files"]')].at(-1)!);
 
     expect(container.querySelector('[role="menu"]')).not.toBeNull();
     expect(problemsIn(container)).toEqual([]);
@@ -318,7 +327,7 @@ describe('accessibility', () => {
     expect(problemsIn(container)).toEqual([]);
   });
 
-  it('makes the add attachments button the one keyboard stop for photos, the file input out of the tab order', () => {
+  it('makes the add files button the one keyboard stop for photos, the file input out of the tab order', () => {
     const { container } = render(
       <MessageComposer
         state={AgentSessionState.preview({ messages: [], reply: null })}
@@ -326,7 +335,7 @@ describe('accessibility', () => {
     );
     const fileInput =
       container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
 
     expect(fileInput.tabIndex).toBe(-1);
     expect(fileInput.getAttribute('aria-hidden')).toBe('true');
@@ -335,7 +344,7 @@ describe('accessibility', () => {
     expect(byLabel(container, 'Send').getAttribute('type')).toBe('submit');
   });
 
-  it('tells assistive technology the add attachments button opens a menu only when it does', () => {
+  it('tells assistive technology the add files button opens a menu only when it does', () => {
     const state = AgentSessionState.preview({ messages: [], reply: null });
     const { container: plain } = render(<MessageComposer state={state} />);
     const { container: withOptions } = render(
@@ -345,22 +354,22 @@ describe('accessibility', () => {
       />,
     );
 
+    expect(byLabel(plain, 'Add files').hasAttribute('aria-haspopup')).toBe(
+      false,
+    );
     expect(
-      byLabel(plain, 'Add attachments').hasAttribute('aria-haspopup'),
-    ).toBe(false);
-    expect(
-      byLabel(withOptions, 'Add attachments').getAttribute('aria-haspopup'),
+      byLabel(withOptions, 'Add files').getAttribute('aria-haspopup'),
     ).toBe('menu');
   });
 
-  it('returns focus to the add attachments button when the menu closes with Escape', () => {
+  it('returns focus to the add files button when the menu closes with Escape', () => {
     const { container } = render(
       <MessageComposer
         chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
     // A keyboard user: the button has focus as Enter presses it.
     button.focus();
     click(button);
@@ -375,19 +384,58 @@ describe('accessibility', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('returns focus to the add attachments button once a way to ask is picked from the menu', () => {
+  it('returns focus to the add files button once a way to ask is picked from the menu', () => {
     const { container } = render(
       <MessageComposer
         chatOptions={[thinkHarderChatOption(english)]}
         state={AgentSessionState.preview({ messages: [], reply: null })}
       />,
     );
-    const button = byLabel(container, 'Add attachments');
+    const button = byLabel(container, 'Add files');
     button.focus();
     click(button);
 
     click(container.querySelector('[role="menuitemradio"]')!);
     expect(container.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  it('names everything in the history, its search, groups, menu and dialog included', () => {
+    const { container } = render(
+      <AgentHistoryView
+        onNewChat={() => undefined}
+        onOpen={() => undefined}
+        state={AgentHistoryState.preview({
+          items: ['Refund', 'Trip'].map((title, at) => ({
+            id: title,
+            isPinned: at === 0,
+            lastActiveAt: new Date(),
+            title,
+          })),
+        })}
+      />,
+    );
+    expect(problemsIn(container)).toEqual([]);
+    expect(
+      [...container.querySelectorAll('[aria-haspopup="menu"]')].map(
+        accessibleName,
+      ),
+    ).toEqual(['More options Refund', 'More options Trip']);
+
+    const choose = (label: string) => {
+      click(byLabel(container, 'More options'));
+      expect(problemsIn(container)).toEqual([]);
+      const menu = container.querySelector('[role="menu"]')!;
+      click(buttonsNamed(menu, label)[0]!);
+      expect(problemsIn(container)).toEqual([]);
+    };
+    choose('Rename');
+    keyDown(document.activeElement!, { key: 'Escape' });
+    choose('Delete');
+    keyDown(document.activeElement!, { key: 'Escape' });
+
+    typeInto(byLabel(container, 'Search') as HTMLInputElement, 'r');
+    expect(byLabel(container, 'Clear search')).toBeDefined();
+    expect(problemsIn(container)).toEqual([]);
   });
 });

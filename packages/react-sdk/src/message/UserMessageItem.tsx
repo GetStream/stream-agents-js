@@ -1,10 +1,14 @@
+import type { MessageAttachment } from '@stream-io/stream-agents/chat';
+import { isMediaAttachment } from '@stream-io/stream-agents/react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { IconEdit } from '../icons.js';
+import { safeAttachmentUrl } from '../internal/urls.js';
 import { cx } from '../internal/utils.js';
 import { type UserMessageParams } from '../session/component-factory/types.js';
 import { useComponentOverrides } from '../session/component-factory/context.js';
 import { AIMessageAttachmentView } from './AIMessageAttachmentView.js';
+import { MessageMediaView } from './MessageMediaView.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import { AIBranchSwitcher } from './AIBranchSwitcher.js';
 
@@ -84,9 +88,9 @@ export type UserMessageItemProps = UserMessageParams & {
 };
 
 /**
- * A message the person sent: its files, then its text in a bubble at the trailing side with the
- * pictures sent with it inside, and
- * a ‹ i/n › switcher under it when it has several versions. With `onEdit`, it is edited in place.
+ * A message the person sent: its files, then its photos and videos in their own row, then its
+ * text in a bubble at the trailing side, and a ‹ i/n › switcher under it when it has several
+ * versions. With `onEdit`, it is edited in place.
  */
 export const UserMessageItem = ({
   attachments,
@@ -97,7 +101,10 @@ export const UserMessageItem = ({
   text,
 }: UserMessageItemProps) => {
   const { t } = useAgentTranslation();
-  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
+  const {
+    Attachment = AIMessageAttachmentView,
+    MessageMedia = MessageMediaView,
+  } = useComponentOverrides();
   const [isEditing, setIsEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   // An editor left open on a version no longer shown would save over the wrong one, and one whose
@@ -107,19 +114,14 @@ export const UserMessageItem = ({
     setIsEditing(false);
   }, [text, branch?.index, canEdit]);
   const editing = isEditing && !!onEdit;
-  // Pictures go inside the bubble, above its text, while it shows; the rest, and pictures sent
-  // alone, above it.
-  const numbered = attachments.map((attachment, index) => ({
-    attachment,
-    index,
-  }));
-  const withText = !editing && text !== '';
-  const inside = withText
-    ? numbered.filter(({ attachment }) => attachment.kind === 'image')
-    : [];
-  const outside = withText
-    ? numbered.filter(({ attachment }) => attachment.kind !== 'image')
-    : numbered;
+  // Photos and videos go in their own row above the text, never inside its bubble; the rest, and
+  // one whose URL can't load here, as files above them.
+  const isMedia = (attachment: MessageAttachment) =>
+    isMediaAttachment(attachment) && !!safeAttachmentUrl(attachment.url);
+  const media = attachments.filter(isMedia);
+  const files = attachments
+    .map((attachment, index) => ({ attachment, index }))
+    .filter(({ attachment }) => !isMedia(attachment));
   const closeEditor = () => {
     setIsEditing(false);
     requestAnimationFrame(() => editButton.current?.focus());
@@ -133,9 +135,9 @@ export const UserMessageItem = ({
         className,
       )}
     >
-      {outside.length > 0 && (
+      {files.length > 0 && (
         <div className="str-agents__user-message__attachments">
-          {outside.map(({ attachment, index }) => (
+          {files.map(({ attachment, index }) => (
             <Attachment
               attachment={attachment}
               key={`${index}-${attachment.url ?? ''}`}
@@ -144,6 +146,7 @@ export const UserMessageItem = ({
           ))}
         </div>
       )}
+      {media.length > 0 && <MessageMedia attachments={media} role="user" />}
       {editing ? (
         <Editor
           onCancel={closeEditor}
@@ -168,30 +171,7 @@ export const UserMessageItem = ({
                 <IconEdit />
               </button>
             )}
-            <div
-              className={cx(
-                'str-agents__user-message__bubble',
-                inside.length > 0 &&
-                  'str-agents__user-message__bubble--with-media',
-              )}
-            >
-              {inside.length > 0 && (
-                <div className="str-agents__user-message__media">
-                  {inside.map(({ attachment, index }) => (
-                    <Attachment
-                      attachment={attachment}
-                      key={`${index}-${attachment.url ?? ''}`}
-                      role="user"
-                    />
-                  ))}
-                </div>
-              )}
-              {inside.length > 0 ? (
-                <div className="str-agents__user-message__text">{text}</div>
-              ) : (
-                text
-              )}
-            </div>
+            <div className="str-agents__user-message__bubble">{text}</div>
           </div>
         )
       )}

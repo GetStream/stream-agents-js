@@ -264,11 +264,18 @@ export class VoiceSession {
       }
       return Promise.reject(cause);
     }
-    if (phase.kind === 'joining') {
-      return phase.done;
-    }
-    if (phase.kind === 'joined') {
-      return Promise.resolve();
+    if (phase.kind === 'joining' || phase.kind === 'joined') {
+      const joined = phase.kind === 'joining' ? phase.done : Promise.resolve();
+      if (options.camera !== true) {
+        return joined;
+      }
+      // This device is on the call whether or not the camera can be had: why it can't is in
+      // `failure`, rather than what the join rejects with.
+      return joined.then(() =>
+        this.state.getLatestValue().isCameraEnabled
+          ? undefined
+          : this.setCameraEnabled(true).catch(() => undefined),
+      );
     }
     // A join left while it was dialling may still be landing, and it hangs up what it lands on.
     // Dialling again before it has would have two calls of the same id in the video client at
@@ -385,6 +392,8 @@ export class VoiceSession {
   /**
    * Leaves the call. Closes the session too when `start` created it; a session handed over
    * with `of` is left running, for whoever else is on it.
+   * With nobody else on it, the router ends the call and its session after the agent's
+   * `max_idle_timeout_seconds` (60 by default), and there is then no call to join again.
    */
   leave(): Promise<void> {
     return this.hangUp(

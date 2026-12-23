@@ -28,6 +28,8 @@ export * from './react/i18n/index.js';
 
 export * from './react/session/index.js';
 
+export * from './react/history/index.js';
+
 export * from './react/reasoning/index.js';
 
 export * from './react/message/index.js';

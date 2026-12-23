@@ -45,7 +45,7 @@ describe('MessageList', () => {
     ).toBeNull();
   });
 
-  it('fades the edge above the composer while turns go on under it', async () => {
+  it('fades in the edge above the composer, and the button to the end, while turns go on under it', async () => {
     // The turns' content ends 1000px down; the list shows 400px of it, 80 of them under the composer.
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
       1000,
@@ -75,11 +75,18 @@ describe('MessageList', () => {
       });
       await act(() => new Promise((done) => requestAnimationFrame(done)));
     };
+    // The button back to the end stays as it fades out, so it can.
+    const button = container.querySelector(
+      '.str-agents__message-list__scroll-to-latest',
+    )!;
     await scrollTo(300);
     expect(edge.hasAttribute('data-shown')).toBe(true);
+    expect(button.hasAttribute('data-shown')).toBe(true);
     // The end in view: only the room left for the composer is under it.
     await scrollTo(700);
     expect(edge.hasAttribute('data-shown')).toBe(false);
+    expect(button.isConnected).toBe(true);
+    expect(button.hasAttribute('data-shown')).toBe(false);
   });
 
   it('shows the agent thinking under a reply being written whose steps are all over', () => {

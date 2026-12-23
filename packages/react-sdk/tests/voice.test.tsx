@@ -234,6 +234,22 @@ describe('VoiceCaptions', () => {
     ).toBe(false);
   });
 
+  it('says the person is muted while nobody is captioned', () => {
+    const said = { text: 'A heron.', isPerson: false };
+    const { container, rerender } = render(
+      <VoiceCaptions caption={{ ...said, isVisible: true }} isMuted />,
+    );
+    expect(container.textContent).toBe('A heron.');
+
+    rerender(<VoiceCaptions caption={{ ...said, isVisible: false }} isMuted />);
+    expect(container.textContent).toBe("You're muted");
+    rerender(<VoiceCaptions caption={undefined} isMuted />);
+    expect(container.textContent).toBe("You're muted");
+
+    rerender(<VoiceCaptions caption={undefined} isMuted={false} />);
+    expect(container.textContent).toBe('');
+  });
+
   it('fades a caption out without dropping its words mid-fade', () => {
     const { container } = render(
       <VoiceCaptions

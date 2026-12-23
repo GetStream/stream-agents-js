@@ -1,0 +1,6 @@
+---
+'@stream-io/stream-agents': patch
+'@stream-io/stream-agents-react-native': patch
+---
+
+Voice: the agent can look through the phone's camera on a call again, as on Android, without video on the call. `VoiceSession` and `VoiceState` on `@stream-io/stream-agents/voice` have `isCameraEnabled`, `setCameraEnabled()` and `join({ camera })` again, and a new `isCameraStarting` while the camera is coming on. The camera is on only while this device is on the call, and goes off when it leaves, when the call ends, when the app goes to the background and when the camera fails; the frames it kept are forgotten each time. The phone samples it twice a second and sends frames only when the agent asks for them. React Native: the new native module `StreamAgentsCamera` picks the back camera (the front one where there is no back camera), `VoiceView` has a `camera` prop that adds a camera button and a preview, `VoiceControls` has `isCameraEnabled` and `onToggleCamera`, and `VoiceCameraPreview` shows what the camera sees. The camera is opt-in: set `camera: true` in the config plugin, which adds `NSCameraUsageDescription` and Android's `CAMERA` permission, with the camera marked as not required, and builds the iOS module in. Without it the app declares no camera. The unused `StreamAgentsCameraFrames` iOS sources are removed.

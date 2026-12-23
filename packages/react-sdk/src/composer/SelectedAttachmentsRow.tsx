@@ -10,10 +10,12 @@ import {
   useIsomorphicLayoutEffect,
 } from '@stream-io/stream-agents/react';
 
-import { IconFile, IconXmark } from '../icons.js';
-import { cx } from '../internal/utils.js';
+import { IconXmark } from '../icons.js';
+import { cx, isRtl } from '../internal/utils.js';
 import { useOverflowEdges } from '../internal/useOverflowEdges.js';
 import { useAgentTranslation } from '../i18n/index.js';
+import { isPicture } from './files.js';
+import { FileTypeIcon } from './FileTypeIcon.js';
 import type { ComposerAttachment } from './MessageComposerState.js';
 
 // An object URL per picked picture, made once and revoked once it is removed or the row goes.
@@ -84,11 +86,17 @@ const useArrivals = (
     if (added.length) {
       setArrivals(new Map(added.map(({ id }, index) => [id, index])));
       announce(
-        t('composer.photos.attached.accessibilityLabel', {
-          count: attachments.length,
-          defaultValue_one: '{{ count }} photo attached',
-          defaultValue_other: '{{ count }} photos attached',
-        }),
+        attachments.every(({ file }) => isPicture(file))
+          ? t('composer.photos.attached.accessibilityLabel', {
+              count: attachments.length,
+              defaultValue_one: '{{ count }} photo attached',
+              defaultValue_other: '{{ count }} photos attached',
+            })
+          : t('composer.files.attached.accessibilityLabel', {
+              count: attachments.length,
+              defaultValue_one: '{{ count }} file attached',
+              defaultValue_other: '{{ count }} files attached',
+            }),
       );
     } else if (removed.length === 1) {
       announce(
@@ -113,10 +121,10 @@ export type SelectedAttachmentsRowProps = {
 
 /**
  * The files picked for the next question, in one row that scrolls sideways: pictures as square
- * thumbnails, others with their name and size, each with a remove button that shows on hover and
- * focus (always, on a touch screen). Left and Right move between the remove buttons. A file pops
- * in as it is added, and a screen reader hears of each one added or removed. A picture whose
- * `status` is `failed`, as it couldn't be read, says so.
+ * thumbnails, others as a card with their type, name and size, each with a remove button. Left and
+ * Right move between the remove buttons. A file pops in as it is added, and a screen reader hears
+ * of each one added or removed. A picture whose `status` is `failed`, as it couldn't be read, says
+ * so.
  */
 export const SelectedAttachmentsRow = ({
   attachments,
@@ -131,7 +139,7 @@ export const SelectedAttachmentsRow = ({
   );
   const row = useRef<HTMLDivElement>(null);
   // More than fit scroll sideways: the edges with more beyond them fade, so the next file peeks.
-  const edges = useOverflowEdges(row, 'x');
+  const edges = useOverflowEdges(row);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step =
@@ -149,7 +157,7 @@ export const SelectedAttachmentsRow = ({
       return;
     }
     event.preventDefault();
-    const rtl = getComputedStyle(row.current).direction === 'rtl';
+    const rtl = isRtl(row.current);
     buttons[at + (rtl ? -step : step)]?.focus();
   };
 
@@ -217,7 +225,7 @@ export const SelectedAttachmentsRow = ({
                   />
                 ) : (
                   <div className="str-agents__attachment-preview__item-content">
-                    <IconFile />
+                    <FileTypeIcon name={name} />
                     <div className="str-agents__attachment-preview__file-metadata">
                       <div
                         className="str-agents__attachment-preview__file-name"

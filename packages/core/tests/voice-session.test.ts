@@ -229,6 +229,33 @@ describe('VoiceSession', () => {
     assert.equal(framesOf(voice.session), undefined);
   });
 
+  it('turns the camera on for a join that asks for it while another is under way', async () => {
+    const [voice] = await started();
+    await Promise.all([voice.join(), voice.join({ camera: true })]);
+
+    assert.equal(log.filter((each) => each.startsWith('join')).length, 1);
+    assert.deepEqual(log.slice(-2), ['camera.back', 'camera.on']);
+    assert.equal(voice.state.getLatestValue().isCameraEnabled, true);
+    await voice.join({ camera: true });
+    assert.equal(log.filter((each) => each === 'camera.on').length, 1);
+    await voice.end();
+  });
+
+  it('stays joined when the camera a later join asks for cannot be had, and says why', async () => {
+    const [voice] = await started();
+    await voice.join();
+    calls[0]!.camera.enable = async () => {
+      throw new Error('the person refused the camera');
+    };
+    await voice.join({ camera: true });
+
+    const { call, failure, isCameraEnabled } = voice.state.getLatestValue();
+    assert.equal(call, calls[0]);
+    assert.equal(isCameraEnabled, false);
+    assert.match(failure?.message ?? '', /refused the camera/);
+    await voice.end();
+  });
+
   it('joins once however many times it is asked', async () => {
     const [voice] = await started();
     await Promise.all([voice.join(), voice.join()]);

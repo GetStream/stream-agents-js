@@ -10,7 +10,6 @@ import {
   AIUIHost,
   AssistantMessageItem,
   type AssistantMessageParams,
-  type ChatOption,
   DefaultSessionEmptyState,
   isAnswering,
   MessageComposer,
@@ -19,6 +18,8 @@ import {
   type MessageListActions,
   SuggestionCardDeck,
   taskPlanViews,
+  thinkHarderChatOption,
+  useAgentTranslation,
   userQuestionViews,
   useStarters,
 } from '@stream-io/stream-agents-react';
@@ -36,14 +37,12 @@ import { ChatScreenContext, tripComponents } from './tripComponents';
 const STARTERS: readonly Suggestion[] = [
   {
     title: "What's on my calendar today?",
-    shortTitle: 'Calendar',
     actionTitle: 'Check my calendar',
     description: "List today's meetings with their times",
     icon: <StarterIcon d="M4 7h16M8 3v4M16 3v4M5 5h14v15H5z" />,
   },
   {
     title: 'Remind me to call mum at 6pm',
-    shortTitle: 'Reminder',
     actionTitle: 'Set the reminder',
     description: 'A reminder with an alert when it is due',
     icon: (
@@ -52,7 +51,6 @@ const STARTERS: readonly Suggestion[] = [
   },
   {
     title: 'Plan a weekend in Lisbon',
-    shortTitle: 'Lisbon weekend',
     actionTitle: 'Plan it',
     description: 'Where to stay, eat and wander, day by day',
     icon: (
@@ -61,7 +59,6 @@ const STARTERS: readonly Suggestion[] = [
   },
   {
     title: 'What should I cook tonight?',
-    shortTitle: 'Dinner',
     actionTitle: 'Find a recipe',
     description: "Ideas from what's quick and in season",
     icon: (
@@ -86,17 +83,6 @@ function StarterIcon({ d }: { d: string }) {
   );
 }
 
-/** The composer's way to ask with more time to reason. */
-export const THINK_HARDER: ChatOption = {
-  id: 'think_harder',
-  title: 'Think harder',
-  description: 'More time to reason before answering',
-  shortTitle: 'Think',
-  reasoningEffort: 'high',
-};
-
-const CHAT_OPTIONS: readonly ChatOption[] = [THINK_HARDER];
-
 /** Regenerating and editing, which the state offers only where there are versions to keep. */
 const ACTIONS: MessageListActions = ['regenerate', 'rate', 'edit'];
 
@@ -114,17 +100,7 @@ const shown = ({
  * question on its way, whether the agent thinks or writes, an error with a way to try again, the
  * reply actions and the Send button turning into Stop. Stream's views show it.
  */
-export function ChatView({
-  screen,
-  onStartersOpenChange,
-  startersOpen,
-}: {
-  screen: ChatScreen;
-  /** Whether the starters are open as a list, such as to close them from the top bar. */
-  startersOpen?: boolean;
-  /** Hears the starters open into their list and close. */
-  onStartersOpenChange?: (open: boolean) => void;
-}) {
+export function ChatView({ screen }: { screen: ChatScreen }) {
   const { state } = screen;
   const { failure: screenFailure } = useStore(screen);
   const { connection, hasMessages, status } = useStateStore(state.state, shown);
@@ -135,6 +111,12 @@ export function ChatView({
   // A starter picked goes into the composer, to send as it is or change first; the starters
   // step aside for a question of the person's own.
   const starters = useStarters(composer, STARTERS);
+  const { t } = useAgentTranslation();
+  // The short title keeps the picked option from crowding the composer on a phone.
+  const chatOptions = useMemo(
+    () => [{ ...thinkHarderChatOption(t), shortTitle: 'Think' }],
+    [t],
+  );
 
   useEffect(() => {
     const element = bar.current;
@@ -158,11 +140,6 @@ export function ChatView({
   const isWelcoming =
     !hasMessages && (!screen.carriesOn || connection.kind === 'ready');
   const hasStarters = isWelcoming && starters.suggestions.length > 0;
-  // Starters that go, with the conversation or as they step aside, are no longer open.
-  useEffect(() => {
-    if (!hasStarters) return undefined;
-    return () => onStartersOpenChange?.(false);
-  }, [hasStarters, onStartersOpenChange]);
   // A question that failed says why itself, with Try again, under the conversation.
   const openFailure =
     connection.kind === 'failed' && status.kind !== 'error'
@@ -176,20 +153,21 @@ export function ChatView({
         bottomInset={barHeight}
         componentFactory={COMPONENTS}
         state={state}
+        // The starters sit under the greeting, and their list unfolds below them.
+        suggestionsView={
+          hasStarters ? (
+            <SuggestionCardDeck
+              {...starters}
+              onSuggestionSend={(prompt) =>
+                sendSuggestion(state, composer, prompt)
+              }
+            />
+          ) : undefined
+        }
         ui={ui}
       />
       {/* The conversation fades away under the composer, rather than stopping at a hairline. */}
       <div className="composer-bar" ref={bar}>
-        {hasStarters && (
-          <SuggestionCardDeck
-            {...starters}
-            isExpanded={startersOpen}
-            onExpandedChange={onStartersOpenChange}
-            onSuggestionSend={(prompt) =>
-              sendSuggestion(state, composer, prompt)
-            }
-          />
-        )}
         {(screenFailure ?? unsent) && (
           <p className="failure-pill">{screenFailure ?? unsent}</p>
         )}
@@ -206,7 +184,7 @@ export function ChatView({
           </p>
         )}
         <MessageComposer
-          chatOptions={CHAT_OPTIONS}
+          chatOptions={chatOptions}
           composerState={composer}
           onStartVoice={() => void screen.talk()}
           state={state}

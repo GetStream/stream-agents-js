@@ -76,6 +76,7 @@ const VoiceModeScreen = ({
     <View style={[styles.screen, { paddingBottom: bottom, paddingTop: top }]}>
       <VoiceView
         autoStart
+        camera
         listeningColors={PERSON_COLORS}
         onHangUp={onClose}
         viewFactory={views}
