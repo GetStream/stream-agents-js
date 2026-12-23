@@ -2,7 +2,7 @@ import {
   LONGEST_PHOTO_SIDE,
   PHOTO_QUALITY,
 } from '@stream-io/stream-agents/react';
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 
 import NativeStreamAgentsPhotos from '../native-specs/NativeStreamAgentsPhotos';
 import type {
@@ -57,13 +57,16 @@ const readBytes = (uri: string): Promise<string> =>
     request.send();
   });
 
+/** iOS counts JPEG quality on its own scale, where the shared one makes files twice the size. */
+const JPEG_QUALITY = Platform.OS === 'ios' ? 0.45 : PHOTO_QUALITY;
+
 /** A local photo shrunk to a JPEG natively, or its original bytes in an app built without the module. */
 export const readPhoto = (uri: string): Promise<PhotoBytes> =>
   NativeStreamAgentsPhotos && /^(file|content):/i.test(uri)
     ? NativeStreamAgentsPhotos.shrinkPhoto(
         uri,
         LONGEST_PHOTO_SIDE,
-        PHOTO_QUALITY,
+        JPEG_QUALITY,
       ).then((base64) => ({ base64, mimeType: 'image/jpeg' }))
     : readBytes(uri).then((base64) => ({ base64 }));
 

@@ -1,7 +1,4 @@
-import {
-  LONGEST_PHOTO_SIDE,
-  PHOTO_QUALITY,
-} from '@stream-io/stream-agents/react';
+import { LONGEST_PHOTO_SIDE } from '@stream-io/stream-agents/react';
 
 import type { ComposerAttachment } from '../src/composer/MessageComposerState';
 import { loadPhotos, readPhoto } from '../src/composer/photoLoading';
@@ -57,8 +54,8 @@ describe('readPhoto', () => {
       mimeType: 'image/jpeg',
     });
     expect(mockPhotos.shrinkPhoto.mock.calls).toEqual([
-      ['file:///here.png', LONGEST_PHOTO_SIDE, PHOTO_QUALITY],
-      ['content://media/picker/1', LONGEST_PHOTO_SIDE, PHOTO_QUALITY],
+      ['file:///here.png', LONGEST_PHOTO_SIDE, 0.45],
+      ['content://media/picker/1', LONGEST_PHOTO_SIDE, 0.45],
     ]);
 
     await expect(readPhoto('ph://asset-1')).resolves.toEqual({
