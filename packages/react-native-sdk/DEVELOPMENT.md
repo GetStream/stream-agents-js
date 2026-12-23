@@ -75,7 +75,8 @@ for `/voice`'s call (one of them, never both; `src/voice/webrtc.ts` resolves whi
 `@react-native-community/netinfo` for the network, which the sessions and the call follow;
 `@shopify/react-native-skia` for `/voice`, and with `victory-native` for charts
 (without them a chart shows as its code); `@a2ui/web_core` for `/a2ui`; `expo-image-picker` or
-`react-native-image-picker` for the composer's photos (without either it offers none);
+`react-native-image-picker` for the composer's photos, and `expo-document-picker` or
+`@react-native-documents/picker` for its files (without either it offers none);
 `expo-clipboard` or `@react-native-clipboard/clipboard` for copying a reply (without either it
 offers no copy); `expo-video` or `react-native-video` for video, and `expo-audio` or
 `react-native-video` for audio, played in place in a reply's UI (without them each is a link that
