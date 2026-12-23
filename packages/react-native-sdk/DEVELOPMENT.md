@@ -123,7 +123,12 @@ should have goes in the core, with its test in `packages/core/tests/`; this pack
 draws.
 
 Nothing here builds the native code: an app does, with `pod install` and Gradle, or an Expo
-development build.
+development build. The Android unit tests, in `android/src/test`, run from such an app's `android`
+folder too, and CI doesn't run them:
+
+```bash
+./gradlew :stream-io_stream-agents-react-native:testDebugUnitTest
+```
 
 ### Releasing
 
