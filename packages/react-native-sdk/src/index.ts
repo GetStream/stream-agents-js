@@ -24,6 +24,7 @@ export {
   type MessageListProps,
 } from './session/message-list/MessageList';
 export {
+  ConnectionFailedBanner,
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
   DefaultSessionFooter,

@@ -1315,17 +1315,23 @@ describe('useAgentSessionView', () => {
       connection: { kind: 'connected' },
       hasMessages: false,
       isOffline: false,
+      status: { kind: 'idle' },
       ...value,
     } as AgentSessionStateValue);
+    let opened = 0;
     let retried = 0;
     const state = {
       conversation: {},
       state: store,
+      open: () => {
+        opened += 1;
+      },
       retry: () => {
         retried += 1;
       },
     };
     return {
+      opened: () => opened,
       retried: () => retried,
       state: state as unknown as AgentSessionState,
       store,
@@ -1392,7 +1398,71 @@ describe('useAgentSessionView', () => {
     // The question was asked, and the session could not open for it either.
     store.partialNext({ hasMessages: true });
     await view.settle((shown) => shown.hasMessages);
-    assert.equal(view.current.body, 'failed');
+    assert.equal(view.current.body, 'conversation');
+    await view.unmount();
+  });
+
+  // Defect: a listed conversation whose socket was refused lost the messages it already showed.
+  it('keeps the messages when the session could not open, and says why over them', async () => {
+    const refused = {
+      kind: 'failed',
+      message: 'The router refused the socket',
+      cause: undefined,
+      isOffline: false,
+    } as const;
+    const { state, store } = conversation({
+      connection: refused,
+      hasMessages: true,
+    });
+    const view = hooked(() => useAgentSessionView(state), {});
+    assert.equal(view.current.body, 'conversation');
+    assert.equal(view.current.failure, refused);
+    // A question that failed for it says why itself, under the conversation.
+    store.partialNext({
+      status: {
+        canRetry: true,
+        cause: undefined,
+        kind: 'error',
+        message: refused.message,
+      },
+    });
+    await view.settle((shown) => shown.failure === undefined);
+    // Offline has a line of its own.
+    store.partialNext({
+      isOffline: true,
+      status: { kind: 'idle' } as AgentSessionStateValue['status'],
+    });
+    await view.settle((shown) => shown.isOffline);
+    assert.equal(view.current.failure, undefined);
+    store.partialNext({ connection: { kind: 'ready' }, isOffline: false });
+    await view.settle((shown) => shown.connection.kind === 'ready');
+    assert.equal(view.current.failure, undefined);
+    await view.unmount();
+  });
+
+  // Defect: older messages that failed to load hid that the session could not open, and Retry only
+  // loaded them again.
+  it('says why the session could not open beside an error of something else, and opens it again', async () => {
+    const refused = {
+      kind: 'failed',
+      message: 'The router refused the socket',
+      cause: undefined,
+      isOffline: false,
+    } as const;
+    const { opened, retried, state } = conversation({
+      connection: refused,
+      hasMessages: true,
+      status: {
+        canRetry: true,
+        cause: undefined,
+        kind: 'error',
+        message: "The older messages couldn't be loaded",
+      },
+    });
+    const view = hooked(() => useAgentSessionView(state), {});
+    assert.equal(view.current.failure, refused);
+    view.current.retry();
+    assert.deepEqual([opened(), retried()], [1, 0]);
     await view.unmount();
   });
 

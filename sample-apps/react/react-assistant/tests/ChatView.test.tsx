@@ -99,6 +99,11 @@ const byText = (page: HTMLElement, selector: string, text: string) =>
 const pill = (page: HTMLElement) =>
   page.querySelector('.failure-pill')?.textContent ?? undefined;
 
+/** Why the session would not open, as the SDK's line over the conversation says it. */
+const banner = (page: HTMLElement) =>
+  page.querySelector('.str-agents__connection-failed-banner')?.textContent ??
+  undefined;
+
 describe('ChatView', () => {
   it("opens a new conversation's session while its first question is written", async () => {
     const { deps, asked } = router();
@@ -106,10 +111,41 @@ describe('ChatView', () => {
     await settle();
     expect(asked).toEqual([]);
 
+    const input = page.querySelector('textarea')!;
+    input.focus();
     write(page, 'Remind me');
 
     await until(() => asked.length === 1);
     expect(asked).toEqual([undefined]);
+    // The session still opens: the person goes on writing in the same composer.
+    await act(settle);
+    expect(page.querySelector('textarea')).toBe(input);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('shows where the messages of a listed conversation will be, until they are read', async () => {
+    const { deps } = router(new FakeChannel(EARLIER));
+    let read: () => void = () => undefined;
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    const page = show('session-1', {
+      ...deps,
+      open: async (sessionId) => {
+        await reading;
+        return deps.open(sessionId);
+      },
+    });
+
+    expect(byLabel(page, 'Loading the conversation')).not.toBeNull();
+    // The next question can be written meanwhile.
+    const input = page.querySelector('textarea')!;
+    write(page, 'And on Sunday?');
+    read();
+    // Its session still opens: nothing covers what was said meanwhile.
+    await found(() => page.querySelector('.str-agents__user-message'));
+    expect(byLabel(page, 'Loading the conversation')).toBeNull();
+    expect(page.querySelector('.str-agents__connecting-state')).toBeNull();
+    expect(page.querySelector('textarea')).toBe(input);
+    expect(input.value).toBe('And on Sunday?');
   });
 
   it('asks with more time to reason once Think harder is picked', async () => {
@@ -173,14 +209,16 @@ describe('ChatView', () => {
     open();
 
     write(page, 'Remind me');
-    expect(await found(() => pill(page))).toContain('refused the socket');
+    expect(await found(() => banner(page))).toContain('refused the socket');
 
-    // The question says why it failed, with Retry: the pill does not say it a second time.
+    // The question says why it failed, with Retry: the line does not say it a second time.
     write(page, 'Remind me to call mum');
     click(byLabel(page, 'Send')!);
-    const alert = await found(() => page.querySelector('[role="alert"]'));
+    const alert = await found(() =>
+      page.querySelector('.str-agents__session-footer__error'),
+    );
     expect(alert.textContent).toContain('refused the socket');
-    expect(pill(page)).toBeUndefined();
+    expect(banner(page)).toBeUndefined();
 
     refuse = false;
     click(byText(page, 'button', 'Retry')!);
@@ -188,7 +226,6 @@ describe('ChatView', () => {
     await act(settle);
 
     expect(page.querySelector('[role="alert"]')).toBeNull();
-    expect(pill(page)).toBeUndefined();
   });
 
   it('lets go of why the session would not open once writing more opens one', async () => {
@@ -205,12 +242,12 @@ describe('ChatView', () => {
     open();
 
     write(page, 'Remind me');
-    expect(await found(() => pill(page))).toContain('refused the socket');
+    expect(await found(() => banner(page))).toContain('refused the socket');
 
     refuse = false;
     write(page, 'Remind me to');
     await until(() => sessions.length === 1);
-    await found(() => pill(page) === undefined);
+    await found(() => banner(page) === undefined);
 
     expect(sessions[0]?.asked).toEqual([]);
   });

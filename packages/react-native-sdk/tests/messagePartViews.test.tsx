@@ -223,6 +223,21 @@ describe('ToolCallsPanel', () => {
     expect(screen.toJSON()).toBeNull();
   });
 
+  // Defect: a Not now that did nothing, for an app that only gave the panel a way to retry.
+  it('offers no Not now without a way to dismiss the sign-in', () => {
+    const retried: string[] = [];
+    render(
+      <ToolCallsPanel
+        onRetryAuthorization={(call) => retried.push(call.id)}
+        toolCalls={[expired]}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(retried).toEqual(['call-2']);
+  });
+
   it('offers no retry without a way to retry', () => {
     render(<ToolCallsPanel toolCalls={[expired]} />);
 

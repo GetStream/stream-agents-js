@@ -109,7 +109,11 @@ describe('AgentSessionView', () => {
 
   it('shows why the session failed in place of the conversation, with a retry', async () => {
     await show(
-      AgentSessionState.preview({ connection: failed(false), reply: null }),
+      AgentSessionState.preview({
+        connection: failed(false),
+        messages: [],
+        reply: null,
+      }),
     );
     expect(screen.getByText("Couldn't connect")).toBeTruthy();
     expect(screen.getByText("The agent wasn't found")).toBeTruthy();
@@ -120,9 +124,35 @@ describe('AgentSessionView', () => {
 
   it("says the device is offline, not the session's error, when that is why it failed", async () => {
     await show(
-      AgentSessionState.preview({ connection: failed(true), reply: null }),
+      AgentSessionState.preview({
+        connection: failed(true),
+        messages: [],
+        reply: null,
+      }),
     );
     expect(screen.getByText("You're offline")).toBeTruthy();
+    expect(screen.queryByText("The agent wasn't found")).toBeNull();
+  });
+
+  // Defect: the messages and the composer going away when a session could not open again.
+  it('keeps the messages and what is written when the session could not open again, and says why', async () => {
+    const state = AgentSessionState.preview({
+      messages: conversation,
+      reply: null,
+    });
+    await show(state);
+    fireEvent.changeText(input()!, 'And tomorrow?');
+
+    await update(() => state.state.partialNext({ connection: failed(false) }));
+    expect(screen.getByText('Sunny, 24°C.')).toBeTruthy();
+    expect(input()?.props.value).toBe('And tomorrow?');
+    expect(screen.queryByText("Couldn't connect")).toBeNull();
+    expect(screen.getByText("The agent wasn't found")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+
+    await update(() =>
+      state.state.partialNext({ connection: { kind: 'ready' } }),
+    );
     expect(screen.queryByText("The agent wasn't found")).toBeNull();
   });
 

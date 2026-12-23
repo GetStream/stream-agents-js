@@ -12,7 +12,10 @@ export type ToolCallsPanelProps = {
   readonly showToolCalls?: boolean | undefined;
   /** Retries a connector sign-in that expired or failed, offered in place of its row. */
   readonly onRetryAuthorization?: ((call: AIToolCall) => void) | undefined;
-  /** Dismisses a connector sign-in that expired or failed. */
+  /**
+   * Dismisses a connector sign-in that expired or failed. Without it, the sign-in shows on the
+   * default card with no Not now, as the `ToolAuthorization` slot always has a way to decline.
+   */
   readonly onDeclineAuthorization?: ((toolCallId: string) => void) | undefined;
 };
 
@@ -32,19 +35,28 @@ export const ToolCallsPanel = ({
   }
   return (
     <View style={styles.panel}>
-      {shown.map((call) =>
-        call.authorization?.canRetry && onRetryAuthorization ? (
+      {shown.map((call) => {
+        const { authorization, id } = call;
+        if (!authorization?.canRetry || !onRetryAuthorization) {
+          return <AIToolCallView key={id} part={call} />;
+        }
+        const retry = () => onRetryAuthorization(call);
+        return onDeclineAuthorization ? (
           <ToolAuthorization
-            authorization={call.authorization}
+            authorization={authorization}
             call={call}
-            key={call.id}
-            onConnect={() => onRetryAuthorization(call)}
-            onDecline={() => onDeclineAuthorization?.(call.id)}
+            key={id}
+            onConnect={retry}
+            onDecline={() => onDeclineAuthorization(id)}
           />
         ) : (
-          <AIToolCallView key={call.id} part={call} />
-        ),
-      )}
+          <ToolAuthorizationCard
+            authorization={authorization}
+            key={id}
+            onConnect={retry}
+          />
+        );
+      })}
     </View>
   );
 };

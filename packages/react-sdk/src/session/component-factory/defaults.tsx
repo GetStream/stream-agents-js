@@ -10,6 +10,7 @@ import { UserMessageItem } from '../../message/UserMessageItem.js';
 import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard.js';
 import { MessageList } from '../message-list/MessageList.js';
 import {
+  ConnectionFailedBanner,
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
   DefaultSessionFooter,
@@ -26,6 +27,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     EmptyView: DefaultSessionEmptyState,
     ConnectingView: DefaultSessionConnectingState,
     ConnectionFailedView: SessionErrorState,
+    ConnectionFailedBanner,
     OfflineBanner,
     Footer: DefaultSessionFooter,
     SuggestionsView: SuggestionCardDeck,

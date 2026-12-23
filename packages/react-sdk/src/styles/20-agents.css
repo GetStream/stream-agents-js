@@ -48,6 +48,10 @@
   justify-content: center;
   pointer-events: none;
 }
+/* The scrollbar's room on both sides, so the messages' column is centred as the composer is. */
+.str-agents__session .str-agents__message-list__scroller {
+  scrollbar-gutter: stable both-edges;
+}
 /* The composer floats at the foot of the conversation, no wider than the Wide composer. */
 .str-agents__session > .str-agents__message-composer__form {
   align-self: center;
@@ -102,6 +106,7 @@
   margin-top: var(--str-agents__spacing-sm);
 }
 
+.str-agents__connection-failed-banner,
 .str-agents__offline-banner {
   display: flex;
   align-items: center;
@@ -112,10 +117,12 @@
   color: var(--str-agents__text-secondary);
   font-size: var(--str-agents__typography-font-size-sm);
 }
+.str-agents__connection-failed-banner__text,
 .str-agents__offline-banner__text {
   flex: 1;
 }
 
+.str-agents__connection-failed-banner__retry,
 .str-agents__offline-banner__retry,
 .str-agents__session-footer__retry,
 .str-agents__session-footer__dismiss {
@@ -125,6 +132,7 @@
   font-size: var(--str-agents__typography-font-size-sm);
   font-weight: var(--str-agents__typography-font-weight-semi-bold);
 }
+.str-agents__connection-failed-banner__retry:focus-visible,
 .str-agents__offline-banner__retry:focus-visible,
 .str-agents__session-footer__retry:focus-visible,
 .str-agents__session-footer__dismiss:focus-visible {
