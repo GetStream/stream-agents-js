@@ -28,7 +28,7 @@ class Agent: typeof Agent
     sync: () => Promise<Schemas['SyncAgentResult']>
     tools: Tools
     userId: string
-    waitForCall: (number: string, options?: CallOptions) => Promise<Session>
+    waitForCall: (number: string, options?: WaitForCallOptions) => Promise<Session>
 type AgentFailure = {…}
     at: number
     code: string
@@ -475,7 +475,9 @@ interface CreateSessionOptions
     watch?: boolean
 function daytona: () => Sandbox
 interface Declaration
+    calls?: { readonly end_call?: components['schemas']['EndCallSettings']; readonly keypad?: components['schemas']['KeypadSettings']; readonly press?: components['schemas']['PressSettings']; readonly transfer?: components['schemas']['TransferSettings']; }
     channels?: { readonly identity?: components['schemas']['ChannelIdentity']; readonly imessage?: components['schemas']['ChannelLineRequest']; readonly sms?: components['schemas']['ChannelLineRequest']; readonly whatsapp?: components['schemas']['ChannelLineRequest']; }
+    chatChannels?: Array<{ readonly answer?: components['schemas']['ChatChannelAnswer']; readonly type: string; }>
     connectors?: Array<ConnectorDeclaration>
     description?: string
     dispatch?: { readonly incoming_call?: components['schemas']['DispatchSetting']; readonly text?: components['schemas']['DispatchSetting']; }
@@ -490,6 +492,7 @@ interface Declaration
     name?: string
     promptCacheTtl?: '5m' | '1h'
     region?: string
+    role?: 'agent_moderator'
     sandbox?: 'daytona'
     sandboxOptions?: { readonly allowed_domains?: readonly string[]; readonly cpu?: number; readonly disk_gb?: number; readonly image?: string; readonly memory_gb?: number; readonly network?: boolean; readonly network_allow_list?: readonly string[]; readonly setup?: readonly string[]; readonly timeout_ms?: number; }
     scheduling?: { readonly default_timezone?: string; readonly enabled?: boolean; readonly max_tasks_per_user?: number; }
@@ -959,7 +962,7 @@ type Schemas = {…}
     AddContactsResponse: { readonly added: number; readonly refused: readonly components['schemas']['RefusedContact'][]; }
     AddSessionToolsRequest: { readonly tools: readonly components['schemas']['SessionTool'][] | null; }
     AddTrunkNumberRequest: { readonly country?: string; readonly e164?: string; readonly tags?: { readonly [key: string]: string; }; }
-    AgentCalls: { readonly end_call?: components['schemas']['EndCallSettings']; readonly press?: components['schemas']['PressSettings']; readonly transfer?: components['schemas']['TransferSettings']; }
+    AgentCalls: { readonly end_call?: components['schemas']['EndCallSettings']; readonly keypad?: components['schemas']['KeypadSettings']; readonly press?: components['schemas']['PressSettings']; readonly transfer?: components['schemas']['TransferSettings']; }
     AgentChanges: { readonly items: readonly components['schemas']['AuditEntry'][]; readonly last_change?: string; readonly synced_at?: string; }
     AgentChannels: { readonly identity?: components['schemas']['ChannelIdentity']; readonly imessage?: components['schemas']['ChannelLineRequest']; readonly sms?: components['schemas']['ChannelLineRequest']; readonly whatsapp?: components['schemas']['ChannelLineRequest']; }
     AgentChatChannel: { readonly answer?: components['schemas']['ChatChannelAnswer']; readonly type: string; }
@@ -1131,7 +1134,7 @@ type Schemas = {…}
     AgentConfigRequest: {
             /** @description The text agents of the app that this text agent can give work to, as tools of its model. Each agent must be a text agent that has no agents. The list must not contain this agent. If you do not set it in an update, the stored list does not change. */
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
-            /** @description The tools of the agent on a phone call: end the call, press keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool. */
+            /** @description The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations. */
             readonly calls?: components["schemas"]["AgentCalls"];
             /** @description The lines where the agent answers in addition to Stream Chat: a WhatsApp number, a number for text messages or an iMessage line. Connect each line with POST /v1/agents/channels first. */
             readonly channels?: components["schemas"]["AgentChannels"];
@@ -1252,7 +1255,7 @@ type Schemas = {…}
     ApprovedConnectionTool: { readonly name: string; readonly previous_schema_digest?: string; readonly schema_digest: string; }
     ApprovedConnectionTools: { readonly connection_id: string; readonly tools: readonly components['schemas']['ApprovedConnectionTool'][] | null; }
     AttachNumberRequest: { readonly allowed_ips?: readonly string[]; }
-    AttachedNumber: { readonly agent_config_id?: string; readonly route_id: string; readonly sip_uri: string; readonly trunk_id: string; }
+    AttachedNumber: { readonly agent_config_id?: string; readonly route_id: string; readonly sip_password?: string; readonly sip_uri: string; readonly sip_username?: string; readonly trunk_id: string; }
     AudioSource: { readonly url: string; }
     AuditAction: 'created' | 'updated' | 'deleted' | 'synced'
     AuditChange: { readonly after?: unknown; readonly before?: unknown; readonly field: string; }
@@ -1459,6 +1462,7 @@ type Schemas = {…}
     InputParts: { readonly images: number; readonly instructions: number; readonly messages: number; readonly tool_definitions: number; readonly tool_use: number; readonly video: number; }
     InvocationArgument: { readonly length?: number; readonly name: string; readonly type: 'object' | 'array' | 'string' | 'number' | 'boolean' | 'null'; }
     InvocationErrorType: 'customer_auth' | 'external_server' | 'client_timeout' | 'outcome_unknown' | 'denied'
+    KeypadSettings: { readonly enabled?: boolean; readonly end_key?: string; readonly wait_ms?: number; }
     KnowledgeDocument: { readonly source: string; readonly text: string; }
     KnowledgeDocumentState: 'failed' | 'pending' | 'indexed'
     KnowledgeFileDigest: { readonly sha256: string; readonly source: string; }
@@ -1488,7 +1492,7 @@ type Schemas = {…}
     LimitResetInput: { readonly api_key?: string; readonly app_id?: string; readonly category?: string; readonly intervals?: readonly components['schemas']['LimitInterval'][] | null; readonly reason: string; readonly subject: components['schemas']['LimitSubject']; readonly team?: string; readonly user_id?: string; }
     LimitSubject: 'api_key' | 'app' | 'user' | 'team' | 'organization' | 'category' | 'app_category' | 'app_team'
     LimitWindow: { readonly baseline_micros: number; readonly interval: components['schemas']['LimitInterval']; readonly limit?: components['schemas']['LimitInForce']; readonly on_grant: boolean; readonly room_micros?: number; readonly spent_micros: number; readonly window_end: string; readonly window_start: string; }
-    Limits: { readonly channels?: { readonly [key: string]: components['schemas']['ChannelLimits']; }; readonly low_balance_micros?: number; readonly sandbox?: components['schemas']['SandboxLimits']; readonly spend_hard_limit?: components['schemas']['SpendHardLimit']; }
+    Limits: { readonly allowed_models?: readonly string[] | null; readonly channels?: { readonly [key: string]: components['schemas']['ChannelLimits']; }; readonly low_balance_micros?: number; readonly max_request_cost_micros?: number; readonly sandbox?: components['schemas']['SandboxLimits']; readonly spend_hard_limit?: components['schemas']['SpendHardLimit']; }
     LinkChannelRequest: { readonly config_id: string; readonly user_id: string; }
     LlmOptions: { readonly format?: 'text' | 'json_object'; readonly max_output_tokens?: number; readonly metadata?: { readonly [key: string]: string; }; readonly prompt_cache_key?: string; readonly providers?: readonly string[]; readonly reasoning_effort?: 'minimal' | 'low' | 'medium' | 'high'; readonly store?: boolean; readonly target?: string; readonly temperature?: number; readonly tool_choice?: string; readonly verbosity?: 'low' | 'medium' | 'high'; }
     ManageLimitGrantInput: { readonly amount_micros: number; readonly api_key?: string; readonly app_id?: string; readonly category?: string; readonly expires_at?: string; readonly organization_id: string; readonly reason: string; readonly subject: components['schemas']['LimitSubject']; readonly team?: string; readonly user_id?: string; }
@@ -1525,7 +1529,7 @@ type Schemas = {…}
     PhoneVendor: { readonly capabilities: readonly components['schemas']['PhoneCapability'][]; readonly implemented: boolean; readonly missing_credentials?: readonly string[]; readonly operations?: readonly components['schemas']['PhoneOperation'][]; readonly ready: boolean; readonly vendor: string; }
     PlaceCallRequest: { readonly custom?: { readonly [key: string]: string; }; readonly detect_voicemail?: boolean; readonly from: string; readonly headers?: { readonly [key: string]: string; }; readonly initial_digits?: string; readonly ring_timeout_seconds?: number; readonly session_id?: string; readonly tags?: { readonly [key: string]: string; }; readonly to: string; }
     PlacedCall: { readonly session_id?: string; readonly status: string; readonly vendor?: string; readonly vendor_call_id: string; }
-    Policy: { readonly allowed_models?: readonly string[]; readonly balance_warning_micros?: number; readonly budget?: { readonly [key: string]: unknown; }; readonly data_policy?: components['schemas']['PolicyDataPolicy']; readonly prompt_injection?: boolean; readonly prompt_injection_fail_closed?: boolean; readonly quota?: components['schemas']['Quota']; readonly require_own_stream_app?: boolean; readonly resume_history?: components['schemas']['ResumeHistory']; readonly tags?: { readonly [key: string]: string; }; readonly tool_output_retention?: string; }
+    Policy: { readonly allowed_models?: readonly string[]; readonly allowed_return_urls?: readonly string[] | null; readonly balance_warning_micros?: number; readonly budget?: { readonly [key: string]: unknown; }; readonly data_policy?: components['schemas']['PolicyDataPolicy']; readonly prompt_injection?: boolean; readonly prompt_injection_fail_closed?: boolean; readonly quota?: components['schemas']['Quota']; readonly require_own_stream_app?: boolean; readonly resume_history?: components['schemas']['ResumeHistory']; readonly tags?: { readonly [key: string]: string; }; readonly tool_output_retention?: string; }
     PolicyDataPolicy: { readonly allow_training?: boolean; readonly retention?: string; }
     PolicyScope: 'app' | 'user' | 'organization'
     PostalAddress: { readonly city?: string; readonly country?: string; readonly postal_code?: string; readonly state?: string; readonly street?: string; }
@@ -1634,6 +1638,7 @@ type Schemas = {…}
     SimulationLine: { readonly at?: string; readonly caller: boolean; readonly intended?: string; readonly text: string; }
     SimulationRequest: { readonly assertion: string; readonly caller_stt?: string; readonly caller_target?: string; readonly caller_tts?: string; readonly caller_voice?: string; readonly config_id: string; readonly judge_target?: string; readonly max_turns?: number; readonly mode?: 'text' | 'audio'; readonly name: string; readonly scenario: string; readonly tags?: { readonly [key: string]: string; }; readonly variations?: number; }
     SimulationRun: { readonly assertion?: string; readonly cases: number; readonly config_id?: string; readonly conversations?: readonly components['schemas']['SimulationCase'][]; readonly error?: string; readonly error_code?: string; readonly failed: number; readonly finished_at?: string; readonly id: string; readonly judge_target?: string; readonly mode?: 'text' | 'audio'; readonly passed: number; readonly scenario?: string; readonly simulation_id: string; readonly started_at: string; readonly state: 'running' | 'passed' | 'failed' | 'cancelled' | 'errored'; }
+    SipTransferDestination: { readonly name: string; readonly sip_uri: string; readonly warm?: boolean; readonly when?: string; }
     SipTrunk: { readonly codecs: readonly string[]; readonly created_at: string; readonly has_password: boolean; readonly host: string; readonly id: string; readonly late_offer: boolean; readonly name: string; readonly port: number; readonly transport: 'udp' | 'tcp' | 'tls'; readonly updated_at: string; readonly username: string; }
     Skill: { readonly capture_video?: boolean; readonly config_id: string; readonly created_at: string; readonly deadline_ms?: number; readonly description: string; readonly file_paths?: readonly string[]; readonly id: string; readonly instructions: string; readonly name: string; readonly updated_at: string; }
     SkillRequest: { readonly capture_video?: boolean; readonly config_id: string; readonly deadline_ms?: number; readonly description: string; readonly files?: { readonly [key: string]: string; }; readonly instructions: string; readonly name: string; }
@@ -1661,7 +1666,7 @@ type Schemas = {…}
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
             /** @description The last_change from GET /v1/agents/configs/{id}/changes. The sync does not fail with unsynced_changes for this change or for older changes. */
             readonly base_change?: string;
-            /** @description The tools of the agent on a phone call: end the call, press keys and transfer. If you do not set a tool, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool. */
+            /** @description The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations. */
             readonly calls?: components["schemas"]["AgentCalls"];
             /** @description The lines where the agent answers in addition to Stream Chat: a WhatsApp number, a number for text messages or an iMessage line. The agent answers on a line only after you connect it with POST /v1/agents/channels. For a line that is not connected, the response has a warning. */
             readonly channels?: components["schemas"]["AgentChannels"];
@@ -1791,7 +1796,7 @@ type Schemas = {…}
     TranscriptionRequest: { readonly callback?: string; readonly config_id?: string; readonly inline?: boolean; readonly options?: components['schemas']['SttOptions']; readonly source: components['schemas']['RecordingSource']; readonly tags?: { readonly [key: string]: string; }; }
     TransferCallRequest: { readonly from: string; readonly session_id: string; readonly tags?: { readonly [key: string]: string; }; readonly to: string; }
     TransferDestination: { readonly name: string; readonly number: string; readonly warm?: boolean; readonly when?: string; }
-    TransferSettings: { readonly destinations?: readonly components['schemas']['TransferDestination'][] | null; readonly enabled?: boolean; }
+    TransferSettings: { readonly destinations?: readonly components['schemas']['TransferDestination'][] | null; readonly enabled?: boolean; readonly sip_destinations?: readonly components['schemas']['SipTransferDestination'][]; }
     TtsOptions: { readonly data_policy?: components['schemas']['DataPolicy']; readonly emotion?: string; readonly format?: string; readonly languages?: readonly string[]; readonly overwrites?: { readonly [key: string]: unknown; }; readonly pronunciations?: { readonly [key: string]: string; }; readonly providers?: readonly string[]; readonly similarity?: number; readonly speed?: number; readonly stability?: number; readonly style?: string; readonly target?: string; readonly voice?: string; readonly volume?: number; }
     TurnStatsBucket: { readonly agent_id: string; readonly audio_out_ms_total: number; readonly bucket: string; readonly interrupted_count: number; readonly llm_ttft_p50_ms?: number | null; readonly llm_ttft_p95_ms?: number | null; readonly roundtrip_p50_ms?: number | null; readonly roundtrip_p95_ms?: number | null; readonly roundtrip_p99_ms?: number | null; readonly stt_latency_p50_ms?: number | null; readonly stt_latency_p95_ms?: number | null; readonly tts_ttfb_p50_ms?: number | null; readonly tts_ttfb_p95_ms?: number | null; readonly turn_count: number; }
     UpcomingPriceEntry: { readonly byok?: boolean; readonly effective_at?: string; readonly free?: boolean; readonly local?: boolean; readonly modality: string; readonly model: string; readonly price_tiers?: readonly components['schemas']['PriceTier'][] | null; readonly prices?: { readonly [key: string]: components['schemas']['PriceRate']; }; readonly provider: string; readonly rates?: { readonly [key: string]: components['schemas']['PriceRate']; }; readonly reason: string; readonly region: string; readonly sku?: string; readonly tiers?: readonly components['schemas']['PriceTier'][] | null; readonly version?: string; readonly when?: { readonly [key: string]: string; }; readonly withdrawn?: boolean; }
@@ -2565,6 +2570,14 @@ class Voice: typeof Voice
     settled: any
     start: () => Promise<Schemas['Session']>
     stop: () => Promise<Schemas['Session']>
+interface WaitForCallOptions
+    decisions?: boolean
+    interim?: boolean
+    onAttached?: (attached: Schemas['AttachedNumber']) => void | Promise<void>
+    reconnect?: false | ReconnectOptions
+    timezone?: string
+    tools?: Tools
+    watch?: boolean
 interface WaitOptions
     signal?: AbortSignal | undefined
 type WebSocketConstructor = new (url: string, protocols?: string | string[]) => WebSocketLike

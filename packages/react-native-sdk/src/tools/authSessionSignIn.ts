@@ -15,9 +15,10 @@ import NativeStreamAgentsAgent from '../native-specs/NativeStreamAgentsAgent';
 
 export type AuthSessionSignInOptions = {
   /**
-   * Your app's own URL scheme, such as `com.example.app`. It is the scheme of the return URL your
-   * sessions give their sign-ins (`returnUrl`), which the sign-in comes back to. Written as a
-   * URL's start, such as `myapp://`, it is read as `myapp`.
+   * Your app's own URL scheme in reverse domain form, such as `com.example.app`: the router takes
+   * no scheme without a dot. It is the scheme of the return URL your sessions give their sign-ins
+   * (`returnUrl`), which the sign-in comes back to. Written as a URL's start, such as
+   * `com.example.app://`, it is read as `com.example.app`.
    */
   readonly callbackScheme: string;
 };
@@ -25,12 +26,13 @@ export type AuthSessionSignInOptions = {
 /**
  * Opens a connector's sign-in in the platform's web authentication session and says whether the
  * person signed in: give it to `AgentSessionState.create` as `signIn`, with the sessions'
- * `returnUrl` on `callbackScheme`.
+ * `returnUrl` on `callbackScheme`. The router takes that URL only when the app policy lists it in
+ * `allowed_return_urls`.
  *
  * ```ts
  * const state = AgentSessionState.create(agent, {
- *   session: { returnUrl: 'myapp://signed-in' },
- *   signIn: authSessionSignIn({ callbackScheme: 'myapp' }),
+ *   session: { returnUrl: 'com.example.app:/signed-in' },
+ *   signIn: authSessionSignIn({ callbackScheme: 'com.example.app' }),
  * });
  * ```
  *
@@ -41,8 +43,8 @@ export type AuthSessionSignInOptions = {
 export const authSessionSignIn = ({
   callbackScheme: written,
 }: AuthSessionSignInOptions): ((url: string) => Promise<boolean>) => {
-  // The scheme alone, as iOS's web authentication session takes it: `myapp://` would never match
-  // the return URL there, or be refused.
+  // The scheme alone, as iOS's web authentication session takes it: `com.example.app://` would
+  // never match the return URL there, or be refused.
   const callbackScheme = written.trim().replace(/:\/*$/, '');
   return async (url: string) => {
     if (!NativeStreamAgentsAgent) throw new ConnectorSignInError('unavailable');

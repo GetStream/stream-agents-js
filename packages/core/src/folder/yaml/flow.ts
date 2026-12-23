@@ -1,5 +1,5 @@
 import { ConfigurationError } from '../../errors/index.js';
-import { scalar, typedScalar, unquote } from './scalars.js';
+import { scalar, unquote } from './scalars.js';
 import { MAX_NESTING, tooDeep, type Tree } from './tree.js';
 
 /**
@@ -16,7 +16,7 @@ export function flow<L = string | undefined>(
 ): Tree<L> {
   let at = 0;
   let depth = 0;
-  const typed = (leaf as unknown) === typedScalar;
+  const typed = (leaf as unknown) !== scalar;
   const unreadable = (): ConfigurationError =>
     new ConfigurationError(
       `${where}: ${key} cannot be read from ${JSON.stringify(input)}`,

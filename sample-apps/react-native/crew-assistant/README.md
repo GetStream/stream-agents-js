@@ -61,9 +61,20 @@ The agent runs on Stream's hosted Agents.
    (cd examples/voice_agents/crew_assistant/backend && GOWORK=off go run .)
    ```
 
-2. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_STREAM_API_KEY` to the same Stream app.
+2. List the app's return URL in the app policy, once. The router takes a sign-in's return URL from
+   a phone only when it is listed, and refuses every new conversation with a 400
+   `validation_failed` otherwise. An update replaces the whole policy, so this reads it first and
+   adds to it:
 
-3. Build and run the app:
+   ```bash
+   getstream agents api GetAppPolicy --jq '.allowed_return_urls = (.allowed_return_urls + [
+     "io.getstream.expocrewassistant://sign-in"
+   ] | unique)' | getstream agents api UpdateAppPolicy --request -
+   ```
+
+3. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_STREAM_API_KEY` to the same Stream app.
+
+4. Build and run the app:
 
    ```bash
    cd sample-apps/react-native/crew-assistant

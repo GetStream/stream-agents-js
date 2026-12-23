@@ -2,7 +2,9 @@ import type { Declaration } from '../../agent/types.js';
 import type { Schemas } from '../../client/client.js';
 import { ConfigurationError } from '../../errors/index.js';
 import { AGENT_FILE } from '../constants.js';
+import { calls } from './calls.js';
 import { channels } from './channels.js';
+import { chatChannels } from './chat-channels.js';
 import { connectors } from './connectors.js';
 import { floorControl } from './floor-control.js';
 import { limits } from './limits.js';
@@ -26,6 +28,7 @@ const SCALARS = new Set([
   'voice',
   'llm',
   'harness',
+  'role',
   'subagent',
   'search',
   'image',
@@ -71,6 +74,9 @@ const REPLACED = new Map([
  *   max_wait_ms: 800
  * limits:
  *   max-duration: 30m
+ * calls:
+ *   end_call:
+ *     enabled: true
  * ```
  *
  * Parsed by hand for the same reason urls.yaml is: the declaration is flat but for one list
@@ -180,6 +186,16 @@ export function parseDeclaration(
       const channelLines = channels(indented, inline, where);
       if (channelLines) {
         declared.channels = channelLines;
+      }
+    } else if (key === 'chat_channels') {
+      const types = chatChannels(indented, inline, where);
+      if (types) {
+        declared.chatChannels = types;
+      }
+    } else if (key === 'calls') {
+      const tools = calls(indented, inline, where);
+      if (tools) {
+        declared.calls = tools;
       }
     } else if (key === 'scheduling') {
       declared.scheduling = scheduling(

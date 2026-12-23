@@ -874,7 +874,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Start a consent
-         * @description Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token only from that origin. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+         * @description Starts the consent of the provider for a connection. Open launch_url in a popup from a page with the origin of return_url, or of the dashboard if you do not set return_url. When the launch page is ready, send handoff_token to it with postMessage. The page accepts handoff_token from that origin, or, for a native app or a loopback http return_url, from the fragment of launch_url. The browser goes to the provider and then back to the router. The router stores the grant and sends the browser to return_url or to the dashboard, with connection_id and status in the query. Available statuses: "connected", "denied", "failed", "account_mismatch". The router replaces a connection_id or status that the query of return_url has. It also encodes the query again with sorted keys: ?a=1&a=2&b becomes ?a=1&a=2&b=&connection_id=...&status=.... For a return_url with the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token> in its web authentication sheet. For an http return_url on a loopback host, such as the local page of a CLI, you can also open launch_url#handoff_token=<handoff_token> in the browser. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The return_url must have 2048 bytes or fewer. An http return_url is allowed only for localhost, 127.0.0.0/8 or [::1]. Its host must be ASCII, with punycode (xn--) for other characters. The host must not be an IPv4-mapped IPv6 address. The return_url must not have a user name, a password or a fragment. Its query must be key=value pairs. If return_url breaks one of these rules, the response is a 400. If a reconnect returns a different provider account, the old grant does not change. Some connectors check the email of the owner. For them, the first consent of a user-owned connection ends with account_mismatch. It ends with connected only if the email of the provider account is the email of the request and the provider did not mark that email as unverified. If the request has no email, the router uses the last email that the backend set for the user. The consent uses the latest revision of the connector. After the consent connects the connection, the connection uses that revision. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. If the latest revision no longer takes the auth_scheme of the connection, the response is a 409. A client device cannot call it.
          */
         readonly post: operations["createAuthorization"];
         readonly delete?: never;
@@ -1030,7 +1030,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve the tools of a connection again
-         * @description Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant.
+         * @description Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
          *
          *     Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
          *
@@ -1054,7 +1054,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Validate a connection
-         * @description Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+         * @description Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
          */
         readonly post: operations["validateConnection"];
         readonly delete?: never;
@@ -1105,6 +1105,8 @@ export type paths = {
          *     If you set sensitive on a connector, the router does not change the agent configs that you saved before. An agent config that breaks the rule of sensitive opens no session.
          *
          *     If the MCP endpoint is new, in a first revision or a changed one, the router tries it first. The router opens an MCP session with it, with no credential. If the server does not answer as an MCP server, the response is a 400, and the router stores nothing. The router accepts a server that answers 401 or 403. If the server does not answer in time, refuses or closes the connection, or answers 429, 500, 502, 503 or 504, the response is a 503 unavailable. The same request can succeed later.
+         *
+         *     An update of an MCP connector that sets neither endpoint nor http keeps the stored endpoint, and the router does not try it again. If another request changes the connector to another definition, or deletes it, after the router reads the stored endpoint, the response is a 409 conflict, and the router stores nothing. Get the connector and send the update again.
          *
          *     A client device cannot call it.
          */
@@ -1235,7 +1237,7 @@ export type paths = {
         readonly post?: never;
         /**
          * Delete the OAuth client of a connector
-         * @description Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
+         * @description Deletes your own OAuth client of the connector, with its secrets and its provider app. The connections that the client connected cannot refresh their tokens: connect them again. If the connector manifest sets revoke_on_delete, the router first asks the provider to revoke the grants of these connections. The connections are not deleted. If waiting for an active consent or reading the connections times out, nothing changes and the response is a 503. Then send the request again. If no OAuth client is set for the connector, the response is a 404. A client device cannot call it.
          */
         readonly delete: operations["deleteConnectorOAuthClient"];
         readonly options?: never;
@@ -1340,7 +1342,7 @@ export type paths = {
         };
         /**
          * Get the launch page of a consent
-         * @description Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
+         * @description Returns the page at the launch_url of an authorization. A page of the origin of the return_url opens it in a popup. If the consent has no return_url, the dashboard opens it. If the return_url uses the scheme of a native app, the app opens launch_url#handoff_token=<handoff_token>. If the return_url uses http on a loopback host, the page also takes the token from launch_url#handoff_token=<handoff_token>. That URL holds a one-time secret. Do not print or log it. Open it from your local page. The page waits for the handoff token from that origin, sends it to the router, and opens the authorize URL of the provider. If the authorization does not exist, or if it expired or ended, the page is the dashboard page. It has no authentication. The browser of the person opens it.
          */
         readonly get: operations["getConnectorLaunchPage"];
         readonly put?: never;
@@ -2000,7 +2002,7 @@ export type paths = {
          *
          *     If the session starts with a floor_control model, it uses that model when it opens again. Otherwise, it uses the floor_control that the agent config has when the session opens again.
          *
-         *     The router stores return_url for a new session, a continued session and a fork.
+         *     The router stores return_url for a new session, a continued session and a fork. A return_url from a client device must match an entry in allowed_return_urls of the app policy. Otherwise, the response is a 400 validation_failed. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. A session that your backend opened keeps its return_url when it is continued, and when your backend forks it.
          *
          *     With the prefix "custom:" in voice, the router refuses a name that is not one of your voices. Without the prefix, the router passes such a name to the voice library of the provider.
          *
@@ -2100,9 +2102,9 @@ export type paths = {
          *     `task_settled` has `files`: the files that the code of the work returned, each with `name`, `mime_type`, `url` and `size`. In a persistent conversation, the router uploads them to the channel and attaches them to the reply. `tool_started` has `tool_call_id`, `tool`, `turn_id` and `started_at`, and `pre_speech` if the connector binding of the tool sets it in its policy. `tool_ran` has `tool_call_id`, and `files` for `run_code`, as on `task_settled`. A `decision` frame is one decision of the conversation, with the fields of a CallEvent. The decisions show why the call went as it did. The router also stores them: for a call that ended, get them from `/v1/agents/calls/{id}/events`.
          *     Each `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field has the value of the matching field in the HTTP response to the same failure. Most `error` frames also have `context`, for example `tool` or `command`. A failed model has the code `model_failed`. A failed database or network has the code `unavailable`. Any other failure of the router has the code `internal_error`. If the prompt injection screen refuses a turn, the `error` frame has the code `prompt_injection`, and the `responded` of the turn has empty text: the text that the router streamed before the decision is not the answer.
          *     The router sends `connector_unavailable` when the session opens without an optional connector binding. It has `name` (the alias of the binding), `connector_id` and `reason`. Available reasons: "no_selection", "shared_session", "caller_unverified", "connection_unavailable", "provider_mismatch", "needs_reauthorization", "credential_rejected", "not_connected", "open_failed", "tool_unavailable", "selection_dropped". With credential_rejected, the provider rejected the token or key of a bearer or api_key connection, or the connection uses a connector revision that is marked broken. Only new credentials for the connection fix it, so the router offers no login. With selection_dropped, a fork or a reopened chat has a selection for an alias that its config does not declare now. Each watcher gets these frames when it attaches.
-         *     The router sends `connector_scope_required` when it refuses a connector tool call and starts a step-up consent. The connection of the caller does not have the access that the provider asked for (insufficient_scope or a claims challenge). The frame has `name` (the alias of the binding), `connector_id`, `connection_id`, `scopes` (the access that the provider asked for, empty for a claims challenge), `authorization_id`, `launch_url`, `handoff_token` and `expires_at`. A page with the origin of the `return_url` of the session opens `launch_url` in a popup and posts `handoff_token` to it, as for `createAuthorization` with that `return_url`. For a session with no `return_url`, the dashboard does this. The launch page accepts the handoff only from that origin. After the consent, the browser goes to the `return_url` of the session, or to the dashboard. The old grant works until the step-up succeeds. After it, the same call works in the same session. While the step-up is open, the router sends no second frame for calls that it refuses for the same access.
+         *     The router sends `connector_scope_required` when it refuses a connector tool call and starts a step-up consent. The connection of the caller does not have the access that the provider asked for (insufficient_scope or a claims challenge). The frame has `name` (the alias of the binding), `connector_id`, `connection_id`, `scopes` (the access that the provider asked for, empty for a claims challenge), `authorization_id`, `launch_url`, `handoff_token` and `expires_at`. A page with the origin of the `return_url` of the session opens `launch_url` in a popup and posts `handoff_token` to it, as for `createAuthorization` with that `return_url`. For a session with no `return_url`, the dashboard does this. The launch page accepts the handoff from that origin, or, for a native app or a loopback http `return_url`, from the fragment of `launch_url`. After the consent, the browser goes to the `return_url` of the session, or to the dashboard. The old grant works until the step-up succeeds. After it, the same call works in the same session. While the step-up is open, the router sends no second frame for calls that it refuses for the same access.
          *     A persistent text session also sends `conversation_updated`, with `conversation_id` and the full `message`, for example `id`, `request_id`, `question_id`, `role`, `text`, `state`, `response_started_at`, `state_started_at`, `finished_at`, `duration_ms`, `saved`, `persistence_error`, `refused` (true on a reply that the prompt injection screen refused), `blocked` (on a reply that is the refusal of a guardrail: the `kind` of the guardrail) and `attachments`. Available states: "thinking", "queued", "tools", "writing", "completed", "failed", "cancelled", "interrupted". Each tool_calling attachment has `tool_call_id`, `name`, `title`, `status`, `phase`, `summary`, `started_at` (it does not change), `execution_started_at`, `finished_at` and `duration_ms`.
-         *     A connector_authorization attachment shows that the person must connect a connector binding that the reply needs, with their own account. It has `name` (the alias of the binding), `connector_id`, `connection_id`, `authorization_id`, `title`, `launch_url`, `handoff_token` and `expires_at`. A page opens `launch_url` as for `connector_scope_required`. After the person logs in, the router sends the message again with the status connected and no `handoff_token`, and the agent continues. The call that needs the login waits on its own ai_tool_call step in `parts`: the status is awaiting_authorization, `target_user_id` is the caller, and `authorization` has the type oauth, with `provider` (the connector ID), `provider_name`, `title`, `message`, `url` (the launch page), `handoff_token` and `expires_at`. A page with the origin of the `return_url` opens `url` and posts `handoff_token` to it. A native app opens `url#handoff_token=<handoff_token>` in its web authentication sheet. After the connection, the step runs again with `authorization.status` connected and no `handoff_token`, and the call runs in the same reply. The login is declined if the client sends a `tool_approval` with the `tool_call_id` and `allowed` false, or if the person refuses at the provider. A consent that ends without a connection for another reason, for example with another account, is failed. A consent that does not end before `expires_at` is expired. In each of these cases, the step is cancelled, `authorization.status` has the reason, and the call does nothing.
+         *     A connector_authorization attachment shows that the person must connect a connector binding that the reply needs, with their own account. It has `name` (the alias of the binding), `connector_id`, `connection_id`, `authorization_id`, `title`, `launch_url`, `handoff_token` and `expires_at`. A page opens `launch_url` as for `connector_scope_required`. After the person logs in, the router sends the message again with the status connected and no `handoff_token`, and the agent continues. The call that needs the login waits on its own ai_tool_call step in `parts`: the status is awaiting_authorization, `target_user_id` is the caller, and `authorization` has the type oauth, with `provider` (the connector ID), `provider_name`, `title`, `message`, `url` (the launch page), `handoff_token` and `expires_at`. A page with the origin of the `return_url` opens `url` and posts `handoff_token` to it. A native app opens `url#handoff_token=<handoff_token>` in its web authentication sheet. A CLI's local page, on a loopback http `return_url` (localhost, 127.0.0.0/8 or [::1]), opens `url#handoff_token=<handoff_token>` in the browser. After the connection, the step runs again with `authorization.status` connected and no `handoff_token`, and the call runs in the same reply. The login is declined if the client sends a `tool_approval` with the `tool_call_id` and `allowed` false, or if the person refuses at the provider. A consent that ends without a connection for another reason, for example with another account, is failed. A consent that does not end before `expires_at` is expired. In each of these cases, the step is cancelled, `authorization.status` has the reason, and the call does nothing.
          *     `tool_call.started`, `tool_call.progress` and `tool_call.finished` (`ToolCallState`) give the state of a call for a client to show, for each call, also for a call that another watcher runs. Each frame has the full state of the call: store only the last frame for each `tool_call_id`.
          *     The client sends `tool_result`, `tool_hold`, `tool_update` and `tool_approval` about tool calls, and `say`, `respond`, `interrupt` and `close` to act on the session. Only a server-side caller can send `say`. If a client device sends it, the router sends an `error` frame with the `context` `command`, does not say the text, and does not close the socket. A client device needs the permissions of `createResponse` to send `respond` or `interrupt`, the permissions of `stopSession` to send `close`, and the permissions of `answerConversationToolApproval` to send `tool_approval`. If the user does not have the permissions for a frame, the router sends an `error` frame with the code `permission_denied` only to the socket that sent the frame, and does not close the socket. If the user cannot read sessions, the router refuses the upgrade with a 403 and the code `permission_denied`. One socket message must be 5 MiB or smaller.
          *     In a session in Stream Chat, a `respond` command with `request_id` gets a `command_accepted` frame with a `command` receipt: `request_id`, `user_message_id`, `assistant_message_id`, `state` and `duplicate`. A personal persistent text session needs `request_id`. A retry with the same `request_id`, text and images gets the same IDs, and the model does not run again. If the content is different, the router sends an `error` frame. `respond` can have `images: [{url, detail}]`, as the `images` of `createResponse`. In a session in Stream Chat, the images of a command with `request_id` or with no text must be data URIs. The list must have 8 items or fewer. The router uploads them to the channel of the conversation and shows them on the message of the person. On a session that a dispatch worker opened for a message from a channel, the message is in the channel. The router writes and uploads nothing, and `user_message_id` is empty. A reused `request_id` gets a duplicate receipt, also with different text or images. After a restart, the router reports an interrupted command and does not run it again. For video, the router sends `get_video_frames` tool calls, and the client answers them with `tool_result`. The router does not add video frames to a turn automatically.
@@ -2761,7 +2763,7 @@ export type paths = {
         /**
          * Open a voice session over a socket
          * @description Opens a voice session that sends its audio over this WebSocket. The session does not join a Stream call. OpenAPI cannot describe the frames after the upgrade. Each text frame is a JSON object with a `type`.
-         *     The first frame of the client must be `start`, and it must arrive in 30 seconds. It has `session`, a `CreateSessionRequest`, and an optional `sample_rate`. The sample rate must be from 8000 to 192000. Defaults to 16000. The router checks `session` with the rules of `createSession`. You cannot set `call`. The session is always a voice session.
+         *     The first frame of the client must be `start`, and it must arrive in 30 seconds. It has `session`, a `CreateSessionRequest`, and an optional `sample_rate`. The sample rate must be from 8000 to 192000. Defaults to 16000. The router checks `session` with the rules of `createSession`. A `return_url` from a client device must match an entry in `allowed_return_urls` of the app policy. You cannot set `call`. The session is always a voice session.
          *     The router answers with a `session` frame, which has the `Session` and the `sample_rate`. After it, the binary frames in the two directions are PCM16 mono audio at that rate: the audio of the person to the router, and the speech of the agent to the client, at the speed of a call. The router sends `cleared` when it discards speech that it sent before, because the person interrupted the agent. Tool calls and all other events go over the events socket of the session (`watchSession`).
          *     If the router refuses the start, it sends an `error` frame and closes the socket with 1008. The frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. The `code` field has the value of `code` in the `createSession` response for the same refusal. The `error_type` field has the value of `type` in that response. The `doc_url` field has the value of `doc_url` in that response.
          *     If the caller used all of the daily quota, the router refuses the upgrade with a 429 and `Retry-After`. A speech-to-speech session ends when the caller uses all of the daily quota. If the user cannot open a voice session, the router refuses the upgrade with a 403 and the code `permission_denied`.
@@ -3595,7 +3597,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Attach a phone number
-         * @description Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
+         * @description Makes calls to the number reach an agent. The router creates a SIP inbound trunk and a routing rule in Stream, and sets the vendor to send the calls to them. For a number on your own SIP trunk, you set your carrier to send the calls to sip_uri, with sip_username and sip_password. If the number is already attached in this app, nothing changes, and the response is the current attachment. A client device cannot call it.
          */
         readonly post: operations["attachPhoneNumber"];
         /**
@@ -3925,12 +3927,12 @@ export type paths = {
         };
         /**
          * Get the app policy
-         * @description Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. A client device cannot call it.
+         * @description Gets the policy of the calling app. The organization policy also applies. For data_policy, prompt_injection, prompt_injection_fail_closed, allowed_models, require_own_stream_app and tool_output_retention, the app can make it stricter. The app cannot make it weaker. The tags of the organization override the tags of the app. The quota and resume_history of the app replace those of the organization, for each value that the app sets. Only the app policy has allowed_return_urls. A client device cannot call it.
          */
         readonly get: operations["getAppPolicy"];
         /**
          * Replace the app policy
-         * @description Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. A client device cannot call it.
+         * @description Replaces the policy of the calling app. If you do not set a field, the app policy has no value for it, and the value of the organization policy applies. The exception is allowed_return_urls: the organization policy has none, so with no entry here a client device cannot set return_url. A client device cannot call it.
          */
         readonly put: operations["updateAppPolicy"];
         readonly post?: never;
@@ -4836,10 +4838,12 @@ export type components = {
                 readonly [key: string]: string;
             };
         };
-        /** @description The tools of an agent on a phone call: end the call, press keys and transfer. A tool that you set replaces all stored settings of that tool. */
+        /** @description The tools of an agent on a phone call: end the call, press keys, hear keys and transfer. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations. */
         readonly AgentCalls: {
             /** @description The tool that lets the agent end the call. The tool is off by default. */
             readonly end_call?: components["schemas"]["EndCallSettings"];
+            /** @description The settings for the keys that a person on the phone presses. When enabled, the agent gets the keys as a message from that person. The keypad is off by default. The agent gets the keys the way it gets speech. The session and chat logs store them, so do not collect a secret such as a PIN by keypad. */
+            readonly keypad?: components["schemas"]["KeypadSettings"];
             /** @description The tool that lets the agent press keys on the call, for example to use a phone menu. The tool is on by default. */
             readonly press?: components["schemas"]["PressSettings"];
             /** @description The tool that lets the agent transfer the call to a person. The tool is on by default. */
@@ -5041,7 +5045,7 @@ export type components = {
         readonly AgentConfigRequest: {
             /** @description The text agents of the app that this text agent can give work to, as tools of its model. Each agent must be a text agent that has no agents. The list must not contain this agent. If you do not set it in an update, the stored list does not change. */
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
-            /** @description The tools of the agent on a phone call: end the call, press keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool. */
+            /** @description The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations. */
             readonly calls?: components["schemas"]["AgentCalls"];
             /** @description The lines where the agent answers in addition to Stream Chat: a WhatsApp number, a number for text messages or an iMessage line. Connect each line with POST /v1/agents/channels first. */
             readonly channels?: components["schemas"]["AgentChannels"];
@@ -5213,7 +5217,7 @@ export type components = {
             readonly max_concurrent?: number;
             /** @description Maximum duration of a voice session in seconds before the router ends the call automatically. Omitted is 1800 (30 minutes); 0 means unlimited. Can be overridden per call through the session API. */
             readonly max_duration_seconds?: number;
-            /** @description Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed. */
+            /** @description Maximum time in seconds a voice session may remain idle with no conversation activity before the router ends the call automatically. A call that is not a phone call is also idle while only the agent is in it. Omitted is 60 (60 seconds). Must be at least 1; 0 is not allowed. */
             readonly max_idle_timeout_seconds?: number;
         };
         readonly AgentLog: {
@@ -5427,8 +5431,12 @@ export type components = {
             /** @description The ID of the agent config that answers the calls to the number. It is absent if the router dispatches the calls to a worker. */
             readonly agent_config_id?: string;
             readonly route_id: string;
-            /** @description The SIP URI that the vendor sends the calls to: the Stream trunk with the number as the user part, for example sip:+15125551234@sip.stream-io-api.com. */
+            /** @description The password your carrier uses to sign in to the Stream trunk. Set it at your carrier together with sip_username. It is set only for a number on your own SIP trunk. An attach of a number that is already attached does not return it, so save it and keep it secret. */
+            readonly sip_password?: string;
+            /** @description The SIP URI that the vendor sends the calls to: the Stream trunk with the number as the user part, for example sip:+15125551234@sip.stream-io-api.com. For a number on your own SIP trunk, set your carrier to send the calls to this URI. */
             readonly sip_uri: string;
+            /** @description The username your carrier uses to sign in to the Stream trunk. Set it at your carrier together with sip_password. It is set only for a number on your own SIP trunk. */
+            readonly sip_username?: string;
             readonly trunk_id: string;
         };
         readonly AttachNumberRequest: {
@@ -5519,7 +5527,7 @@ export type components = {
              * @description The time when the consent expires, 10 minutes after it started. After this time, the router refuses the handoff and the callback.
              */
             readonly expires_at: string;
-            /** @description The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff. */
+            /** @description The token for the launch page. Send it to the page with postMessage from the origin of return_url or of the dashboard. Do not put it in a query string. A native app, or the local page of a CLI with an http loopback return_url, puts it in the fragment of launch_url. The router binds the consent to the first browser that sends the token, and refuses a second handoff. */
             readonly handoff_token: string;
             /** @description The ID of the consent. */
             readonly id: string;
@@ -5535,7 +5543,7 @@ export type components = {
         readonly AuthorizationRequest: {
             /** @description The email address of the end user. For a connection that a user owns, if the connector sets owner_email, the account that the user signs in with must have this email address. */
             readonly email?: string;
-            /** @description The page of your app where the browser goes when the consent ends. The router adds connection_id and status to its query. By default, the browser goes to the dashboard. It must be an absolute https URL. For a native app, use its private-use scheme in reverse domain form, for example com.example.app:/connected. */
+            /** @description The page of your app where the browser goes when the consent ends. The router adds connection_id and status to its query. By default, the browser goes to the dashboard. It must be an absolute https URL. For a native app, use its private-use scheme in reverse domain form, for example com.example.app:/connected. It needs no entry in allowed_return_urls of the app policy. */
             readonly return_url?: string;
         };
         readonly AvailableNumber: {
@@ -6106,7 +6114,7 @@ export type components = {
              * @description How many at once, for a calling channel.
              */
             readonly concurrent?: number;
-            /** @description The destination countries allowed, as ISO 3166-1 alpha-2 codes. Absent or empty allows any; in overrides, a non-empty list replaces the tier's. */
+            /** @description The destination countries allowed, as ISO 3166-1 alpha-2 codes. Absent or empty allows any; in overrides, a non-empty list replaces the tier's. A call transferred to a SIP address is not checked against it, since a SIP address has no country. */
             readonly countries?: readonly string[] | null;
             /**
              * Format: int64
@@ -6494,9 +6502,9 @@ export type components = {
             readonly name: string;
             /** @description The scopes that the connector declares for a call of the tool. */
             readonly needs_scopes?: readonly string[] | null;
-            /** @description If true, the tool only reads data: on the latest revision of the connector for MCP tools, and on both the connection's revision (at this digest) and the latest revision for HTTP tools. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP. */
+            /** @description If true, the tool only reads data on the latest revision of the connector. For an HTTP tool, it also only reads on the connection's revision at this digest. For an MCP tool, it also only reads on the connection's revision if a later revision changes fields that the connection uses. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP. */
             readonly read_only: boolean;
-            /** @description The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again. */
+            /** @description The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again. For a tool of a built-in connector, Stream may have approved the new definition already. Then sessions keep using the tool and you do not approve it. If the description holds a value of the connection, such as the id of the signed-in user, Stream approves the digest with that value replaced, so the approved digest is not this one: a session that leaves the tool out logs it as masked_digests. A digest that an agent config sets is not covered by Stream's approval: save the config again with the new digest. */
             readonly schema_digest: string;
         };
         readonly ConnectionToolApproval: {
@@ -6532,7 +6540,7 @@ export type components = {
         };
         /** @description The result of a validate of a connection. The router asks the provider for the tools with the credential of the connection. */
         readonly ConnectionValidation: {
-            /** @description The names of the pinned tools whose schema at the provider changed, sorted. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions. */
+            /** @description The names of the pinned tools whose schema at the provider changed, sorted. A tool of a built-in connector that Stream approved at its new schema is not in the list. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions. */
             readonly changed_tools?: readonly string[] | null;
             /**
              * Format: date-time
@@ -6556,7 +6564,7 @@ export type components = {
             readonly tools?: readonly string[] | null;
         };
         /**
-         * @description The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
+         * @description The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. A tool of a built-in connector that Stream approved at its new schema is not one of them. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
          * @enum {string}
          */
         readonly ConnectionValidationStatus: "connected" | "pending" | "needs_reauthorization" | "needs_scopes" | "needs_reapproval" | "failed";
@@ -6606,7 +6614,7 @@ export type components = {
              * @description The revision of the connector. A new connection uses the latest revision.
              */
             readonly revision: number;
-            /** @description If true, the router revokes the grant at the provider when it deletes a connection. It is present only for a custom connector. */
+            /** @description If true, the router revokes an OAuth grant at the provider when you delete a connection, user, or your OAuth client, or run a forced connector delete. It also revokes the grant when a consent ends with account_mismatch. After an OAuth reconnect or PUT /v1/agents/connections/{id}/credentials, the router revokes the old grant if neither the access nor refresh token is reused. It is present only for a custom connector. */
             readonly revoke_on_delete?: boolean;
             /** @description Access to the API of the provider from the sandbox of an agent. The code in the sandbox does not get the credential of the connection. It is absent if the connector gives no access from a sandbox. */
             readonly sandbox?: components["schemas"]["ConnectorSandbox"];
@@ -6955,7 +6963,7 @@ export type components = {
         readonly ConnectorToolGrant: {
             /** @description The name of the tool in the connector. */
             readonly name: string;
-            /** @description The SHA-256 of the name, description and input schema of the tool. If the schema changes, the agent no longer gets the tool. You must set it in a fixed binding. In a session binding, by default, the first session of each connection pins the current digest. */
+            /** @description The SHA-256 of the name, description and input schema of the tool. If the schema changes, the agent no longer gets the tool. Save the config again with the new digest. Stream's approval of a new schema does not give the tool back while you set the digest here. You must set it in a fixed binding. In a session binding, by default, the first session of each connection pins the current digest. */
             readonly schema_digest?: string;
         };
         readonly ConnectorUseBinding: {
@@ -7251,7 +7259,7 @@ export type components = {
             readonly project_id?: string;
             /** @description How the router sends the earlier conversation of a continued session to the model. A field that you set replaces the same field of the agent config and of the policies of the app and the organization. The session stores these values and uses them when it opens again. Only a server-side caller can set it. */
             readonly resume_history?: components["schemas"]["ResumeHistory"];
-            /** @description The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization. */
+            /** @description The page of your app that the browser returns to after a login or a consent that the chat requires. The browser gets connection_id and status in the query. By default, the browser goes back to the dashboard. The URL must follow the rules of return_url of createAuthorization. A return_url from a client device must also match an entry in allowed_return_urls of the app policy. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. */
             readonly return_url?: string;
             /** @description The model for web search, or none for no search tool. Only a server-side caller can set it. By default, the session uses the search of the agent config, or search-fast if there is no config. */
             readonly search?: string;
@@ -7369,7 +7377,7 @@ export type components = {
             readonly check_changes?: boolean;
             readonly client?: components["schemas"]["ConnectorClient"];
             readonly description?: string;
-            /** @description The URL of the MCP server, over Streamable HTTP. It must be a public https URL with no userinfo, query or fragment. You cannot set both endpoint and http. */
+            /** @description The URL of the MCP server, over Streamable HTTP. It must be a public https URL with no userinfo, query or fragment. You must set it for a new MCP connector. If you set neither endpoint nor http in an update of an MCP connector, the stored URL does not change. The router does not show it after it stores it. You cannot set both endpoint and http. */
             readonly endpoint?: string;
             /** @description An HTTP API and its tools, in place of an MCP server. You cannot set both endpoint and http. */
             readonly http?: components["schemas"]["CustomHTTPAPI"];
@@ -7382,16 +7390,16 @@ export type components = {
             readonly owner_email?: boolean;
             /** @description The connections that pause together after the provider answers 429. The router pauses the calls until the Retry-After time passes. By default, a 429 pauses no call. */
             readonly rate_limit_per?: components["schemas"]["ConnectorRateLimitScope"];
-            /** @description If true, each tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so that an agent config can grant them. The router trusts each tool that the server lists, now and later. Set it only for a server that you control. You can set it only with endpoint. By default, the tools of the connector can write. */
+            /** @description If true, each tool of the MCP server only reads. Set it for a sensitive connector whose tools never write, so that an agent config can grant them. The router trusts each tool that the server lists, now and later. Set it only for a server that you control. You can set read_only only for an MCP connector. Set it with endpoint, or without endpoint in an update that keeps the stored endpoint. For an http connector, set read_only on each tool in http.tools that only reads. You cannot set both read_only and read_only_tools. By default, the tools of the connector can write. */
             readonly read_only?: boolean;
-            /** @description The names of the tools of the MCP server that only read, for a server that also has tools that write. You can set it only with endpoint, and not with read_only. */
+            /** @description The names of the tools of the MCP server that only read, for a server that also has tools that write. You can set read_only_tools only for an MCP connector. Set it with endpoint, or without endpoint in an update that keeps the stored endpoint. For an http connector, set read_only on each tool in http.tools that only reads. You cannot set both read_only and read_only_tools. */
             readonly read_only_tools?: readonly string[] | null;
             /**
              * Format: int64
              * @description The lifetime of a refresh token, in seconds, from each time the provider issues one. It needs oauth2_code in schemes. By default, a connection does not know when its refresh token expires.
              */
             readonly refresh_ttl_seconds?: number;
-            /** @description If true, the router revokes the grant at the revocation_endpoint of the provider (RFC 8414) when it deletes a connection. It does the same when it deletes the user of the connection, the OAuth client of the app or the connector. It needs oauth2_code in schemes. */
+            /** @description If true, the router revokes an OAuth grant at the provider's revocation_endpoint (RFC 8414). Revocation runs when you delete a connection, user, or your OAuth client, or run a forced connector delete. It also runs when a consent ends with account_mismatch. After an OAuth reconnect or PUT /v1/agents/connections/{id}/credentials, the router revokes the old grant if neither the access nor refresh token is reused. If you set revoke_on_delete to true, schemes must include oauth2_code. By default, the router does not revoke grants. */
             readonly revoke_on_delete?: boolean;
             /** @description The auth schemes that a connection can use. Each scheme must be available on this deployment. The schemes must be unique. A custom connector cannot use oauth2_client_credentials. An http custom connector cannot use oauth2_code. If you set oauth2_code, client.registration must not be empty. */
             readonly schemes: readonly string[] | null;
@@ -8207,6 +8215,17 @@ export type components = {
          * @enum {string}
          */
         readonly InvocationErrorType: "customer_auth" | "external_server" | "client_timeout" | "outcome_unknown" | "denied";
+        readonly KeypadSettings: {
+            /** @description If true, the agent hears the keys that a person on the phone presses. Defaults to false. */
+            readonly enabled?: boolean;
+            /** @description The key that sends the keys pressed before it to the agent. Available values: "#", "*", "". The value "" means that only wait_ms sends them. Defaults to "#". */
+            readonly end_key?: string;
+            /**
+             * Format: int64
+             * @description How long to wait, in milliseconds, after the last key. When the time has passed, the agent gets the keys pressed so far. Defaults to 2000.
+             */
+            readonly wait_ms?: number;
+        };
         readonly KnowledgeDocument: {
             /**
              * @description The name of the document, for example a file path. If the knowledge base has a document with the same source, the new text replaces it. It must not be empty or only spaces.
@@ -8541,6 +8560,8 @@ export type components = {
             readonly user_id?: string;
         };
         readonly Limits: {
+            /** @description Models that organizations on this tier can route to, as provider/model. All models are allowed by default. */
+            readonly allowed_models?: readonly string[] | null;
             /** @description Limits on each messaging and calling channel, by channel name (sms, whatsapp, rcs, imessage, voice, ...). */
             readonly channels?: {
                 readonly [key: string]: components["schemas"]["ChannelLimits"];
@@ -8550,6 +8571,11 @@ export type components = {
              * @description The balance, in micros, under which the organization is warned.
              */
             readonly low_balance_micros?: number;
+            /**
+             * Format: int64
+             * @description Maximum estimated cost of one request, in millionths of a dollar. The value 0 means no limit.
+             */
+            readonly max_request_cost_micros?: number;
             /** @description Bounds of the organization's sandboxes. */
             readonly sandbox?: components["schemas"]["SandboxLimits"];
             /** @description The most the organization may spend, whatever its credit and its own limits. */
@@ -9098,7 +9124,7 @@ export type components = {
             readonly vendor?: string;
             readonly vendor_call_id: string;
         };
-        /** @description The policy of an organization or an app: data handling, prompt injection, allowed models and usage labels. If you do not set a field, the policy has no value for it, and the value of the other level applies. */
+        /** @description The policy of an organization or an app: data handling, prompt injection, allowed models and usage labels. If you do not set a field, the policy has no value for it, and the value of the other level applies. The exception is allowed_return_urls, which only the app policy has. */
         readonly Policy: {
             /**
              * @description The models that the router can route requests to, as provider/model, in all modalities. Each model must be available on this deployment or be a custom model. By default, all models are allowed. With an empty list, no model is allowed. The router refuses a request if all of its models are outside the list. A failover never uses such a model.
@@ -9107,6 +9133,14 @@ export type components = {
              *     ]
              */
             readonly allowed_models?: readonly string[];
+            /**
+             * @description The return URLs that a client device of the app can send as return_url when it creates a session. A return_url from a client device must match one entry, so with no entry a device cannot set one. A return_url from your backend needs no entry. When you continue or fork a session that a client device opened, the new session keeps the return_url only while an entry still matches it. Otherwise the return_url is dropped, and the continue or fork still succeeds. A fork that a client device makes is checked the same way, whoever opened the session it forks. An entry matches a URL with the same scheme, host, port and path, and the router ignores the query of the URL. An entry that ends in /* also matches each path under it, for example https://app.example/connected/*. An http loopback entry with no port matches each port. An entry must not have a query. Set this list only in the app policy.
+             * @example [
+             *       "https://app.example/connected",
+             *       "com.example.app:/connected"
+             *     ]
+             */
+            readonly allowed_return_urls?: readonly string[] | null;
             /**
              * Format: int64
              * @description The balance warning threshold of the organization, in millionths of a dollar. At or below it, each response to a backend has the header X-Stream-Balance-Warning: low. The stream event destinations of the organization get one account.balance_low event. It overrides the threshold of the tier and the threshold that Stream set for the organization. By default, one of those applies. You can set it only in the organization policy.
@@ -10675,6 +10709,16 @@ export type components = {
              */
             readonly state: "running" | "passed" | "failed" | "cancelled" | "errored";
         };
+        readonly SipTransferDestination: {
+            /** @description The name of the destination for the agent, for example Support. */
+            readonly name: string;
+            /** @description The SIP address of the destination, for example sips:queue@pbx.example.com. Use sips: for TLS. The host must be a name, not an IP address. Only a call on a Telnyx or Twilio number can transfer to it. */
+            readonly sip_uri: string;
+            /** @description If true, the agent tells the person who answers about the caller before it connects the call. */
+            readonly warm?: boolean;
+            /** @description The condition for the agent to transfer the call to this destination, in plain words. */
+            readonly when?: string;
+        };
         readonly SipTrunk: {
             /** @description The audio codecs of the trunk, in order of preference. */
             readonly codecs: readonly string[];
@@ -11114,7 +11158,7 @@ export type components = {
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
             /** @description The last_change from GET /v1/agents/configs/{id}/changes. The sync does not fail with unsynced_changes for this change or for older changes. */
             readonly base_change?: string;
-            /** @description The tools of the agent on a phone call: end the call, press keys and transfer. If you do not set a tool, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool. */
+            /** @description The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations. */
             readonly calls?: components["schemas"]["AgentCalls"];
             /** @description The lines where the agent answers in addition to Stream Chat: a WhatsApp number, a number for text messages or an iMessage line. The agent answers on a line only after you connect it with POST /v1/agents/channels. For a line that is not connected, the response has a warning. */
             readonly channels?: components["schemas"]["AgentChannels"];
@@ -11715,7 +11759,7 @@ export type components = {
             readonly tags?: {
                 readonly [key: string]: string;
             };
-            /** @description The phone number of the person to add to the call. */
+            /** @description The phone number of the person to add to the call. To transfer to a SIP address, set it as sip_uri in a SIP destination of the agent config. */
             readonly to: string;
         };
         readonly TransferDestination: {
@@ -11729,10 +11773,12 @@ export type components = {
             readonly when?: string;
         };
         readonly TransferSettings: {
-            /** @description The numbers that the agent can transfer the call to, each with a name. The names must be unique. The router compares them without letter case and without spaces at the start and the end. */
+            /** @description The numbers that the agent can transfer the call to, each with a name. The names must be unique, also among sip_destinations. The router compares them without letter case and without spaces at the start and the end. */
             readonly destinations?: readonly components["schemas"]["TransferDestination"][] | null;
             /** @description If true, the agent gets the tool. Defaults to true. */
             readonly enabled?: boolean;
+            /** @description The SIP addresses that the agent can transfer the call to, each with a name. The names must be unique, also among destinations. If you do not set it in an update, the stored SIP destinations do not change. */
+            readonly sip_destinations?: readonly components["schemas"]["SipTransferDestination"][];
         };
         /** @description Options for a text-to-speech voice. If you set an option that only some models support, the router selects only a model that supports it. */
         readonly TtsOptions: {
@@ -15379,6 +15425,15 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 402: components["responses"]["PaymentRequired"];
             readonly 403: components["responses"]["Forbidden"];
+            /** @description Conflict */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             readonly 500: components["responses"]["InternalError"];
             readonly 503: components["responses"]["Unavailable"];
         };
