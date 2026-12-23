@@ -94,7 +94,7 @@ const SessionBody = ({
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
     }
-    if (connection.kind === 'failed') {
+    if (shows === 'failed' && connection.kind === 'failed') {
       return (
         <factory.ConnectionFailedView failed={connection} onRetry={retry} />
       );

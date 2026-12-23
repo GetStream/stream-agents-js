@@ -147,7 +147,7 @@ describe('AgentSessionView', () => {
     expect(input()).toBeTruthy();
   });
 
-  it('shows that it connects in place of an empty conversation, and over one it already has', async () => {
+  it('shows that it connects in place of an empty conversation, and over one that had a session', async () => {
     const connecting = { kind: 'connecting' } as const;
     const fresh = await show(
       AgentSessionState.preview({
@@ -162,17 +162,46 @@ describe('AgentSessionView', () => {
     expect(input()).toBeNull();
     fresh.unmount();
 
+    // The first question of a new conversation shows on its own while its first session opens.
+    const state = AgentSessionState.preview({
+      connection: connecting,
+      messages: conversation,
+      reply: null,
+    });
+    await show(state);
+    expect(screen.queryByText('Connecting…')).toBeNull();
+
     // A conversation that reconnects keeps its messages, and the composer to write the next one.
-    await show(
-      AgentSessionState.preview({
-        connection: connecting,
-        messages: conversation,
-        reply: null,
+    await update(() =>
+      state.state.partialNext({
+        session: {} as NonNullable<AgentSessionStateValue['session']>,
       }),
     );
     expect(screen.getByText('Connecting…')).toBeTruthy();
     expect(screen.getByText('Sunny, 24°C.')).toBeTruthy();
     expect(input()).toBeTruthy();
+  });
+
+  // Defect: the composer going away, and the keyboard with it, under the person writing in it.
+  it('keeps the greeting and what is written while a new conversation opens, or could not', async () => {
+    const state = AgentSessionState.preview({
+      connection: { kind: 'idle' },
+      messages: [],
+      reply: null,
+    });
+    await show(state);
+    fireEvent.changeText(input()!, 'Plan a trip');
+
+    await update(() =>
+      state.state.partialNext({ connection: { kind: 'connecting' } }),
+    );
+    expect(screen.queryByText('Connecting…')).toBeNull();
+    expect(screen.getByTestId('ai-session-empty')).toBeTruthy();
+    expect(input()?.props.value).toBe('Plan a trip');
+
+    await update(() => state.state.partialNext({ connection: failed(false) }));
+    expect(screen.queryByText("Couldn't connect")).toBeNull();
+    expect(input()?.props.value).toBe('Plan a trip');
   });
 
   // Defect: centered as if the keyboard were down, so partly behind the composer riding it.
