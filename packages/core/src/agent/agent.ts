@@ -206,26 +206,24 @@ export class Agent {
    * The agent placed this call, so it is told it is navigating: recordings are let finish
    * and menus are answered rather than talked over.
    *
-   * It returns the call, so the server can press keys on it or transfer it, with the
-   * session of the agent in `call.session`.
+   * It returns the call, not the session. The session is in `call.session`. With the call, the
+   * server can press keys or transfer the call.
    *
    * With `voicemail`, the agent hangs up or leaves a message when a machine answers.
-   * `startCall` checks the action before it places the call, so the phone does not ring for a
-   * session the router refuses.
+   * `startCall` checks the action before it places the call: the message, and `leave_message`
+   * with a speech-to-speech `pipeline.sts`. The router refuses `leave_message` for an agent whose
+   * own config is speech to speech only when it opens the session, after the phone rings.
    */
   async startCall(
     from: string,
     to: string,
     options: StartCallOptions = {},
   ): Promise<OutboundCall> {
-    if (!from || !to) {
-      throw new ConfigurationError(
-        'a call needs a number to ring from and one to ring',
-      );
-    }
     const { voicemail, ringTimeout, initialDigits, custom, ...holding } =
       options;
-    if (voicemail !== undefined) checkVoicemail(voicemail, ringTimeout);
+    if (voicemail !== undefined) {
+      checkVoicemail(voicemail, Boolean(this.options.pipeline?.sts));
+    }
 
     // Placing the call makes its own routing rule pinned to the call of the session it names,
     // so the answered leg arrives in the call this agent is about to join. Attaching the

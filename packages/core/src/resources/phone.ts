@@ -6,12 +6,6 @@ import type { Session } from '../session/session.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:router');
 
-/**
- * The longest that a call with a voicemail action can ring. A longer ring is outside the time
- * the router gives a phone session to start.
- */
-export const MAX_VOICEMAIL_RING_SECONDS = 60;
-
 const MAX_VOICEMAIL_MESSAGE = 1000;
 
 /**
@@ -26,7 +20,7 @@ export type Voicemail =
   | { readonly action: 'hang_up' }
   | { readonly action: 'leave_message'; readonly message: string };
 
-/** The terms of an outbound call. */
+/** The options for placing an outbound call. */
 export interface PlaceCallOptions {
   /** One of your numbers, in E.164. The person sees it as the caller ID. */
   readonly from: string;
@@ -41,18 +35,21 @@ export interface PlaceCallOptions {
   readonly ringTimeout?: number | undefined;
   /** Keys to press after the person answers, for example `"ww1234#"`. */
   readonly initialDigits?: string | undefined;
-  /** Data on the Stream call, which the agent in the call can read. */
+  /**
+   * Custom data for the Stream call, as string pairs. The agent in the call can read it. Do not
+   * use the key `phone_number`.
+   */
   readonly custom?: Readonly<Record<string, string>> | undefined;
   /**
-   * With `true`, the vendor reports an answering machine. The agent then does the
-   * `phone.voicemail` action of its session. `agent.startCall({ voicemail })` sets both.
+   * With `true`, the vendor reports whether an answering machine answers. The agent then does
+   * the `voicemail` action of its session. `agent.startCall` with `voicemail` sets both.
    */
   readonly detectVoicemail?: boolean | undefined;
-  /** Cost labels on the call. */
+  /** Your cost labels for the call, as key-value pairs. */
   readonly tags?: Readonly<Record<string, string>> | undefined;
 }
 
-/** Which numbers to look for, as `client.phone.search` takes them. */
+/** What to look for. Only `country` is required. The other fields narrow the search. */
 export interface NumberSearch {
   readonly country: string;
   /** Ask only this vendor. Empty asks every vendor that has credentials. */
@@ -71,17 +68,19 @@ export interface NumberSearch {
 export interface BuyNumber {
   readonly vendor: string;
   readonly e164: string;
-  /** The country of the offer. Only the vendors that buy from a country's stock need it. */
+  /**
+   * The country from the search result, such as `"US"`. Some vendors need it to buy the number.
+   */
   readonly country?: string;
-  /** Cost labels on the number. */
+  /** Your cost labels for the purchase, as key-value pairs. */
   readonly tags?: Readonly<Record<string, string>>;
 }
 
 /**
  * A phone call placed through the router, or the second call of a transfer.
  *
- * The router sends the audio into the `agent` call of `sessionId`. An agent must be in that
- * call when the person answers, or the person hears nothing.
+ * The router connects the answered call to the Stream call `agent:<sessionId>`. An agent must
+ * join that Stream call, or the person hears nothing.
  */
 export class PhoneCall {
   /** The ID of the call at the vendor. */
@@ -118,11 +117,11 @@ export class PhoneCall {
   }
 
   /**
-   * Transfers the person on this call to another number.
+   * Rings another number and adds the person who answers to the Stream call of this call.
    *
-   * The vendor calls `to`, and the router sends the new call into the same Stream call. This
-   * returns when the vendor accepts the request, before the new number rings. The person on
-   * this call stays on it. If nobody answers at `to`, this call continues.
+   * The vendor calls `to` from `from`. This returns when the vendor accepts the request,
+   * before `to` rings. The first person stays on the call. If nobody answers at `to`, the
+   * first call continues.
    *
    * @param target.from One of your numbers. The person at `to` sees it as the caller ID.
    * @param target.to The number to transfer to.
@@ -134,11 +133,13 @@ export class PhoneCall {
     readonly tags?: Readonly<Record<string, string>>;
   }): Promise<PhoneCall> {
     if (!this.sessionId) {
-      throw new ConfigurationError('the call has no session to transfer into');
+      throw new ConfigurationError(
+        'this call has no session id, so it cannot be transferred: transfer a call that calls.create or agent.startCall returned',
+      );
     }
     if (!target.from || !target.to) {
       throw new ConfigurationError(
-        'a transfer needs a number to ring from and one to ring',
+        'transfer needs from and to: pass both numbers in E.164 format',
       );
     }
     const placed = await this.client.post('/v1/phone/calls/transfer', {
@@ -167,18 +168,20 @@ export class PhoneCall {
    */
   async pressDigits(digits: string): Promise<void> {
     if (!digits) {
-      throw new ConfigurationError('there are no keys to press');
+      throw new ConfigurationError(
+        'digits is empty: pass the keys to press, for example ww1#',
+      );
     }
     if (!this.vendor) {
       throw new ConfigurationError(
-        'the router did not report the vendor of this call, so it cannot find the call to press keys on',
+        'this call has no vendor, so keys cannot be pressed on it: press keys on a call that calls.create or agent.startCall returned, not on the second call of a transfer',
       );
     }
     await this.client.post('/v1/phone/calls/{vendor_call_id}/digits', {
       path: { vendor_call_id: this.vendorCallId },
       body: { digits, vendor: this.vendor },
     });
-    // Not the digits: they can be a PIN.
+    // the log line leaves out the digits, since they can be a PIN
     logger.info(`pressed keys on vendor call ${this.vendorCallId}`);
   }
 }
@@ -223,17 +226,17 @@ export class PhoneCalls {
   }
 
   /**
-   * Places a call. The vendor calls `to` from `from`, and the router sends the audio into the
-   * `agent` call of the session, `agent:<session id>`.
+   * Places a call. The vendor calls `to` from `from`, and the router connects the answered call
+   * to the Stream call `agent:<session id>`.
    *
-   * This returns when the vendor accepts the call, before the phone rings. To hold the
-   * conversation, an agent must join the call before the person answers.
-   * `agent.startCall` places the call and opens the session in one step.
+   * This returns when the vendor accepts the call, before the phone rings. An agent must join
+   * that Stream call, or the person hears nothing. `agent.startCall` places the call and opens
+   * the session in one step.
    */
   async create(options: PlaceCallOptions): Promise<PhoneCall> {
     if (!options.from || !options.to) {
       throw new ConfigurationError(
-        'a call needs a number to ring from and one to ring',
+        'calls.create needs from and to: pass both numbers in E.164 format',
       );
     }
     const placed = await this.client.post('/v1/phone/calls', {
@@ -275,9 +278,11 @@ export class Phone {
    * Numbers to buy, cheapest first. A vendor that cannot use one of the filters is in
    * `skipped`, with the reason.
    */
-  search(query: NumberSearch): Promise<Schemas['NumberSearchResult']> {
+  async search(query: NumberSearch): Promise<Schemas['NumberSearchResult']> {
     if (!query.country) {
-      throw new ConfigurationError('a number search needs a country');
+      throw new ConfigurationError(
+        'search needs country: pass a country code, for example US',
+      );
     }
     return this.client.get('/v1/phone/numbers/available', {
       query: {
@@ -296,10 +301,10 @@ export class Phone {
   }
 
   /** Buys a number. Its monthly charge starts now. */
-  buy(number: BuyNumber): Promise<Schemas['PhoneNumber']> {
+  async buy(number: BuyNumber): Promise<Schemas['PhoneNumber']> {
     if (!number.vendor || !number.e164) {
       throw new ConfigurationError(
-        'buying a number needs its vendor and number',
+        'buy needs vendor and e164: pass both from a search result',
       );
     }
     return this.client.post('/v1/phone/numbers', {
@@ -312,25 +317,32 @@ export class Phone {
     });
   }
 
-  /** Gives a number back to its vendor. Its monthly charge stops. */
+  /**
+   * Gives a number back to its vendor. Its monthly charge stops.
+   *
+   * The client sends a `DELETE` again when the first one got no answer. If the first one
+   * released the number, the second gets a 404, so after a lost connection a 404 can mean that
+   * the number is released.
+   */
   async release(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}', {
-      path: { e164: numberOf(e164) },
+      path: { e164: e164 },
     });
   }
 
   /**
-   * Lets the number receive calls: each caller comes to a worker as an `InboundCall`. A number
-   * on your own SIP trunk gets a SIP login, and its password is returned only this time.
+   * Lets the number receive calls. Each caller reaches your dispatch worker as an `InboundCall`.
+   * A number on your own SIP trunk gets a SIP login. The result has the password only the
+   * first time you attach the number.
    *
    * @param options.allowedIps The signalling addresses of the vendor, as IPs or CIDR blocks.
    */
-  attach(
+  async attach(
     e164: string,
     options: { readonly allowedIps?: readonly string[] } = {},
   ): Promise<Schemas['AttachedNumber']> {
     return this.client.post('/v1/phone/numbers/{e164}/attach', {
-      path: { e164: numberOf(e164) },
+      path: { e164: e164 },
       body: options.allowedIps ? { allowed_ips: options.allowedIps } : {},
     });
   }
@@ -338,19 +350,19 @@ export class Phone {
   /** Stops calls to the number. You keep the number, and you can still call from it. */
   async detach(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}/attach', {
-      path: { e164: numberOf(e164) },
+      path: { e164: e164 },
     });
   }
 
   /** Makes `agent` answer the calls to the number. */
-  setAgent(e164: string, agent: string): Promise<Schemas['PhoneNumber']> {
+  async setAgent(e164: string, agent: string): Promise<Schemas['PhoneNumber']> {
     if (!agent) {
       throw new ConfigurationError(
-        'setting the agent of a number needs an agent',
+        'setAgent needs agent: pass the name or id of an agent',
       );
     }
     return this.client.put('/v1/phone/numbers/{e164}/agent', {
-      path: { e164: numberOf(e164) },
+      path: { e164: e164 },
       body: { agent },
     });
   }
@@ -358,7 +370,7 @@ export class Phone {
   /** Removes the agent of the number. */
   async removeAgent(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}/agent', {
-      path: { e164: numberOf(e164) },
+      path: { e164: e164 },
     });
   }
 }
@@ -386,12 +398,12 @@ export function placeCallBody(
 }
 
 /**
- * @internal Refuses a voicemail action that the router would refuse after the call is placed,
- * so the phone does not ring for nothing.
+ * @internal Refuses a voicemail action that the router refuses only when it opens the session,
+ * after the phone rings. How long the call rings is the router's to decide.
  */
 export function checkVoicemail(
   voicemail: Voicemail,
-  ringTimeout: number | undefined,
+  speechToSpeech: boolean,
 ): void {
   if (voicemail.action === 'leave_message') {
     const { message } = voicemail;
@@ -402,24 +414,17 @@ export function checkVoicemail(
       [...message].length > MAX_VOICEMAIL_MESSAGE
     ) {
       throw new ConfigurationError(
-        `a voicemail message must have 1 to ${MAX_VOICEMAIL_MESSAGE} characters, not only spaces`,
+        `voicemail.message must have 1 to ${MAX_VOICEMAIL_MESSAGE} characters, not only spaces: pass a message of that length`,
+      );
+    }
+    if (speechToSpeech) {
+      throw new ConfigurationError(
+        "voicemail leave_message does not work with a speech-to-speech agent (pipeline.sts), because the model does not say the message word for word: use { action: 'hang_up' }",
       );
     }
   } else if (voicemail.action !== 'hang_up') {
     throw new ConfigurationError(
-      `the voicemail action must be hang_up or leave_message, not ${String((voicemail as { action: unknown }).action)}`,
+      `voicemail.action must be hang_up or leave_message, not ${String((voicemail as { action: unknown }).action)}`,
     );
   }
-  if (ringTimeout !== undefined && ringTimeout > MAX_VOICEMAIL_RING_SECONDS) {
-    throw new ConfigurationError(
-      `a call with a voicemail action can ring for ${MAX_VOICEMAIL_RING_SECONDS} seconds or less`,
-    );
-  }
-}
-
-function numberOf(e164: string): string {
-  if (!e164) {
-    throw new ConfigurationError('there is no number');
-  }
-  return e164;
 }

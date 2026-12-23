@@ -780,7 +780,6 @@ enum LogLevelEnum: {…}
     info: LogLevelEnum.info
     trace: LogLevelEnum.trace
     warn: LogLevelEnum.warn
-const MAX_VOICEMAIL_RING_SECONDS: 60
 class Memories: typeof Memories
     new(client: StreamAgents): Memories
     client: any

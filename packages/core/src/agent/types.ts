@@ -314,13 +314,13 @@ export interface CallOptions extends SessionOptions {
   timezone?: string;
 }
 
-/** How `startCall` places the call, and how the session it opens is watched. */
+/** The options of `startCall`: how it places the call, plus the options of the session it opens. */
 export interface StartCallOptions extends CallOptions {
   /**
-   * What the agent does when an answering machine answers. With it, the vendor reports a
-   * machine, or the router detects one from the first words when the vendor cannot. A message
-   * must have 1 to 1000 characters, and the ring must be 60 seconds or less. `startCall` refuses
-   * other values before it places the call.
+   * What the agent does when an answering machine answers: `hang_up` or `leave_message`. The
+   * vendor reports the machine, or the router decides from the first words when the vendor
+   * cannot. A message must have 1 to 1000 characters, not only spaces. `leave_message` does not
+   * work with a speech-to-speech agent. `startCall` refuses these before it places the call.
    */
   voicemail?: Voicemail | undefined;
   /**
@@ -330,7 +330,10 @@ export interface StartCallOptions extends CallOptions {
   ringTimeout?: number | undefined;
   /** Keys to press after the person answers, for example `"ww1234#"`. */
   initialDigits?: string | undefined;
-  /** Data on the Stream call, which the agent in the call can read. */
+  /**
+   * Custom data for the Stream call, as string pairs. The agent in the call can read it. Do not
+   * use the key `phone_number`.
+   */
   custom?: Readonly<Record<string, string>> | undefined;
 }
 
