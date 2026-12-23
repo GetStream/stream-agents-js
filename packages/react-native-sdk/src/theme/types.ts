@@ -61,9 +61,13 @@ export type AgentTheme = {
     trailing: ViewStyle;
     /** The round buttons' visible circle. */
     roundButton: ViewStyle;
-    /** The photos picked, in a row that scrolls sideways. */
+    /** The photos and files picked, in a row that scrolls sideways. */
     attachments: ViewStyle;
     attachmentImage: ImageStyle;
+    /** A picked file's card, with its name and its size, or why it can't be sent. */
+    attachmentFile: ViewStyle;
+    attachmentFileName: TextStyle;
+    attachmentFileDetails: TextStyle;
     attachmentRemoveButton: ViewStyle;
     /** The attach menu over the plus. */
     menu: ViewStyle;
