@@ -60,6 +60,14 @@ export type TranslationCatalog = {
   'message.branchSwitcher.next.accessibilityLabel': 'Next version';
   'message.branchSwitcher.previous.accessibilityLabel': 'Previous version';
   'message.branchSwitcher.versionOf.accessibilityLabel': 'Version {{ index }} of {{ total }}';
+  'message.media.download.label': 'Download';
+  'message.media.imageCount.label_one': '{{ count }} image';
+  'message.media.imageCount.label_other': '{{ count }} images';
+  'message.media.imageTile.accessibilityLabel': 'Image {{ index }} of {{ count }}';
+  'message.media.nextImage.label': 'Next image';
+  'message.media.position.label': '{{ index }} of {{ count }}';
+  'message.media.previousImage.label': 'Previous image';
+  'message.media.saved.label': 'Saved';
   'message.sources.label': 'Sources';
   'message.unsupportedStep.text': "A step this app version can't show";
   'session.connecting.label': 'Connecting…';

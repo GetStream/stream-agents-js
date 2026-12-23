@@ -4,6 +4,7 @@ import { MessageComposer } from '../../composer/MessageComposer';
 import { SuggestionCardContent } from '../../composer/suggestions/SuggestionCardContent';
 import { SuggestionCardDeck } from '../../composer/suggestions/SuggestionCardDeck';
 import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView';
+import { MessageMediaView } from '../../message/MessageMediaView';
 import { UnsupportedPartView } from '../../message/AIMessagePartView';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem';
 import { UserMessageItem } from '../../message/UserMessageItem';
@@ -37,6 +38,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     UserMessage: UserMessageItem,
     AssistantMessage: AssistantMessageItem,
     Attachment: AIMessageAttachmentView,
+    MessageMedia: MessageMediaView,
     ReplyActions: Nothing,
     ToolAuthorization: ToolAuthorizationCard,
     OtherPart: UnsupportedPartView,
