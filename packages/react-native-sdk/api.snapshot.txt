@@ -8,11 +8,14 @@ type AgentColors = {…}
     accentWarning: string
     backgroundCoreApp: string
     backgroundCoreElevation1: string
+    backgroundCoreElevation2: string
     backgroundCoreInverse: string
     backgroundCoreOverlayLight: string
+    backgroundCoreScrim: string
     backgroundCoreSurfaceDefault: string
     backgroundCoreSurfaceSubtle: string
     backgroundUtilityErrorSubtle: string
+    backgroundUtilitySelected: string
     backgroundUtilityWarningSubtle: string
     badgeBgError: string
     badgeBorder: string
@@ -20,12 +23,19 @@ type AgentColors = {…}
     borderCoreOpacitySubtle: string
     borderCoreStrong: string
     borderCoreSubtle: string
+    borderUtilityActive: string
+    borderUtilityFocused: string
+    buttonDestructiveBg: string
+    buttonDestructiveTextOnAccent: string
+    buttonPrimaryBg: string
     buttonPrimaryText: string
+    buttonPrimaryTextOnAccent: string
     buttonSecondaryBorder: string
     buttonSecondaryText: string
     controlRemoveControlBg: string
     controlRemoveControlBorder: string
     controlRemoveControlIcon: string
+    inputTextPlaceholder: string
     messageBubbleBgOutgoing: string
     messageBubbleTextOutgoing: string
     systemCaret: string
@@ -35,6 +45,80 @@ type AgentColors = {…}
     textPrimary: string
     textSecondary: string
     textTertiary: string
+interface AgentHistoryFilter
+    $and?: ReadonlyArray<AgentHistoryFilter>
+    $or?: ReadonlyArray<AgentHistoryFilter>
+    project_id?: string | { readonly $eq: string; } | { readonly $in: readonly string[]; }
+    review_score?: number | { readonly $eq?: number; readonly $gt?: number; readonly $gte?: number; readonly $lt?: number; readonly $lte?: number; }
+    user_id?: string | { readonly $eq: string; }
+type AgentHistoryItem = {…}
+    id: string
+    isPinned: boolean
+    lastActiveAt: Date
+    title: string | undefined
+class AgentHistoryList: typeof AgentHistoryList
+    new(source: Source, options: AgentHistoryListOptions): AgentHistoryList
+    ask: any
+    close: () => void
+    filter: any
+    loadMore: () => Promise<void>
+    query: any
+    reader: any
+    reload: () => Promise<void>
+    setFilter: (filter: AgentHistoryFilter | undefined) => void
+    setQuery: (query: string) => void
+    state: StateStore<AgentHistoryListValue>
+type AgentHistoryListOptions = {…}
+    filter?: AgentHistoryFilter | undefined
+    query?: string | undefined
+    reloadsWithHistory?: boolean | undefined
+type AgentHistoryListValue = {…}
+    error: unknown
+    filter: AgentHistoryFilter | undefined
+    hasMore: boolean
+    isLoadingMore: boolean
+    isSearching: boolean
+    items: ReadonlyArray<AgentHistoryItem>
+    query: string
+    status: 'idle' | 'loading' | 'ready' | 'failed'
+const AgentHistoryMenuButton: ({ item, onNewChat, state, }: AgentHistoryMenuButtonProps) => JSX.Element | null
+type AgentHistoryMenuButtonProps = {…}
+    item: AgentHistoryItem | undefined
+    onNewChat: () => void
+    state: AgentHistoryState
+class AgentHistoryState: typeof AgentHistoryState
+    new(): AgentHistoryState
+    static create: (agent: AgentHandle, options?: AgentHistoryStateOptions) => AgentHistoryState
+    static preview: (value?: Partial<AgentHistoryStateValue>) => AgentHistoryState
+    answered: any
+    change: any
+    close: () => void
+    createList: (options?: AgentHistoryListOptions) => AgentHistoryList
+    delete: (id: string) => Promise<boolean>
+    loadMore: () => Promise<void>
+    publish: any
+    readAll: any
+    reader: any
+    reload: () => Promise<void>
+    rename: (id: string, title: string) => Promise<boolean>
+    setPinned: (id: string, pinned: boolean) => Promise<boolean>
+    source: any
+    state: StateStore<AgentHistoryStateValue>
+type AgentHistoryStateOptions = {…}
+    pageSize?: number | undefined
+type AgentHistoryStateValue = Omit<AgentHistoryListValue, 'filter' | 'isSearching' | 'query' | 'status'> & { readonly status: Exclude<AgentHistoryListValue['status'], 'idle'>; readonly changeError: unknown; }
+const AgentHistoryToggle: ({ onPress }: AgentHistoryToggleProps) => JSX.Element
+type AgentHistoryToggleProps = {…}
+    onPress: () => void
+const AgentHistoryView: ({ footer, list, onNewChat, onOpen, selectedId, state, style, }: AgentHistoryViewProps) => JSX.Element
+type AgentHistoryViewProps = {…}
+    footer?: ReactNode
+    list?: AgentHistoryList | undefined
+    onNewChat: () => void
+    onOpen: (item: AgentHistoryItem) => void
+    selectedId?: string | undefined
+    state: AgentHistoryState
+    style?: StyleProp<ViewStyle>
 type AgentSessionComponentFactory = {…}
     AssistantMessage: ComponentType<AssistantMessageParams>
     Attachment: ComponentType<AttachmentParams>
@@ -75,10 +159,11 @@ type AgentTheme = {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
-    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentSuccess: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; borderCoreStrong: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; messageBubbleBgOutgoing: string; messageBubbleTextOutgoing: string; systemCaret: string; }
+    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentSuccess: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; borderCoreStrong: string; borderUtilityActive: string; borderUtilityFocused: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreElevation2: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundCoreScrim: string; backgroundUtilityErrorSubtle: string; backgroundUtilitySelected: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonDestructiveBg: string; buttonDestructiveTextOnAccent: string; buttonPrimaryBg: string; buttonPrimaryText: string; buttonPrimaryTextOnAccent: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; inputTextPlaceholder: string; messageBubbleBgOutgoing: string; messageBubbleTextOutgoing: string; systemCaret: string; }
     composer: { background?: string; border?: string; text?: string; placeholder?: string; caret?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
+    history?: { container?: ViewStyle; header?: ViewStyle; title?: TextStyle; button?: ViewStyle; search?: ViewStyle; searchInput?: TextStyle; groupTitle?: TextStyle; row?: ViewStyle; selectedRow?: ViewStyle; rowTitle?: TextStyle; note?: ViewStyle; noteTitle?: TextStyle; noteDescription?: TextStyle; footer?: ViewStyle; menu?: ViewStyle; menuItem?: ViewStyle; menuItemLabel?: TextStyle; dialog?: ViewStyle; dialogTitle?: TextStyle; dialogDescription?: TextStyle; dialogInput?: TextStyle; dialogButton?: ViewStyle; dialogButtonText?: TextStyle; }
     icons?: Partial<AIIcons>
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; media?: { container?: ViewStyle; image?: ImageStyle; count?: TextStyle; }; mediaViewer?: { container?: ViewStyle; image?: ImageStyle; button?: ViewStyle; title?: ViewStyle; name?: TextStyle; position?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
@@ -120,9 +205,12 @@ type AIIcons = {…}
     Cancelled: AIIcon
     Check: AIIcon
     Chevron: AIIcon
+    Clear: AIIcon
+    Conversations: AIIcon
     Copied: AIIcon
     Copy: AIIcon
     Declined: AIIcon
+    Delete: AIIcon
     Device: AIIcon
     Download: AIIcon
     Edit: AIIcon
@@ -133,15 +221,20 @@ type AIIcons = {…}
     Info: AIIcon
     Key: AIIcon
     Lock: AIIcon
+    Menu: AIIcon
+    More: AIIcon
     Pdf: AIIcon
+    Pin: AIIcon
     Reasoning: AIIcon
     Regenerate: AIIcon
+    Search: AIIcon
     Share: AIIcon
     ThinkHarder: AIIcon
     ThumbsDown: AIIcon
     ThumbsDownFilled: AIIcon
     ThumbsUp: AIIcon
     ThumbsUpFilled: AIIcon
+    Unpin: AIIcon
     Video: AIIcon
 const AIMarkdown: MemoExoticComponent<({ children, onLink, paragraphNumberOfLines, rules: rulesProp, }: AIMarkdownProps) => React.JSX.Element>
 type AIMarkdownCodeBlockProps = {…}
@@ -436,10 +529,11 @@ const darkAgentTheme: {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
-    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentSuccess: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; borderCoreStrong: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; messageBubbleBgOutgoing: string; messageBubbleTextOutgoing: string; systemCaret: string; }
+    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentSuccess: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; borderCoreStrong: string; borderUtilityActive: string; borderUtilityFocused: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreElevation2: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundCoreScrim: string; backgroundUtilityErrorSubtle: string; backgroundUtilitySelected: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonDestructiveBg: string; buttonDestructiveTextOnAccent: string; buttonPrimaryBg: string; buttonPrimaryText: string; buttonPrimaryTextOnAccent: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; inputTextPlaceholder: string; messageBubbleBgOutgoing: string; messageBubbleTextOutgoing: string; systemCaret: string; }
     composer: { background?: string; border?: string; text?: string; placeholder?: string; caret?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
+    history?: { container?: ViewStyle; header?: ViewStyle; title?: TextStyle; button?: ViewStyle; search?: ViewStyle; searchInput?: TextStyle; groupTitle?: TextStyle; row?: ViewStyle; selectedRow?: ViewStyle; rowTitle?: TextStyle; note?: ViewStyle; noteTitle?: TextStyle; noteDescription?: TextStyle; footer?: ViewStyle; menu?: ViewStyle; menuItem?: ViewStyle; menuItemLabel?: TextStyle; dialog?: ViewStyle; dialogTitle?: TextStyle; dialogDescription?: TextStyle; dialogInput?: TextStyle; dialogButton?: ViewStyle; dialogButtonText?: TextStyle; }
     icons?: Partial<AIIcons>
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; media?: { container?: ViewStyle; image?: ImageStyle; count?: TextStyle; }; mediaViewer?: { container?: ViewStyle; image?: ImageStyle; button?: ViewStyle; title?: ViewStyle; name?: TextStyle; position?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
@@ -474,10 +568,11 @@ const defaultAgentTheme: {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }
     chatOptions?: { chipBackground?: string; chipText?: string; descriptionText?: string; titleText?: string; list?: ViewStyle; item?: ViewStyle; itemIcon?: ViewStyle; itemTitle?: TextStyle; itemDescription?: TextStyle; chip?: ViewStyle; chipIcon?: ViewStyle; chipTitle?: TextStyle; chipRemoveButton?: ViewStyle; }
-    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentSuccess: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; borderCoreStrong: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundUtilityErrorSubtle: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonPrimaryText: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; messageBubbleBgOutgoing: string; messageBubbleTextOutgoing: string; systemCaret: string; }
+    colors: { textPrimary: string; textSecondary: string; textTertiary: string; textDisabled: string; textOnAccent: string; textOnInverse: string; accentPrimary: string; accentPrimarySubtle: string; accentError: string; accentSuccess: string; accentWarning: string; borderCoreDefault: string; borderCoreSubtle: string; borderCoreOpacitySubtle: string; borderCoreStrong: string; borderUtilityActive: string; borderUtilityFocused: string; backgroundCoreApp: string; backgroundCoreElevation1: string; backgroundCoreElevation2: string; backgroundCoreSurfaceSubtle: string; backgroundCoreSurfaceDefault: string; backgroundCoreInverse: string; backgroundCoreOverlayLight: string; backgroundCoreScrim: string; backgroundUtilityErrorSubtle: string; backgroundUtilitySelected: string; backgroundUtilityWarningSubtle: string; badgeBgError: string; badgeBorder: string; buttonDestructiveBg: string; buttonDestructiveTextOnAccent: string; buttonPrimaryBg: string; buttonPrimaryText: string; buttonPrimaryTextOnAccent: string; buttonSecondaryBorder: string; buttonSecondaryText: string; controlRemoveControlBg: string; controlRemoveControlBorder: string; controlRemoveControlIcon: string; inputTextPlaceholder: string; messageBubbleBgOutgoing: string; messageBubbleTextOutgoing: string; systemCaret: string; }
     composer: { background?: string; border?: string; text?: string; placeholder?: string; caret?: string; icon?: string; secondaryButtonBackground?: string; primaryButtonBackground?: string; primaryButtonIcon?: string; disabledButtonBackground?: string; disabledButtonIcon?: string; removeControlBackground?: string; removeControlBorder?: string; removeControlIcon?: string; waveform?: string; backdrop?: string; container: ViewStyle; containerRow: ViewStyle; inputPillContainer: ViewStyle; inputPill: ViewStyle; textInput: TextStyle; trailing: ViewStyle; roundButton: ViewStyle; attachments: ViewStyle; attachmentImage: ImageStyle; attachmentRemoveButton: ViewStyle; menu: ViewStyle; menuItem: ViewStyle; menuItemLabel: TextStyle; menuDivider: ViewStyle; dictation: ViewStyle; transcribing: TextStyle; notice: ViewStyle; noticeText: TextStyle; }
     conversation?: { loadingIndicator?: string; scrollButtonBackground?: string; scrollButtonBorder?: string; scrollButtonIcon?: string; container?: ViewStyle; content?: ViewStyle; empty?: ViewStyle; loadingOlder?: ViewStyle; scrollButton?: ViewStyle; row?: ViewStyle; }
     generatedUI?: { container?: ViewStyle; }
+    history?: { container?: ViewStyle; header?: ViewStyle; title?: TextStyle; button?: ViewStyle; search?: ViewStyle; searchInput?: TextStyle; groupTitle?: TextStyle; row?: ViewStyle; selectedRow?: ViewStyle; rowTitle?: TextStyle; note?: ViewStyle; noteTitle?: TextStyle; noteDescription?: TextStyle; footer?: ViewStyle; menu?: ViewStyle; menuItem?: ViewStyle; menuItemLabel?: TextStyle; dialog?: ViewStyle; dialogTitle?: TextStyle; dialogDescription?: TextStyle; dialogInput?: TextStyle; dialogButton?: ViewStyle; dialogButtonText?: TextStyle; }
     icons?: Partial<AIIcons>
     markdown: Partial<{ autolink: TextStyle; blockQuoteBar: ViewStyle; blockQuoteSection: ViewStyle; blockQuoteSectionBar: ViewStyle; blockQuoteText: TextStyle | ViewStyle; br: TextStyle; codeBlock: TextStyle; codeBlockLineNumberGutter: ViewStyle; codeBlockContainer: ViewStyle; codeBlockWrapper: ViewStyle; codeBlockLineNumberCell: TextStyle; codeBlockHeaderContainer: ViewStyle; codeBlockHeaderTitle: TextStyle; del: TextStyle; em: TextStyle; heading: TextStyle; heading1: TextStyle; heading2: TextStyle; heading3: TextStyle; heading4: TextStyle; heading5: TextStyle; heading6: TextStyle; hr: ViewStyle; image: ImageStyle; inlineCode: TextStyle; list: ViewStyle; listItem: ViewStyle; listItemBullet: TextStyle; listItemNumber: TextStyle; listItemText: TextStyle; listRow: ViewStyle; mailTo: TextStyle; mentions: TextStyle; newline: TextStyle; noMargin: TextStyle; paragraph: TextStyle; paragraphWithImage: ViewStyle; strong: TextStyle; sublist: ViewStyle; table: ViewStyle; tableHeader: ViewStyle; tableHeaderCell: TextStyle; tableRow: ViewStyle; tableRowCell: TextStyle; tableRowLast: ViewStyle; text: TextStyle; u: TextStyle; url: TextStyle; view: ViewStyle; }>
     message?: { userMessageBackground?: string; userMessageText?: string; messageAction?: string; attachmentBackground?: string; attachmentBorder?: string; attachmentIcon?: string; attachmentIconBackground?: string; attachmentName?: string; attachmentDetails?: string; attachmentImagePlaceholder?: string; userMessage?: { container?: ViewStyle; attachments?: ViewStyle; bubble?: ViewStyle; text?: TextStyle; editButton?: ViewStyle; }; assistantMessage?: { container?: ViewStyle; attachments?: ViewStyle; }; attachment?: { image?: ImageStyle; file?: ViewStyle; fileIcon?: ViewStyle; fileName?: TextStyle; fileDetails?: TextStyle; }; media?: { container?: ViewStyle; image?: ImageStyle; count?: TextStyle; }; mediaViewer?: { container?: ViewStyle; image?: ImageStyle; button?: ViewStyle; title?: ViewStyle; name?: TextStyle; position?: TextStyle; }; replyActions?: { container?: ViewStyle; button?: ViewStyle; }; branchSwitcher?: { container?: ViewStyle; button?: ViewStyle; position?: TextStyle; }; sources?: { container?: ViewStyle; item?: ViewStyle; title?: TextStyle; host?: TextStyle; }; }
@@ -492,9 +587,12 @@ const defaultAIIcons: {…}
     Cancelled: ({ color, size }: AgentIconProps) => JSX.Element
     Check: ({ color, size }: AgentIconProps) => JSX.Element
     Chevron: ({ color, size }: AgentIconProps) => JSX.Element
+    Clear: ({ color, size }: AgentIconProps) => JSX.Element
+    Conversations: ({ color, size }: AgentIconProps) => JSX.Element
     Copied: ({ color, size }: AgentIconProps) => JSX.Element
     Copy: ({ color, size }: AgentIconProps) => JSX.Element
     Declined: ({ color, size }: AgentIconProps) => JSX.Element
+    Delete: ({ color, size }: AgentIconProps) => JSX.Element
     Device: ({ color, size }: AgentIconProps) => JSX.Element
     Download: ({ color, size }: AgentIconProps) => JSX.Element
     Edit: ({ color, size }: AgentIconProps) => JSX.Element
@@ -505,15 +603,20 @@ const defaultAIIcons: {…}
     Info: ({ color, size }: AgentIconProps) => JSX.Element
     Key: ({ color, size }: AgentIconProps) => JSX.Element
     Lock: ({ color, size }: AgentIconProps) => JSX.Element
+    Menu: ({ color, size }: AgentIconProps) => JSX.Element
+    More: ({ color, size }: AgentIconProps) => JSX.Element
     Pdf: ({ color, size }: AgentIconProps) => JSX.Element
+    Pin: ({ color, size }: AgentIconProps) => JSX.Element
     Reasoning: ({ color, size }: AgentIconProps) => JSX.Element
     Regenerate: ({ color, size }: AgentIconProps) => JSX.Element
+    Search: ({ color, size }: AgentIconProps) => JSX.Element
     Share: ({ color, size }: AgentIconProps) => JSX.Element
     ThinkHarder: ({ color, size }: AgentIconProps) => JSX.Element
     ThumbsDown: ({ color, size }: AgentIconProps) => JSX.Element
     ThumbsDownFilled: ({ color, size }: AgentIconProps) => JSX.Element
     ThumbsUp: ({ color, size }: AgentIconProps) => JSX.Element
     ThumbsUpFilled: ({ color, size }: AgentIconProps) => JSX.Element
+    Unpin: ({ color, size }: AgentIconProps) => JSX.Element
     Video: ({ color, size }: AgentIconProps) => JSX.Element
 const DefaultMessageComposerFactory: {…}
     ComposerInputTrailingView: ComponentType<ComposerInputTrailingParams>
@@ -554,6 +657,11 @@ type DictationViewProps = {…}
     phase: 'dictating' | 'transcribing'
 type DynamicTranslationKey = string & { readonly __dynamicTranslationKey: true; }
 type ForegroundReporter = (onForeground: () => void) => () => void
+type HistoryGroup = {…}
+    items: ReadonlyArray<AgentHistoryItem>
+    key: HistoryGroupKey
+type HistoryGroupKey = 'pinned' | 'today' | 'previous7Days' | 'earlier'
+function historyGroups: (items: readonly AgentHistoryItem[], now?: Date) => readonly HistoryGroup[]
 function isAnswering: (status: ThinkingStatus) => boolean
 const isDictationAvailable: () => boolean
 const isPublicWebURL: (url: string) => boolean
@@ -675,7 +783,7 @@ type MessageComposerProps = {…}
     placeholder?: string | undefined
     state: AgentSessionState
 class MessageComposerState: typeof MessageComposerState
-    new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'chatOptions' | 'text' | 'selectedChatOption'>> | undefined): MessageComposerState
+    new(initial?: Partial<Pick<MessageComposerStateValue<ComposerAttachment>, 'text' | 'chatOptions' | 'selectedChatOption'>> | undefined): MessageComposerState
     addAttachments: (attachments: Iterable<Omit<ComposerAttachment, 'id'>>) => ReadonlyArray<ComposerAttachment>
     cancelEditing: () => void
     clearAfterSending: () => void
@@ -1896,8 +2004,10 @@ type TrailingComposerParams = {…}
     composer: MessageComposerState
 type TranslationCatalog = TranslationCatalog & TranslationCatalog & { readonly "relativeTime.daysAgo_one": '{{ count }}d ago'; readonly "relativeTime.daysAgo_other": '{{ count }}d ago'; readonly "relativeTime.today": 'Today'; readonly "relativeTime.weeksAgo_one": '{{ count }}w ago'; readonly "relativeTime.weeksAgo_other": '{{ count }}w ago'; readonly "relativeTime.yesterday": 'Yesterday'; }
 type TranslationDictionary = Partial<Record<CatalogKeyOf<TranslationCatalog>, string>> & Partial<Record<'composer.photos.attached.accessibilityLabel_one' | 'composer.photos.attached.accessibilityLabel_other' | 'composer.photos.failed.error_one' | 'composer.photos.failed.error_other' | 'message.media.imageCount.label_one' | 'message.media.imageCount.label_other' | 'relativeTime.daysAgo_one' | 'relativeTime.daysAgo_other' | 'relativeTime.weeksAgo_one' | 'relativeTime.weeksAgo_other' | 'composer.photos.attached.accessibilityLabel_zero' | 'composer.photos.failed.error_zero' | 'message.media.imageCount.label_zero' | 'relativeTime.daysAgo_zero' | 'relativeTime.weeksAgo_zero' | 'composer.photos.attached.accessibilityLabel_two' | 'composer.photos.failed.error_two' | 'message.media.imageCount.label_two' | 'relativeTime.daysAgo_two' | 'relativeTime.weeksAgo_two' | 'composer.photos.attached.accessibilityLabel_few' | 'composer.photos.failed.error_few' | 'message.media.imageCount.label_few' | 'relativeTime.daysAgo_few' | 'relativeTime.weeksAgo_few' | 'composer.photos.attached.accessibilityLabel_many' | 'composer.photos.failed.error_many' | 'message.media.imageCount.label_many' | 'relativeTime.daysAgo_many' | 'relativeTime.weeksAgo_many', string>>
-type TranslationKey = 'common.close.label' | 'common.copied.label' | 'common.copy.label' | 'common.dismiss.label' | 'common.edit.label' | 'common.pause.label' | 'common.play.label' | 'common.retry.label' | 'common.search.label' | 'common.share.label' | 'common.tryAgain.label' | 'composer.addAttachments.accessibilityLabel' | 'composer.attachment.remove.accessibilityLabel' | 'composer.attachment.unknownFileName.label' | 'composer.attachments.limitReached.error' | 'composer.camera.label' | 'composer.chatOptions.remove.accessibilityLabel' | 'composer.dictation.cancel.accessibilityLabel' | 'composer.dictation.deniedSettings.error' | 'composer.dictation.start.accessibilityLabel' | 'composer.dictation.stop.accessibilityLabel' | 'composer.dictation.transcribing.label' | 'composer.editing.cancel.accessibilityLabel' | 'composer.editing.label' | 'composer.input.accessibilityLabel' | 'composer.input.placeholder' | 'composer.photo.accessibilityLabel' | 'composer.photo.failed.accessibilityLabel' | 'composer.photo.loading.accessibilityLabel' | 'composer.photo.remove.accessibilityLabel' | 'composer.photos.accessExpired.error' | 'composer.photos.chooseAgain.label' | 'composer.photos.label' | 'composer.send.accessibilityLabel' | 'composer.startVoice.accessibilityLabel' | 'composer.stop.accessibilityLabel' | 'composer.suggestions.label' | 'composer.suggestions.showAll.description' | 'message.actions.accessibilityLabel' | 'message.actions.rateNegative.label' | 'message.actions.ratePositive.label' | 'message.actions.regenerate.label' | 'message.attachment.image.label' | 'message.branchSwitcher.next.accessibilityLabel' | 'message.branchSwitcher.previous.accessibilityLabel' | 'message.branchSwitcher.versionOf.accessibilityLabel' | 'message.media.download.label' | 'message.media.imageTile.accessibilityLabel' | 'message.media.nextImage.label' | 'message.media.position.label' | 'message.media.previousImage.label' | 'message.media.saved.label' | 'message.sources.label' | 'message.unsupportedStep.text' | 'session.connecting.label' | 'session.emptyState.description' | 'session.emptyState.title' | 'session.messageList.loadingOlder.accessibilityLabel' | 'session.messageList.scrollToLatest.accessibilityLabel' | 'session.offlineBanner.text' | 'toolCall.approval.allow.label' | 'toolCall.approval.answerNotSent.error' | 'toolCall.approval.dontAllow.label' | 'toolCall.approval.whatItSends.label' | 'toolCall.authorization.connect.label' | 'toolCall.authorization.connecting.label' | 'toolCall.authorization.couldntOpen.error' | 'toolCall.authorization.expiredTryAgain.text' | 'toolCall.authorization.failed.title' | 'toolCall.authorization.failedTryAgain.text' | 'toolCall.authorization.notNow.label' | 'toolCall.status.completed.label' | 'toolCall.status.declined.label' | 'toolCall.status.running.label' | 'voice.cameraOff.accessibilityLabel' | 'voice.cameraOn.accessibilityLabel' | 'voice.hangUp.accessibilityLabel' | 'voice.microphoneNeeded.error' | 'voice.mute.accessibilityLabel' | 'voice.retryCall.accessibilityLabel' | 'voice.startCall.accessibilityLabel' | 'voice.talk.label' | 'voice.unmute.accessibilityLabel' | 'voice.visualization.accessibilityLabel' | 'composer.chatOptions.thinkHarder.description' | 'composer.chatOptions.thinkHarder.title' | 'message.attachment.file.label' | 'reasoning.thinking.label' | 'reasoning.thinkingFor.label' | 'reasoning.thoughtFor.label' | 'reasoning.thoughtProcess.label' | 'session.connectionFailed.title' | 'session.offline.description' | 'session.offline.title' | 'session.outOfCredit.description' | 'session.outOfCredit.title' | 'toolCall.authorization.connectedTo.label' | 'toolCall.authorization.didntComplete.text' | 'toolCall.authorization.expired.text' | 'toolCall.authorization.notConnected.label' | 'toolCall.status.awaitingApproval.label' | 'toolCall.status.awaitingAuthorization.label' | 'toolCall.status.cancelled.label' | 'toolCall.status.failed.label' | 'voice.state.connecting.label' | 'voice.state.listening.label' | 'voice.state.ready.label' | 'voice.state.speaking.label' | 'voice.state.thinking.label' | 'voice.state.workingOn.label' | 'voice.trouble.cantAnswer.text' | 'voice.trouble.cantHear.text' | 'voice.trouble.cantSpeak.text' | 'voice.trouble.failed.text' | 'relativeTime.today' | 'relativeTime.yesterday' | 'composer.photos.attached.accessibilityLabel' | 'composer.photos.failed.error' | 'message.media.imageCount.label' | 'relativeTime.daysAgo' | 'relativeTime.weeksAgo'
+type TranslationKey = 'common.cancel.label' | 'common.close.label' | 'common.copied.label' | 'common.copy.label' | 'common.dismiss.label' | 'common.edit.label' | 'common.pause.label' | 'common.play.label' | 'common.retry.label' | 'common.search.label' | 'common.share.label' | 'common.tryAgain.label' | 'composer.addAttachments.accessibilityLabel' | 'composer.attachment.remove.accessibilityLabel' | 'composer.attachment.unknownFileName.label' | 'composer.attachments.limitReached.error' | 'composer.camera.label' | 'composer.chatOptions.remove.accessibilityLabel' | 'composer.dictation.cancel.accessibilityLabel' | 'composer.dictation.deniedSettings.error' | 'composer.dictation.start.accessibilityLabel' | 'composer.dictation.stop.accessibilityLabel' | 'composer.dictation.transcribing.label' | 'composer.editing.cancel.accessibilityLabel' | 'composer.editing.label' | 'composer.input.accessibilityLabel' | 'composer.input.placeholder' | 'composer.photo.accessibilityLabel' | 'composer.photo.failed.accessibilityLabel' | 'composer.photo.loading.accessibilityLabel' | 'composer.photo.remove.accessibilityLabel' | 'composer.photos.accessExpired.error' | 'composer.photos.chooseAgain.label' | 'composer.photos.label' | 'composer.send.accessibilityLabel' | 'composer.startVoice.accessibilityLabel' | 'composer.stop.accessibilityLabel' | 'composer.suggestions.label' | 'composer.suggestions.showAll.description' | 'history.changeFailed.text' | 'history.delete.description' | 'history.delete.title' | 'history.empty.description' | 'history.empty.title' | 'history.failed.title' | 'history.group.earlier' | 'history.group.pinned' | 'history.group.previous7Days' | 'history.group.today' | 'history.header.title' | 'history.newChat.label' | 'history.noResults.description' | 'history.noResults.title' | 'history.open.label' | 'history.rename.label' | 'history.rename.save.label' | 'history.rename.title' | 'history.row.delete.label' | 'history.row.more.label' | 'history.row.pin.label' | 'history.row.rename.label' | 'history.row.unpin.label' | 'history.search.clear.accessibilityLabel' | 'history.search.label' | 'history.untitled.label' | 'message.actions.accessibilityLabel' | 'message.actions.rateNegative.label' | 'message.actions.ratePositive.label' | 'message.actions.regenerate.label' | 'message.attachment.image.label' | 'message.branchSwitcher.next.accessibilityLabel' | 'message.branchSwitcher.previous.accessibilityLabel' | 'message.branchSwitcher.versionOf.accessibilityLabel' | 'message.media.download.label' | 'message.media.imageTile.accessibilityLabel' | 'message.media.nextImage.label' | 'message.media.position.label' | 'message.media.previousImage.label' | 'message.media.saved.label' | 'message.sources.label' | 'message.unsupportedStep.text' | 'session.connecting.label' | 'session.emptyState.description' | 'session.emptyState.title' | 'session.messageList.loadingOlder.accessibilityLabel' | 'session.messageList.scrollToLatest.accessibilityLabel' | 'session.offlineBanner.text' | 'toolCall.approval.allow.label' | 'toolCall.approval.answerNotSent.error' | 'toolCall.approval.dontAllow.label' | 'toolCall.approval.whatItSends.label' | 'toolCall.authorization.connect.label' | 'toolCall.authorization.connecting.label' | 'toolCall.authorization.couldntOpen.error' | 'toolCall.authorization.expiredTryAgain.text' | 'toolCall.authorization.failed.title' | 'toolCall.authorization.failedTryAgain.text' | 'toolCall.authorization.notNow.label' | 'toolCall.status.completed.label' | 'toolCall.status.declined.label' | 'toolCall.status.running.label' | 'voice.cameraOff.accessibilityLabel' | 'voice.cameraOn.accessibilityLabel' | 'voice.hangUp.accessibilityLabel' | 'voice.microphoneNeeded.error' | 'voice.mute.accessibilityLabel' | 'voice.retryCall.accessibilityLabel' | 'voice.startCall.accessibilityLabel' | 'voice.talk.label' | 'voice.unmute.accessibilityLabel' | 'voice.visualization.accessibilityLabel' | 'composer.chatOptions.thinkHarder.description' | 'composer.chatOptions.thinkHarder.title' | 'message.attachment.file.label' | 'reasoning.thinking.label' | 'reasoning.thinkingFor.label' | 'reasoning.thoughtFor.label' | 'reasoning.thoughtProcess.label' | 'session.connectionFailed.title' | 'session.offline.description' | 'session.offline.title' | 'session.outOfCredit.description' | 'session.outOfCredit.title' | 'toolCall.authorization.connectedTo.label' | 'toolCall.authorization.didntComplete.text' | 'toolCall.authorization.expired.text' | 'toolCall.authorization.notConnected.label' | 'toolCall.status.awaitingApproval.label' | 'toolCall.status.awaitingAuthorization.label' | 'toolCall.status.cancelled.label' | 'toolCall.status.failed.label' | 'voice.state.connecting.label' | 'voice.state.listening.label' | 'voice.state.ready.label' | 'voice.state.speaking.label' | 'voice.state.thinking.label' | 'voice.state.workingOn.label' | 'voice.trouble.cantAnswer.text' | 'voice.trouble.cantHear.text' | 'voice.trouble.cantSpeak.text' | 'voice.trouble.failed.text' | 'relativeTime.today' | 'relativeTime.yesterday' | 'composer.photos.attached.accessibilityLabel' | 'composer.photos.failed.error' | 'message.media.imageCount.label' | 'relativeTime.daysAgo' | 'relativeTime.weeksAgo'
 const UnsupportedPartView: (_: OtherPartParams) => JSX.Element
+function useAgentHistoryList: (history: AgentHistoryState | undefined, { filter, query, reloadsWithHistory }?: AgentHistoryListOptions) => AgentHistoryList | undefined
+function useAgentHistoryState: (agent: AgentHandle | undefined, options?: AgentHistoryStateOptions & { readonly conversation?: AgentSessionState | undefined; }) => AgentHistoryState | undefined
 function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentSessionStateOptions) => AgentSessionState | undefined
 const useAgentTheme: () => AgentTheme
 const useAgentTranslation: () => AgentTranslationContextValue
