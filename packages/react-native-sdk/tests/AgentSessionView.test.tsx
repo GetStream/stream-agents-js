@@ -1,5 +1,6 @@
 import {
   AgentSessionState,
+  type AgentSessionStateValue,
   type AIMessage,
 } from '@stream-io/stream-agents/chat';
 import {
@@ -9,6 +10,8 @@ import {
   within,
 } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardController } from 'react-native-keyboard-controller';
+import { getAnimatedStyle } from 'react-native-reanimated';
 
 import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
@@ -38,6 +41,11 @@ const show = (
       <AgentSessionView state={state} {...props} />
     </GestureHandlerRootView>,
   );
+
+// Reanimated types this as its web stub, which takes nothing.
+const animatedStyleOf = getAnimatedStyle as unknown as (view: {
+  props: Record<string, unknown>;
+}) => object;
 
 const input = () => screen.queryByPlaceholderText('Ask anything');
 
@@ -165,6 +173,38 @@ describe('AgentSessionView', () => {
     expect(screen.getByText('Connecting…')).toBeTruthy();
     expect(screen.getByText('Sunny, 24°C.')).toBeTruthy();
     expect(input()).toBeTruthy();
+  });
+
+  // Defect: centered as if the keyboard were down, so partly behind the composer riding it.
+  it('shows that it connects above the keyboard', async () => {
+    const closed = KeyboardController.state();
+    const keyboard = jest
+      .mocked(KeyboardController.state)
+      .mockReturnValue({ ...closed, height: 300 });
+    try {
+      const state = AgentSessionState.preview({
+        messages: conversation,
+        reply: null,
+      });
+      await show(state);
+      await update(() =>
+        state.state.partialNext({
+          connection: { kind: 'connecting' },
+          session: {} as NonNullable<AgentSessionStateValue['session']>,
+        }),
+      );
+      // The composer's height, as `layOut` gives it, and the keyboard's.
+      expect(
+        animatedStyleOf(screen.getByTestId('ai-session-connecting')),
+      ).toMatchObject({ paddingBottom: 60 + 300 });
+      // The messages under it still scroll.
+      expect(screen.getByTestId('ai-session-connecting')).toHaveProp(
+        'pointerEvents',
+        'none',
+      );
+    } finally {
+      keyboard.mockReturnValue(closed);
+    }
   });
 
   it('puts a picked starter in the composer to send, and offers starters only while the conversation is empty', async () => {
