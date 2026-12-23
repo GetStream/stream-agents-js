@@ -55,6 +55,7 @@ const SessionBody = ({
   const [composerState] = useState(() => new MessageComposerState());
   const pickedPrompt = useRef<string>(undefined);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [composerHeight, setComposerHeight] = useState(0);
   const {
     body: shows,
     connecting,
@@ -95,6 +96,7 @@ const SessionBody = ({
         <View style={styles.content}>
           <factory.MessageList
             actions={actions}
+            bottomInset={composerHeight}
             composerState={composerState}
             markdown={markdown}
             showToolCalls={showToolCalls}
@@ -113,12 +115,23 @@ const SessionBody = ({
             ui={ui}
           />
           {connecting ? (
-            <View style={StyleSheet.absoluteFill}>
+            <View style={[StyleSheet.absoluteFill, { bottom: composerHeight }]}>
               <factory.ConnectingView />
             </View>
           ) : null}
+          <View
+            onLayout={(event) =>
+              setComposerHeight(event.nativeEvent.layout.height)
+            }
+            pointerEvents="box-none"
+            style={styles.composer}
+          >
+            <factory.MessageComposer
+              composerState={composerState}
+              state={state}
+            />
+          </View>
         </View>
-        <factory.MessageComposer composerState={composerState} state={state} />
       </>
     );
   })();
@@ -163,6 +176,7 @@ export const AgentSessionView = ({
 };
 
 const styles = StyleSheet.create({
+  composer: { bottom: 0, end: 0, position: 'absolute', start: 0 },
   content: { flex: 1 },
   session: { flex: 1 },
 });
