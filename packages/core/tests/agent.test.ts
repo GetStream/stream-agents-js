@@ -461,8 +461,11 @@ describe('Agent', () => {
       vendor: 'twilio',
     });
 
+    assert.equal(held.vendorCallId, 'vc_1');
+    assert.equal(held.session.id, 'sess_1');
+
     connection.socket.close();
-    await held.wait();
+    await held.session.wait();
   });
 
   it('answers the next caller to a number in the session the router opened the call for', async () => {

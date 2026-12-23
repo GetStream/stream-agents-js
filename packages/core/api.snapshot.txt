@@ -24,7 +24,7 @@ class Agent: typeof Agent
     reply: (message: InboundMessage, options?: CallOptions) => Promise<Session>
     resolveConfig: any
     resume: (id: string, options?: AttachOptions) => Promise<Session>
-    startCall: (from: string, to: string, options?: StartCallOptions) => Promise<Session>
+    startCall: (from: string, to: string, options?: StartCallOptions) => Promise<OutboundCall>
     sync: () => Promise<Schemas['SyncAgentResult']>
     tools: Tools
     userId: string
@@ -849,6 +849,18 @@ interface NumberSearch
     prefix?: string
     vendor?: string
 const openQuestion: (asked: UserQuestionsValue['asked'], toolName?: string) => AskedQuestion | undefined
+class OutboundCall: typeof OutboundCall
+    new(): OutboundCall
+    client: any
+    from: string
+    pressDigits: (digits: string) => Promise<void>
+    session: Session
+    sessionId: string
+    status: string
+    to: string
+    transfer: (target: { readonly from: string; readonly to: string; readonly tags?: Readonly<Record<string, string>>; }) => Promise<PhoneCall>
+    vendor: string
+    vendorCallId: string
 type ParameterSchema<Record<string, unknown>> = {…}
 interface Participant
     id: string

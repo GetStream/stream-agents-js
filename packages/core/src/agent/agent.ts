@@ -9,7 +9,7 @@ import {
   SocketClosedError,
 } from '../errors/index.js';
 import { agentsLoggerSystem } from '../logger.js';
-import { checkVoicemail } from '../resources/phone.js';
+import { checkVoicemail, OutboundCall } from '../resources/phone.js';
 import { Session } from '../session/session.js';
 import { type AttachOptions } from '../session/types.js';
 import { isLive } from '../session/fold/is-live.js';
@@ -206,6 +206,9 @@ export class Agent {
    * The agent placed this call, so it is told it is navigating: recordings are let finish
    * and menus are answered rather than talked over.
    *
+   * It returns the call, so the server can press keys on it or transfer it, with the
+   * session of the agent in `call.session`.
+   *
    * With `voicemail`, the agent hangs up or leaves a message when a machine answers.
    * `startCall` checks the action before it places the call, so the phone does not ring for a
    * session the router refuses.
@@ -214,7 +217,7 @@ export class Agent {
     from: string,
     to: string,
     options: StartCallOptions = {},
-  ): Promise<Session> {
+  ): Promise<OutboundCall> {
     if (!from || !to) {
       throw new ConfigurationError(
         'a call needs a number to ring from and one to ring',
@@ -247,7 +250,7 @@ export class Agent {
       );
     }
 
-    return this.open(
+    const session = await this.open(
       {
         id: placed.sessionId,
         start_voice: true,
@@ -261,6 +264,7 @@ export class Agent {
       },
       holding,
     );
+    return new OutboundCall(this.client, placed, session);
   }
 
   /**

@@ -312,7 +312,38 @@ describe('Agent.startCall with call options', () => {
     }
 
     connection.socket.close();
-    await held.wait();
+    await held.session.wait();
+  });
+
+  it('returns the call, so the server can press keys on it and transfer it', async () => {
+    router.serve('POST', '/v1/phone/calls/vc_1/digits', { status: 204 });
+    router.serve('POST', '/v1/phone/calls/transfer', {
+      status: 202,
+      body: { status: 'queued', vendor_call_id: 'vc_2' },
+    });
+    const agent = new Agent({ name: 'John', client: api });
+
+    const opening = agent.startCall('+15125550100', '+15125550123');
+    const connection = await router.socket();
+    const call = await opening;
+
+    assert.equal(call.vendorCallId, 'vc_1');
+    assert.equal(call.vendor, 'telnyx');
+    assert.equal(call.sessionId, 'sess_1');
+    assert.equal(call.session.id, 'sess_1');
+    await call.pressDigits('1#');
+    assert.deepEqual(
+      router.requestsTo('POST', '/v1/phone/calls/vc_1/digits')[0]?.body,
+      { digits: '1#', vendor: 'telnyx' },
+    );
+    const second = await call.transfer({
+      from: '+15125550100',
+      to: '+15125550199',
+    });
+    assert.equal(second.sessionId, 'sess_1');
+
+    connection.socket.close();
+    await call.session.wait();
   });
 
   for (const [name, voicemail, ringTimeout] of [

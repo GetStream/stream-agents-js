@@ -109,6 +109,7 @@ export {
 } from './resources/teams.js';
 export {
   MAX_VOICEMAIL_RING_SECONDS,
+  OutboundCall,
   Phone,
   PhoneCall,
   PhoneCalls,

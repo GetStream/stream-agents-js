@@ -2,6 +2,7 @@ import type { StreamAgents } from '../client/client.js';
 import type { Schemas } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
 import { agentsLoggerSystem } from '../logger.js';
+import type { Session } from '../session/session.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:router');
 
@@ -179,6 +180,36 @@ export class PhoneCall {
     });
     // Not the digits: they can be a PIN.
     logger.info(`pressed keys on vendor call ${this.vendorCallId}`);
+  }
+}
+
+/**
+ * A call that `agent.startCall` placed, with the session of the agent that holds it.
+ *
+ * ```ts
+ * const call = await agent.startCall('+15125550100', '+15125550123');
+ * await call.pressDigits('ww1#');
+ * await call.session.wait();
+ * ```
+ */
+export class OutboundCall extends PhoneCall {
+  /** The session of the agent on the call. */
+  readonly session: Session;
+
+  /** @internal */
+  constructor(client: StreamAgents, call: PhoneCall, session: Session) {
+    super(
+      client,
+      {
+        vendor_call_id: call.vendorCallId,
+        status: call.status,
+        ...(call.vendor ? { vendor: call.vendor } : {}),
+        session_id: call.sessionId,
+      },
+      call.from,
+      call.to,
+    );
+    this.session = session;
   }
 }
 
