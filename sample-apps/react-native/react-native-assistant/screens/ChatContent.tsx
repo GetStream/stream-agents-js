@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -22,6 +22,7 @@ import {
   type MessageListActions,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
+import { useDrawerStatus } from 'expo-router/drawer';
 
 import type { Conversation } from '../agent/conversation';
 import { chatOptions } from '../chatOptions';
@@ -37,6 +38,19 @@ const COMPOSER: Partial<MessageComposerFactory> = {
 
 const Composer = (props: MessageComposerProps) => {
   const { composerState, state } = props;
+  const { startsWriting } = useAppContext();
+
+  // Once the drawer it was asked for in has closed, which hides the keyboard.
+  const drawer = useDrawerStatus();
+  const takesFocus = useRef(startsWriting);
+  useEffect(() => {
+    if (!takesFocus.current || drawer !== 'closed') return;
+    const frame = requestAnimationFrame(() => {
+      takesFocus.current = false;
+      composerState?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [composerState, drawer]);
 
   // A new conversation opens its session while its first question is written, as that can take
   // seconds. One never asked anything is deleted once it is left.

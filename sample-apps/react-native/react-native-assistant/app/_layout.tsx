@@ -15,6 +15,7 @@ import { aiCodePlugin } from '@stream-io/stream-agents-react-native/plugins/code
 import { Drawer } from 'expo-router/drawer';
 
 import { BrandProvider } from '../components/Brand';
+import { ConversationMenu, HistoryToggle } from '../components/HeaderButtons';
 import { AppProvider } from '../contexts/AppContext';
 
 import { MenuDrawer } from '../screens/MenuDrawer';
@@ -36,7 +37,15 @@ export default function Layout() {
               <AIMarkdownPluginsProvider plugins={markdownPlugins}>
                 <Drawer
                   drawerContent={MenuDrawer}
-                  screenOptions={{ drawerStyle: { width: 300 } }}
+                  screenOptions={({ navigation }) => ({
+                    drawerStyle: { width: 330 },
+                    headerLeft: () => (
+                      <HistoryToggle onPress={() => navigation.openDrawer()} />
+                    ),
+                    headerRight: ConversationMenu,
+                    headerShadowVisible: false,
+                    headerTitleAlign: 'center',
+                  })}
                 >
                   <Drawer.Screen
                     name={'index'}
