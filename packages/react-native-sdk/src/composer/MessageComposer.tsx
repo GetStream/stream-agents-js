@@ -545,11 +545,7 @@ const styles = StyleSheet.create({
   },
   pill: {
     borderWidth: 1,
-    elevation: 6,
-    shadowColor: 'hsla(0, 0%, 0%, 0.24)',
-    shadowOffset: { height: 4, width: 0 },
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.11), 0 2px 6px rgba(0, 0, 0, 0.07)',
   },
   pillAnchor: { flex: 1 },
   row: { alignItems: 'flex-end', flexDirection: 'row' },

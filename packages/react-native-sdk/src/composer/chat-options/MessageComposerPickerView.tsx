@@ -33,6 +33,7 @@ type MenuItemProps = {
 
 const MenuItem = ({ checked, icon, onPress, title }: MenuItemProps) => {
   const {
+    colors: { backgroundCoreOnElevation },
     composer: { menuItem, menuItemLabel, text },
   } = useAgentTheme();
   return (
@@ -47,7 +48,14 @@ const MenuItem = ({ checked, icon, onPress, title }: MenuItemProps) => {
       ]}
     >
       <View style={styles.menuItemContent}>
-        <View style={styles.menuItemIcon}>{icon}</View>
+        <View
+          style={[
+            styles.menuItemIcon,
+            icon ? { backgroundColor: backgroundCoreOnElevation } : null,
+          ]}
+        >
+          {icon}
+        </View>
         <Text
           numberOfLines={1}
           style={[styles.menuItemLabel, { color: text }, menuItemLabel]}
@@ -60,9 +68,9 @@ const MenuItem = ({ checked, icon, onPress, title }: MenuItemProps) => {
 };
 
 /**
- * The attach menu the composer's plus opens, above it: the camera and photos, then the agent
- * actions, the ways to ask. Picking a way to ask again takes it back. The composer closes it on a
- * tap outside it or on the plus, which shows a close button while it is open.
+ * The attach menu the composer's plus opens, growing out of it and over it: the camera and
+ * photos, then the agent actions, the ways to ask. Picking a way to ask again takes it back. The
+ * composer closes it on a tap outside it.
  */
 export const MessageComposerPickerView = ({
   composer,
@@ -72,7 +80,8 @@ export const MessageComposerPickerView = ({
 }: ComposerPickerParams) => {
   const { t } = useAgentTranslation();
   const {
-    composer: { background, border, icon, menu, menuDivider },
+    colors: { textSecondary: iconColor },
+    composer: { background, border, menu, menuDivider },
     shapes,
   } = useAgentTheme();
   const { chatOptions, pickerShown, selectedChatOption } =
@@ -87,7 +96,6 @@ export const MessageComposerPickerView = ({
     close();
     void open();
   };
-  const iconColor = icon ?? '#1A1B25';
 
   return (
     <Animated.View
@@ -156,24 +164,17 @@ const styles = StyleSheet.create({
   },
   menu: {
     borderWidth: 1,
-    bottom: '100%',
-    elevation: 6,
-    marginBottom: primitives.spacingXs,
-    overflow: 'hidden',
-    paddingVertical: primitives.spacingXxs,
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.11), 0 2px 6px rgba(0, 0, 0, 0.07)',
+    // Its bottom edge is the composer's, 48 under the plus's row.
+    bottom: -48,
+    gap: 2,
+    paddingVertical: primitives.spacingSm,
     position: 'absolute',
-    shadowColor: 'hsla(0, 0%, 0%, 0.24)',
-    shadowOffset: { height: 4, width: 0 },
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
     start: 0,
-    width: 204,
+    width: 256,
   },
   menuDivider: { height: 1 },
-  menuItem: {
-    height: 40,
-    paddingHorizontal: primitives.spacingXxs,
-  },
+  menuItem: { height: 48, paddingHorizontal: primitives.spacingXs },
   menuItemContent: {
     alignItems: 'center',
     flex: 1,
@@ -183,9 +184,10 @@ const styles = StyleSheet.create({
   },
   menuItemIcon: {
     alignItems: 'center',
-    height: 20,
+    borderRadius: 16,
+    height: 32,
     justifyContent: 'center',
-    width: 20,
+    width: 32,
   },
   menuItemLabel: {
     flex: 1,
