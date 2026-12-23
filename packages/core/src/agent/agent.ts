@@ -262,7 +262,12 @@ export class Agent {
       },
       holding,
     );
-    return new OutboundCall(this.client, placed, session);
+    return new OutboundCall(
+      this.client,
+      placed,
+      session,
+      this.options.costTracking,
+    );
   }
 
   /**

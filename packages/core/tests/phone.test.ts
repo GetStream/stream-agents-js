@@ -146,12 +146,13 @@ describe('client.phone', () => {
     );
   });
 
-  it('refuses to press keys on a call with no vendor, before any request', async () => {
+  it('presses keys on the second call of a transfer with an empty vendor, which the router takes from the call', async () => {
     router.serve('POST', '/v1/phone/calls/transfer', {
       status: 202,
       body: { status: 'queued', vendor_call_id: 'vc_2' },
     });
     router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+    router.serve('POST', '/v1/phone/calls/vc_2/digits', { status: 204 });
     const call = await api.phone.calls.create({
       from: '+15125550100',
       to: '+15125550123',
@@ -160,10 +161,13 @@ describe('client.phone', () => {
       from: '+15125550100',
       to: '+15125550199',
     });
-    const before = router.received.length;
 
-    await assert.rejects(() => second.pressDigits('1'), ConfigurationError);
-    assert.equal(router.received.length, before);
+    await second.pressDigits('1');
+
+    assert.deepEqual(bodyOf('POST', '/v1/phone/calls/vc_2/digits'), {
+      digits: '1',
+      vendor: '',
+    });
   });
 
   it('transfers into the session of the call, and the second call keeps that session', async () => {
@@ -531,6 +535,38 @@ describe('Agent.startCall with call options', () => {
       assert.equal(router.received.length, 0);
     });
   }
+
+  it("puts the agent's costTracking labels on the second call of a transfer", async () => {
+    router.serve('POST', '/v1/phone/calls/transfer', {
+      status: 202,
+      body: { status: 'queued', vendor_call_id: 'vc_2' },
+    });
+    const agent = new Agent({
+      name: 'John',
+      client: api,
+      costTracking: { team: 'sales' },
+    });
+    const opening = agent.startCall('+15125550100', '+15125550123');
+    const connection = await router.socket();
+    const call = await opening;
+
+    await call.transfer({ from: '+15125550100', to: '+15125550199' });
+    await call.transfer({
+      from: '+15125550100',
+      to: '+15125550199',
+      tags: { team: 'support' },
+    });
+
+    const sent = router.requestsTo('POST', '/v1/phone/calls/transfer');
+    assert.deepEqual((sent[0]?.body as { tags: unknown }).tags, {
+      team: 'sales',
+    });
+    assert.deepEqual((sent[1]?.body as { tags: unknown }).tags, {
+      team: 'support',
+    });
+    connection.socket.close();
+    await call.session.wait();
+  });
 
   it('refuses leave_message for a speech-to-speech agent before the phone rings', async () => {
     const agent = new Agent({

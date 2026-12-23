@@ -89,7 +89,7 @@ export class PhoneCall {
   readonly status: string;
   /**
    * The vendor that carries the call. It is empty for the second call of a transfer, because
-   * the router does not report it. Keys cannot be pressed on such a call.
+   * the router does not report it. The router then finds the call by its id alone.
    */
   readonly vendor: string;
   /** The session that holds the call. */
@@ -172,13 +172,10 @@ export class PhoneCall {
         'digits is empty: pass the keys to press, for example ww1#',
       );
     }
-    if (!this.vendor) {
-      throw new ConfigurationError(
-        'this call has no vendor, so keys cannot be pressed on it: press keys on a call that calls.create or agent.startCall returned, not on the second call of a transfer',
-      );
-    }
     await this.client.post('/v1/phone/calls/{vendor_call_id}/digits', {
       path: { vendor_call_id: this.vendorCallId },
+      // An empty vendor has the router take it from the call, as for the second call of a
+      // transfer.
       body: { digits, vendor: this.vendor },
     });
     // the log line leaves out the digits, since they can be a PIN
@@ -199,8 +196,15 @@ export class OutboundCall extends PhoneCall {
   /** The session of the agent on the call. */
   readonly session: Session;
 
+  private readonly costTracking: Readonly<Record<string, string>> | undefined;
+
   /** @internal */
-  constructor(client: StreamAgents, call: PhoneCall, session: Session) {
+  constructor(
+    client: StreamAgents,
+    call: PhoneCall,
+    session: Session,
+    costTracking?: Readonly<Record<string, string>>,
+  ) {
     super(
       client,
       {
@@ -213,6 +217,20 @@ export class OutboundCall extends PhoneCall {
       call.to,
     );
     this.session = session;
+    this.costTracking = costTracking;
+  }
+
+  /**
+   * `PhoneCall.transfer`, with the agent's `costTracking` labels on the second call when
+   * `tags` is not set.
+   */
+  override transfer(target: {
+    readonly from: string;
+    readonly to: string;
+    readonly tags?: Readonly<Record<string, string>>;
+  }): Promise<PhoneCall> {
+    const tags = target.tags ?? this.costTracking;
+    return super.transfer(tags ? { ...target, tags } : target);
   }
 }
 

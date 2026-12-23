@@ -851,6 +851,7 @@ const openQuestion: (asked: UserQuestionsValue['asked'], toolName?: string) => A
 class OutboundCall: typeof OutboundCall
     new(): OutboundCall
     client: any
+    costTracking: any
     from: string
     pressDigits: (digits: string) => Promise<void>
     session: Session
