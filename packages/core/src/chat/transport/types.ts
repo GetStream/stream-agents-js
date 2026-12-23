@@ -42,8 +42,9 @@ export interface AgentTransportRequest<Message = unknown> {
   /** The option picked in the composer, such as thinking harder. */
   chatOption?: { id: string } | undefined;
   /**
-   * What the composer held besides. A generated-UI action travels as `custom.uiAction`, and a
-   * voice note for the model as `custom.audio`, an `AudioSource`.
+   * What the composer held besides. A generated-UI action travels as `custom.uiAction`, a voice
+   * note for the model as `custom.audio`, an `AudioSource`, and a file for it to read as
+   * `custom.files`, a list of one `FileSource`.
    */
   custom?: Record<string, unknown> | undefined;
 }

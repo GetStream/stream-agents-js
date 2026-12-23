@@ -106,6 +106,39 @@ describe('session.camera', () => {
     await session.close();
   });
 
+  it('says it is starting until it is on, is taken back or cannot be had', async () => {
+    const [session] = await opened();
+    const shown = () => {
+      const { isCameraEnabled, isCameraStarting } =
+        session.camera.state.getLatestValue();
+      return { isCameraEnabled, isCameraStarting };
+    };
+    const off = { isCameraEnabled: false, isCameraStarting: false };
+    let open = (): void => undefined;
+    camera.held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+
+    const takenBack = session.camera.setCameraEnabled(true);
+    assert.deepEqual(shown(), { ...off, isCameraStarting: true });
+    await session.camera.setCameraEnabled(false);
+    assert.deepEqual(shown(), off);
+    camera.held = undefined;
+    open();
+    await takenBack;
+    assert.deepEqual(shown(), off);
+
+    camera.refuse = new Error('the person refused the camera');
+    await assert.rejects(session.camera.setCameraEnabled(true));
+    assert.deepEqual(shown(), off);
+
+    camera.refuse = undefined;
+    await session.camera.setCameraEnabled(true);
+    assert.deepEqual(shown(), { ...off, isCameraEnabled: true });
+    await session.close();
+    assert.deepEqual(shown(), off);
+  });
+
   it('goes off when the session closes', async () => {
     const [session] = await opened();
     await session.camera.setCameraEnabled(true);

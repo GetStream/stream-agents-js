@@ -123,6 +123,9 @@ export function assign(
     case 'mode':
       declared.mode = value as Schemas['AgentMode'];
       break;
+    case 'role':
+      declared.role = value as Schemas['AgentRole'];
+      break;
     case 'sandbox':
       declared.sandbox = value as Schemas['Sandbox'];
       break;

@@ -1,4 +1,4 @@
-import { StreamAgents, type Sessions } from '@stream-io/stream-agents';
+import { StreamAgents } from '@stream-io/stream-agents';
 import '@stream-io/stream-agents/voice';
 
 /**
@@ -59,11 +59,6 @@ export const agents = new StreamAgents({
  */
 export async function signIn(): Promise<void> {
   await agents.setUser(Assistant.user, streamToken);
-}
-
-/** The agent's conversations: opening one, and listing and searching the ones there were. */
-export function sessions(): Sessions {
-  return agents.agent(Assistant.agentName).sessions;
 }
 
 /** Asks the backend for a Stream user token, which opens the chat and joins the call. */

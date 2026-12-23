@@ -156,7 +156,7 @@ export const VoiceView = ({
     phase,
     toolCalls,
   } = useStateStore(voice.state, shownOf);
-  const { isCameraEnabled } = useStateStore(voice.state, cameraShown);
+  const { isCameraWanted } = useStateStore(voice.state, cameraShown);
   const audioLevel = useVoiceAudioLevel(voice, isActive);
   const [refused, setRefused] = useState<VoiceState>();
   const mounted = useRef<VoiceState | null>(null);
@@ -244,7 +244,7 @@ export const VoiceView = ({
         canStart={canStart}
         failed={phase.kind === 'failed'}
         isActive={isActive}
-        isCameraEnabled={isCameraEnabled}
+        isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
         onHangUp={() => {
           pending.current = null;
@@ -253,7 +253,7 @@ export const VoiceView = ({
         }}
         onStart={() => void start()}
         onToggleCamera={
-          camera ? () => voice.setCameraEnabled(!isCameraEnabled) : undefined
+          camera ? () => voice.setCameraEnabled(!isCameraWanted) : undefined
         }
         onToggleMute={() => voice.toggleMute()}
       />
@@ -261,19 +261,23 @@ export const VoiceView = ({
   );
 };
 
-/** Whether the camera is on, for its button. */
-const cameraShown = ({ isCameraEnabled }: { isCameraEnabled: boolean }) => ({
+/** Whether the camera is on or coming on, for its button: a tap while it comes on takes it back. */
+const cameraShown = ({
   isCameraEnabled,
-});
+  isCameraStarting,
+}: {
+  readonly isCameraEnabled: boolean;
+  readonly isCameraStarting: boolean;
+}) => ({ isCameraWanted: isCameraEnabled || isCameraStarting });
 
 const styles = StyleSheet.create({
   camera: {
     borderRadius: primitives.radiusLg,
     bottom: primitives.spacingMd,
+    end: primitives.spacingMd,
     height: 160,
     overflow: 'hidden',
     position: 'absolute',
-    right: primitives.spacingMd,
     width: 120,
   },
   container: { flex: 1 },

@@ -1,4 +1,9 @@
-import type { Session, Tools, Turn } from '@stream-io/stream-agents';
+import type {
+  ConsentConfirmation,
+  Session,
+  Tools,
+  Turn,
+} from '@stream-io/stream-agents';
 import {
   AgentSessionState,
   type AgentSessionStateValue,
@@ -24,8 +29,8 @@ export interface ChatScreenDeps {
    * carries it on.
    */
   open(sessionId: string | undefined): Promise<Session>;
-  /** Opens a connector's sign-in, and says whether the person signed in. */
-  signIn(url: string): Promise<boolean>;
+  /** Opens a connector's sign-in, and says whether the person signed in, or what confirms it. */
+  signIn(url: string): Promise<boolean | ConsentConfirmation>;
   /** Whether the chat's sessions keep nothing: no channel, no list, nothing remembered. */
   incognito?: boolean;
 }

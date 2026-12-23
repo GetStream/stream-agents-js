@@ -2,14 +2,15 @@ import type { Session, SessionCameraState } from '@stream-io/stream-agents';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import { useCallback } from 'react';
 
-const cameraOf = ({ failure, isCameraEnabled }: SessionCameraState) => ({
+const cameraOf = ({
   failure,
   isCameraEnabled,
-});
+  isCameraStarting,
+}: SessionCameraState) => ({ failure, isCameraEnabled, isCameraStarting });
 
 /**
  * This device's camera for `session`'s agent to look through, in a text chat as on a call:
- * whether it is on, why turning it on last failed, and a setter. The agent's vision skill asks
+ * whether it is on or coming on, why turning it on last failed, and a setter. The agent's vision skill asks
  * what the camera showed when a question was put; the frames stay in the page until it does.
  * Turning it on asks for the camera permission, from a click.
  *
@@ -19,7 +20,7 @@ const cameraOf = ({ failure, isCameraEnabled }: SessionCameraState) => ({
  * ```
  */
 export const useSessionCamera = (session: Session) => {
-  const { failure, isCameraEnabled } = useStateStore(
+  const { failure, isCameraEnabled, isCameraStarting } = useStateStore(
     session.camera.state,
     cameraOf,
   );
@@ -30,5 +31,5 @@ export const useSessionCamera = (session: Session) => {
     },
     [session],
   );
-  return { failure, isCameraEnabled, setCameraEnabled };
+  return { failure, isCameraEnabled, isCameraStarting, setCameraEnabled };
 };

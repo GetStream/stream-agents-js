@@ -16,6 +16,7 @@ import {
 import type { VoiceState } from '@stream-io/stream-agents/voice';
 import { type ComponentType, useMemo } from 'react';
 
+import { IconSpeaker } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import {
@@ -26,7 +27,6 @@ import {
   ToolCallsPanel,
   type ToolCallsPanelProps,
 } from '../tools/ToolCallsPanel.js';
-import { IconSpeaker } from './icons.js';
 import { VoiceCameraPreview } from './VoiceCameraPreview.js';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions.js';
 import { VoiceControls, type VoiceControlsProps } from './VoiceControls.js';
@@ -138,7 +138,7 @@ export const VoiceView = ({
     phase,
     toolCalls,
   } = useStateStore(voice.state, shownOf);
-  const { isAudioBlocked, isCameraEnabled } = useStateStore(
+  const { isAudioBlocked, isCameraWanted } = useStateStore(
     voice.state,
     devicesShown,
   );
@@ -200,13 +200,16 @@ export const VoiceView = ({
       {questions && (
         <OpenQuestion questions={questions} View={factory.Question} />
       )}
-      <factory.Captions caption={isCallJoined ? caption : undefined} />
+      <factory.Captions
+        caption={isCallJoined ? caption : undefined}
+        isMuted={isCallJoined && isMuted}
+      />
       <factory.Controls
         canMute={isCallJoined}
         canStart={canStart}
         failed={phase.kind === 'failed'}
         isActive={isActive}
-        isCameraEnabled={isCameraEnabled}
+        isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
         onHangUp={() => {
           voice.hangUp();
@@ -214,7 +217,7 @@ export const VoiceView = ({
         }}
         onStart={() => voice.start()}
         onToggleCamera={
-          camera ? () => voice.setCameraEnabled(!isCameraEnabled) : undefined
+          camera ? () => voice.setCameraEnabled(!isCameraWanted) : undefined
         }
         onToggleMute={() => voice.toggleMute()}
       />
@@ -222,14 +225,22 @@ export const VoiceView = ({
   );
 };
 
-/** Whether the agent is blocked by autoplay, and whether the camera is on, for their buttons. */
+/**
+ * Whether the agent is blocked by autoplay, and whether the camera is on or coming on, for their
+ * buttons: a click while the camera comes on takes it back.
+ */
 const devicesShown = ({
   isAudioBlocked,
   isCameraEnabled,
+  isCameraStarting,
 }: {
   readonly isAudioBlocked: boolean;
   readonly isCameraEnabled: boolean;
-}) => ({ isAudioBlocked, isCameraEnabled });
+  readonly isCameraStarting: boolean;
+}) => ({
+  isAudioBlocked,
+  isCameraWanted: isCameraEnabled || isCameraStarting,
+});
 
 const openSelector = ({ asked }: UserQuestionsValue) => ({
   open: openQuestion(asked),

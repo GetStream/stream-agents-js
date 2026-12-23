@@ -1,112 +1,98 @@
 package io.getstream.agents.reactnative.camera
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
-import java.io.ByteArrayInputStream
+import android.graphics.ImageFormat
+import android.graphics.Rect
+import android.graphics.YuvImage
+import android.media.Image
 import java.io.ByteArrayOutputStream
-import java.io.IOException
+import java.nio.ByteBuffer
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
-/** A camera's still, made into the picture the agent is shown. */
+/** A frame from the camera's stream, made into the picture the agent is shown. */
 internal object JpegFrames {
-  /**
-   * [jpeg] upright, at most [longest] on its longest side, encoded again at [quality], with no
-   * EXIF. A camera may turn the pixels itself or only say in EXIF which way is up, so the picture
-   * is always decoded and turned as its EXIF says. Null for bytes that are not a picture: that
-   * frame is skipped.
-   */
-  fun normalize(jpeg: ByteArray, longest: Int, quality: Int): ByteArray? =
-    try {
-      encode(jpeg, longest, quality)
-    } catch (e: IOException) {
-      null
-    } catch (e: RuntimeException) {
-      // A codec that gives up on a picture is a frame not kept; the next one is tried.
-      null
-    }
-
-  private fun encode(jpeg: ByteArray, longest: Int, quality: Int): ByteArray? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
-    val width = bounds.outWidth
-    val height = bounds.outHeight
-    if (width <= 0 || height <= 0) return null
-
-    // Decoded at the largest power-of-two step down that still covers [longest], then scaled
-    // the rest of the way: a 12 MP still never sits in memory at full size.
-    var sample = 1
-    while (max(width, height) / (sample * 2) >= longest) sample *= 2
-    val decoded =
-      BitmapFactory.decodeByteArray(
-        jpeg,
-        0,
-        jpeg.size,
-        BitmapFactory.Options().apply { inSampleSize = sample },
-      ) ?: return null
-
-    val scale = min(1f, longest.toFloat() / max(decoded.width, decoded.height))
-    val scaled =
-      if (scale < 1f) {
-        Bitmap.createScaledBitmap(
-            decoded,
-            max(1, (decoded.width * scale).roundToInt()),
-            max(1, (decoded.height * scale).roundToInt()),
-            true,
-          )
-          .also { if (it !== decoded) decoded.recycle() }
-      } else {
-        decoded
+  /** A picture in the NV21 layout `YuvImage` encodes: the luma plane, then V and U interleaved. */
+  class Nv21(val bytes: ByteArray, val width: Int, val height: Int) {
+    /** This picture as a JPEG at [quality]. Null if it could not be encoded. */
+    fun jpeg(quality: Int): ByteArray? =
+      try {
+        val out = ByteArrayOutputStream()
+        val yuv = YuvImage(bytes, ImageFormat.NV21, width, height, null)
+        if (yuv.compressToJpeg(Rect(0, 0, width, height), quality, out)) out.toByteArray()
+        else null
+      } catch (e: RuntimeException) {
+        null
       }
-
-    val turn = upright(orientation(jpeg))
-    val upright =
-      if (turn.isIdentity) {
-        scaled
-      } else {
-        Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, turn, true).also {
-          if (it !== scaled) scaled.recycle()
-        }
-      }
-
-    val out = ByteArrayOutputStream()
-    try {
-      if (!upright.compress(Bitmap.CompressFormat.JPEG, quality, out)) return null
-    } finally {
-      upright.recycle()
-    }
-    return out.toByteArray()
   }
 
-  /** The EXIF orientation, or normal when there is none or it cannot be read. */
-  private fun orientation(jpeg: ByteArray): Int =
-    try {
-      ExifInterface(ByteArrayInputStream(jpeg))
-        .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-    } catch (e: IOException) {
-      ExifInterface.ORIENTATION_NORMAL
+  /**
+   * [image], a `YUV_420_888` frame, turned [turn] degrees clockwise to stand upright and scaled
+   * down so its longest side is at most [longest], as NV21. Both sides are even, which NV21 needs;
+   * null for a frame too small to have any.
+   *
+   * Each output pixel is the nearest source pixel, which is enough for a model to look at and
+   * costs one read per pixel.
+   */
+  fun upright(image: Image, turn: Int, longest: Int): Nv21? {
+    val width = image.width
+    val height = image.height
+    val turned = turn.mod(360)
+    val sideways = turned == 90 || turned == 270
+    val uprightWidth = if (sideways) height else width
+    val uprightHeight = if (sideways) width else height
+    val side = max(uprightWidth, uprightHeight)
+    fun scaled(length: Int) =
+      if (side <= longest) length else (length.toLong() * longest / side).toInt()
+    val outWidth = scaled(uprightWidth) and 1.inv()
+    val outHeight = scaled(uprightHeight) and 1.inv()
+    if (outWidth < 2 || outHeight < 2) return null
+
+    val (yPlane, uPlane, vPlane) = image.planes
+    val luma = bytes(yPlane.buffer)
+    val u = bytes(uPlane.buffer)
+    val v = bytes(vPlane.buffer)
+
+    // Turning swaps which source axis an output row and column walk along, so each output pixel's
+    // source offset is one term from its row and one from its column.
+    fun sourceRow(y: Int) = if (turned == 180 || turned == 90) height - 1 - y else y
+    fun sourceColumn(x: Int) = if (turned == 180 || turned == 270) width - 1 - x else x
+    fun along(count: Int, length: Int) = IntArray(count) { (it.toLong() * length / count).toInt() }
+    val down = along(outHeight, uprightHeight)
+    val across = along(outWidth, uprightWidth)
+    fun offsets(rowStride: Int, pixelStride: Int, shift: Int): Pair<IntArray, IntArray> {
+      val forRow = IntArray(outHeight)
+      val forColumn = IntArray(outWidth)
+      if (sideways) {
+        for (r in 0 until outHeight) forRow[r] = (sourceColumn(down[r]) shr shift) * pixelStride
+        for (c in 0 until outWidth) forColumn[c] = (sourceRow(across[c]) shr shift) * rowStride
+      } else {
+        for (r in 0 until outHeight) forRow[r] = (sourceRow(down[r]) shr shift) * rowStride
+        for (c in 0 until outWidth) forColumn[c] = (sourceColumn(across[c]) shr shift) * pixelStride
+      }
+      return forRow to forColumn
     }
 
-  /** What turns a picture with EXIF [orientation] upright, mirrored ones included. */
-  private fun upright(orientation: Int): Matrix =
-    Matrix().apply {
-      when (orientation) {
-        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
-        ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
-        ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
-        ExifInterface.ORIENTATION_TRANSPOSE -> {
-          setRotate(90f)
-          postScale(-1f, 1f)
-        }
-        ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
-        ExifInterface.ORIENTATION_TRANSVERSE -> {
-          setRotate(-90f)
-          postScale(-1f, 1f)
-        }
-        ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(-90f)
+    val out = ByteArray(outWidth * outHeight * 3 / 2)
+    var i = 0
+    val (lumaRow, lumaColumn) = offsets(yPlane.rowStride, yPlane.pixelStride, 0)
+    for (r in 0 until outHeight) {
+      val base = lumaRow[r]
+      for (c in 0 until outWidth) out[i++] = luma[base + lumaColumn[c]]
+    }
+    val (uRow, uColumn) = offsets(uPlane.rowStride, uPlane.pixelStride, 1)
+    val (vRow, vColumn) = offsets(vPlane.rowStride, vPlane.pixelStride, 1)
+    for (r in 0 until outHeight step 2) {
+      val uBase = uRow[r]
+      val vBase = vRow[r]
+      for (c in 0 until outWidth step 2) {
+        out[i++] = v[vBase + vColumn[c]]
+        out[i++] = u[uBase + uColumn[c]]
       }
     }
+    return Nv21(out, outWidth, outHeight)
+  }
+
+  private fun bytes(buffer: ByteBuffer): ByteArray {
+    val from = buffer.duplicate().apply { rewind() }
+    return ByteArray(from.remaining()).also { from.get(it) }
+  }
 }

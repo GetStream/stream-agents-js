@@ -6,10 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { SET_BY_THE_VIEWS } from './glowProperties.js';
 
 // Set on the elements by the composer's views: each card's or thumbnail's place in its stagger,
-// and the room the open starters may fill.
+// and how far a scroll has flown the starters out; and a photo's or a video's ratio, by its message.
 const SET_BY_THE_COMPOSER: ReadonlySet<string> = new Set([
+  '--str-agents__fan-t',
   '--str-agents__index',
-  '--str-agents__suggestions-room',
+  '--str-agents__media-ratio',
 ]);
 
 const STYLES = new URL('../src/styles/', import.meta.url);
@@ -38,6 +39,21 @@ describe('the stylesheet', () => {
         !SET_BY_THE_COMPOSER.has(name),
     );
     expect(undefinedTokens).toEqual([]);
+  });
+
+  it('keeps the history layout to the width it is given, and centers what an app centers in it', () => {
+    const rulesOf = (selector: string) =>
+      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter((match) => (match[1] ?? '').trim() === selector)
+        .map((match) => match[2] ?? '')
+        .join('');
+
+    // Without it, a long line of code widens the layout, which then takes itself for a wide one.
+    expect(rulesOf('.str-agents__history-layout')).toMatch(/min-width: 0;/);
+    // A child with auto margins is as narrow as its text in a flex column.
+    const content = rulesOf('.str-agents__history-layout__content');
+    expect(content).toMatch(/min-width: 0;/);
+    expect(content).not.toMatch(/display:/);
   });
 
   it("names only its own classes and tokens, none of stream-chat-react's", () => {

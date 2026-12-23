@@ -4,6 +4,7 @@ import type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
   ToolAuthorizationParams,
@@ -28,6 +29,7 @@ export type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
   ToolAuthorizationParams,
@@ -77,6 +79,8 @@ export type AgentSessionComponentFactory = {
   readonly UserMessage: ComponentType<UserMessageParams>;
   readonly AssistantMessage: ComponentType<AssistantMessageParams>;
   readonly Attachment: ComponentType<AttachmentParams>;
+  /** A message's photos and videos, in their own row above its text: `MessageMediaView` by default. */
+  readonly MessageMedia: ComponentType<MessageMediaParams>;
   readonly ReplyActions: ComponentType<ReplyActionsParams>;
   readonly ToolAuthorization: ComponentType<ToolAuthorizationParams>;
   readonly OtherPart: ComponentType<OtherPartParams>;

@@ -53,15 +53,17 @@ export function VoiceMode({
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Escape is voice mode's own only while nothing else has the focus: beside the sidebar on a
-    // wide window it would otherwise hang up on somebody clearing the search box.
+    // Escape is voice mode's own only while nothing else has the focus or has acted on it: beside
+    // the sidebar it would otherwise hang up on somebody clearing the search, and under it, on a
+    // narrow window, on somebody closing it.
     const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       const focused = document.activeElement;
       const isOurs =
         !focused ||
         focused === document.body ||
         root.current?.contains(focused);
-      if (event.key === 'Escape' && isOurs) screen.hangUp();
+      if (isOurs) screen.hangUp();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

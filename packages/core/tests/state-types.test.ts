@@ -29,6 +29,7 @@ describe('the state each object is to hold', () => {
         status: 'idle',
         isMuted: false,
         isCameraEnabled: false,
+        isCameraStarting: false,
         isAudioBlocked: false,
         audioOutput: undefined,
         failure: undefined,

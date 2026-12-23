@@ -31,7 +31,7 @@ export type VoiceControlsProps = {
   /** Joins the call. */
   readonly onStart: () => void;
   readonly onToggleMute: () => void;
-  /** Whether this device's camera is on, for the agent to look through. */
+  /** Whether this device's camera is on, or coming on, for the agent to look through. */
   readonly isCameraEnabled?: boolean | undefined;
   /**
    * Turns the camera on or off. The camera button shows only when this is given, beside mute,

@@ -1,12 +1,13 @@
-import { cx } from '../internal/utils.js';
-import { useAgentTranslation } from '../i18n/index.js';
 import {
   IconCamera,
   IconCameraOff,
   IconHangUp,
   IconMicrophone,
-  IconMicrophoneOff,
-} from './icons.js';
+  IconMicrophoneOffSolid,
+  IconMicrophoneSolid,
+} from '../icons.js';
+import { cx } from '../internal/utils.js';
+import { useAgentTranslation } from '../i18n/index.js';
 
 export type VoiceControlsProps = {
   /** Whether this device is on the call, or joining it. */
@@ -21,7 +22,7 @@ export type VoiceControlsProps = {
   /** Joins the call. */
   readonly onStart: () => void;
   readonly onToggleMute: () => void;
-  /** Whether this device's camera is on, for the agent to look through. */
+  /** Whether this device's camera is on, or coming on, for the agent to look through. */
   readonly isCameraEnabled?: boolean | undefined;
   /**
    * Turns the camera on or off. The camera button shows only when this is given, beside mute,
@@ -88,7 +89,7 @@ export const VoiceControls = ({
         title={muteLabel}
         type="button"
       >
-        {isMuted ? <IconMicrophoneOff /> : <IconMicrophone />}
+        {isMuted ? <IconMicrophoneOffSolid /> : <IconMicrophoneSolid />}
       </button>
       {onToggleCamera && (
         <CameraButton

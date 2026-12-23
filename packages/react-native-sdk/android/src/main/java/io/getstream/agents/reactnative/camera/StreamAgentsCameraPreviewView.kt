@@ -2,6 +2,9 @@ package io.getstream.agents.reactnative.camera
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.view.Surface
 import android.view.TextureView
 
@@ -16,6 +19,21 @@ internal class StreamAgentsCameraPreviewView(context: Context) :
   private var texture: SurfaceTexture? = null
   private var geometry: PreviewGeometry? = null
 
+  /**
+   * Turns the picture as the display turns. React Native lays a view out again only when its frame
+   * changes, which a turn may leave as it was, and a turn by 180 degrees always does.
+   */
+  private val turned =
+    object : DisplayManager.DisplayListener {
+      override fun onDisplayChanged(displayId: Int) {
+        if (displayId == display?.displayId) transform()
+      }
+
+      override fun onDisplayAdded(displayId: Int) = Unit
+
+      override fun onDisplayRemoved(displayId: Int) = Unit
+    }
+
   init {
     surfaceTextureListener = this
     isOpaque = false
@@ -24,10 +42,14 @@ internal class StreamAgentsCameraPreviewView(context: Context) :
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    displays()?.registerDisplayListener(turned, Handler(Looper.getMainLooper()))
+    // It may have turned while this was off screen.
+    transform()
     surfaceTexture?.let(::attach)
   }
 
   override fun onDetachedFromWindow() {
+    displays()?.unregisterDisplayListener(turned)
     detach()
     super.onDetachedFromWindow()
   }
@@ -58,6 +80,8 @@ internal class StreamAgentsCameraPreviewView(context: Context) :
   }
 
   override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+
+  private fun displays(): DisplayManager? = context.getSystemService(DisplayManager::class.java)
 
   private fun attach(surface: SurfaceTexture) {
     if (texture === surface) return

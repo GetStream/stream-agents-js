@@ -10,7 +10,9 @@
 import {
   ConnectorSignInError,
   type ConnectorSignInResult,
+  type ConsentConfirmation,
   isConnectorSignInStatus,
+  isConsentOf,
   readConnectorSignInResult,
 } from '@stream-io/stream-agents/react';
 
@@ -35,12 +37,47 @@ export type PopupSignInOptions = {
   readonly timeoutMs?: number | undefined;
 };
 
+// What the return page reports: whether the account is connected, or what confirms a sign-in the
+// router holds until the app confirms it.
+type Outcome = boolean | ConsentConfirmation;
+
+// What a message from the return page reports, or undefined for any other message.
+const outcomeOf = (message: unknown): Outcome | undefined => {
+  const data = message as {
+    authorization_id?: unknown;
+    confirmation_code?: unknown;
+    status?: unknown;
+    type?: unknown;
+  } | null;
+  if (data?.type !== RESULT) {
+    return undefined;
+  }
+  const { authorization_id: authorizationId, confirmation_code: code } = data;
+  if (
+    data.status === 'awaiting_confirmation' &&
+    typeof authorizationId === 'string' &&
+    typeof code === 'string'
+  ) {
+    return { authorizationId, confirmationCode: code };
+  }
+  return isConnectorSignInStatus(data.status)
+    ? data.status === 'connected'
+    : undefined;
+};
+
+// Whether `outcome` can be of `signIn`. A confirmation names its sign-in: one this page did not
+// open is somebody else's, and is ignored.
+const isOutcomeOf = (outcome: Outcome, signIn: PendingSignIn) =>
+  typeof outcome === 'boolean' ||
+  isConsentOf(signIn.launchUrl, outcome.authorizationId);
+
 // A sign-in waiting for its outcome, in this page.
 type PendingSignIn = {
+  readonly launchUrl: string;
   readonly popup: Window;
   readonly channelName: string;
   handedOff: boolean;
-  readonly finish: (connected: boolean) => void;
+  readonly finish: (outcome: Outcome) => void;
 };
 
 // An outcome that came while several sign-ins of this page waited on its channel. The return
@@ -59,23 +96,28 @@ type Listening = {
 const pending = new Set<PendingSignIn>();
 const listening = new Map<string, Listening>();
 
-// The outcome names the connection, not the sign-in: neither the launch page nor the token says
-// which connection a sign-in is for. So an outcome goes to the one sign-in waiting on its channel,
-// never to several, and while several wait, to the one whose popup the return page closes.
-const deliver = (channelName: string, connected: boolean) => {
+// A confirmation goes to the sign-in it names. Any other outcome names the connection, not the
+// sign-in: neither the launch page nor the token says which connection a sign-in is for. So it
+// goes to the one sign-in waiting on its channel, never to several, and while several wait, to the
+// one whose popup the return page closes.
+const deliver = (channelName: string, outcome: Outcome) => {
   const waiting = [...pending].filter(
     (signIn) => signIn.channelName === channelName && signIn.handedOff,
   );
+  if (typeof outcome !== 'boolean') {
+    waiting.find((signIn) => isOutcomeOf(outcome, signIn))?.finish(outcome);
+    return;
+  }
   const only = waiting.length === 1 ? waiting[0] : undefined;
   if (only) {
-    only.finish(connected);
+    only.finish(outcome);
     return;
   }
   const on = listening.get(channelName);
   if (on && waiting.length > 1) {
     on.held = {
       candidates: new Set(waiting.filter((signIn) => !signIn.popup.closed)),
-      connected,
+      connected: outcome,
     };
   }
 };
@@ -89,11 +131,10 @@ const listen = (signIn: PendingSignIn) => {
   if (typeof BroadcastChannel !== 'undefined') {
     channel = new BroadcastChannel(signIn.channelName);
     channel.onmessage = (event: MessageEvent) => {
-      const data = event.data as { status?: unknown; type?: unknown } | null;
-      if (data?.type !== RESULT || !isConnectorSignInStatus(data.status)) {
-        return;
+      const outcome = outcomeOf(event.data);
+      if (outcome !== undefined) {
+        deliver(signIn.channelName, outcome);
       }
-      deliver(signIn.channelName, data.status === 'connected');
     };
   }
   listening.set(signIn.channelName, { channel, held: undefined });
@@ -126,7 +167,8 @@ const takeHeld = (signIn: PendingSignIn) => {
 /**
  * Opens a connector's sign-in in a popup and says whether the person signed in: give it to
  * `AgentSessionState.create` as `signIn`, with the sessions' `returnUrl` a page of this origin
- * that runs `completeConnectorSignIn()`.
+ * that runs `completeConnectorSignIn()`. The router takes that page only when the app policy lists
+ * it in `allowed_return_urls`.
  *
  * ```ts
  * const state = AgentSessionState.create(agent, { session: { returnUrl }, signIn: popupSignIn() });
@@ -137,6 +179,11 @@ const takeHeld = (signIn: PendingSignIn) => {
  * reports the account connected, and `false` when the popup was closed or the sign-in ended
  * otherwise. It rejects with a `ConnectorSignInError` when it could not be opened. A sign-in
  * opened in the popup another one is waiting in takes its place: the other resolves `false`.
+ *
+ * On a loopback http `returnUrl`, when the app policy sets `require_consent_confirmation`, it
+ * resolves with what confirms the sign-in instead: nothing is saved until then. The state confirms
+ * it on its session. For a sign-in you open yourself, give it to `session.confirmConsent` with the
+ * page you opened.
  */
 export const popupSignIn = ({
   channelName = CONNECTOR_SIGN_IN_CHANNEL,
@@ -145,7 +192,9 @@ export const popupSignIn = ({
   popupName = 'stream-agents-sign-in',
   readyTimeoutMs = 15_000,
   timeoutMs = 10 * 60_000,
-}: PopupSignInOptions = {}): ((url: string) => Promise<boolean>) => {
+}: PopupSignInOptions = {}): ((
+  url: string,
+) => Promise<boolean | ConsentConfirmation>) => {
   return (url: string) => {
     const target = new URL(url);
     const handoffToken = new URLSearchParams(target.hash.slice(1)).get(
@@ -167,10 +216,10 @@ export const popupSignIn = ({
         other.finish(false);
       }
     }
-    return new Promise<boolean>((resolve, reject) => {
+    return new Promise<Outcome>((resolve, reject) => {
       let done = false;
       const stops: (() => void)[] = [];
-      const finish = (outcome: boolean | ConnectorSignInError) => {
+      const finish = (outcome: Outcome | ConnectorSignInError) => {
         if (done) {
           return;
         }
@@ -188,6 +237,7 @@ export const popupSignIn = ({
         channelName,
         finish,
         handedOff: false,
+        launchUrl: target.href,
         popup,
       };
       listen(signIn);
@@ -197,15 +247,16 @@ export const popupSignIn = ({
         if (event.source !== popup) {
           return;
         }
-        const data = event.data as { status?: unknown; type?: unknown } | null;
+        const data = event.data as { type?: unknown } | null;
         // The return page tells this window, its opener, alone: no other tab's sign-in hears it.
         if (
           event.origin === window.location.origin &&
           data?.type === RESULT &&
           signIn.handedOff
         ) {
-          if (isConnectorSignInStatus(data.status)) {
-            finish(data.status === 'connected');
+          const outcome = outcomeOf(data);
+          if (outcome !== undefined && isOutcomeOf(outcome, signIn)) {
+            finish(outcome);
           }
           return;
         }
@@ -269,8 +320,9 @@ export type CompleteConnectorSignInOptions = {
 
 /**
  * Runs on the page a sign-in comes back to, the sessions' `returnUrl`: reads `connection_id` and
- * `status` from its query, reports them to the page that opened the sign-in, and closes the
- * popup. Returns what it read, or null when the query holds no outcome.
+ * `status` from its query, and what confirms a sign-in that waits for that, reports them to the
+ * page that opened the sign-in, and closes the popup. Returns what it read, or null when the query
+ * holds no outcome.
  *
  * ```ts
  * // connected.html
@@ -291,6 +343,12 @@ export const completeConnectorSignIn = ({
     connection_id: result.connectionId,
     status: result.status,
     type: RESULT,
+    ...(result.status === 'awaiting_confirmation'
+      ? {
+          authorization_id: result.authorizationId,
+          confirmation_code: result.confirmationCode,
+        }
+      : {}),
   };
   // The window that opened the sign-in, when the popup still knows it: told alone, so a sign-in
   // waiting in another tab doesn't take this one's outcome. A provider's page can sever the

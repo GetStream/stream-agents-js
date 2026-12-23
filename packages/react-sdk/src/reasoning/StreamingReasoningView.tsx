@@ -15,7 +15,7 @@ import {
   useTextReveal,
 } from '@stream-io/stream-agents/react';
 
-import { IconAIReasoning, IconChevronRight } from '../icons.js';
+import { IconChevronRight, IconSparkle } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { AIMarkdown } from '../markdown/AIMarkdown.js';
 import { useAgentTranslation } from '../i18n/index.js';
@@ -124,7 +124,7 @@ export const StreamingReasoningView = ({
         type="button"
       >
         <span className="str-agents__reasoning__icon">
-          <IconAIReasoning />
+          <IconSparkle />
         </span>
         <span
           className={cx(

@@ -736,6 +736,7 @@ const followed = ({
 function responseOptions({
   images,
   audio,
+  files,
   reasoningEffort,
   uiAction,
   requestId,
@@ -743,6 +744,7 @@ function responseOptions({
   return {
     ...(images && images.length > 0 ? { images } : {}),
     ...(audio ? { audio } : {}),
+    ...(files && files.length > 0 ? { files } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
     ...(uiAction ? { uiAction } : {}),
     ...(requestId ? { requestId } : {}),

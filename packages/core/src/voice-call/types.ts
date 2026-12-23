@@ -22,6 +22,8 @@ export type VoiceSessionState = {
   readonly isMuted: boolean;
   /** Whether this device's camera is on, for the agent to look through. */
   readonly isCameraEnabled: boolean;
+  /** Whether the camera is coming on, such as while the person answers the permission prompt. */
+  readonly isCameraStarting: boolean;
   /**
    * Whether the browser's autoplay policy keeps the agent from being heard: `resumeAudio()`
    * from a tap plays it, and so does any click, tap or key press on the page. Always false on
@@ -60,6 +62,8 @@ export type VoiceStateValue = {
   readonly isCallJoined: boolean;
   /** Whether this device's camera is on, for the agent to look through. */
   readonly isCameraEnabled: boolean;
+  /** Whether the camera is coming on, such as while the person answers the permission prompt. */
+  readonly isCameraStarting: boolean;
   /**
    * Whether the browser's autoplay policy keeps the agent from being heard: show a "Tap to hear
    * the agent" button that calls `resumeAudio()`. Always false on React Native.

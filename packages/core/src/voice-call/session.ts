@@ -81,6 +81,7 @@ export class VoiceSession {
       status: 'connecting',
       isMuted: false,
       isCameraEnabled: false,
+      isCameraStarting: false,
       isAudioBlocked: false,
       audioOutput: undefined,
       failure: undefined,
@@ -153,12 +154,15 @@ export class VoiceSession {
    */
   private followCamera(): void {
     this.followingCamera ??= this.session.camera.state.subscribeWithSelector(
-      ({ isCameraEnabled }) => ({ isCameraEnabled }),
-      ({ isCameraEnabled }) => {
+      ({ isCameraEnabled, isCameraStarting }) => ({
+        isCameraEnabled,
+        isCameraStarting,
+      }),
+      ({ isCameraEnabled, isCameraStarting }) => {
         if (!isCameraEnabled && !this.turningCameraOn) {
           this.cameraOwned = false;
         }
-        this.change({ isCameraEnabled });
+        this.change({ isCameraEnabled, isCameraStarting });
       },
     );
   }
@@ -260,11 +264,14 @@ export class VoiceSession {
       }
       return Promise.reject(cause);
     }
-    if (phase.kind === 'joining') {
-      return phase.done;
-    }
-    if (phase.kind === 'joined') {
-      return Promise.resolve();
+    if (phase.kind === 'joining' || phase.kind === 'joined') {
+      const joined = phase.kind === 'joining' ? phase.done : Promise.resolve();
+      if (options.camera !== true) {
+        return joined;
+      }
+      return joined.then(() => {
+        void this.setCameraEnabled(true).catch(() => undefined);
+      });
     }
     // A join left while it was dialling may still be landing, and it hangs up what it lands on.
     // Dialling again before it has would have two of this device on the same call at once.
@@ -393,6 +400,8 @@ export class VoiceSession {
   /**
    * Leaves the call. Closes the session too when `start` created it; a session handed over
    * with `of` is left running, for whoever else is on it.
+   * With nobody else on it, the router ends the call and its session after the agent's
+   * `max_idle_timeout_seconds` (60 by default), and there is then no call to join again.
    */
   leave(): Promise<void> {
     return this.hangUp(
@@ -695,13 +704,14 @@ export class VoiceSession {
     this.remoteSpeaking = false;
     this.localSpeaking = false;
     this.platform = undefined;
+    const camera = this.session.camera.state.getLatestValue();
     this.state.next(
       Object.freeze({
         call: undefined,
         status: 'idle',
         isMuted: false,
-        isCameraEnabled:
-          this.session.camera.state.getLatestValue().isCameraEnabled,
+        isCameraEnabled: camera.isCameraEnabled,
+        isCameraStarting: camera.isCameraStarting,
         isAudioBlocked: false,
         audioOutput: this.state.getLatestValue().audioOutput,
         failure,

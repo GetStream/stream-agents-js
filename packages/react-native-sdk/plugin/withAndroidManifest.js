@@ -26,6 +26,22 @@ const withStreamAndroidManifest = (
     }
     if (camera) {
       add('android.permission.CAMERA');
+      if (!Array.isArray(manifest['uses-feature'])) {
+        manifest['uses-feature'] = [];
+      }
+      const features = manifest['uses-feature'];
+      // `CAMERA` alone makes Google Play require these two, which would hide the app from devices
+      // without a back camera.
+      for (const name of [
+        'android.hardware.camera',
+        'android.hardware.camera.autofocus',
+      ]) {
+        if (!features.some((item) => item.$?.['android:name'] === name)) {
+          features.push({
+            $: { 'android:name': name, 'android:required': 'false' },
+          });
+        }
+      }
     }
 
     return config;

@@ -16,6 +16,7 @@ const fakeSession = (refuse?: unknown) => {
   const told: boolean[] = [];
   const state = new StateStore<SessionCameraState>({
     isCameraEnabled: false,
+    isCameraStarting: false,
     failure: undefined,
   });
   const camera = {
@@ -23,10 +24,18 @@ const fakeSession = (refuse?: unknown) => {
     setCameraEnabled: async (enabled: boolean) => {
       told.push(enabled);
       if (enabled && refuse) {
-        state.next({ isCameraEnabled: false, failure: refuse as never });
+        state.next({
+          isCameraEnabled: false,
+          isCameraStarting: false,
+          failure: refuse as never,
+        });
         throw refuse;
       }
-      state.next({ isCameraEnabled: enabled, failure: undefined });
+      state.next({
+        isCameraEnabled: enabled,
+        isCameraStarting: false,
+        failure: undefined,
+      });
     },
   };
   return { session: { camera } as unknown as Session, told, state };
@@ -91,12 +100,24 @@ describe('SessionCameraPreview', () => {
     const { container } = render(<SessionCameraPreview session={session} />);
     expect(container.querySelector('video')).toBeNull();
 
-    act(() => state.next({ isCameraEnabled: true, failure: undefined }));
+    act(() =>
+      state.next({
+        isCameraEnabled: true,
+        isCameraStarting: false,
+        failure: undefined,
+      }),
+    );
     const video = container.querySelector('video');
     expect(video?.srcObject).toBe(stream);
     expect(video?.className).toContain('--mirrored');
 
-    act(() => state.next({ isCameraEnabled: false, failure: undefined }));
+    act(() =>
+      state.next({
+        isCameraEnabled: false,
+        isCameraStarting: false,
+        failure: undefined,
+      }),
+    );
     expect(container.querySelector('video')).toBeNull();
   });
 });

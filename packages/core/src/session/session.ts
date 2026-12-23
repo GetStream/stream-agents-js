@@ -37,6 +37,12 @@ import { isLive } from './fold/is-live.js';
 import { type SessionInput } from './fold/inputs.js';
 import { Speech } from '../voice/speech/speech.js';
 import type { SessionState } from './state-types.js';
+import {
+  Consents,
+  isConsentOf,
+  type ConsentConfirmation,
+  type ConsentStatus,
+} from './consent.js';
 import { Holds, socketLine, toolCallContextOf } from '../tools/tool-line.js';
 import { anySignal } from '../internal/abort.js';
 import { type ToolApproval } from '../tools/types.js';
@@ -288,6 +294,8 @@ export class Session {
   private readonly answered = new Set<string>();
   /** Calls allowed from the conversation without their arguments, run once the router sends them. */
   private readonly allowedShown = new Set<string>();
+  /** The connector sign-ins this session confirms (`confirmConsent`). */
+  private readonly consents = new Consents();
   private readonly finished: Promise<void>;
   /**
    * For a session attached with `start: false`, until its socket opens: settles `finished` once
@@ -758,6 +766,40 @@ export class Session {
       tool_call_id: toolCallId,
       allowed: false,
     });
+  }
+
+  /**
+   * Confirms a connector's sign-in that came back to the app with the status
+   * `awaiting_confirmation`, and says how it ended. The router holds such a sign-in, unsaved, when
+   * the app policy sets `require_consent_confirmation` and the session's `return_url` is on an
+   * app's own scheme or on a loopback http host. `AgentSessionState` confirms the sign-ins of its
+   * cards itself; this is for one the app opened, such as a `ConnectorScopeRequired`'s.
+   *
+   * `launchUrl` is the page the sign-in was opened at. Any app or page can send the person back
+   * with a confirmation of its own, so one of another sign-in, or of one that ended already, is
+   * left alone: nothing is sent, and it answers undefined.
+   *
+   * One given while the socket is coming back goes once it is, and one given again while it is on
+   * its way is sent once and ends the same for both. It throws a `RouterError` when the
+   * router refuses the code, as for one used already or a sign-in that expired, and a
+   * `SocketClosedError` when the session ends first: the person then has to sign in again.
+   */
+  async confirmConsent(
+    launchUrl: string,
+    confirmation: ConsentConfirmation,
+  ): Promise<ConsentStatus | undefined> {
+    const { authorizationId } = confirmation;
+    if (
+      !isConsentOf(launchUrl, authorizationId) ||
+      this.consents.isOver(authorizationId)
+    ) {
+      return undefined;
+    }
+    const socket = this.held();
+    if (this.ended) {
+      throw new SocketClosedError('the conversation has ended');
+    }
+    return this.consents.confirm(confirmation, socket);
   }
 
   /**
@@ -1409,6 +1451,7 @@ export class Session {
       for (const kept of this.answers.values()) {
         this.sendAnswers(kept, socket);
       }
+      this.consents.send(socket);
     }
   }
 
@@ -1779,6 +1822,7 @@ export class Session {
       this.resumed(message);
     }
     this.settled(message);
+    this.consents.take(message, socket);
     if (message.type === 'joined' && typeof message['on_call'] === 'boolean') {
       // Newer than the answer to any request asked so far, whenever that arrives.
       this.onCallAsOf = this.askedAbout;
@@ -2129,6 +2173,7 @@ export class Session {
    */
   private end(ended: Disconnected): void {
     this.answers.clear();
+    this.consents.end(new SocketClosedError('the conversation has ended'));
     // The button goes back to whatever it did before, rather than trying a socket that is gone.
     this.peers.releaseStop();
     this.asking.clear();

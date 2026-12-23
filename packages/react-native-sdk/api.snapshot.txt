@@ -358,7 +358,7 @@ type AssistantMessageParams = {…}
 type AttachmentParams = {…}
     attachment: MessageAttachment
     role: MessageRole
-const authSessionSignIn: ({ callbackScheme: written, }: AuthSessionSignInOptions) => ((url: string) => Promise<boolean>)
+const authSessionSignIn: ({ callbackScheme: written, }: AuthSessionSignInOptions) => ((url: string) => Promise<boolean | ConsentConfirmation>)
 type AuthSessionSignInOptions = {…}
     callbackScheme: string
 type BranchSwitch = {…}
@@ -408,6 +408,7 @@ type ComposerPickerParams = {…}
 type ConnectionFailedParams = {…}
     failed: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; }
     onRetry: () => void
+type ConnectorSignInConfirmation = ConsentConfirmation & { readonly connectionId: string; readonly status: 'awaiting_confirmation'; }
 class ConnectorSignInError: typeof ConnectorSignInError
     new(reason: ConnectorSignInError['reason'], message?: string): ConnectorSignInError
     cause?: unknown
@@ -415,10 +416,11 @@ class ConnectorSignInError: typeof ConnectorSignInError
     name: string
     reason: 'failed' | 'blocked' | 'unreachable' | 'unavailable'
     stack?: string
-type ConnectorSignInResult = {…}
-    connectionId: string
-    status: ConnectorSignInStatus
+type ConnectorSignInResult = ConnectorSignInConfirmation | { readonly connectionId: string; readonly status: ConnectorSignInStatus; }
 type ConnectorSignInStatus = 'failed' | 'connected' | 'denied' | 'account_mismatch'
+interface ConsentConfirmation
+    authorizationId: string
+    confirmationCode: string
 const darkAgentTheme: {…}
     a2ui?: { colors?: { accent?: string; onAccent?: string; text?: string; secondaryText?: string; surface?: string; subtleSurface?: string; border?: string; error?: string; }; surfaces?: ViewStyle; card?: ViewStyle; button?: ViewStyle; buttonText?: TextStyle; input?: TextStyle; label?: TextStyle; chip?: ViewStyle; chipText?: TextStyle; tab?: ViewStyle; tabText?: TextStyle; divider?: ViewStyle; caption?: TextStyle; image?: ImageStyle; }
     aiTypingIndicatorView: { text: TextStyle; }

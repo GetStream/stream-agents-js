@@ -106,10 +106,8 @@ describe('AgentSessionView', () => {
     expect(input.value).toBe('Where is my order?');
     expect(document.activeElement).toBe(input);
     expect(input.selectionStart).toBe(input.value.length);
-    // Its card stays above it while the text is still its question.
-    expect(
-      container.querySelector('.str-agents__suggestions')?.textContent,
-    ).toBe('Where is my order?');
+    // The starters step aside: only the greeting stays.
+    expect(container.querySelector('.str-agents__suggestions')).toBeNull();
 
     keyDown(input, { key: 'Enter' });
     expect(
@@ -118,6 +116,15 @@ describe('AgentSessionView', () => {
         .messages.map(({ role, text }) => ({ role, text })),
     ).toEqual([{ role: 'user', text: 'Where is my order?' }]);
     expect(container.querySelector('.str-agents__suggestions')).toBeNull();
+  });
+
+  it('puts the starters under the greeting', () => {
+    const state = AgentSessionState.preview({ messages: [], reply: null });
+    const { container } = render(
+      <AgentSessionView state={state} suggestions={['Where is my order?']} />,
+    );
+    const group = container.querySelector('.str-agents__suggestions')!;
+    expect(group.closest('.str-agents__message-list__empty')).not.toBeNull();
   });
 
   it('puts the suggestions away while a photo is attached, and back when it is removed', async () => {
@@ -144,7 +151,7 @@ describe('AgentSessionView', () => {
     expect(container.querySelector('.str-agents__suggestions')).not.toBeNull();
   });
 
-  it('keeps only the suggestion picked above the composer, until its text is changed', () => {
+  it('puts the starters away once one is picked, and back once its text is cleared', () => {
     vi.useFakeTimers();
     try {
       const state = AgentSessionState.preview({ messages: [], reply: null });
@@ -165,12 +172,8 @@ describe('AgentSessionView', () => {
 
       const input = container.querySelector('textarea')!;
       expect(input.value).toBe('Track a parcel');
-      expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
-        'Track a parcel',
-      ]);
-
-      typeInto(input, 'Track a parcel to Lisbon');
       expect(container.querySelector('.str-agents__suggestions')).toBeNull();
+
       typeInto(input, '');
       expect(cards()).toHaveLength(2);
     } finally {
@@ -235,7 +238,7 @@ describe('AgentSessionView', () => {
       />,
     );
 
-    click(byLabel(container, 'Add attachments'));
+    click(byLabel(container, 'Add files'));
     click(
       [
         ...container.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),

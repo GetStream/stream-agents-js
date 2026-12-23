@@ -1,6 +1,12 @@
 import { ConfigurationError } from '../../errors/index.js';
 import { flow } from './flow.js';
-import { scalar, typedScalar, uncomment, unquote } from './scalars.js';
+import {
+  scalar,
+  typedScalar,
+  uncomment,
+  unquote,
+  writtenScalar,
+} from './scalars.js';
 import {
   type Leaf,
   MAX_NESTING,
@@ -69,11 +75,32 @@ export function listed(
   return items;
 }
 
-/** Reads indented YAML into a tree. Scalars are typed as YAML types them. */
+/**
+ * What a key says, on its line or in the lines under it, as a tree of the text written there.
+ * Undefined when it says nothing.
+ */
+export function writtenTree(
+  lines: string[],
+  inline: string,
+  key: string,
+  where: string,
+): Tree<Leaf> | undefined {
+  const nested = lines.filter((line) => uncomment(line).trim());
+  if (scalar(inline) !== undefined) {
+    const said = [inline, ...nested.map((line) => uncomment(line).trim())];
+    return flow(said.join(' '), key, where, writtenScalar);
+  }
+  return nested.length > 0
+    ? blockTree(lines, key, where, writtenScalar)
+    : undefined;
+}
+
+/** Reads indented YAML into a tree. Scalars are typed as YAML types them, unless `leaf` reads them. */
 export function blockTree(
   lines: string[],
   key: string,
   where: string,
+  leaf: typeof typedScalar = typedScalar,
 ): Tree<Leaf> {
   const rows = [...lines];
   let at = 0;
@@ -110,13 +137,13 @@ export function blockTree(
       ) {
         parts.push(uncomment(rows[at++] as string).trim());
       }
-      return flow(parts.join(' '), key, where, typedScalar);
+      return flow(parts.join(' '), key, where, leaf);
     }
     skip();
     if (at < rows.length && indent(rows[at] as string) > column) {
       throw unreadable(rows[at] as string);
     }
-    return typedScalar(said, key, where);
+    return leaf(said, key, where);
   };
   let depth = 0;
   const node = (): Tree<Leaf> => {

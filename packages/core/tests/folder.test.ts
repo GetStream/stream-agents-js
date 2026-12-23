@@ -1361,6 +1361,206 @@ describe('loadFolder', () => {
     });
   });
 
+  it('reads calls whole, each tool it leaves out at its default', async () => {
+    const off = { enabled: false };
+    const on = { enabled: true };
+    const nowhere = { enabled: true, destinations: [], sip_destinations: [] };
+    for (const [declared, calls] of [
+      [
+        [
+          'calls:',
+          '  end_call:',
+          '    enabled: true # let it hang up',
+          "    when: The caller's done, or it's the wrong number.",
+          '  press:',
+          '    enabled: false',
+          '  keypad:',
+          '    enabled: true',
+          '    end_key: ""',
+          '    wait_ms: 1500',
+          '  transfer:',
+          '    destinations:',
+          '      # quoted or not, a number keeps its plus',
+          '      - name: billing',
+          '        number: "+15125550199"',
+          '        when: A question about a bill.',
+          '        warm: true',
+          '      - {name: sales, number: +15125550188}',
+          '    sip_destinations:',
+          '      - name: support',
+          '        sip_uri: sips:queue@pbx.example.com',
+          '        warm: false',
+          '',
+        ].join('\n'),
+        {
+          end_call: {
+            enabled: true,
+            when: "The caller's done, or it's the wrong number.",
+          },
+          press: off,
+          keypad: { enabled: true, end_key: '', wait_ms: 1500 },
+          transfer: {
+            enabled: true,
+            destinations: [
+              {
+                name: 'billing',
+                number: '+15125550199',
+                when: 'A question about a bill.',
+                warm: true,
+              },
+              { name: 'sales', number: '+15125550188' },
+            ],
+            sip_destinations: [
+              {
+                name: 'support',
+                sip_uri: 'sips:queue@pbx.example.com',
+                warm: false,
+              },
+            ],
+          },
+        },
+      ],
+      // Without its own list, a transfer still clears the stored SIP destinations.
+      [
+        'calls:\n  transfer:\n    enabled: false\n',
+        {
+          end_call: off,
+          press: on,
+          keypad: off,
+          transfer: { ...nowhere, enabled: false },
+        },
+      ],
+      [
+        "calls: {end_call: {enabled: true, when: 'it''s over'}, press: ~}\n",
+        {
+          end_call: { enabled: true, when: "it's over" },
+          press: on,
+          keypad: off,
+          transfer: nowhere,
+        },
+      ],
+      [
+        'calls: {}\n',
+        { end_call: off, press: on, keypad: off, transfer: nowhere },
+      ],
+    ] as const) {
+      const folder = await loadFolder(
+        await agentDir({ 'agent.yaml': declared }),
+      );
+      assert.deepEqual(folder.settings?.calls, calls, declared);
+    }
+  });
+
+  it('leaves the stored calls alone when agent.yaml says nothing about them', async () => {
+    for (const declared of [
+      'name: jean\n',
+      'calls:\n',
+      'calls: ~\n',
+      'calls:\n  # later\n',
+    ]) {
+      const folder = await loadFolder(
+        await agentDir({ 'agent.yaml': declared }),
+      );
+      assert.equal(folder.settings?.calls, undefined, declared);
+    }
+  });
+
+  it('refuses calls it would otherwise have to guess at', async () => {
+    for (const [declared, reason] of [
+      ['calls: true\n', /calls is a mapping of end_call, press, keypad/],
+      ['calls:\n  - press\n', /calls is a mapping of end_call, press, keypad/],
+      ['calls:\n  hang_up:\n    enabled: true\n', /unknown calls .*"hang_up"/],
+      ['calls:\n  press: true\n', /calls\.press should be a mapping/],
+      [
+        'calls:\n  press:\n    digits: 1\n',
+        /unknown calls\.press setting "digits"/,
+      ],
+      [
+        'calls:\n  end_call:\n    enabled: maybe\n',
+        /calls\.end_call\.enabled must be true or false/,
+      ],
+      [
+        'calls:\n  end_call:\n    when: [now]\n',
+        /calls\.end_call\.when is one value/,
+      ],
+      [
+        'calls:\n  keypad:\n    wait_ms: 2s\n',
+        /calls\.keypad\.wait_ms must be a whole number/,
+      ],
+      [
+        'calls:\n  transfer:\n    destinations: billing\n',
+        /calls\.transfer\.destinations should be a list/,
+      ],
+      [
+        'calls:\n  transfer:\n    destinations:\n      - billing\n',
+        /calls\.transfer\.destinations.* mapping with a name and a number/,
+      ],
+      [
+        'calls:\n  transfer:\n    destinations:\n      - name: billing\n',
+        /calls\.transfer\.destinations.* mapping with a name and a number/,
+      ],
+      [
+        'calls:\n  transfer:\n    sip_destinations:\n      - {name: desk, number: +15125550188}\n',
+        /unknown calls\.transfer\.sip_destinations setting "number"/,
+      ],
+      [
+        'calls:\n  transfer:\n    sip_destinations:\n      - name: desk\n',
+        /calls\.transfer\.sip_destinations.* mapping with a name and a sip_uri/,
+      ],
+    ] as const) {
+      await assert.rejects(
+        async () => loadFolder(await agentDir({ 'agent.yaml': declared })),
+        (error: Error) =>
+          error instanceof ConfigurationError && reason.test(error.message),
+        declared,
+      );
+    }
+  });
+
+  it('reads role and chat_channels, an empty list included', async () => {
+    for (const [declared, role, chatChannels] of [
+      [
+        'role: agent_moderator\nchat_channels:\n  - type: callouts\n    answer: mentioned\n  - {type: team}\n',
+        'agent_moderator',
+        [{ type: 'callouts', answer: 'mentioned' }, { type: 'team' }],
+      ],
+      ['chat_channels: []\n', undefined, []],
+      ['chat_channels: [{type: team}]\n', undefined, [{ type: 'team' }]],
+      ['chat_channels:\nrole:\n', undefined, undefined],
+      ['chat_channels: null\n', undefined, undefined],
+      ['chat_channels:\n  # later\n', undefined, undefined],
+    ] as const) {
+      const { settings } = await loadFolder(
+        await agentDir({ 'agent.yaml': declared }),
+      );
+      assert.equal(settings?.role, role, declared);
+      assert.deepEqual(settings?.chatChannels, chatChannels, declared);
+    }
+  });
+
+  it('refuses chat_channels it would otherwise have to guess at', async () => {
+    for (const [declared, reason] of [
+      ['chat_channels: team\n', /chat_channels should be a list/],
+      ['chat_channels:\n  type: team\n', /chat_channels should be a list/],
+      ['chat_channels:\n  - team\n', /chat_channels.* mapping with a type/],
+      [
+        'chat_channels:\n  - answer: always\n',
+        /chat_channels.* mapping with a type/,
+      ],
+      [
+        'chat_channels:\n  - type: team\n    reply: always\n',
+        /unknown chat_channels setting "reply"/,
+      ],
+    ] as const) {
+      await assert.rejects(
+        async () => loadFolder(await agentDir({ 'agent.yaml': declared })),
+        (error: Error) =>
+          error instanceof ConfigurationError && reason.test(error.message),
+        declared,
+      );
+    }
+  });
+
   it('reads scheduling, and sends it on a sync', async () => {
     const folder = await loadFolder(
       await agentDir({

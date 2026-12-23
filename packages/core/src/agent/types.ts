@@ -106,6 +106,11 @@ export interface Declaration {
   voice?: string;
   llm?: string;
   harness?: Schemas['Harness'];
+  /**
+   * The agent's role in the app: `agent_moderator` is its moderator, which reviews flagged
+   * messages. Only one live agent has a given role. Left out, the stored one stays.
+   */
+  role?: Schemas['AgentRole'];
   /** The model a voice agent hands its skills to. A text agent runs on its llm alone. */
   subagent?: string;
   search?: string;
@@ -152,6 +157,19 @@ export interface Declaration {
    * connected on the router.
    */
   channels?: Schemas['AgentChannels'];
+  /**
+   * The Stream Chat channel types the agent answers in besides its own, and whether it answers
+   * every message there or only one that mentions it. Undefined leaves the stored list; an empty
+   * one removes it.
+   */
+  chatChannels?: Schemas['AgentChatChannel'][];
+  /**
+   * What the agent can do on a phone call: end it, press keys, hear the keys the caller presses
+   * and transfer them. The router keeps what it stored for a tool left out here, and
+   * for `sip_destinations` left out of `transfer`; `loadFolder` fills in the default of each one
+   * agent.yaml does not name. Undefined leaves everything stored.
+   */
+  calls?: Schemas['AgentCalls'];
   /** Whether the agent may schedule tasks for its users, and the bounds on that. */
   scheduling?: Schemas['AgentScheduling'];
   /**
@@ -293,6 +311,18 @@ export interface CallOptions extends SessionOptions {
    * `invalid_timezone`, and the session is not opened.
    */
   timezone?: string;
+}
+
+/** How the next call to a number is waited for, and then held. */
+export interface WaitForCallOptions extends CallOptions {
+  /**
+   * What attaching the number returned. A call that arrives while this runs is held, and answered
+   * once it resolves; when it rejects, so does the wait. A number on your own SIP trunk comes with
+   * the `sip_username` and `sip_password` your carrier signs in with. Save them here and set them
+   * at the carrier: the password comes only with the attach that first attaches the number, and is
+   * a secret, so keep it out of logs.
+   */
+  onAttached?: (attached: Schemas['AttachedNumber']) => void | Promise<void>;
 }
 
 /** How a conversation is held. */

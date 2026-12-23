@@ -279,6 +279,22 @@ describe('VoiceCaptions', () => {
     ).toBe(false);
   });
 
+  it('says the person is muted while nobody is captioned', () => {
+    const said = { text: 'A heron.', isPerson: false };
+    const { container, rerender } = render(
+      <VoiceCaptions caption={{ ...said, isVisible: true }} isMuted />,
+    );
+    expect(container.textContent).toBe('A heron.');
+
+    rerender(<VoiceCaptions caption={{ ...said, isVisible: false }} isMuted />);
+    expect(container.textContent).toBe("You're muted");
+    rerender(<VoiceCaptions caption={undefined} isMuted />);
+    expect(container.textContent).toBe("You're muted");
+
+    rerender(<VoiceCaptions caption={undefined} isMuted={false} />);
+    expect(container.textContent).toBe('');
+  });
+
   it('fades a caption out without dropping its words mid-fade', () => {
     const { container } = render(
       <VoiceCaptions
@@ -520,6 +536,22 @@ describe('VoiceView', () => {
 
     const plain = render(<VoiceView voice={voice} />).container;
     expect(queryByLabel(plain, 'Turn camera on')).toBeUndefined();
+  });
+
+  it('takes the camera back when its button is clicked while it is coming on', () => {
+    const voice = VoiceState.preview({ phase: { kind: 'listening' } });
+    const told: boolean[] = [];
+    voice.setCameraEnabled = (enabled) => void told.push(enabled);
+    const { container } = render(<VoiceView camera voice={voice} />);
+
+    act(() =>
+      voice.state.next({
+        ...voice.state.getLatestValue(),
+        isCameraStarting: true,
+      }),
+    );
+    click(byLabel(container, 'Turn camera off'));
+    expect(told).toEqual([false]);
   });
 
   it('offers to play the agent while the browser blocks its audio, and stops once it plays', () => {

@@ -58,9 +58,10 @@ export interface Participant {
  * `session.state`), tool_result_ignored, tool_approval_ignored, transferred, pressed,
  * looked_up, backchannel, interrupted, overlap_decided, conversation_compacted,
  * conversation_updated, models_changed, connector_unavailable, connector_scope_required,
- * command_stopped, error and left, and tool_call for a call waiting in the state's `approvals`. An event is told after `session.state` holds what its frame changed. The fields
- * below are filled from whichever of those carry them, and `frame` is the whole thing for
- * anything they do not cover.
+ * consent_confirmed (how a sign-in that was confirmed ended), command_stopped, error and left, and
+ * tool_call for a call waiting in the state's `approvals`. An event is told after `session.state`
+ * holds what its frame changed. The fields below are filled from whichever of those carry them,
+ * and `frame` is the whole thing for anything they do not cover.
  *
  * `speaking` is an utterance starting to be heard, and `text` is what the voice had been sent
  * for it by then; its `frame` has `turn_id`, `synthesis_id` and `at`. The utterance's `spoke`
