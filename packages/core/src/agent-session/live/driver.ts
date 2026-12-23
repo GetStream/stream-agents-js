@@ -431,6 +431,9 @@ class LiveConversation {
     this.stops.push(
       followNetwork((gone) => {
         this.networkGone = gone;
+        if (!gone) {
+          this.resume();
+        }
         this.refresh();
       }),
     );
@@ -976,6 +979,19 @@ class LiveConversation {
     return opening;
   }
 
+  /**
+   * Goes on where the network was missing, now that it is back: sends the question that failed for
+   * it, under its id, which the router answers once, or opens the session that could not open.
+   */
+  private resume(): void {
+    const { connection, exchange } = this;
+    if (exchange?.state === 'failed' && exchange.isOffline) {
+      this.start(exchange.retryRequest(this.received));
+    } else if (connection.kind === 'failed' && connection.isOffline) {
+      this.open();
+    }
+  }
+
   /** Asks what `request` asks, as the kit's controller starts an exchange. */
   private start(request: Request): void {
     const id = ++this.generation;
@@ -1113,6 +1129,7 @@ class LiveConversation {
       this.exchange = undefined;
     } else {
       exchange.state = 'failed';
+      exchange.isOffline = this.networkGone || reachedNothing(error);
       this.error = this.failureOf(error);
     }
     this.refresh();
