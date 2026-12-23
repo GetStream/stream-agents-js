@@ -134,6 +134,7 @@ export {
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState';
+export { type Starters, useStarters } from './composer/useStarters';
 export { ChatOptionsList } from './composer/chat-options/ChatOptionsList';
 export {
   type ComposerPickerParams,
