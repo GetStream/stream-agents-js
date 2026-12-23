@@ -22,8 +22,9 @@ import java.util.UUID
  *
  * A sign-in opens in the browser's Auth Tab where the app is built with one (see
  * `AgentAuthTab`) and the browser has it: the tab hands the page's redirect to the callback scheme
- * straight back. Otherwise it opens in a Custom Tab: the redirect then reaches the app as a new
- * intent, and coming back to the app without one means the person closed the tab.
+ * straight back. Otherwise it opens in a Custom Tab, in a task of its own (see [SignInTabActivity]):
+ * the redirect then reaches the app as a new intent, and coming back to the app without one brings
+ * the tab back, until the person closes it.
  */
 class StreamAgentsAgentController(private val reactContext: ReactApplicationContext) :
   ActivityEventListener,
@@ -48,11 +49,8 @@ class StreamAgentsAgentController(private val reactContext: ReactApplicationCont
     var launcher: ActivityResultLauncher<Intent>? = null
     var host: WeakReference<Activity>? = null
 
-    /** Whether the person left the app for the Custom Tab, so coming back means it was closed. */
+    /** Whether the person left the app for the Custom Tab, so coming back brings the tab back. */
     var left = false
-
-    /** Whether a link of another sign-in brought the app to the front, over the Custom Tab. */
-    var interrupted = false
   }
 
   private var signIn: SignIn? = null
@@ -101,7 +99,12 @@ class StreamAgentsAgentController(private val reactContext: ReactApplicationCont
           openAuthTab(activity, browser, uri, callbackScheme, promise)
         } else {
           signIn = SignIn(uri, callbackScheme, promise, resultKey = null)
-          SignInTabActivity.open(activity, uri) { error -> fail(error.message ?: NOT_OPENED) }
+          SignInTabActivity.open(
+            activity,
+            uri,
+            onClosed = { finish("") },
+            onFailure = { error -> fail(error.message ?: NOT_OPENED) },
+          )
         }
       } catch (error: Exception) {
         signIn = null
@@ -172,10 +175,8 @@ class StreamAgentsAgentController(private val reactContext: ReactApplicationCont
     if (current.resultKey != null || !data.scheme.equals(current.callbackScheme, ignoreCase = true)) {
       return
     }
-    if (isOfAnotherSignIn(data, current)) {
-      current.interrupted = true
-      return
-    }
+    // The app resumes next, which brings the tab back.
+    if (isOfAnotherSignIn(data, current)) return
     finish(data.toString())
   }
 
@@ -202,7 +203,11 @@ class StreamAgentsAgentController(private val reactContext: ReactApplicationCont
   }
 
   override fun onHostResume() {
-    val current = signIn ?: return
+    val current = signIn
+    if (current == null) {
+      SignInTabActivity.closeLeftBehind(reactContext)
+      return
+    }
     if (current.resultKey != null) {
       // The activity was recreated while the Auth Tab was open: its result waits on this one.
       val activity = reactContext.currentActivity
@@ -211,15 +216,10 @@ class StreamAgentsAgentController(private val reactContext: ReactApplicationCont
       }
       return
     }
-    if (current.interrupted) {
-      // Back to the tab, which the person didn't close.
-      current.interrupted = false
-      current.left = false
-      if (SignInTabActivity.show(reactContext)) return
-      finish("")
-      return
-    }
-    if (current.left) finish("")
+    if (!current.left) return
+    current.left = false
+    // Whatever brought the app back, the person didn't close the tab if it is still open.
+    if (!SignInTabActivity.show(reactContext)) finish("")
   }
 
   override fun onHostDestroy() = Unit
