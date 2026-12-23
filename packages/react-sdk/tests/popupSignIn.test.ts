@@ -223,6 +223,76 @@ describe('popupSignIn', () => {
     await expect(later).resolves.toBe(true);
   });
 
+  describe('when the router waits for a confirmation', () => {
+    const launch = 'https://router.example/v1/agents/connectors/oauth/launch/';
+    const page = (id: string) => `${launch}${id}#handoff_token=hand`;
+    const comesBack = (id: string) =>
+      completeConnectorSignIn({
+        close: false,
+        search: `?connection_id=conn_1&status=awaiting_confirmation&authorization_id=${id}&confirmation_code=code-${id}`,
+      });
+    const confirmation = (id: string) => ({
+      authorizationId: id,
+      confirmationCode: `code-${id}`,
+    });
+
+    it('hands over what confirms the sign-in it opened, and ignores any other', async () => {
+      const popup = new Popup();
+      opening(popup);
+      const signingIn = popupSignIn({ closedPollIntervalMs: 5 })(page('a1'));
+      ready(popup, 'https://router.example');
+
+      const reported = nextOutcome();
+      comesBack('evil');
+      await reported;
+      expect(await settledYet(signingIn)).toBe(PENDING);
+
+      comesBack('a1');
+      await expect(signingIn).resolves.toEqual(confirmation('a1'));
+    });
+
+    it('goes to the sign-in it names while several wait', async () => {
+      const [first, second] = [new Popup(), new Popup()];
+      openingEach(first, second);
+      const signingInFirst = popupSignIn({ popupName: 'first' })(page('a1'));
+      const signingInSecond = popupSignIn({ popupName: 'second' })(page('a2'));
+      ready(first, 'https://router.example');
+      ready(second, 'https://router.example');
+
+      comesBack('a2');
+      await expect(signingInSecond).resolves.toEqual(confirmation('a2'));
+      expect(await settledYet(signingInFirst)).toBe(PENDING);
+      comesBack('a1');
+      await expect(signingInFirst).resolves.toEqual(confirmation('a1'));
+    });
+
+    it('takes it from its own popup, told to this window alone', async () => {
+      const popup = new Popup();
+      opening(popup);
+      const signingIn = popupSignIn({ closedPollIntervalMs: 5 })(page('a1'));
+      ready(popup, 'https://router.example');
+      const told = (id: string) =>
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              authorization_id: id,
+              confirmation_code: `code-${id}`,
+              connection_id: 'conn_1',
+              status: 'awaiting_confirmation',
+              type: 'va.connector.oauth.result',
+            },
+            origin: window.location.origin,
+            source: popup as unknown as Window,
+          }),
+        );
+
+      told('evil');
+      expect(await settledYet(signingIn)).toBe(PENDING);
+      told('a1');
+      await expect(signingIn).resolves.toEqual(confirmation('a1'));
+    });
+  });
+
   it('says the person did not sign in when they close the popup before the page asks', async () => {
     const popup = new Popup();
     opening(popup);

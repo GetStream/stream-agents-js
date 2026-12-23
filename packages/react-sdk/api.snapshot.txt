@@ -329,6 +329,7 @@ type ConnectionFailedParams = {…}
     failed: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; }
     onRetry: () => void
 const CONNECTOR_SIGN_IN_CHANNEL: 'stream-agents-connector-sign-in'
+type ConnectorSignInConfirmation = ConsentConfirmation & { readonly connectionId: string; readonly status: 'awaiting_confirmation'; }
 class ConnectorSignInError: typeof ConnectorSignInError
     new(reason: ConnectorSignInError['reason'], message?: string): ConnectorSignInError
     cause?: unknown
@@ -336,10 +337,11 @@ class ConnectorSignInError: typeof ConnectorSignInError
     name: string
     reason: 'failed' | 'blocked' | 'unreachable' | 'unavailable'
     stack?: string
-type ConnectorSignInResult = {…}
-    connectionId: string
-    status: ConnectorSignInStatus
+type ConnectorSignInResult = { readonly connectionId: string; readonly status: ConnectorSignInStatus; } | ConnectorSignInConfirmation
 type ConnectorSignInStatus = 'failed' | 'connected' | 'denied' | 'account_mismatch'
+interface ConsentConfirmation
+    authorizationId: string
+    confirmationCode: string
 type DateTimeParserModule = ((input?: TDateTimeParserInput) => DateTimeLike) & { duration?(input: number | string): DurationLike; extend?(plugin: unknown, option?: unknown): unknown; tz?: unknown; locale?(...args: never[]): unknown; }
 type DayjsLocaleConfig = Partial<ILocale> & { calendar?: CalendarFormats; }
 const decodeAIUIArguments: <Arguments = Record<string, unknown>>(args: Record<string, unknown>, parameters: AIUIParameter[]) => Arguments | undefined
@@ -1011,7 +1013,7 @@ type OtherPartParams = {…}
     message: AIMessage
     part: OtherPart
 const parseAIUIComponentDefinition: (json: unknown) => AIUIComponentDefinition | undefined
-const popupSignIn: ({ channelName, closedPollIntervalMs, popupFeatures, popupName, readyTimeoutMs, timeoutMs, }?: PopupSignInOptions) => ((url: string) => Promise<boolean>)
+const popupSignIn: ({ channelName, closedPollIntervalMs, popupFeatures, popupName, readyTimeoutMs, timeoutMs, }?: PopupSignInOptions) => ((url: string) => Promise<boolean | ConsentConfirmation>)
 type PopupSignInOptions = {…}
     channelName?: string | undefined
     closedPollIntervalMs?: number | undefined

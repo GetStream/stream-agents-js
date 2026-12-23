@@ -593,6 +593,310 @@ describe('AgentSessionState', () => {
     );
   });
 
+  describe('a sign-in that comes back to be confirmed', () => {
+    const launch = 'https://router.example/v1/agents/connectors/oauth/launch/';
+    /** The sign-in's id, each test's own, as the router's are: one that came back is kept by it. */
+    let auth: string;
+    let signIns = 0;
+    beforeEach(() => {
+      auth = `auth_${++signIns}`;
+    });
+
+    /** Connects `call_gh`, whose sign-in at `auth` comes back with a confirmation of `authorizationId`. */
+    const comingBack = async (authorizationId: string) => {
+      const live = await opened(
+        [
+          question('q0', 1),
+          reply('r1', 2, '', [signInStep('call_gh', `${launch}${auth}`)]),
+        ],
+        {
+          signIn: () =>
+            Promise.resolve({ authorizationId, confirmationCode: 'secret' }),
+        },
+      );
+      live.conversation.connectTool('call_gh');
+      return {
+        ...live,
+        card: () => callIn(live.value().messages, 'call_gh')?.authorization,
+        confirmations: () =>
+          live.frames.filter((frame) => frame['type'] === 'confirm_consent'),
+      };
+    };
+    const end = (connection: Connection, status: string) =>
+      connection.send({
+        type: 'consent_confirmed',
+        authorization_id: auth,
+        connection_id: 'conn_1',
+        status,
+      });
+
+    it('confirms it, on its way until the call carries on', async () => {
+      const { card, confirmations, connection, conversation } =
+        await comingBack(auth);
+      await until(() => confirmations().length === 1, 'never confirmed');
+      assert.deepEqual(confirmations(), [
+        {
+          type: 'confirm_consent',
+          authorization_id: auth,
+          confirmation_code: 'secret',
+        },
+      ]);
+      const session = conversation.state.getLatestValue().session;
+      const told = new Promise<void>((resolve) => {
+        session?.on('consent_confirmed', () => resolve());
+      });
+      end(connection, 'connected');
+      await told;
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual([card()?.isSending, card()?.failed], [true, false]);
+    });
+
+    it('offers it again when it ended with another account', async () => {
+      const { card, confirmations, connection } = await comingBack(auth);
+      await until(() => confirmations().length === 1, 'never confirmed');
+      assert.equal(card()?.isSending, true);
+      end(connection, 'account_mismatch');
+      await until(() => card()?.isSending === false, 'never taken back');
+      assert.equal(card()?.failed, false);
+    });
+
+    it('fails it on its card when the router refuses the confirmation', async () => {
+      const { card, confirmations, connection } = await comingBack(auth);
+      await until(() => confirmations().length === 1, 'never confirmed');
+      connection.send({
+        type: 'error',
+        error: 'no consent waits',
+        context: 'consent',
+      });
+      await until(() => card()?.failed === true, 'never failed');
+    });
+
+    it('confirms nothing for a sign-in it did not open, and offers its own again', async () => {
+      const { card, confirmations } = await comingBack('auth_evil');
+      await until(() => card()?.isSending === false, 'never taken back');
+      assert.equal(card()?.failed, false);
+      assert.deepEqual(confirmations(), []);
+    });
+
+    it('confirms nothing once the call no longer waits for that sign-in', async () => {
+      let comeBack = (_: {
+        authorizationId: string;
+        confirmationCode: string;
+      }) => {};
+      const { streamChat, conversation, frames, value } = await opened(
+        [
+          question('q0', 1),
+          reply('r1', 2, '', [signInStep('call_gh', `${launch}${auth}`)]),
+        ],
+        {
+          signIn: () =>
+            new Promise((resolve) => {
+              comeBack = resolve;
+            }),
+        },
+      );
+      conversation.connectTool('call_gh');
+      update(
+        streamChat,
+        reply('r1', 2, '', [
+          signInStep('call_gh', `${launch}${auth}`, { status: 'cancelled' }),
+        ]),
+      );
+      await until(
+        () => callIn(value().messages, 'call_gh')?.status === 'cancelled',
+        'the call never ended',
+      );
+
+      comeBack({ authorizationId: auth, confirmationCode: 'secret' });
+
+      // A frame sent once a confirmation would have been: whatever went before it is in.
+      await new Promise((resolve) => setImmediate(resolve));
+      value().session?.declineLogin('call_later');
+      await until(
+        () => frames.some((frame) => frame['tool_call_id'] === 'call_later'),
+        'the later frame never went',
+      );
+      assert.equal(
+        frames.some((frame) => frame['type'] === 'confirm_consent'),
+        false,
+      );
+    });
+
+    /** A conversation whose sign-ins of `call_gh` come back when the test says, and how many opened. */
+    const signingIn = async () => {
+      const comeBack: ((confirmed: {
+        authorizationId: string;
+        confirmationCode: string;
+      }) => void)[] = [];
+      const options: AgentSessionStateOptions = {
+        sessionId: 'sess_1',
+        signIn: () => new Promise((resolve) => comeBack.push(resolve)),
+      };
+      router.serve('GET', `${SESSIONS}/sess_1`, { body: KEPT });
+      const live = await opened(
+        [
+          question('q0', 1),
+          reply('r1', 2, '', [signInStep('call_gh', `${launch}${auth}`)]),
+        ],
+        options,
+      );
+      live.conversation.connectTool('call_gh');
+      return {
+        ...live,
+        options,
+        comeBack: () => {
+          comeBack.at(-1)?.({
+            authorizationId: auth,
+            confirmationCode: 'secret',
+          });
+        },
+        opens: () => comeBack.length,
+        card: () => callIn(live.value().messages, 'call_gh')?.authorization,
+      };
+    };
+    const confirmationsIn = (frames: Record<string, unknown>[]) =>
+      frames.filter((frame) => frame['type'] === 'confirm_consent');
+    const confirmed = () => ({
+      type: 'confirm_consent',
+      authorization_id: auth,
+      confirmation_code: 'secret',
+    });
+
+    it('sends the same confirmation on the next Connect when the router could not take it', async () => {
+      const { card, comeBack, connection, conversation, frames, opens } =
+        await signingIn();
+      comeBack();
+      await until(() => confirmationsIn(frames).length === 1, 'never sent');
+      connection.send({
+        type: 'error',
+        error: 'the router cannot read the consent now',
+        error_type: 'unavailable',
+        context: 'consent',
+      });
+      await until(() => card()?.failed === true, 'never failed');
+
+      conversation.connectTool('call_gh');
+
+      await until(
+        () => confirmationsIn(frames).length === 2,
+        'never sent again',
+      );
+      assert.deepEqual(confirmationsIn(frames)[1], confirmed());
+      assert.equal(opens(), 1, 'the used page was opened again');
+    });
+
+    it('opens the page again on the next Connect when the router has no such sign-in', async () => {
+      const { card, comeBack, connection, conversation, frames, opens } =
+        await signingIn();
+      comeBack();
+      await until(() => confirmationsIn(frames).length === 1, 'never sent');
+      connection.send({
+        type: 'error',
+        error: 'no consent waits for this confirmation',
+        error_type: 'invalid_request',
+        context: 'consent',
+      });
+      await until(() => card()?.failed === true, 'never failed');
+
+      conversation.connectTool('call_gh');
+
+      assert.equal(opens(), 2);
+      assert.equal(confirmationsIn(frames).length, 1);
+    });
+
+    it('confirms one finished in another conversation once its own is open again', async () => {
+      const { card, comeBack, conversation, frames } = await signingIn();
+      router.serve('GET', `${SESSIONS}/sess_2`, {
+        body: { ...KEPT, id: 'sess_2', conversation_id: 'agent:support-2' },
+      });
+      router.serve(
+        'POST',
+        QUERY_PATH.replace('support-1', 'support-2'),
+        channelPage([
+          question('q5', 5),
+          reply('r5', 6, '', [
+            signInStep('call_gh', `${launch}auth_elsewhere`),
+          ]),
+        ]),
+      );
+      const leaving = conversation.switchTo('sess_2');
+      const elsewhere = framesOf(await router.socket());
+      await leaving;
+      comeBack();
+      await until(
+        () => card()?.url?.includes('auth_elsewhere') === true,
+        'the other conversation never showed',
+      );
+
+      const returning = conversation.switchTo('sess_1');
+      const back = framesOf(await router.socket());
+      await returning;
+
+      await until(() => confirmationsIn(back).length === 1, 'never confirmed');
+      assert.deepEqual(confirmationsIn(back), [confirmed()]);
+      assert.equal(card()?.isSending, true);
+      assert.deepEqual(
+        [...confirmationsIn(frames), ...confirmationsIn(elsewhere)],
+        [],
+      );
+    });
+
+    it('confirms one that comes back once its conversation is open again in another state', async () => {
+      const { comeBack, conversation, options } = await signingIn();
+      await conversation.close();
+      const again = AgentSessionState.create(api.agent('support'), options);
+      const value = held(again);
+      const frames = framesOf(await router.socket());
+      await until(() => value().messages.length === 2, 'never loaded');
+
+      comeBack();
+
+      await until(() => confirmationsIn(frames).length === 1, 'never sent');
+      assert.deepEqual(confirmationsIn(frames), [confirmed()]);
+    });
+
+    it('confirms nothing when the call stops waiting while the session opens again', async () => {
+      const { comeBack, frames, streamChat, value } = await signingIn();
+      let answer = () => {};
+      router.serve(
+        'GET',
+        `${SESSIONS}/sess_1`,
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ body: KEPT });
+          }),
+      );
+      await value().session?.detach();
+      comeBack();
+      await until(
+        () => value().connection.kind === 'connecting',
+        'never opened again',
+      );
+      update(
+        streamChat,
+        reply('r1', 2, '', [
+          signInStep('call_gh', `${launch}${auth}`, { status: 'cancelled' }),
+        ]),
+      );
+      await until(
+        () => callIn(value().messages, 'call_gh')?.status === 'cancelled',
+        'the call never ended',
+      );
+
+      answer();
+      const back = framesOf(await router.socket());
+      await until(() => value().connection.kind === 'ready', 'never opened');
+      await new Promise((resolve) => setImmediate(resolve));
+      value().session?.declineLogin('call_later');
+      await until(
+        () => back.some((frame) => frame['tool_call_id'] === 'call_later'),
+        'the later frame never went',
+      );
+
+      assert.deepEqual(confirmationsIn([...frames, ...back]), []);
+    });
+  });
+
   it('fails a sign-in on its card when the state has no way to open its page', async () => {
     const { conversation, value } = await opened([
       question('q0', 1),

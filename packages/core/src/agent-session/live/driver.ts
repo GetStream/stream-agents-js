@@ -15,6 +15,10 @@ import {
   waitsForPerson,
 } from '../../chat/messages/status.js';
 import { signInPageOf } from '../../chat/messages/sign-in.js';
+import {
+  isConsentOf,
+  type ConsentConfirmation,
+} from '../../session/consent.js';
 import type {
   AIMessage,
   AIToolCall,
@@ -27,7 +31,7 @@ import type {
   SessionConnectionState,
   ThinkingStatus,
 } from '../types.js';
-import { ConfigurationError } from '../../errors/index.js';
+import { ConfigurationError, RouterError } from '../../errors/index.js';
 import { publishChanged, sameItems } from '../../internal/state.js';
 import { followNetwork } from '../../socket/network.js';
 import type { ImageSource } from '../../session/responses/types.js';
@@ -60,6 +64,7 @@ import {
   SENDING,
 } from './decisions.js';
 import { Exchange } from './exchange.js';
+import { keptConsents } from './kept-consents.js';
 import {
   effortOf,
   followed,
@@ -224,7 +229,7 @@ export class LiveDriver implements Driver {
 class LiveConversation {
   private readonly chat: AgentChat;
   private readonly transport: Required<AgentTransport<AIMessage>>;
-  private readonly signIn: ((url: string) => Promise<boolean>) | undefined;
+  private readonly signIn: AgentSessionStateOptions['signIn'];
   private readonly replyTimeoutMs: number | null;
   private readonly stops: (() => void)[] = [];
   /** The session the chat was last given, which reading its messages takes who is who from. */
@@ -426,6 +431,7 @@ class LiveConversation {
         this.refresh();
       }),
     );
+    this.stops.push(keptConsents.follow(() => this.confirmKept()));
     this.openAtOnce();
   }
 
@@ -609,7 +615,78 @@ class LiveConversation {
       return;
     }
     this.deciding(toolCallId);
-    this.answer(toolCallId, () => signIn(page));
+    this.answer(toolCallId, async () => {
+      // One that came back already is confirmed instead: its page opens once only.
+      const outcome = keptConsents.take(page) ?? (await signIn(page));
+      if (!outcome || outcome === true) {
+        return outcome;
+      }
+      return (
+        isConsentOf(page, outcome.authorizationId) &&
+        this.confirmConsent(toolCallId, page, outcome)
+      );
+    });
+  }
+
+  /**
+   * Confirms the sign-in at `page` that call `toolCallId` waits for, and says whether it connected
+   * the account. The confirmation is kept while it may still be good, for the next try.
+   */
+  private async confirmConsent(
+    toolCallId: string,
+    page: string,
+    confirmation: ConsentConfirmation,
+  ): Promise<boolean> {
+    let isSpent = false;
+    try {
+      if (this.closed) {
+        return false;
+      }
+      const session = await this.connect();
+      if (this.closed) {
+        return false;
+      }
+      // Only while the call still waits for that sign-in, whatever else of its page changed
+      // meanwhile.
+      const waitsAt = signInPageOf(this.received, toolCallId);
+      if (!waitsAt || !isConsentOf(waitsAt, confirmation.authorizationId)) {
+        isSpent = true;
+        return false;
+      }
+      const status = await session.confirmConsent(page, confirmation);
+      isSpent = true;
+      return status === 'connected';
+    } catch (error) {
+      // The router has no such sign-in to confirm. Any other failure says nothing of the code.
+      isSpent =
+        error instanceof RouterError && error.type === 'invalid_request';
+      throw error;
+    } finally {
+      if (!isSpent) {
+        keptConsents.keep(confirmation, this.closed);
+      }
+    }
+  }
+
+  /** Confirms the sign-ins its calls wait for that came back while it was not open. */
+  private confirmKept(): void {
+    if (this.closed) {
+      return;
+    }
+    for (const message of this.received) {
+      for (const part of message.parts) {
+        if (part.type !== 'tool' || this.decisions.has(part.call.id)) {
+          continue;
+        }
+        const { id } = part.call;
+        const page = signInPageOf(this.received, id);
+        const kept = page && keptConsents.take(page);
+        if (kept) {
+          this.deciding(id);
+          this.answer(id, () => this.confirmConsent(id, page, kept));
+        }
+      }
+    }
   }
 
   declineToolAuthorization(toolCallId: string): void {
@@ -964,6 +1041,7 @@ class LiveConversation {
         }
       }
     }
+    this.confirmKept();
     this.refresh();
   }
 

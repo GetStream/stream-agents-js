@@ -260,6 +260,7 @@ export {
   connectorScopeRequiredOf,
   type ConnectorScopeRequired,
 } from './session/connector-scope.js';
+export type { ConsentConfirmation, ConsentStatus } from './session/consent.js';
 export {
   type ForkOptions,
   type Participant,
