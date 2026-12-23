@@ -1,0 +1,345 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+
+import {
+  Agent,
+  ConfigurationError,
+  RouterError,
+  StreamAgents,
+  type Voicemail,
+} from '../src/index.js';
+import { captureLogs, messages, quiet } from './logs.js';
+import { TestRouter } from './router.js';
+
+const placed = {
+  status: 'queued',
+  vendor: 'telnyx',
+  vendor_call_id: 'vc_1',
+  session_id: 'sess_1',
+};
+
+const session = {
+  id: 'sess_1',
+  call_id: 'sess_1',
+  call_type: 'agent',
+  user_id: 'john',
+  agent_id: 'john',
+  state: 'live',
+  created_at: '2026-01-01T00:00:00Z',
+};
+
+const number = {
+  e164: '+15125550100',
+  vendor: 'telnyx',
+  status: 'active',
+};
+
+describe('client.phone', () => {
+  let router: TestRouter;
+  let api: StreamAgents;
+
+  beforeEach(async () => {
+    router = await TestRouter.start();
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
+  });
+
+  afterEach(async () => {
+    quiet();
+    await router.stop();
+  });
+
+  function bodyOf(method: string, path: string): unknown {
+    return router.requestsTo(method, path).at(-1)?.body;
+  }
+
+  it('places a call with every option it was given, and nothing else', async () => {
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+
+    const call = await api.phone.calls.create({
+      from: '+15125550100',
+      to: '+15125550123',
+      sessionId: 'sess_1',
+      ringTimeout: 30,
+      initialDigits: 'ww1#',
+      headers: { 'X-Ref': '1' },
+      custom: { order: '42' },
+      detectVoicemail: true,
+      tags: { team: 'sales' },
+    });
+
+    assert.deepEqual(bodyOf('POST', '/v1/phone/calls'), {
+      from: '+15125550100',
+      to: '+15125550123',
+      session_id: 'sess_1',
+      ring_timeout_seconds: 30,
+      initial_digits: 'ww1#',
+      headers: { 'X-Ref': '1' },
+      custom: { order: '42' },
+      detect_voicemail: true,
+      tags: { team: 'sales' },
+    });
+    assert.equal(call.vendorCallId, 'vc_1');
+    assert.equal(call.vendor, 'telnyx');
+    assert.equal(call.sessionId, 'sess_1');
+    assert.equal(call.status, 'queued');
+    assert.equal(call.from, '+15125550100');
+    assert.equal(call.to, '+15125550123');
+  });
+
+  it('places a call with only the two numbers when no option is set', async () => {
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+
+    await api.phone.calls.create({ from: '+15125550100', to: '+15125550123' });
+
+    assert.deepEqual(bodyOf('POST', '/v1/phone/calls'), {
+      from: '+15125550100',
+      to: '+15125550123',
+    });
+  });
+
+  it('refuses a call with no number to ring, before any request', async () => {
+    await assert.rejects(
+      () => api.phone.calls.create({ from: '+15125550100', to: '' }),
+      ConfigurationError,
+    );
+    assert.equal(router.received.length, 0);
+  });
+
+  it('gives the refusal of the router as a RouterError', async () => {
+    router.serve('POST', '/v1/phone/calls', {
+      status: 400,
+      body: {
+        error: {
+          message: 'headers are not supported',
+          type: 'bad_request',
+          code: 'unsupported',
+        },
+      },
+    });
+
+    await assert.rejects(
+      () =>
+        api.phone.calls.create({
+          from: '+15125550100',
+          to: '+15125550123',
+          headers: { 'X-Ref': '1' },
+        }),
+      (error: unknown) => error instanceof RouterError && error.status === 400,
+    );
+  });
+
+  it('presses keys on the call by its vendor, and does not log the keys', async () => {
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+    router.serve('POST', '/v1/phone/calls/vc_1/digits', { status: 204 });
+    const call = await api.phone.calls.create({
+      from: '+15125550100',
+      to: '+15125550123',
+    });
+    const logged = captureLogs();
+
+    await call.pressDigits('1234#');
+
+    assert.deepEqual(bodyOf('POST', '/v1/phone/calls/vc_1/digits'), {
+      digits: '1234#',
+      vendor: 'telnyx',
+    });
+    assert.ok(
+      messages(logged).every((line) => !line.includes('1234')),
+      'a key press can be a PIN',
+    );
+  });
+
+  it('refuses to press keys on a call with no vendor, before any request', async () => {
+    router.serve('POST', '/v1/phone/calls/transfer', {
+      status: 202,
+      body: { status: 'queued', vendor_call_id: 'vc_2' },
+    });
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+    const call = await api.phone.calls.create({
+      from: '+15125550100',
+      to: '+15125550123',
+    });
+    const second = await call.transfer({
+      from: '+15125550100',
+      to: '+15125550199',
+    });
+    const before = router.received.length;
+
+    await assert.rejects(() => second.pressDigits('1'), ConfigurationError);
+    assert.equal(router.received.length, before);
+  });
+
+  it('transfers into the session of the call, and the second call keeps that session', async () => {
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+    router.serve('POST', '/v1/phone/calls/transfer', {
+      status: 202,
+      body: { status: 'queued', vendor_call_id: 'vc_2' },
+    });
+    const call = await api.phone.calls.create({
+      from: '+15125550100',
+      to: '+15125550123',
+    });
+
+    const second = await call.transfer({
+      from: '+15125550100',
+      to: '+15125550199',
+    });
+
+    assert.deepEqual(bodyOf('POST', '/v1/phone/calls/transfer'), {
+      from: '+15125550100',
+      to: '+15125550199',
+      session_id: 'sess_1',
+    });
+    assert.equal(second.vendorCallId, 'vc_2');
+    assert.equal(second.sessionId, 'sess_1');
+    assert.equal(second.to, '+15125550199');
+  });
+
+  it('lists, searches, buys, attaches, detaches and releases numbers', async () => {
+    router
+      .serve('GET', '/v1/phone/numbers', { body: [number] })
+      .serve('GET', '/v1/phone/numbers/available', {
+        body: { numbers: [], skipped: [] },
+      })
+      .serve('POST', '/v1/phone/numbers', { status: 201, body: number })
+      .serve('POST', '/v1/phone/numbers/%2B15125550100/attach', {
+        body: { number: '+15125550100', trunk_id: 't_1', sip_uri: 'sip:x' },
+      })
+      .serve('DELETE', '/v1/phone/numbers/%2B15125550100/attach', {
+        status: 204,
+      })
+      .serve('DELETE', '/v1/phone/numbers/%2B15125550100', { status: 204 });
+
+    assert.deepEqual(await api.phone.numbers(), [number]);
+    await api.phone.search({
+      country: 'US',
+      areaCode: '512',
+      features: ['voice'],
+      limit: 5,
+    });
+    const searched = router.requestsTo('GET', '/v1/phone/numbers/available')[0]
+      ?.query;
+    assert.equal(searched?.get('country'), 'US');
+    assert.equal(searched?.get('area_code'), '512');
+    assert.equal(searched?.get('limit'), '5');
+    assert.equal(searched?.has('vendor'), false);
+
+    await api.phone.buy({ vendor: 'telnyx', e164: '+15125550100' });
+    assert.deepEqual(bodyOf('POST', '/v1/phone/numbers'), {
+      vendor: 'telnyx',
+      e164: '+15125550100',
+    });
+
+    await api.phone.attach('+15125550100', { allowedIps: ['10.0.0.0/8'] });
+    assert.deepEqual(
+      bodyOf('POST', '/v1/phone/numbers/%2B15125550100/attach'),
+      { allowed_ips: ['10.0.0.0/8'] },
+    );
+    await api.phone.detach('+15125550100');
+    await api.phone.release('+15125550100');
+    assert.equal(
+      router.requestsTo('DELETE', '/v1/phone/numbers/%2B15125550100').length,
+      1,
+    );
+  });
+
+  it('sets and removes the agent of a number', async () => {
+    router
+      .serve('PUT', '/v1/phone/numbers/%2B15125550100/agent', { body: number })
+      .serve('DELETE', '/v1/phone/numbers/%2B15125550100/agent', {
+        status: 204,
+      });
+
+    await api.phone.setAgent('+15125550100', 'support');
+    assert.deepEqual(bodyOf('PUT', '/v1/phone/numbers/%2B15125550100/agent'), {
+      agent: 'support',
+    });
+    await api.phone.removeAgent('+15125550100');
+    assert.equal(
+      router.requestsTo('DELETE', '/v1/phone/numbers/%2B15125550100/agent')
+        .length,
+      1,
+    );
+  });
+});
+
+describe('Agent.startCall with call options', () => {
+  let router: TestRouter;
+  let api: StreamAgents;
+
+  beforeEach(async () => {
+    router = await TestRouter.start();
+    api = new StreamAgents({ url: router.url, customerId: 'local' });
+    router.serve('POST', '/v1/agents/sessions', { status: 201, body: session });
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+  });
+
+  afterEach(async () => {
+    await router.stop();
+  });
+
+  it('detects voicemail on the call and gives the session the action and the vendor', async () => {
+    const agent = new Agent({ name: 'John', client: api });
+    const voicemail: Voicemail = {
+      action: 'leave_message',
+      message: 'Please call us back.',
+    };
+
+    const opening = agent.startCall('+15125550100', '+15125550123', {
+      voicemail,
+      ringTimeout: 45,
+      initialDigits: 'ww1#',
+      custom: { order: '42' },
+    });
+    const connection = await router.socket();
+    const held = await opening;
+
+    assert.deepEqual(router.requestsTo('POST', '/v1/phone/calls')[0]?.body, {
+      from: '+15125550100',
+      to: '+15125550123',
+      ring_timeout_seconds: 45,
+      initial_digits: 'ww1#',
+      custom: { order: '42' },
+      detect_voicemail: true,
+    });
+    const created = router.requestsTo('POST', '/v1/agents/sessions')[0]
+      ?.body as Record<string, unknown>;
+    assert.deepEqual(created.phone, {
+      number: '+15125550100',
+      vendor_call_id: 'vc_1',
+      vendor: 'telnyx',
+      voicemail,
+    });
+    for (const key of ['voicemail', 'ringTimeout', 'initialDigits', 'custom']) {
+      assert.equal(key in created, false, `${key} is not a session field`);
+    }
+
+    connection.socket.close();
+    await held.wait();
+  });
+
+  for (const [name, voicemail, ringTimeout] of [
+    ['an empty message', { action: 'leave_message', message: ' ' }, undefined],
+    [
+      'a message over 1000 characters',
+      { action: 'leave_message', message: 'a'.repeat(1001) },
+      undefined,
+    ],
+    ['a ring over 60 seconds', { action: 'hang_up' }, 61],
+    ['an unknown action', { action: 'call_back' }, undefined],
+  ] as const) {
+    it(`refuses a voicemail action with ${name} before the phone rings`, async () => {
+      const agent = new Agent({ name: 'John', client: api });
+
+      await assert.rejects(
+        () =>
+          agent.startCall('+15125550100', '+15125550123', {
+            voicemail: voicemail as Voicemail,
+            ringTimeout,
+          }),
+        ConfigurationError,
+      );
+      assert.equal(router.received.length, 0);
+    });
+  }
+});

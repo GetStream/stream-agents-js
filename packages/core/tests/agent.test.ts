@@ -458,6 +458,7 @@ describe('Agent', () => {
     assert.deepEqual(body.phone, {
       number: '+15551234567',
       vendor_call_id: 'vc_1',
+      vendor: 'twilio',
     });
 
     connection.socket.close();

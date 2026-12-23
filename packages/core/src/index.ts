@@ -107,6 +107,16 @@ export {
   type TeamLimit,
   type TeamLimitTarget,
 } from './resources/teams.js';
+export {
+  MAX_VOICEMAIL_RING_SECONDS,
+  Phone,
+  PhoneCall,
+  PhoneCalls,
+  type BuyNumber,
+  type NumberSearch,
+  type PlaceCallOptions,
+  type Voicemail,
+} from './resources/phone.js';
 export { USD, type Amount } from './resources/usd.js';
 
 export { Sessions } from './resources/sessions/sessions.js';
@@ -305,6 +315,7 @@ export {
   type Harness,
   type Pipeline,
   type Skill,
+  type StartCallOptions,
   type SyncStamp,
   type WaitForCallOptions,
 } from './agent/types.js';

@@ -9,6 +9,7 @@ import {
   SocketClosedError,
 } from '../errors/index.js';
 import { agentsLoggerSystem } from '../logger.js';
+import { checkVoicemail } from '../resources/phone.js';
 import { Session } from '../session/session.js';
 import { type AttachOptions } from '../session/types.js';
 import { isLive } from '../session/fold/is-live.js';
@@ -29,6 +30,7 @@ import type {
   Folder,
   Harness,
   Pipeline,
+  StartCallOptions,
   WaitForCallOptions,
 } from './types.js';
 import { userIdOf } from './user-id.js';
@@ -203,31 +205,45 @@ export class Agent {
    *
    * The agent placed this call, so it is told it is navigating: recordings are let finish
    * and menus are answered rather than talked over.
+   *
+   * With `voicemail`, the agent hangs up or leaves a message when a machine answers.
+   * `startCall` checks the action before it places the call, so the phone does not ring for a
+   * session the router refuses.
    */
   async startCall(
     from: string,
     to: string,
-    options: CallOptions = {},
+    options: StartCallOptions = {},
   ): Promise<Session> {
     if (!from || !to) {
       throw new ConfigurationError(
         'a call needs a number to ring from and one to ring',
       );
     }
+    const {
+      voicemail,
+      ringTimeout,
+      initialDigits,
+      headers,
+      custom,
+      ...holding
+    } = options;
+    if (voicemail !== undefined) checkVoicemail(voicemail, ringTimeout);
 
     // Placing the call makes its own routing rule pinned to the call of the session it names,
     // so the answered leg arrives in the call this agent is about to join. Attaching the
     // number first would be a second rule for the same number.
-    const placed = await this.client.post('/v1/phone/calls', {
-      body: {
-        from,
-        to,
-        ...(this.options.costTracking
-          ? { tags: this.options.costTracking }
-          : {}),
-      },
+    const placed = await this.client.phone.calls.create({
+      from,
+      to,
+      ringTimeout,
+      initialDigits,
+      headers,
+      custom,
+      detectVoicemail: voicemail !== undefined,
+      tags: this.options.costTracking,
     });
-    if (!placed.session_id) {
+    if (!placed.sessionId) {
       // Answered, and the call placed: not the status 0 of a request that never arrived, which a
       // caller would retry, ringing the person a second time.
       throw new RouterError(
@@ -240,12 +256,17 @@ export class Agent {
 
     return this.open(
       {
-        id: placed.session_id,
+        id: placed.sessionId,
         start_voice: true,
         navigating: true,
-        phone: { number: from, vendor_call_id: placed.vendor_call_id },
+        phone: {
+          number: from,
+          vendor_call_id: placed.vendorCallId,
+          ...(placed.vendor ? { vendor: placed.vendor } : {}),
+          ...(voicemail ? { voicemail } : {}),
+        },
       },
-      options,
+      holding,
     );
   }
 
