@@ -27,12 +27,12 @@ import type { Conversation } from '../agent/conversation';
 import { chatOptions } from '../chatOptions';
 import { useSuggestions } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
-import { VoiceMode } from '../components/VoiceMode';
+import { VoiceMode, VoiceModeButton } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
 
 // The way into voice mode, after the composer.
 const COMPOSER: Partial<MessageComposerFactory> = {
-  TrailingComposerView: VoiceMode,
+  TrailingComposerView: VoiceModeButton,
 };
 
 const Composer = (props: MessageComposerProps) => {
@@ -111,13 +111,15 @@ const OpenConversation = ({ conversation }: { conversation: Conversation }) => {
 
   return (
     <AnsweringContext.Provider value={answering}>
-      <AgentSessionView
-        actions={ACTIONS}
-        componentFactory={COMPONENTS}
-        state={state}
-        suggestions={suggestions}
-        ui={ui}
-      />
+      <VoiceMode conversation={conversation}>
+        <AgentSessionView
+          actions={ACTIONS}
+          componentFactory={COMPONENTS}
+          state={state}
+          suggestions={suggestions}
+          ui={ui}
+        />
+      </VoiceMode>
     </AnsweringContext.Provider>
   );
 };

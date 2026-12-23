@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  type PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line } from 'react-native-svg';
@@ -15,7 +23,6 @@ import {
 } from '@stream-io/stream-agents-react-native/voice';
 
 import type { Conversation } from '../../agent/conversation';
-import { useAppContext } from '../../contexts/AppContext';
 import { useLiveUITurn, VoiceLiveUI } from './VoiceLiveUI';
 
 /** The colors the glow takes while the person is talking. The agent's are the theme's. */
@@ -144,41 +151,50 @@ const VoiceIcon = ({ color, size }: { color: string; size: number }) => (
   </Svg>
 );
 
+const OpenVoiceModeContext = createContext<() => void>(() => {});
+
 /**
- * Opens voice mode on the open conversation: a button after the composer, the size of the attach
- * button before it.
+ * Voice mode on `conversation`, over the chat in it. It stays open whatever the chat shows, such as
+ * a session that failed, which takes the composer and its `VoiceModeButton` off the screen.
  */
-export const VoiceMode = () => {
-  const { conversation } = useAppContext();
-  const [open, setOpen] = useState(false);
-  const size = 48;
-  const close = useCallback(() => setOpen(false), []);
+export const VoiceMode = ({
+  children,
+  conversation,
+}: PropsWithChildren<{ conversation: Conversation }>) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
 
   return (
-    <>
-      <Pressable
-        accessibilityLabel="Start voice mode"
-        accessibilityRole="button"
-        disabled={!conversation}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [
-          styles.button,
-          { borderRadius: size / 2, height: size, width: size },
-          pressed && styles.pressed,
-        ]}
-      >
-        <VoiceIcon color="#005fff" size={22} />
-      </Pressable>
-      <Modal
-        animationType="slide"
-        onRequestClose={close}
-        visible={open && !!conversation}
-      >
-        {open && conversation ? (
+    <OpenVoiceModeContext.Provider value={open}>
+      {children}
+      <Modal animationType="slide" onRequestClose={close} visible={isOpen}>
+        {isOpen ? (
           <VoiceModeScreen conversation={conversation} onClose={close} />
         ) : null}
       </Modal>
-    </>
+    </OpenVoiceModeContext.Provider>
+  );
+};
+
+/** Opens voice mode: a button after the composer, the size of the attach button before it. */
+export const VoiceModeButton = () => {
+  const open = useContext(OpenVoiceModeContext);
+  const size = 48;
+
+  return (
+    <Pressable
+      accessibilityLabel="Start voice mode"
+      accessibilityRole="button"
+      onPress={open}
+      style={({ pressed }) => [
+        styles.button,
+        { borderRadius: size / 2, height: size, width: size },
+        pressed && styles.pressed,
+      ]}
+    >
+      <VoiceIcon color="#005fff" size={22} />
+    </Pressable>
   );
 };
 
