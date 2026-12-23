@@ -2,6 +2,13 @@
 // (isSafari, isWebKit, isIOS, isFirefox, isChrome, isAndroidChromium). Each is false where there
 // is no browser, as on React Native, which has a `navigator` without a `userAgent` to match.
 
+// Ported from stream-video-js@beec92140 packages/client/src/helpers/platforms.ts (isReactNative)
+/** Whether the current runtime is React Native. */
+export const isReactNative = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  return navigator.product?.toLowerCase() === 'reactnative';
+};
+
 /** Whether the current browser is Safari. */
 export const isSafari = (): boolean => {
   if (typeof navigator === 'undefined') return false;

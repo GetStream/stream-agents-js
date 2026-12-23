@@ -2911,7 +2911,11 @@ class AudioLevel: typeof AudioLevel
     new(stream: MediaStream | undefined): AudioLevel
     analyser: any
     context: any
+    gestureAskedAt: any
+    onGesture: any
     read: () => number | null
+    readAskedAt: any
+    resumeSuspended: any
     samples: any
     source: any
     stop: () => void
@@ -3405,7 +3409,11 @@ class AudioLevel: typeof AudioLevel
     new(stream: MediaStream | undefined): AudioLevel
     analyser: any
     context: any
+    gestureAskedAt: any
+    onGesture: any
     read: () => number | null
+    readAskedAt: any
+    resumeSuspended: any
     samples: any
     source: any
     stop: () => void

@@ -1,3 +1,11 @@
+import { USER_GESTURE_EVENTS } from '../call/internal/browsers.js';
+
+/**
+ * How often reading asks a suspended context to resume, and gestures an interrupted one: a tap
+ * fires several gesture events.
+ */
+const RESUME_INTERVAL_MS = 1000;
+
 /** Below this RMS the signal is treated as room noise. */
 const NOISE_FLOOR = 0.01;
 
@@ -40,6 +48,8 @@ export class AudioLevel {
   private readonly source: MediaStreamAudioSourceNode | undefined;
   private readonly analyser: AnalyserNode | undefined;
   private readonly samples: Uint8Array<ArrayBuffer> | undefined;
+  private readAskedAt = 0;
+  private gestureAskedAt = 0;
 
   constructor(stream: MediaStream | undefined) {
     const Context = audioContextClass();
@@ -66,27 +76,58 @@ export class AudioLevel {
       return;
     }
     // A context made outside a user gesture can start suspended.
-    if (context.state === 'suspended')
-      context.resume?.().catch(() => undefined);
+    if (context.state === 'suspended') this.resumeSuspended();
+    if (typeof document !== 'undefined') {
+      for (const type of USER_GESTURE_EVENTS) {
+        document.addEventListener(type, this.onGesture, { capture: true });
+      }
+    }
   }
 
   /**
    * The level now, or null where it is unknown: without Web Audio, and while the context is not
    * running. A context made outside a gesture starts suspended, and iOS interrupts one on a call;
-   * either hears nothing, and that is not silence. Each such read asks it to resume, which a
-   * browser allows once the page has had a tap.
+   * either hears nothing, and that is not silence. Reading asks a suspended one to resume, at
+   * most once a second, which a browser allows once the page has had a tap. An interrupted one is
+   * left to the system, or to a gesture: resumed while Siri or a call still has the audio, its
+   * output fails to start (see `SharedAudioContext`).
    */
   read(): number | null {
     if (!this.analyser || !this.samples || !this.context) return null;
     if (this.context.state !== 'running') {
-      this.context.resume?.().catch(() => undefined);
+      if (this.context.state === 'suspended') this.resumeSuspended();
       return null;
     }
     this.analyser.getByteTimeDomainData(this.samples);
     return levelFromRms(rootMeanSquare(this.samples));
   }
 
+  /** Asks a suspended context to resume, unless it was asked just now. */
+  private resumeSuspended(): void {
+    const now = Date.now();
+    if (now - this.readAskedAt < RESUME_INTERVAL_MS) return;
+    this.readAskedAt = now;
+    this.context?.resume?.().catch(() => undefined);
+  }
+
+  /** A gesture resumes a suspended context whenever it comes: Safari allows it only from there. */
+  private readonly onGesture = (): void => {
+    const { context } = this;
+    if (!context || context.state === 'running') return;
+    if (context.state !== 'suspended') {
+      const now = Date.now();
+      if (now - this.gestureAskedAt < RESUME_INTERVAL_MS) return;
+      this.gestureAskedAt = now;
+    }
+    context.resume?.().catch(() => undefined);
+  };
+
   stop(): void {
+    if (typeof document !== 'undefined') {
+      for (const type of USER_GESTURE_EVENTS) {
+        document.removeEventListener(type, this.onGesture, { capture: true });
+      }
+    }
     this.source?.disconnect();
     this.analyser?.disconnect();
     if (this.context && this.context.state !== 'closed')

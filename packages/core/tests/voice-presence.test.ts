@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import type { Turn } from '../src/index.js';
 import {
@@ -11,6 +11,7 @@ import {
   rootMeanSquare,
   sentenceIn,
 } from '../src/voice.js';
+import { useFakeClock } from './clock.js';
 
 const idle = {
   agentAudible: false,
@@ -207,59 +208,99 @@ describe('the level of a voice', () => {
 });
 
 describe('AudioLevel', () => {
-  it('reads no level while its context is not running, and asks it to resume at each read', () => {
+  /** An audio context that starts suspended and keeps the state it was in at each resume. */
+  class Context {
+    static last: Context;
+    static resumed: string[] = [];
+    state = 'suspended';
+    constructor() {
+      Context.last = this;
+    }
+    createMediaStreamSource() {
+      return { connect: () => undefined, disconnect: () => undefined };
+    }
+    createAnalyser() {
+      return {
+        fftSize: 0,
+        disconnect: () => undefined,
+        getByteTimeDomainData: (samples: Uint8Array) => samples.fill(255),
+      };
+    }
+    async resume() {
+      Context.resumed.push(this.state);
+    }
+    async close() {}
+  }
+  const heard = () =>
+    new AudioLevel({ getAudioTracks: () => [{}] } as unknown as MediaStream);
+  const scope = globalThis as { window?: unknown; document?: unknown };
+
+  beforeEach(() => {
+    Context.resumed = [];
+    scope.window = { AudioContext: Context };
+  });
+  afterEach(() => {
+    delete scope.window;
+    delete scope.document;
+  });
+
+  it('reads no level while its context is not running, and asks only a suspended one to resume, once a second', (t) => {
     // A context made outside a gesture starts suspended, and iOS interrupts one on a call: a
     // level of 0 from it would read as silence, where the level is unknown.
-    const resumed: string[] = [];
-    class Context {
-      static last: Context;
-      state = 'suspended';
-      constructor() {
-        Context.last = this;
+    const clock = useFakeClock(t);
+    /** Reads for two seconds, as often as `VoiceState` does. */
+    const reading = (expected: number | null) => {
+      Context.resumed = [];
+      for (let elapsed = 0; elapsed < 2000; elapsed += 40) {
+        clock.tick(40);
+        assert.equal(level.read(), expected);
       }
-      createMediaStreamSource() {
-        return { connect: () => undefined, disconnect: () => undefined };
-      }
-      createAnalyser() {
-        return {
-          fftSize: 0,
-          disconnect: () => undefined,
-          getByteTimeDomainData: (samples: Uint8Array) => samples.fill(255),
-        };
-      }
-      async resume() {
-        resumed.push(this.state);
-      }
-      async close() {}
-    }
-    const scope = globalThis as { window?: unknown };
-    scope.window = { AudioContext: Context };
-    try {
-      const level = new AudioLevel({
-        getAudioTracks: () => [{}],
-      } as unknown as MediaStream);
-      const asked = resumed.length;
+      return Context.resumed;
+    };
+    const level = heard();
+    assert.deepEqual(Context.resumed, ['suspended'], 'as it is made');
 
-      assert.equal(level.read(), null, 'suspended');
-      Context.last.state = 'interrupted';
-      assert.equal(level.read(), null, 'interrupted');
-      assert.equal(
-        resumed.length,
-        asked + 2,
-        'each read asks the context to resume',
-      );
+    assert.deepEqual(reading(null), ['suspended', 'suspended']);
+    // Resumed while Siri talks, the output fails to start: left to the system, or a gesture.
+    Context.last.state = 'interrupted';
+    assert.deepEqual(reading(null), []);
+    Context.last.state = 'running';
+    assert.deepEqual(reading(1), []);
+    level.stop();
+  });
 
-      Context.last.state = 'running';
-      assert.equal(level.read(), 1);
-      assert.equal(
-        resumed.length,
-        asked + 2,
-        'a running context is not asked again',
-      );
-      level.stop();
-    } finally {
-      delete scope.window;
-    }
+  it('resumes a suspended context on a gesture, though a read has just asked it to', (t) => {
+    const clock = useFakeClock(t);
+    const page = new EventTarget();
+    scope.document = page;
+    const level = heard();
+    clock.tick(1000);
+    level.read();
+    Context.resumed = [];
+
+    // Safari resumes it only from within the gesture.
+    page.dispatchEvent(new Event('click'));
+    assert.deepEqual(Context.resumed, ['suspended']);
+    level.stop();
+  });
+
+  it('resumes an interrupted context on a gesture, once per tap, until stopped', (t) => {
+    const clock = useFakeClock(t);
+    const page = new EventTarget();
+    scope.document = page;
+    const level = heard();
+    Context.last.state = 'interrupted';
+    Context.resumed = [];
+    clock.tick(1000);
+
+    page.dispatchEvent(new Event('touchend'));
+    page.dispatchEvent(new Event('click'));
+    assert.deepEqual(Context.resumed, ['interrupted']);
+
+    level.stop();
+    clock.tick(1000);
+    page.dispatchEvent(new Event('click'));
+    assert.deepEqual(Context.resumed, ['interrupted']);
   });
 
   it('reads no level, and throws nothing, where the browser refuses to hear the stream', () => {
@@ -273,18 +314,11 @@ describe('AudioLevel', () => {
         closed.push('closed');
       }
     }
-    const scope = globalThis as { window?: unknown };
     scope.window = { AudioContext: Refusing };
-    try {
-      const level = new AudioLevel({
-        getAudioTracks: () => [{}],
-      } as unknown as MediaStream);
+    const level = heard();
 
-      assert.equal(level.read(), null);
-      level.stop();
-      assert.deepEqual(closed, ['closed'], 'the refused context is let go of');
-    } finally {
-      delete scope.window;
-    }
+    assert.equal(level.read(), null);
+    level.stop();
+    assert.deepEqual(closed, ['closed'], 'the refused context is let go of');
   });
 });

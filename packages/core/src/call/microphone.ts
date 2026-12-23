@@ -2,8 +2,13 @@ import { StateStore } from '@stream-io/state-store';
 
 import { TrackType } from '../generated/sfu/video/sfu/models/models.js';
 import { CallingState } from './call-state.js';
+import { isWebKit } from './internal/browsers.js';
 import { settled, withoutConcurrency } from './internal/concurrency.js';
 import { callLogger } from './internal/logger.js';
+import {
+  promiseWithResolvers,
+  type PromiseWithResolvers,
+} from './internal/promise.js';
 import type { MediaPlatform } from './media-platform.js';
 
 // Ported from stream-video-js@87866c1d9 packages/client/src/devices/devices.ts (audioDeviceConstraints)
@@ -18,6 +23,7 @@ export type MicrophoneCall = {
   readonly callingState: CallingState;
   publish(stream: MediaStream, trackType: TrackType): Promise<void>;
   stopPublish(...trackTypes: TrackType[]): Promise<void>;
+  refreshPublishedTrack(trackType: TrackType): Promise<void>;
   isPublishing(trackType: TrackType): boolean;
   canPublish(trackType: TrackType): boolean;
 };
@@ -31,10 +37,12 @@ export type MicrophoneState = {
 /**
  * The microphone: stream-video-js's `MicrophoneManager` in its default `stop-tracks` mode, the
  * part an audio-only agent call uses. Enabling captures a new stream from the platform and
- * publishes it once the call is JOINED; disabling unpublishes it and stops its tracks.
+ * publishes it once the call is JOINED; disabling unpublishes it and stops its tracks. A track
+ * that ends by itself, such as a headset's unplugged, turns the microphone off.
  *
  * Not ported: device selection and persistence, filters, noise cancellation, speaking-while-
- * muted detection, track-ended recovery and call-settings media constraints (`extra_opts`).
+ * muted detection, turning the microphone on again after an interruption ended its track, and
+ * call-settings media constraints (`extra_opts`).
  */
 export class Microphone {
   readonly state = new StateStore<MicrophoneState>({
@@ -48,6 +56,8 @@ export class Microphone {
   private readonly platform: MediaPlatform;
   private publishDeferred = false;
   private optimisticEnabled = false;
+  /** Resolved for the starts asked for before a forced stop: they go no further. */
+  private abandoned: PromiseWithResolvers<void> = promiseWithResolvers();
 
   constructor(call: MicrophoneCall, platform: MediaPlatform) {
     this.call = call;
@@ -66,10 +76,12 @@ export class Microphone {
   enable = async () => {
     if (this.optimisticEnabled) return;
     this.optimisticEnabled = true;
+    const { abandoned } = this;
     await withoutConcurrency(this.statusChangeConcurrencyTag, async () => {
+      if (abandoned.isResolved()) return;
       try {
-        await this.unmuteStream();
-        this.state.partialNext({ enabled: true });
+        const started = await this.unmuteStream(abandoned.promise);
+        if (started) this.state.partialNext({ enabled: true });
       } catch (err) {
         this.optimisticEnabled = this.enabled;
         throw err;
@@ -78,9 +90,18 @@ export class Microphone {
   };
 
   // Ported from stream-video-js@87866c1d9 packages/client/src/devices/DeviceManager.ts (disable)
+  /**
+   * Deviation: with `forceStop`, as the call is left, a start still waiting on the platform is
+   * abandoned rather than waited for. The person may never answer the permission prompt, and a
+   * stream that comes after is stopped as it lands.
+   */
   disable = async (forceStop = false) => {
     if (!forceStop && !this.optimisticEnabled) return;
     this.optimisticEnabled = false;
+    if (forceStop) {
+      this.abandoned.resolve();
+      this.abandoned = promiseWithResolvers();
+    }
     await withoutConcurrency(this.statusChangeConcurrencyTag, async () => {
       try {
         await this.muteStream();
@@ -147,8 +168,65 @@ export class Microphone {
     }
   };
 
+  /** Opens the microphone, or resolves with undefined once `abandoned` does. */
+  private openStream = async (
+    abandoned: Promise<void>,
+  ): Promise<MediaStream | undefined> => {
+    const opening = this.platform.getMicrophone(DEFAULT_CONSTRAINTS);
+    const stream = await Promise.race([opening, abandoned]);
+    if (!stream) {
+      opening.then(
+        (late) => {
+          late.getTracks().forEach((t) => t.stop());
+          releaseStream(late);
+        },
+        () => undefined,
+      );
+      return undefined;
+    }
+    this.watchTracks(stream);
+    return stream;
+  };
+
+  // Ported from stream-video-js@beec92140 packages/client/src/devices/DeviceManager.ts
+  // (handleTrackEnded, createTrackMuteHandler)
+  /** Follows what the system does to the microphone's tracks, while it is this one that is on. */
+  private watchTracks = (stream: MediaStream) => {
+    const isCurrent = () => this.enabled && this.mediaStream === stream;
+    const onEnded = async () => {
+      await this.statusChangeSettled().catch(() => undefined);
+      if (!isCurrent()) return;
+      this.logger.warn('The microphone went away: turning it off');
+      await this.disable();
+    };
+    // WebKit's `RTCRtpSender` encoder can stay stalled after an audio session interruption, such
+    // as Siri or a phone call, though the track is unmuted: the sender is re-armed. Not while the
+    // page is hidden, where the encoder doesn't resume anyway.
+    const onUnmute = async () => {
+      if (!isWebKit() || document.visibilityState === 'hidden') return;
+      // In turn with muting, which would otherwise find no track on the sender to stop.
+      await withoutConcurrency(this.statusChangeConcurrencyTag, async () => {
+        if (!isCurrent()) return;
+        await this.call.refreshPublishedTrack(TrackType.AUDIO);
+      });
+    };
+    for (const track of stream.getTracks()) {
+      track.addEventListener('ended', () => {
+        onEnded().catch((err: unknown) => {
+          this.logger.warn('Failed to turn the ended microphone off', err);
+        });
+      });
+      track.addEventListener('unmute', () => {
+        onUnmute().catch((err: unknown) => {
+          this.logger.warn('Failed to refresh the track on system unmute', err);
+        });
+      });
+    }
+  };
+
   // Ported from stream-video-js@87866c1d9 packages/client/src/devices/DeviceManager.ts (unmuteStream)
-  private unmuteStream = async () => {
+  /** Resolves with whether the microphone is on: not when `abandoned` came first. */
+  private unmuteStream = async (abandoned: Promise<void>): Promise<boolean> => {
     this.logger.debug('Starting stream');
     let stream: MediaStream;
     const current = this.mediaStream;
@@ -158,7 +236,9 @@ export class Microphone {
         t.enabled = true;
       });
     } else {
-      stream = await this.platform.getMicrophone(DEFAULT_CONSTRAINTS);
+      const opened = await this.openStream(abandoned);
+      if (!opened) return false;
+      stream = opened;
     }
     if (this.call.callingState === CallingState.JOINED) {
       try {
@@ -183,6 +263,7 @@ export class Microphone {
     if (this.mediaStream !== stream) {
       this.state.partialNext({ mediaStream: stream });
     }
+    return true;
   };
 }
 

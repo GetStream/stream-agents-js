@@ -30,6 +30,12 @@ export type SessionCameraState = {
   readonly failure: StreamAgentsError | undefined;
 };
 
+/**
+ * What turned each camera on last. A device has one camera and every session shares it, so a
+ * session stops it only while no other has started it since.
+ */
+const startedLast = new WeakMap<MediaCamera, Looking>();
+
 const OFF: SessionCameraState = Object.freeze({
   isCameraEnabled: false,
   isCameraStarting: false,
@@ -124,6 +130,7 @@ export class SessionCamera {
       if (!current()) {
         return;
       }
+      startedLast.set(camera, looking);
       try {
         await camera.start(
           ({ id, capturedAt }) => {
@@ -146,14 +153,14 @@ export class SessionCamera {
       } catch (cause) {
         if (current()) {
           this.looking = undefined;
-          camera.stop();
+          stopCamera(looking);
           this.failed(cause);
         }
         throw cause;
       }
       if (!current()) {
         // Turned off, or the session ended, while it started: not left looking for nobody.
-        camera.stop();
+        stopCamera(looking);
         return;
       }
       looking.unprovide = this.session.provideCameraFrames(this.frames);
@@ -178,7 +185,8 @@ export class SessionCamera {
     }
     this.looking = undefined;
     looking.unprovide?.();
-    looking.camera.stop();
+    looking.unprovide = undefined;
+    stopCamera(looking);
     this.frames.clear();
     publishChanged(this.state, {
       ...this.state.getLatestValue(),
@@ -203,6 +211,14 @@ type Looking = {
   /** Stops the session answering the agent from this camera's frames. */
   unprovide: (() => void) | undefined;
 };
+
+/** Stops the camera `looking` turned on, unless another session has turned it on since. */
+function stopCamera(looking: Looking): void {
+  const last = startedLast.get(looking.camera);
+  if (last === undefined || last === looking) {
+    looking.camera.stop();
+  }
+}
 
 /**
  * The camera to look through: the registered platform's, as React Native's is, else the page's,

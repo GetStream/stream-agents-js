@@ -169,6 +169,16 @@ export function createBrowserCamera(
       }
       return;
     }
+    if (environment.document().visibilityState === 'hidden') {
+      // Hidden while the browser asked, which nothing listened for yet: it goes off as it would
+      // have once on.
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
+      stop();
+      onEnded();
+      return;
+    }
     running = run(stream, mine, onFrame, onEnded);
   };
 

@@ -229,6 +229,25 @@ describe('VoiceSession camera on the audio-only call', () => {
     assert.equal(camera.isOn, false, 'off once the session ends');
   });
 
+  it('leaves on, as it leaves the call, a camera the session was already turning on (D7)', async () => {
+    const [owner] = await started();
+    const voice = VoiceSession.of(owner.session);
+    await voice.join();
+    let open = (): void => undefined;
+    camera.held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const chat = owner.session.camera.setCameraEnabled(true);
+    const joined = voice.setCameraEnabled(true);
+    open();
+    await Promise.all([chat, joined]);
+    assert.equal(enabled(voice), true);
+    await voice.leave();
+
+    assert.equal(camera.isOn, true);
+    await owner.end();
+  });
+
   it('turns off, as it leaves the call, a camera it turned on even once the session had it', async () => {
     const [owner] = await started();
     const voice = VoiceSession.of(owner.session);

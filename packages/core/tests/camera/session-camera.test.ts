@@ -9,6 +9,7 @@ import {
 } from '../../src/index.js';
 import { plugVoiceCalls } from '../../src/voice-call/calls.js';
 import { TestRouter, type Connection } from '../router.js';
+import { until } from '../stream-chat.js';
 import { FakeCamera, fakePlatform } from '../voice-call/fake-call.js';
 
 const asked = (atMs: number, limit: number) => ({
@@ -137,6 +138,28 @@ describe('session.camera', () => {
     assert.deepEqual(shown(), { ...off, isCameraEnabled: true });
     await session.close();
     assert.deepEqual(shown(), off);
+  });
+
+  it("leaves another session's camera on when a start taken back lands late", async () => {
+    const [first] = await opened();
+    const [second] = await opened();
+    let open = (): void => undefined;
+    camera.held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const takenBack = first.camera.setCameraEnabled(true);
+    await until(() => log.includes('camera.start'));
+    await first.camera.setCameraEnabled(false);
+    camera.held = undefined;
+    await second.camera.setCameraEnabled(true);
+    open();
+    await takenBack;
+
+    assert.equal(enabled(second), true);
+    assert.equal(camera.isOn, true);
+    await second.close();
+    assert.equal(camera.isOn, false);
+    await first.close();
   });
 
   it('goes off when the session closes', async () => {

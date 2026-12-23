@@ -374,7 +374,9 @@ export class VoiceSession {
     if (!this.state.getLatestValue().call || this.phase.kind === 'leaving') {
       return;
     }
-    if (!camera.state.getLatestValue().isCameraEnabled) {
+    // One the text chat has on, or is turning on, stays the chat's.
+    const { isCameraEnabled, isCameraStarting } = camera.state.getLatestValue();
+    if (!isCameraEnabled && !isCameraStarting) {
       this.cameraOwned = true;
     }
     const generation = this.generation;

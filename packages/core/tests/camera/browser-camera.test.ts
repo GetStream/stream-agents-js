@@ -305,6 +305,27 @@ describe('browserCamera', () => {
     }
   });
 
+  it('goes off at once when the page was hidden while it started', async () => {
+    const page = new FakePage();
+    const camera = createBrowserCamera(page.environment);
+    const ended: unknown[] = [];
+    let open = (): void => undefined;
+    page.held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const starting = camera.start(
+      () => undefined,
+      (failure) => ended.push(failure),
+    );
+    page.hide();
+    open();
+    await starting;
+
+    assert.deepEqual(ended, [undefined]);
+    assert.equal(page.streams[0]!.track.stopped, true);
+    assert.equal(camera.preview.getLatestValue().stream, undefined);
+  });
+
   it('goes off with a failure when the camera goes away', async () => {
     const page = new FakePage();
     const camera = createBrowserCamera(page.environment);

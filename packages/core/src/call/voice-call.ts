@@ -39,7 +39,7 @@ import {
 } from './internal/utils.js';
 import { LocationHint } from './location.js';
 import { ConfigurationError } from '../errors/configuration-error.js';
-import { isAndroidChromium } from './internal/browsers.js';
+import { isAndroidChromium, isReactNative } from './internal/browsers.js';
 import type { AudioPlayback, MediaPlatform } from './media-platform.js';
 import { Microphone } from './microphone.js';
 import { MuteStateSync } from './mute-state-sync.js';
@@ -231,6 +231,8 @@ export class VoiceCallClient implements VoiceCall {
         },
         publish: (stream, trackType) => this.publish(stream, trackType),
         stopPublish: (...trackTypes) => this.stopPublish(...trackTypes),
+        refreshPublishedTrack: async (trackType) =>
+          this.publisher?.refreshTrack(trackType),
         isPublishing: (trackType) => !!this.publisher?.isPublishing(trackType),
         canPublish: (trackType) => this.canPublish(trackType),
       },
@@ -269,6 +271,18 @@ export class VoiceCallClient implements VoiceCall {
         this.playback?.microphoneReleased();
       }
     });
+
+    // Deviation: a page that captures may play audio without a gesture in WebKit, so what was
+    // blocked before the microphone came on, as when joined muted, is played once it is.
+    this.microphone.state.subscribeWithSelector(
+      ({ enabled }) => ({ enabled }),
+      ({ enabled }) => {
+        if (!enabled || !this.state.getLatestValue().isAudioBlocked) return;
+        this.resumeAudio().catch((err: unknown) => {
+          this.logger.warn('Failed to play what was blocked', err);
+        });
+      },
+    );
   }
 
   /**
@@ -1705,7 +1719,8 @@ export class VoiceCallClient implements VoiceCall {
     const stale = trackTypes.filter((t) => !kept.includes(t));
     if (stale.length === 0) return;
     try {
-      await publisher.detachTracks(...stale);
+      if (isReactNative()) await publisher.detachTracks(...stale);
+      else await publisher.stopTracks(...stale);
       await this.updateLocalStreamState(undefined, ...stale);
     } catch (err) {
       this.logger.warn('Failed to unpublish after a failed publish', err);

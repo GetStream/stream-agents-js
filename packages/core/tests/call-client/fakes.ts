@@ -33,6 +33,8 @@ export const AUDIO_OFFER_SDP = [
 /** A track the fake microphone hands out. */
 export class FakeTrack extends EventTarget {
   static next = 0;
+  /** Every clone made, for a test to see what became of it; it empties this first. */
+  static clones: FakeTrack[] = [];
   readonly id = `track-${FakeTrack.next++}`;
   readonly kind = 'audio';
   enabled = true;
@@ -41,8 +43,15 @@ export class FakeTrack extends EventTarget {
   stop() {
     this.readyState = 'ended';
   }
+  /** Ends by itself, as when the device goes away. */
+  end() {
+    this.readyState = 'ended';
+    this.dispatchEvent(new Event('ended'));
+  }
   clone(): FakeTrack {
-    return new FakeTrack();
+    const clone = new FakeTrack();
+    FakeTrack.clones.push(clone);
+    return clone;
   }
 }
 
