@@ -42,9 +42,14 @@ class StreamAgentsAgentControllerTest {
   private var hasFailed = false
 
   /** The task the tab opened in. */
-  private val task = ShadowAppTask.newInstance().also {
+  private val task = taskOf(SignInTabActivity::class.java, id = 100)
+
+  private fun taskOf(base: Class<*>, id: Int): AppTask = ShadowAppTask.newInstance().also {
     shadowOf(it).setTaskInfo(
-      RecentTaskInfo().apply { baseIntent = Intent(activity, SignInTabActivity::class.java) },
+      RecentTaskInfo().apply {
+        baseIntent = Intent(activity, base)
+        persistentId = id
+      },
     )
   }
 
@@ -53,10 +58,15 @@ class StreamAgentsAgentControllerTest {
     shadowOf(activity.getSystemService(ActivityManager::class.java)).setAppTasks(tasks.toList())
 
   @Before
-  fun openSignIn() {
-    setTasks(task)
+  fun openFirst() {
     controller.initialize()
     context.onHostResume(activity)
+    openSignIn()
+    setTasks(task)
+    context.onHostPause()
+  }
+
+  private fun openSignIn() {
     controller.openAuthSession(
       "https://router.example.com/launch/abc#handoff_token=t",
       "myapp",
@@ -67,7 +77,6 @@ class StreamAgentsAgentControllerTest {
         }
       },
     )
-    context.onHostPause()
   }
 
   /** A link on the app's scheme, which brings the app to the front, as Android delivers it. */
@@ -122,6 +131,83 @@ class StreamAgentsAgentControllerTest {
 
     base.pause().resume()
     assertTrue(base.get().isFinishing)
+  }
+
+  // In a window of its own, the tab leaves the app resumed, so the app's lifecycle tells nothing.
+  @Test
+  fun `closing the tab ends the sign-in without the app coming back`() {
+    val base = tabBase().setup()
+    assertNull(returned)
+
+    base.pause().resume()
+    assertEquals("", returned)
+  }
+
+  @Test
+  fun `closing the tab brings the app to the front, whatever was behind the tab`() {
+    val app = taskOf(Activity::class.java, id = activity.taskId)
+    setTasks(task, app)
+    tabBase().setup().pause().resume()
+    assertTrue(shadowOf(app).hasMovedToFront())
+  }
+
+  @Test
+  fun `closing the tab's window or its card in Recents ends the sign-in`() {
+    val base = tabBase().setup().pause().stop()
+    base.get().finish()
+    base.destroy()
+    assertEquals("", returned)
+  }
+
+  @Test
+  fun `Android reclaiming the activity under the tab leaves the sign-in waiting`() {
+    tabBase().setup().pause().stop().destroy()
+    assertNull(returned)
+  }
+
+  @Test
+  fun `an earlier sign-in's tab going away leaves the one open now waiting`() {
+    val earlier = tabBase().setup().pause().stop()
+    openSignIn()
+    assertEquals("", returned)
+    returned = null
+
+    earlier.get().finish()
+    earlier.destroy()
+    assertNull(returned)
+  }
+
+  @Test
+  fun `coming back to the app brings back the tab while it is open`() {
+    context.onHostResume(activity)
+    assertTrue(shadowOf(task).hasMovedToFront())
+    assertNull(returned)
+  }
+
+  @Test
+  fun `coming back to the app ends the sign-in once the tab is gone`() {
+    setTasks()
+    context.onHostResume(activity)
+    assertEquals("", returned)
+  }
+
+  @Test
+  fun `a tab left from before the app restarted goes when the app comes back`() {
+    openLink(OWN)
+    val left = taskOf(SignInTabActivity::class.java, id = 101)
+    setTasks(left)
+    context.onHostPause()
+    context.onHostResume(activity)
+    assertTrue(shadowOf(left).isFinishedAndRemoved)
+  }
+
+  @Test
+  fun `a tab left from before the app restarted goes when another sign-in opens`() {
+    openLink(OWN)
+    val left = taskOf(SignInTabActivity::class.java, id = 101)
+    setTasks(left)
+    openSignIn()
+    assertTrue(shadowOf(left).isFinishedAndRemoved)
   }
 
   @Test
@@ -181,9 +267,10 @@ class StreamAgentsAgentControllerTest {
   }
 
   @Test
-  fun `coming back without a link after another sign-in's confirmation ends it as closed`() {
+  fun `closing the tab after another sign-in's confirmation ends it as closed`() {
     openLink(FOREIGN)
     context.onHostPause()
+    setTasks()
     context.onHostResume(activity)
     assertEquals("", returned)
   }
