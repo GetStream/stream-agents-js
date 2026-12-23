@@ -193,6 +193,10 @@ export class Consents {
     sent.refusedOn = socket;
     sent.refusal ??= setTimeout(() => {
       fail();
+      if (sent.sentOn !== sent.refusedOn) {
+        // The copy this socket carried is unanswered: its refusal is not of the next one.
+        this.refusesLate = sent.sentOn;
+      }
       // On the socket of now: one that came back since has carried it too.
       if (sent.sentOn) {
         this.send(sent.sentOn);

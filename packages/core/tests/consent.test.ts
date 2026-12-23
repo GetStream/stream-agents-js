@@ -121,6 +121,27 @@ describe('Consents', () => {
     assert.ok((await standing(next)) instanceof RouterError);
   });
 
+  it('leaves the next one alone when the one before failed with its last copy unanswered', async () => {
+    const confirming = consents.confirm(confirmation('auth_1'), first);
+    const next = consents.confirm(confirmation('auth_2'), first);
+    comeBack();
+    consents.take(REFUSED, second);
+    second.open = false;
+    const third = new TestSocket();
+    consents.send(third);
+
+    mock.timers.tick(10_000);
+    assert.ok((await standing(confirming)) instanceof RouterError);
+    assert.deepEqual(third.sent, ['auth_1', 'auth_2']);
+
+    // The answer to the copy of the first one that the third socket carried.
+    consents.take(REFUSED, third);
+    assert.equal(await standing(next), 'pending');
+    consents.take(connected('auth_2'), third);
+
+    assert.equal(await next, 'connected');
+  });
+
   it('sends one that a closing socket would not take on the next socket', async () => {
     first.closing = true;
     const confirming = consents.confirm(confirmation('auth_1'), first);
