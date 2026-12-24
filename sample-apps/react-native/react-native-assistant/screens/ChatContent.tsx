@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -17,28 +17,26 @@ import {
   AIUIHost,
   isAnswering,
   MessageComposer,
-  type MessageComposerFactory,
   type MessageComposerProps,
   type MessageListActions,
+  thinkHarderChatOption,
+  useAgentTranslation,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
 import { useDrawerStatus } from 'expo-router/drawer';
 
 import type { Conversation } from '../agent/conversation';
-import { chatOptions } from '../chatOptions';
 import { useSuggestions } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
-import { VoiceMode, VoiceModeButton } from '../components/VoiceMode';
+import { useOpenVoiceMode, VoiceMode } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
-
-// The way into voice mode, after the composer.
-const COMPOSER: Partial<MessageComposerFactory> = {
-  TrailingComposerView: VoiceModeButton,
-};
 
 const Composer = (props: MessageComposerProps) => {
   const { composerState, state } = props;
   const { startsWriting } = useAppContext();
+  const openVoiceMode = useOpenVoiceMode();
+  const { t } = useAgentTranslation();
+  const chatOptions = useMemo(() => [thinkHarderChatOption(t)], [t]);
 
   // Once the drawer it was asked for in has closed, which hides the keyboard.
   const drawer = useDrawerStatus();
@@ -69,7 +67,7 @@ const Composer = (props: MessageComposerProps) => {
     <MessageComposer
       {...props}
       chatOptions={chatOptions}
-      composerFactory={COMPOSER}
+      onStartVoice={openVoiceMode}
     />
   );
 };

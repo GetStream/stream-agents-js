@@ -4630,6 +4630,7 @@ __metadata:
     expo-audio: "npm:~58.0.12"
     expo-clipboard: "npm:~58.0.3"
     expo-constants: "npm:~58.0.11"
+    expo-document-picker: "npm:~58.0.5"
     expo-image-picker: "npm:~58.0.10"
     expo-linking: "npm:~58.0.12"
     expo-media-library: "npm:~58.0.15"
@@ -4714,6 +4715,7 @@ __metadata:
     "@react-native-camera-roll/camera-roll": "*"
     "@react-native-clipboard/clipboard": "*"
     "@react-native-community/netinfo": "*"
+    "@react-native-documents/picker": ">=10.0.0"
     "@shopify/react-native-skia": ">=2.0.0"
     "@stream-io/react-native-webrtc": ^156.0.0
     "@stream-io/react-native-webrtc-audio-only": ^156.0.2
@@ -4721,6 +4723,7 @@ __metadata:
     expo: ">=53.0.0"
     expo-audio: "*"
     expo-clipboard: "*"
+    expo-document-picker: "*"
     expo-image-picker: "*"
     expo-media-library: "*"
     expo-video: "*"
@@ -4744,6 +4747,8 @@ __metadata:
       optional: true
     "@react-native-community/netinfo":
       optional: true
+    "@react-native-documents/picker":
+      optional: true
     "@shopify/react-native-skia":
       optional: true
     "@stream-io/react-native-webrtc":
@@ -4755,6 +4760,8 @@ __metadata:
     expo-audio:
       optional: true
     expo-clipboard:
+      optional: true
+    expo-document-picker:
       optional: true
     expo-image-picker:
       optional: true
@@ -8289,6 +8296,15 @@ __metadata:
     expo: "*"
     react-native: "*"
   checksum: 10/33cfb477dbf49ed969b5e3ffe77490a56d13a6874425496d2a193a0993a76f10ea2471b5ff817438e5f01040a3fcb277a0a56e3c8206846a4a671dd4ea4bbf77
+  languageName: node
+  linkType: hard
+
+"expo-document-picker@npm:~58.0.5":
+  version: 58.0.5
+  resolution: "expo-document-picker@npm:58.0.5"
+  peerDependencies:
+    expo: "*"
+  checksum: 10/1b28d646a031ee6e061623d0675d3d238eae6996c357747415e725e290126abbe23b565d5b81b79778afc04208dd4f3c19b92dc4ced244ca4964aae558b20a6b
   languageName: node
   linkType: hard
 

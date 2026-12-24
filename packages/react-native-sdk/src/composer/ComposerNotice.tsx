@@ -9,39 +9,27 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import {
-  ExclamationCircleIcon,
-  ExclamationTriangleFillIcon,
-  InfoIcon,
-} from '../internal/icons/ComposerIcons';
+import { ExclamationCircleIcon } from '../internal/icons/ComposerIcons';
 import { FADE_IN, FADE_OUT, SETTLE } from '../internal/motion';
 import { primitives } from '../internal/tokens';
 import { useAgentTheme } from '../theme/context';
 
-export type ComposerNoticeKind = 'info' | 'error' | 'warning';
-
 export type ComposerNoticeProps = {
-  readonly kind: ComposerNoticeKind;
   readonly text: string;
-  readonly action?: { readonly label: string; readonly onPress: () => void };
+  readonly action: { readonly label: string; readonly onPress: () => void };
   readonly testID?: string;
 };
 
-/** Why the picked photos can't be sent yet, or why no more fit, with a fix where there is one. */
+/** Why what was picked couldn't be sent, with a way to try it again. */
 export const ComposerNotice = ({
   action,
-  kind,
   testID,
   text,
 }: ComposerNoticeProps) => {
   const {
     colors: {
       accentError,
-      accentPrimary,
-      accentPrimarySubtle,
-      accentWarning,
       backgroundUtilityErrorSubtle,
-      backgroundUtilityWarningSubtle,
       buttonPrimaryText,
       textPrimary,
     },
@@ -54,54 +42,30 @@ export const ComposerNotice = ({
     }
   }, [text]);
 
-  const { background, color, Icon } =
-    kind === 'error'
-      ? {
-          background: backgroundUtilityErrorSubtle,
-          color: accentError,
-          Icon: ExclamationCircleIcon,
-        }
-      : kind === 'warning'
-        ? {
-            background: backgroundUtilityWarningSubtle,
-            color: accentWarning,
-            Icon: ExclamationTriangleFillIcon,
-          }
-        : {
-            background: accentPrimarySubtle,
-            color: accentPrimary,
-            Icon: InfoIcon,
-          };
-
   return (
     <Animated.View
       accessibilityLiveRegion="polite"
       entering={FADE_IN}
       exiting={FADE_OUT}
       layout={SETTLE}
-      style={[styles.notice, { backgroundColor: background }]}
+      style={[styles.notice, { backgroundColor: backgroundUtilityErrorSubtle }]}
       testID={testID}
     >
-      <Icon color={color} />
+      <ExclamationCircleIcon color={accentError} />
       <View style={styles.content}>
         <Text style={[styles.text, { color: textPrimary }]}>{text}</Text>
       </View>
-      {action ? (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={action.onPress}
-          style={({ pressed }) => [
-            styles.action,
-            { opacity: pressed ? 0.6 : 1 },
-          ]}
-          testID={testID ? `${testID}-action` : undefined}
-        >
-          <Text style={[styles.actionLabel, { color: buttonPrimaryText }]}>
-            {action.label}
-          </Text>
-        </Pressable>
-      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={action.onPress}
+        style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
+        testID={testID ? `${testID}-action` : undefined}
+      >
+        <Text style={[styles.actionLabel, { color: buttonPrimaryText }]}>
+          {action.label}
+        </Text>
+      </Pressable>
     </Animated.View>
   );
 };

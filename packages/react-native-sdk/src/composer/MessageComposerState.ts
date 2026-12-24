@@ -23,6 +23,11 @@ export type ComposerAttachment = {
    * (`failed`), or the photo is no longer there to read (`expired`). None once it can be sent.
    */
   readonly status?: ComposerAttachmentStatus | undefined;
+  /**
+   * Why a `failed` file can never be sent: it is too large (`size`), or not one the agent can read
+   * (`kind`). None where reading it again may work.
+   */
+  readonly refusal?: 'size' | 'kind' | undefined;
 };
 
 /** Why a picked attachment can't be sent yet. See `ComposerAttachment.status`. */
@@ -33,9 +38,9 @@ export type MessageComposerStateValue =
   CoreMessageComposerStateValue<ComposerAttachment>;
 
 /**
- * What the person is writing in a `MessageComposer`: its text, the photos they picked, the way to
- * ask they chose, and the question they are editing. A composer makes its own unless handed one,
- * such as to fill it from outside or keep a draft across screens.
+ * What the person is writing in a `MessageComposer`: its text, the photos and files they picked, the
+ * way to ask they chose, and the question they are editing. A composer makes its own unless handed
+ * one, such as to fill it from outside or keep a draft across screens.
  */
 export class MessageComposerState extends CoreMessageComposerState<ComposerAttachment> {
   readonly #focusListeners = new Set<() => void>();

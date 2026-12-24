@@ -30,16 +30,17 @@ const SCROLL_AREA_MAX_HEIGHT = Platform.select({
 
 /**
  * Where the person writes, inside the composer's pill: on one line while it is empty and not
- * focused, else the photos they picked, that they are editing a question and the way to ask
- * they chose above the text, growing with it until it scrolls, and the buttons in a row under
- * them. The main button sends, stops the agent while it answers, or starts voice mode while
- * there is nothing to send.
+ * focused, else the photos and files they picked, that they are editing a question and the way to
+ * ask they chose above the text, growing with it until it scrolls, and the buttons in a row under
+ * them. The main button sends, stops the agent while it answers, or starts voice mode while there
+ * is nothing to send.
  */
 export const MessageComposerInputView = ({
   composer,
   disabled,
   isAnswering: answering,
   leading,
+  onRetryAttachment,
   onSend,
   onStartVoice,
   onStop,
@@ -153,7 +154,7 @@ export const MessageComposerInputView = ({
         }}
         ref={scrollRef}
         scrollEnabled={stacked}
-        style={styles.scrollArea}
+        style={[styles.scrollArea, hasTray && styles.scrollAreaWithTray]}
       >
         {stacked && hasTray ? (
           <Animated.View
@@ -165,6 +166,7 @@ export const MessageComposerInputView = ({
             <SelectedAttachmentsRow
               attachments={attachments}
               onRemove={(id) => composer.removeAttachment(id)}
+              onRetry={onRetryAttachment}
             />
             {editing ? (
               <Animated.View
@@ -287,6 +289,10 @@ const styles = StyleSheet.create({
   actionsRow: { height: 48 },
   leadingCorner: { bottom: 0, position: 'absolute', start: 0 },
   scrollArea: { flexGrow: 0, maxHeight: SCROLL_AREA_MAX_HEIGHT },
+  // The tray's own padding on top, or a line of text is cut off under a file with a Retry.
+  scrollAreaWithTray: {
+    maxHeight: SCROLL_AREA_MAX_HEIGHT + primitives.spacingXs,
+  },
   textArea: {
     marginHorizontal: primitives.spacingMd,
     marginTop: primitives.spacingSm,

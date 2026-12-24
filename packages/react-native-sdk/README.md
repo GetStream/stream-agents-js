@@ -8,7 +8,7 @@
 
 The React Native SDK for the open source [Stream Agents Go framework](https://github.com/getstream/agents). Build AI chat and voice into an iOS and Android app: use the drop-in views, or build your own on the same state.
 
-- **Build quickly**. One component, `AgentSessionView`, gives you a complete assistant: streaming replies, reasoning, tool calls, approvals and a composer with on-device dictation and photos.
+- **Build quickly**. One component, `AgentSessionView`, gives you a complete assistant: streaming replies, reasoning, tool calls, approvals and a composer with on-device dictation, photos and files.
 - **Sovereign AI**. No lock-in to a model, its persistence or its memory: the agent's model is your backend's choice, so swap it without shipping a new build.
 - **Performance and edge**. A fast Go backend on an edge network around the world, and voice on Stream's audio-only WebRTC build, without the Stream Video SDK.
 
@@ -18,7 +18,7 @@ Features: drop-in chat and voice views, state stores for a UI of your own, tools
 
 Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with `componentFactory`, `AgentThemeProvider` and `AgentTranslationProvider`. They are the views of [`@stream-io/stream-agents-react`](https://github.com/GetStream/stream-agents-js/tree/main/packages/react-sdk#ui-components), native on iOS and Android:
 
-- **Chat, reasoning and Markdown.** Streaming text, collapsible reasoning, tables and code that scroll sideways, and a composer that rides the keyboard, with dictation and photo attachments.
+- **Chat, reasoning and Markdown.** Streaming text, collapsible reasoning, tables and code that scroll sideways, and a composer that rides the keyboard, with dictation, photos and files.
 - **Tools, approvals and OAuth.** Tools that run on the phone, human-in-the-loop approval cards, and connector sign-in in the system's sign-in browser.
 - **Real-time voice.** `VoiceView` with the Skia-drawn `VoiceGlow` and `VoiceWave`, live captions, the tools the agent calls and a tool's question, over the same conversation as the chat.
 
@@ -125,12 +125,12 @@ Install only what your app uses. Voice, charts, highlighted code and generative 
 npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native \
   react-native-reanimated react-native-worklets react-native-gesture-handler \
   react-native-keyboard-controller react-native-safe-area-context react-native-svg \
-  expo-image-picker expo-clipboard @react-native-community/netinfo
+  expo-image-picker expo-document-picker expo-clipboard @react-native-community/netinfo
 ```
 
-`expo-image-picker` lets the composer attach photos, `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Add `expo-media-library`, with its `savePhotosPermission`, to let people save the photos of a message to their device. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
+`expo-image-picker` lets the composer attach photos, `expo-document-picker` a PDF or Word file (up to 8 MB, one per question; turn it off with `enableFiles={false}` where your router takes none, such as for guests), `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Add `expo-media-library`, with its `savePhotosPermission`, to let people save the photos of a message to their device. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
 
-In a React Native app without Expo, install with npm, use `react-native-image-picker` and `@react-native-clipboard/clipboard` in place of the Expo modules, and then:
+In a React Native app without Expo, install with npm, use `react-native-image-picker`, `@react-native-documents/picker` and `@react-native-clipboard/clipboard` in place of the Expo modules, and then:
 
 - Add `react-native-worklets/plugin` last in `babel.config.js`, and run `pod install` in `ios/`.
 - For dictation, put `$StreamAgentsEnableDictation = true` above `use_native_modules!` in the Podfile, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` to `Info.plist`, and add `RECORD_AUDIO` to the Android manifest. iOS stops the app if a usage text is missing.
