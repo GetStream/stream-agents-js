@@ -772,6 +772,28 @@ describe('SuggestionCardDeck', () => {
     expect(buttons()).toHaveLength(1);
   });
 
+  // Defect: what the person wrote while the picked starter faded out replaced by its prompt, or no
+  // starter to pick after that.
+  it('keeps what is written as a picked starter fades out, and offers the starters again after', async () => {
+    const composer = new MessageComposerState();
+    const Starters = () => (
+      <SuggestionCardDeck {...useStarters(composer, ['Cook'])} />
+    );
+    render(
+      <GestureHandlerRootView>
+        <Starters />
+      </GestureHandlerRootView>,
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Cook' }));
+    act(() => composer.setText('W'));
+    await act(() => jest.advanceTimersByTimeAsync(400));
+    expect(composer.getSnapshot().text).toBe('W');
+
+    act(() => composer.setText(''));
+    fireEvent.press(screen.getByRole('button', { name: 'Cook' }));
+    await waitFor(() => expect(composer.getSnapshot().text).toBe('Cook'));
+  });
+
   // Defect: the stack only opening on a tap, a short swipe leaving the cards halfway, or no way back
   // from the list.
   it('opens the list with a swipe up and closes it with a pull down, unless it is short', async () => {

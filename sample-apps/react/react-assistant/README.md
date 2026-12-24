@@ -82,8 +82,8 @@ and open <http://localhost:5173>. The page is served on `localhost` and nowhere 
 connector's sign-in comes back only to the origin a conversation named, and the router takes an
 `http` one only on a loopback host. `VITE_ROUTER_URL` points it at another router.
 
-The views it uses (`AgentHistoryView` in an `AgentHistoryLayout`, `MessageList`, the reply's
-steps, the approval and sign-in cards, `SuggestionCardDeck`, `AIReplyActionsView` and
+The views it uses (`AgentHistoryView` in an `AgentHistoryLayout`, `AgentSessionView` with a few
+slots of its own, the reply's steps, the approval and sign-in cards, `AIReplyActionsView` and
 `MessageComposer` with its chat options) come from `@stream-io/stream-agents-react`, voice
 mode's `VoiceView` from its `/voice` entry, and the generated UI it shows from its `/a2ui` and
 `/openui` entries. Its stylesheet is imported once, in `main.tsx`; the brand and the dark theme
@@ -121,14 +121,15 @@ yarn build        # types, then the bundle
   conversation is in the URL, as `?conversation=<id>`, so a link or a bookmark opens it again,
   and Back and Forward go between the conversations opened. One deleted while it is open is
   replaced there by the new chat.
-- **Chat** is Stream's views (`@stream-io/stream-agents-react`) over the conversation's
-  `AgentSessionState`. `MessageList` lays it out in turns: a question moves to the top and shows at once,
+- **Chat** is Stream's `AgentSessionView` (`@stream-io/stream-agents-react`) over the conversation's
+  `AgentSessionState`, with Juno's own parts in its slots (`ChatView.tsx`). It lays the conversation out in turns: a question moves to the top and shows at once,
   and its reply writes itself out below it, with the model's reasoning as it thinks
   (reassembled from the live updates by the SDK's `LiveReasoning`), each tool call as it runs,
   and the answer streaming in. Older messages load as you scroll up. Under a finished reply you
   can copy, share and rate it; ratings stay in the page, as the router takes none yet. The
-  composer floats over the bottom of the conversation, which fades away under it, and its
-  options offer Think harder, which asks with a higher `reasoning_effort`.
+  conversation fades away above the composer, whose options offer Think harder, which asks with a
+  higher `reasoning_effort`. When the session can't open, a line over the conversation says why,
+  with Retry, and what was said and written stays.
 - **Incognito chat** is the dashed bubble at the top right of a new chat. Its session is created
   with `incognito: true`, so it has no channel, isn't listed or put in the URL, and Juno learns
   nothing from it; the state shows it from the session's socket, reasoning and tool calls

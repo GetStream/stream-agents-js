@@ -54,6 +54,7 @@ const SessionBody = ({
     body: shows,
     connecting,
     connection,
+    failure,
     hasMessages,
     isOffline,
     retry,
@@ -70,44 +71,50 @@ const SessionBody = ({
     setSuggestionsOpen(false);
   }
   const body = (() => {
-    if (shows === 'connecting') {
-      return <factory.ConnectingView />;
-    }
-    if (connection.kind === 'failed') {
+    if (shows === 'failed' && connection.kind === 'failed') {
       return (
         <factory.ConnectionFailedView failed={connection} onRetry={retry} />
       );
     }
+    const opens = shows === 'connecting';
     return (
       <>
-        {isOffline && <factory.OfflineBanner onRetry={retry} />}
+        {!opens && isOffline && <factory.OfflineBanner onRetry={retry} />}
+        {failure && (
+          <factory.ConnectionFailedBanner failed={failure} onRetry={retry} />
+        )}
         <div className="str-agents__session__content">
-          <factory.MessageList
-            actions={actions}
-            showToolCalls={showToolCalls}
-            state={state}
-            // The starters sit under the greeting, and their list unfolds below them.
-            suggestionsView={
-              starters.suggestions.length > 0 ? (
-                <factory.SuggestionsView
-                  {...starters}
-                  isExpanded={suggestionsOpen}
-                  onExpandedChange={setSuggestionsOpen}
-                  onSuggestionSend={(prompt) => {
-                    setSuggestionsOpen(false);
-                    sendSuggestion(state, composerState, prompt);
-                  }}
-                />
-              ) : undefined
-            }
-            ui={ui}
-          />
+          {opens ? (
+            <factory.ConnectingView />
+          ) : (
+            <factory.MessageList
+              actions={actions}
+              showToolCalls={showToolCalls}
+              state={state}
+              // The starters sit under the greeting, and their list unfolds below them.
+              suggestionsView={
+                starters.suggestions.length > 0 ? (
+                  <factory.SuggestionsView
+                    {...starters}
+                    isExpanded={suggestionsOpen}
+                    onExpandedChange={setSuggestionsOpen}
+                    onSuggestionSend={(prompt) => {
+                      setSuggestionsOpen(false);
+                      sendSuggestion(state, composerState, prompt);
+                    }}
+                  />
+                ) : undefined
+              }
+              ui={ui}
+            />
+          )}
           {connecting && (
             <div className="str-agents__session__overlay">
               <factory.ConnectingView />
             </div>
           )}
         </div>
+        {/* Here while the session opens too: a question asked then is sent once it is ready. */}
         <factory.MessageComposer composerState={composerState} state={state} />
       </>
     );

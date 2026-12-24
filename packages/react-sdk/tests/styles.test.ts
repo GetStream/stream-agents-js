@@ -56,6 +56,23 @@ describe('the stylesheet', () => {
     expect(content).not.toMatch(/display:/);
   });
 
+  // Defect: replies running the width of a wide window, beside a composer that stops at its own.
+  it('keeps the messages in a column down the middle, as wide as the composer', () => {
+    const column = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((match) =>
+        (match[1] ?? '').includes('.str-agents__message-list__turns'),
+      )
+      .map((match) => match[2] ?? '')
+      .join('');
+    expect(column).toMatch(
+      /max-width: var\(--str-agents__message-list-max-width\);/,
+    );
+    expect(column).toMatch(/margin-inline: auto;/);
+    expect(css).toMatch(
+      /--str-agents__message-list-max-width: var\(\s*--str-agents__composer-max-width\s*\);/,
+    );
+  });
+
   it("names only its own classes and tokens, none of stream-chat-react's", () => {
     expect(css.match(/str-chat/g) ?? []).toEqual([]);
   });

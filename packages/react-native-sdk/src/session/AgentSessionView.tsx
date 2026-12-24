@@ -86,6 +86,7 @@ const SessionBody = ({
     body: shows,
     connecting,
     connection,
+    failure,
     hasMessages,
     isOffline,
     retry,
@@ -102,6 +103,9 @@ const SessionBody = ({
     return (
       <>
         {isOffline ? <factory.OfflineBanner onRetry={retry} /> : null}
+        {failure ? (
+          <factory.ConnectionFailedBanner failed={failure} onRetry={retry} />
+        ) : null}
         <View style={styles.content}>
           <factory.MessageList
             actions={actions}

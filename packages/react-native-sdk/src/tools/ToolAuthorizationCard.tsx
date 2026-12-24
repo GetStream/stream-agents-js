@@ -10,7 +10,8 @@ export type ToolAuthorizationCardProps = {
   readonly authorization: AIToolAuthorization;
   /** Starts the sign-in, or starts it again once it expired or failed (`canRetry`). */
   readonly onConnect: () => void;
-  readonly onDecline: () => void;
+  /** Turns the sign-in down, or dismisses one to try again. No Not now without it. */
+  readonly onDecline?: (() => void) | undefined;
 };
 
 /**
@@ -46,16 +47,18 @@ export const ToolAuthorizationCard = ({
       actions={
         isOpen || canRetry ? (
           <>
-            <ToolCardButton
-              disabled={busy}
-              label={
-                authorization.declineTitle ??
-                t('toolCall.authorization.notNow.label', 'Not now')
-              }
-              onPress={onDecline}
-              style={card?.declineButton}
-              textStyle={card?.declineButtonText}
-            />
+            {onDecline ? (
+              <ToolCardButton
+                disabled={busy}
+                label={
+                  authorization.declineTitle ??
+                  t('toolCall.authorization.notNow.label', 'Not now')
+                }
+                onPress={onDecline}
+                style={card?.declineButton}
+                textStyle={card?.declineButtonText}
+              />
+            ) : null}
             {canRetry ? (
               <ToolCardButton
                 disabled={busy}

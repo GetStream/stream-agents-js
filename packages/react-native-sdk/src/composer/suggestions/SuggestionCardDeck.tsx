@@ -335,8 +335,10 @@ export const SuggestionCardDeck = ({
   const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
   const listEnd = useAnimatedStyle(() => ({ height: contentHeight.value }));
 
-  const handOn = useStableCallback((prompt: string) => {
+  const handOn = useStableCallback((prompt: string, faded: boolean) => {
     picking.current = false;
+    // Cut short as the starters step aside: the person wrote something of their own meanwhile.
+    if (!faded) return;
     setOpen(false);
     setPicks((before) => before + 1);
     onSuggestionTap(prompt);
@@ -347,8 +349,8 @@ export const SuggestionCardDeck = ({
     picking.current = true;
     const { prompt } = cards[index]!;
     // The keyboard holds up a frame or more as it opens, which would swallow the fade.
-    shown.value = withTiming(0, FADE_OUT, () => {
-      runOnJS(handOn)(prompt);
+    shown.value = withTiming(0, FADE_OUT, (finished) => {
+      runOnJS(handOn)(prompt, finished === true);
     });
   });
 

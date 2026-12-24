@@ -3277,6 +3277,7 @@ type AgentSessionView = {…}
     body: 'failed' | 'connecting' | 'conversation'
     connecting: boolean
     connection: SessionConnectionState
+    failure: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; } | undefined
     hasMessages: boolean
     isOffline: boolean
     retry: () => void

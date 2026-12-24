@@ -77,6 +77,28 @@ export const SessionErrorState = ({
   );
 };
 
+/** A line over the conversation saying why its session could not open, with a button that tries again. */
+export const ConnectionFailedBanner = ({
+  failed,
+  onRetry,
+}: SessionErrorStateProps) => {
+  const { t } = useAgentTranslation();
+  return (
+    <div className="str-agents__connection-failed-banner" role="alert">
+      <span className="str-agents__connection-failed-banner__text">
+        {sessionFailureText(failed, t).message}
+      </span>
+      <button
+        className="str-agents__connection-failed-banner__retry"
+        onClick={onRetry}
+        type="button"
+      >
+        {t('common.retry.label', 'Retry')}
+      </button>
+    </div>
+  );
+};
+
 export type OfflineBannerProps = {
   readonly onRetry: () => void;
 };
