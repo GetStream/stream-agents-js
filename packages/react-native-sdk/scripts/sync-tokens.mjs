@@ -63,6 +63,7 @@ const COLORS = [
   'buttonPrimaryTextOnAccent',
   'buttonSecondaryBorder',
   'buttonSecondaryText',
+  'controlPlayButtonBg',
   'controlRemoveControlBg',
   'controlRemoveControlBorder',
   'controlRemoveControlIcon',

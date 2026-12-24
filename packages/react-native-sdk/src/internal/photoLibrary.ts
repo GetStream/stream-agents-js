@@ -7,7 +7,10 @@ type ExpoMediaLibrary = {
   saveToLibraryAsync?: (uri: string) => Promise<void>;
 };
 type CameraRoll = {
-  saveAsset?: (uri: string, options: { type: 'photo' }) => Promise<unknown>;
+  saveAsset?: (
+    uri: string,
+    options: { type: 'photo' | 'video' },
+  ) => Promise<unknown>;
 };
 
 let expo: ExpoMediaLibrary | undefined;
@@ -32,14 +35,15 @@ const saveWithExpo = async (library: ExpoMediaLibrary, uri: string) => {
 };
 
 /**
- * Saves the photo at a `file://` URL to the device's photo library, with `expo-media-library` or
+ * Saves the photo or the video at a `file://` URL to the device's photo library, with `expo-media-library` or
  * `@react-native-camera-roll/camera-roll`, whichever the app has; undefined when it has neither,
  * and nothing offers to save.
  */
-export const savePhotoFile: ((uri: string) => Promise<void>) | undefined =
+export const savePhotoFile:
+  ((uri: string, type: 'photo' | 'video') => Promise<void>) | undefined =
   community?.saveAsset
-    ? async (uri) => {
-        await community?.saveAsset?.(uri, { type: 'photo' });
+    ? async (uri, type) => {
+        await community?.saveAsset?.(uri, { type });
       }
     : expo
       ? (uri) => saveWithExpo(expo as ExpoMediaLibrary, uri)

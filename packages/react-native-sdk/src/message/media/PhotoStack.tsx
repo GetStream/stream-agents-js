@@ -1,4 +1,5 @@
 import type { MessageAttachment } from '@stream-io/stream-agents/chat';
+import { formatMediaDuration } from '@stream-io/stream-agents/react';
 import { useMemo, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -25,7 +26,7 @@ import { useReduceMotion } from '../../internal/hooks/useReduceMotion';
 import { FOLD_SPRING } from '../../internal/motion';
 import { primitives } from '../../internal/tokens';
 import { useAgentTheme } from '../../theme/context';
-import { Photo } from './Photo';
+import { Hairline, Photo } from './Photo';
 import { PHOTO_RADIUS, usePhotoCard } from './photoStyles';
 import {
   CARD_HEIGHT,
@@ -35,6 +36,7 @@ import {
   photoAt,
   placeOf,
 } from './stackLayout';
+import { BlankCard, DurationBadge, PlayIndicator } from './VideoOverlays';
 
 const SWIPE_SLOP = 10;
 
@@ -50,9 +52,45 @@ const SHADOW_ROOM = 16;
 
 const DIRECTION = I18nManager.isRTL ? -1 : 1;
 
+/** A video's thumbnail, else a plain card; only the front card says that it plays, and its length. */
+const VideoCard = ({
+  isFront,
+  video,
+}: {
+  isFront: boolean;
+  video: MessageAttachment;
+}) => {
+  const { duration, thumbnailUrl } = video;
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+    >
+      {thumbnailUrl && !thumbnailFailed ? (
+        <Photo onError={() => setThumbnailFailed(true)} uri={thumbnailUrl} />
+      ) : (
+        <>
+          <BlankCard />
+          <Hairline />
+        </>
+      )}
+      {isFront ? (
+        <>
+          <PlayIndicator playing={false} />
+          <DurationBadge seconds={duration} />
+        </>
+      ) : null}
+    </View>
+  );
+};
+
 type PhotoCardProps = {
   readonly card: number;
   readonly count: number;
+  readonly isFront: boolean;
   readonly photo: MessageAttachment;
   readonly position: SharedValue<number>;
   readonly reduceMotion: boolean;
@@ -61,6 +99,7 @@ type PhotoCardProps = {
 const PhotoCard = ({
   card,
   count,
+  isFront,
   photo,
   position,
   reduceMotion,
@@ -97,7 +136,11 @@ const PhotoCard = ({
       ]}
     >
       <View style={[styles.photo, cardStyle]}>
-        <Photo uri={photo.url} />
+        {photo.kind === 'video' ? (
+          <VideoCard isFront={isFront} video={photo} />
+        ) : (
+          <Photo uri={photo.url} />
+        )}
       </View>
     </Animated.View>
   );
@@ -109,9 +152,9 @@ export type PhotoStackProps = {
 };
 
 /**
- * Two or more photos as a stack of cards over a label that counts them, up to three showing. The
+ * Two or more photos and videos as a stack of cards over a label that counts them, up to three showing. The
  * front card follows a sideways swipe away while the next one comes forward, and back in the other
- * way; the stack doesn't go round. A tap opens the photo in front.
+ * way; the stack doesn't go round. A tap opens the one in front.
  */
 export const PhotoStack = ({ onOpen, photos }: PhotoStackProps) => {
   const { t } = useAgentTranslation();
@@ -175,17 +218,39 @@ export const PhotoStack = ({ onOpen, photos }: PhotoStackProps) => {
     '{{ index }} of {{ count }}',
     { count, index: index + 1 },
   );
-  const total = t('message.media.imageCount.label', {
-    count,
-    defaultValue_one: '{{ count }} image',
-    defaultValue_other: '{{ count }} images',
-  });
-  const placeSpoken = (at: number) =>
-    t(
-      'message.media.imageTile.accessibilityLabel',
-      'Image {{ index }} of {{ count }}',
-      { count, index: at + 1 },
-    );
+  const isVideo = (at: number) => photos[at]?.kind === 'video';
+  const total = photos.some(({ kind }) => kind === 'video')
+    ? t('message.media.itemCount.label', {
+        count,
+        defaultValue_one: '{{ count }} item',
+        defaultValue_other: '{{ count }} items',
+      })
+    : t('message.media.imageCount.label', {
+        count,
+        defaultValue_one: '{{ count }} image',
+        defaultValue_other: '{{ count }} images',
+      });
+  const placeSpoken = (at: number) => {
+    if (!isVideo(at)) {
+      return t(
+        'message.media.imageTile.accessibilityLabel',
+        'Image {{ index }} of {{ count }}',
+        { count, index: at + 1 },
+      );
+    }
+    const duration = photos[at]?.duration;
+    return duration === undefined
+      ? t(
+          'message.media.videoTile.accessibilityLabel',
+          'Video {{ index }} of {{ count }}',
+          { count, index: at + 1 },
+        )
+      : t(
+          'message.media.videoPosition.accessibilityLabel',
+          'Video, {{ duration }}, {{ index }} of {{ count }}',
+          { count, duration: formatMediaDuration(duration), index: at + 1 },
+        );
+  };
 
   const moveTo = (to: number) => {
     if (to < 0 || to >= count) return;
@@ -249,6 +314,7 @@ export const PhotoStack = ({ onOpen, photos }: PhotoStackProps) => {
                 <PhotoCard
                   card={card}
                   count={count}
+                  isFront={card === index}
                   key={card}
                   photo={photo}
                   position={position}
@@ -260,7 +326,9 @@ export const PhotoStack = ({ onOpen, photos }: PhotoStackProps) => {
               <Pressable
                 accessibilityActions={accessibilityActions}
                 accessibilityLabel={
-                  index > 0 || touched ? placeSpoken(index) : total
+                  index > 0 || touched || isVideo(index)
+                    ? placeSpoken(index)
+                    : total
                 }
                 accessibilityRole={
                   Platform.OS === 'ios' ? 'adjustable' : 'imagebutton'
