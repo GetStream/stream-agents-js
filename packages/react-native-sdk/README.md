@@ -158,7 +158,7 @@ export async function signIn() {
 
 ### 2. Show a chat
 
-`useAgentSessionState` opens a session with the agent and closes it when the component unmounts. `AgentSessionView` shows it: messages streaming in, reasoning, tool calls and the composer. The app's root needs `GestureHandlerRootView`, so code blocks and tables scroll sideways, and `KeyboardProvider`, so the composer rides the keyboard:
+`useAgentSessionState` opens a session with the agent and closes it when the component unmounts. `AgentSessionView` shows it: messages streaming in, reasoning, tool calls and the composer. The app's root needs `GestureHandlerRootView`, so the starters open with a swipe and code blocks and tables scroll sideways, and `KeyboardProvider`, so the composer rides the keyboard:
 
 ```tsx
 import { useEffect, useState } from 'react';

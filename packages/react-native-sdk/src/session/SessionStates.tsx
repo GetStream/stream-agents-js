@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   empty: {
     alignItems: 'center',
     gap: primitives.spacingXs,
-    padding: primitives.spacingXl,
+    paddingHorizontal: primitives.spacingXl,
   },
   error: { gap: primitives.spacingXs },
   errorText: { textAlign: 'auto' },

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,13 +25,13 @@ import {
   type MessageListActions,
   OfflineBanner,
   SuggestionCardDeck,
+  useStarters,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
-import { useNavigation } from 'expo-router';
 
 import type { Conversation } from '../agent/conversation';
 import { chatOptions } from '../chatOptions';
-import { CloseIcon, useStarters } from '../components/Starters';
+import { useSuggestions } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
 import { VoiceMode } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
@@ -121,8 +121,7 @@ const Empty = () => {
 
 /**
  * Starters, under the greeting, until the conversation has a first question. Picking one puts it in
- * the composer, to send as it is or change first, and a card's button asks it at once. While their list is open, the header's menu
- * button closes it.
+ * the composer, to send as it is or change first.
  */
 const Starters = ({
   composer,
@@ -131,62 +130,13 @@ const Starters = ({
   composer: MessageComposerState;
   conversation: Conversation;
 }) => {
-  const navigation = useNavigation();
-  const starters = useStarters();
-  const [open, setOpen] = useState(false);
-  const picked = useRef<string>(undefined);
+  const starters = useStarters(composer, useSuggestions());
   const { connection, hasMessages } = useStateStore(
     conversation.state.state,
     loadingSelector,
   );
-  const shown = !hasMessages && !isLoading(conversation, connection);
-
-  useLayoutEffect(() => {
-    const close = () => {
-      setOpen(false);
-      if (composer.getSnapshot().text === picked.current) composer.setText('');
-      picked.current = undefined;
-    };
-    navigation.setOptions({
-      headerLeft: open
-        ? () => (
-            <Pressable
-              accessibilityLabel="Close suggestions"
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={close}
-              style={styles.close}
-            >
-              <CloseIcon color="#1A1B25" />
-            </Pressable>
-          )
-        : undefined,
-    });
-    return () => navigation.setOptions({ headerLeft: undefined });
-  }, [composer, navigation, open]);
-
-  if (!shown) return null;
-  const onSuggestionTap = (prompt: string) => {
-    picked.current = prompt;
-    composer.setText(prompt);
-    composer.focus();
-  };
-  const onSuggestionSend = (prompt: string) => {
-    setOpen(false);
-    picked.current = undefined;
-    conversation.state.createResponse(prompt, {
-      reasoningEffort:
-        composer.getSnapshot().selectedChatOption?.reasoningEffort,
-    });
-  };
-  return (
-    <SuggestionCardDeck
-      isExpanded={open}
-      onExpandedChange={setOpen}
-      onSuggestionSend={onSuggestionSend}
-      onSuggestionTap={onSuggestionTap}
-      suggestions={starters}
-    />
+  return hasMessages || isLoading(conversation, connection) ? null : (
+    <SuggestionCardDeck {...starters} />
   );
 };
 
@@ -328,7 +278,6 @@ export const ChatContent = () => {
 
 const styles = StyleSheet.create({
   wrapper: { flex: 1, backgroundColor: '#fcfcfc' },
-  close: { marginHorizontal: 16 },
   conversation: { flex: 1 },
   composer: { bottom: 0, end: 0, position: 'absolute', start: 0 },
   emptyContainer: {

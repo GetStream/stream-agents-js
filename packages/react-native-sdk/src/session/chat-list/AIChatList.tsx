@@ -255,6 +255,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     left: 0,
+    overflow: 'hidden',
     position: 'absolute',
     right: 0,
     top: 0,

@@ -1,14 +1,14 @@
 import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type MessageListActions,
-  sendSuggestion,
   type SuggestionItem,
   useAgentSessionView,
 } from '@stream-io/stream-agents/react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { MessageComposerState } from '../composer/MessageComposerState';
+import { useStarters } from '../composer/useStarters';
 import type { AIUIHost } from '../generative-ui/AIUIHost';
 import type { ReplyMarkdownOptions } from '../message/ReplyMarkdown';
 import { type AgentSessionComponentFactory } from './component-factory/types';
@@ -25,9 +25,9 @@ export type AgentSessionViewProps = {
   readonly ui?: AIUIHost | undefined;
   /**
    * Starters offered under the greeting while the conversation is empty, as a stack of cards that
-   * opens into a list of them all. Picking one puts what it asks in the composer, to send or change,
-   * and raises the keyboard. A card's button, for its `actionTitle`, asks it at once instead, with
-   * the way to ask chosen in the composer. The `TopBar` closes the list.
+   * opens into a list of them all. Picking one, or its button, puts what it asks in the composer, to
+   * send or change, and raises the keyboard. They step aside while the composer holds
+   * something, and come back once it is empty again.
    */
   readonly suggestions?: readonly SuggestionItem[] | undefined;
   /** Whether passive tool call rows show. Approvals and sign-ins show either way. True by default. */
@@ -41,20 +41,22 @@ export type AgentSessionViewProps = {
   readonly style?: StyleProp<ViewStyle> | undefined;
 };
 
+const NO_SUGGESTIONS: readonly SuggestionItem[] = [];
+
 const SessionBody = ({
   actions,
   markdown,
   showToolCalls = true,
   state,
   style,
-  suggestions = [],
+  suggestions = NO_SUGGESTIONS,
   ui,
 }: AgentSessionViewProps) => {
   const factory = useComponentFactory();
   // One composer for the list and the composer: editing a question fills it, as does a starter.
   const [composerState] = useState(() => new MessageComposerState());
-  const pickedPrompt = useRef<string>(undefined);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const starters = useStarters(composerState, suggestions);
+  const [composerHeight, setComposerHeight] = useState(0);
   const {
     body: shows,
     connecting,
@@ -63,23 +65,6 @@ const SessionBody = ({
     isOffline,
     retry,
   } = useAgentSessionView(state);
-  const pickSuggestion = (prompt: string) => {
-    pickedPrompt.current = prompt;
-    composerState.setText(prompt);
-    composerState.focus();
-  };
-  const sendPicked = (prompt: string) => {
-    setSuggestionsOpen(false);
-    pickedPrompt.current = undefined;
-    sendSuggestion(state, composerState, prompt);
-  };
-  const closeSuggestions = () => {
-    setSuggestionsOpen(false);
-    if (composerState.getSnapshot().text === pickedPrompt.current) {
-      composerState.setText('');
-    }
-    pickedPrompt.current = undefined;
-  };
   const body = (() => {
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
@@ -95,40 +80,42 @@ const SessionBody = ({
         <View style={styles.content}>
           <factory.MessageList
             actions={actions}
+            bottomInset={composerHeight}
             composerState={composerState}
             markdown={markdown}
             showToolCalls={showToolCalls}
             state={state}
             suggestionsView={
               suggestions.length > 0 ? (
-                <factory.SuggestionsView
-                  isExpanded={suggestionsOpen}
-                  onExpandedChange={setSuggestionsOpen}
-                  onSuggestionSend={sendPicked}
-                  onSuggestionTap={pickSuggestion}
-                  suggestions={suggestions}
-                />
+                <factory.SuggestionsView {...starters} />
               ) : undefined
             }
             ui={ui}
           />
           {connecting ? (
-            <View style={StyleSheet.absoluteFill}>
+            <View style={[StyleSheet.absoluteFill, { bottom: composerHeight }]}>
               <factory.ConnectingView />
             </View>
           ) : null}
+          <View
+            onLayout={(event) =>
+              setComposerHeight(event.nativeEvent.layout.height)
+            }
+            pointerEvents="box-none"
+            style={styles.composer}
+          >
+            <factory.MessageComposer
+              composerState={composerState}
+              state={state}
+            />
+          </View>
         </View>
-        <factory.MessageComposer composerState={composerState} state={state} />
       </>
     );
   })();
   return (
     <View style={[styles.session, style]} testID="ai-session">
-      <factory.TopBar
-        closeSuggestions={closeSuggestions}
-        hasMessages={hasMessages}
-        suggestionsOpen={suggestionsOpen && !hasMessages}
-      />
+      <factory.TopBar hasMessages={hasMessages} />
       {body}
     </View>
   );
@@ -163,6 +150,7 @@ export const AgentSessionView = ({
 };
 
 const styles = StyleSheet.create({
+  composer: { bottom: 0, end: 0, position: 'absolute', start: 0 },
   content: { flex: 1 },
   session: { flex: 1 },
 });

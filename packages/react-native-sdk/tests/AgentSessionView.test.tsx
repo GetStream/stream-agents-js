@@ -192,40 +192,29 @@ describe('AgentSessionView', () => {
     state.interrupt();
   });
 
-  it('offers its starters under the greeting, and has the top bar close their list, taking the picked prompt out of the composer', async () => {
-    const bars: { open: boolean; close: () => void }[] = [];
+  it('offers its starters under the greeting, and again once the picked one is taken out of the composer', async () => {
     await show(AgentSessionState.preview({ messages: [], reply: null }), {
-      componentFactory: {
-        TopBar: ({ closeSuggestions, suggestionsOpen }) => {
-          bars.push({ close: closeSuggestions, open: suggestionsOpen });
-          return null;
-        },
-      },
       suggestions: ['Where is my order?', 'Track a parcel'],
     });
-    expect(
+    const starters = () =>
       within(screen.getByTestId('ai-message-list-empty')).getByTestId(
         'ai-suggestions',
-      ),
-    ).toBeTruthy();
-
-    fireEvent.press(
-      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
-    );
-    expect(bars.at(-1)?.open).toBe(true);
-    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
-      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
-    });
+      );
+    const layOut = () =>
+      fireEvent(starters(), 'layout', {
+        nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+      });
+    layOut();
+    fireEvent.press(within(starters()).getByRole('button'));
+    layOut();
     fireEvent.press(screen.getByRole('button', { name: 'Track a parcel' }));
     await waitFor(() => expect(input()?.props.value).toBe('Track a parcel'));
+    expect(screen.queryByTestId('ai-suggestions')).toBeNull();
 
-    await update(() => bars.at(-1)?.close());
-    expect(bars.at(-1)?.open).toBe(false);
-    expect(input()?.props.value).toBe('');
+    // Starters gone for good after a pick, or their list left open behind the composer.
+    fireEvent.changeText(input()!, '');
     await waitFor(() =>
-      expect(
-        within(screen.getByTestId('ai-suggestions')).getAllByRole('button'),
-      ).toHaveLength(1),
+      expect(within(starters()).getAllByRole('button')).toHaveLength(1),
     );
   });
 
@@ -259,51 +248,6 @@ describe('AgentSessionView', () => {
     expect(createResponse).toHaveBeenCalledWith('Plan my trip', {
       reasoningEffort: option.reasoningEffort,
     });
-    state.interrupt();
-  });
-
-  it("asks a card's prompt at once from its button, past the composer, with the way to ask picked there", async () => {
-    const state = AgentSessionState.preview({ messages: [], reply: null });
-    const createResponse = jest.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(englishT);
-    const WithOptions = (props: MessageComposerProps) => (
-      <MessageComposer {...props} chatOptions={[option]} />
-    );
-    const bars: boolean[] = [];
-    await show(state, {
-      componentFactory: {
-        MessageComposer: WithOptions,
-        TopBar: ({ suggestionsOpen }) => {
-          bars.push(suggestionsOpen);
-          return null;
-        },
-      },
-      suggestions: [
-        { actionTitle: 'Check my calendar', title: 'My calendar' },
-        'Track a parcel',
-      ],
-    });
-    fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
-    fireEvent.press(screen.getByRole('radio'));
-    await waitFor(() =>
-      expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
-    );
-    fireEvent.press(
-      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
-    );
-    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
-      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
-    });
-    fireEvent.press(screen.getByRole('button', { name: 'Check my calendar' }));
-
-    // The button put the prompt in the composer, or went without the effort picked there.
-    expect(createResponse).toHaveBeenCalledWith('My calendar', {
-      reasoningEffort: option.reasoningEffort,
-    });
-    expect(input()?.props.value).toBe('');
-    expect(bars.at(-1)).toBe(false);
-    await update(() => undefined);
-    expect(screen.queryByTestId('ai-suggestions')).toBeNull();
     state.interrupt();
   });
 

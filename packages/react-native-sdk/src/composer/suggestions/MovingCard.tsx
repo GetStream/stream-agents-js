@@ -6,10 +6,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useDerivedValue,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useAgentTheme } from '../../theme/context';
 import {
   cardLabel,
@@ -20,7 +17,6 @@ import {
   BORDER,
   COMPACT_HEIGHT,
   GAP,
-  LIST_PADDING,
   type Motion,
   ROW,
   SIDE,
@@ -45,9 +41,8 @@ const useCardSurface = () => {
 };
 
 /**
- * A card on its way between its place in the stack and its place in the list, or above the
- * composer once picked. It widens and grows as it goes, around the `SuggestionContent` slot, which
- * follows it.
+ * A card on its way between its place in the stack and its place in the list. It widens and grows
+ * as it goes, around the `SuggestionContent` slot, which follows it.
  */
 export const MovingCard = memo(
   ({
@@ -59,8 +54,6 @@ export const MovingCard = memo(
     motion,
     onMeasure,
     onPress,
-    onSend,
-    picked,
   }: {
     readonly card: Suggestion;
     readonly Content: ComponentType<SuggestionContentProps>;
@@ -69,64 +62,29 @@ export const MovingCard = memo(
     readonly index: number;
     readonly motion: Motion;
     readonly onMeasure: (index: number, height: number) => void;
-    readonly onPress: (index: number) => void;
-    readonly onSend: ((index: number) => void) | undefined;
-    readonly picked: number | undefined;
+    readonly onPress: ((index: number) => void) | undefined;
   }) => {
     const surface = useCardSurface();
-    const {
-      cover,
-      heights,
-      held,
-      others,
-      othersStacked,
-      pickedHeight,
-      pickedIndex,
-      pickLift,
-      pickProgress,
-      progress,
-      scrollY,
-      stack,
-    } = motion;
+    const { cover, heights, listTop, progress, scrollY, stack } = motion;
 
     const frame = useAnimatedStyle(() => {
-      const p =
-        othersStacked.value &&
-        pickedIndex.value >= 0 &&
-        pickedIndex.value !== index
-          ? 0
-          : progress.value;
-      const q = pickProgress.value;
+      const p = progress.value;
       const stacked = STACKED[Math.min(index, STACKED.length - 1)]!;
       const all = heights.value;
-      const heightOf = (at: number) =>
-        at === pickedIndex.value
-          ? pickedHeight.value
-          : (all[at] ?? COMPACT_HEIGHT);
-      const height = heightOf(index);
-      let listTop = LIST_PADDING;
+      let top = listTop.value;
       for (let before = 0; before < index; before += 1) {
-        listTop += heightOf(before) + GAP;
-      }
-      const stackTop =
-        scrollY.value + stack.value.y + held.value + STACK_TOP + stacked.drop;
-      let top = mix(p, stackTop, listTop);
-      let opacity = mix(p, index < STACKED.length ? stacked.opacity : 0, 1);
-      if (pickedIndex.value === index) {
-        top = mix(
-          q,
-          othersStacked.value ? stackTop : top,
-          scrollY.value + cover.value.height - pickLift.value - GAP - height,
-        );
-      } else if (pickedIndex.value >= 0) {
-        opacity *= others.value;
+        top += (all[before] ?? COMPACT_HEIGHT) + GAP;
       }
       return {
         borderRadius: mix(p, 24, 32),
-        height: mix(p, COMPACT_HEIGHT, height),
+        height: mix(p, COMPACT_HEIGHT, all[index] ?? COMPACT_HEIGHT),
         left: mix(p, stack.value.x + SIDE + stacked.inset, SIDE),
-        opacity,
-        top,
+        opacity: mix(p, index < STACKED.length ? stacked.opacity : 0, 1),
+        top: mix(
+          p,
+          scrollY.value + stack.value.y + STACK_TOP + stacked.drop,
+          top,
+        ),
         width: mix(
           p,
           stack.value.width - 2 * (SIDE + stacked.inset),
@@ -134,36 +92,26 @@ export const MovingCard = memo(
         ),
       };
     });
-    const content = useDerivedValue(() =>
-      othersStacked.value &&
-      pickedIndex.value >= 0 &&
-      pickedIndex.value !== index
-        ? 0
-        : progress.value,
-    );
     const clip = useAnimatedStyle(() => ({
-      borderRadius: mix(content.value, 24, 32),
+      borderRadius: mix(progress.value, 24, 32),
     }));
     const state = useMemo<SuggestionCardState>(
       () => ({
         listWidth: contentWidth,
-        progress: content,
+        progress,
         stackHeight: ROW,
         stackWidth: compactWidth,
       }),
-      [compactWidth, content, contentWidth],
+      [compactWidth, contentWidth, progress],
     );
 
-    const press = useCallback(() => onPress(index), [index, onPress]);
-    const sendable = onSend !== undefined && picked !== index;
-    const send = useMemo(
-      () => (sendable ? () => onSend?.(index) : undefined),
-      [index, onSend, sendable],
+    const press = useMemo(
+      () => (onPress ? () => onPress(index) : undefined),
+      [index, onPress],
     );
-    const pick = picked === undefined ? press : undefined;
     const inside = useMemo(
-      () => <Content card={card} index={index} onPick={pick} onSend={send} />,
-      [Content, card, index, pick, send],
+      () => <Content card={card} index={index} onPick={press} />,
+      [Content, card, index, press],
     );
 
     const layOut = useCallback(
@@ -173,23 +121,12 @@ export const MovingCard = memo(
     );
     const width = useMemo(() => ({ width: contentWidth }), [contentWidth]);
 
-    const isPicked = picked === index;
-    const hidden = picked !== undefined && !isPicked;
-    const drillIn = Boolean(card.actionTitle) && send !== undefined;
     return (
-      <Animated.View
-        accessibilityElementsHidden={hidden}
-        importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
-        pointerEvents={hidden ? 'none' : 'auto'}
-        style={[surface, styles.moving, frame]}
-      >
+      <Animated.View style={[surface, styles.moving, frame]}>
         <Pressable
-          accessibilityLabel={drillIn ? undefined : cardLabel(card)}
-          accessibilityRole={picked === undefined ? 'button' : undefined}
-          accessible={drillIn ? false : undefined}
-          disabled={picked !== undefined}
-          focusable={drillIn ? false : undefined}
-          importantForAccessibility={drillIn ? 'no' : undefined}
+          accessibilityLabel={cardLabel(card)}
+          accessibilityRole="button"
+          disabled={!press}
           onPress={press}
           style={StyleSheet.absoluteFill}
         >
