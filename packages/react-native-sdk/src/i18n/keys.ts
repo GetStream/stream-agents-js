@@ -76,8 +76,13 @@ export type TranslationCatalog = {
   'toolCall.authorization.connect.label': 'Connect';
   'toolCall.authorization.connecting.label': 'Connecting…';
   'toolCall.authorization.couldntOpen.error': "The sign-in couldn't be opened. Try again.";
+  'toolCall.authorization.expiredTryAgain.text': 'The sign-in expired. Try again to connect.';
+  'toolCall.authorization.failed.title': 'Sign-in failed';
+  'toolCall.authorization.failedTryAgain.text': "The sign-in didn't complete. Try again to connect.";
   'toolCall.authorization.notNow.label': 'Not now';
+  'toolCall.status.completed.label': 'Done';
   'toolCall.status.declined.label': 'Declined';
+  'toolCall.status.running.label': 'Running';
   'voice.cameraOff.accessibilityLabel': 'Turn camera off';
   'voice.cameraOn.accessibilityLabel': 'Turn camera on';
   'voice.hangUp.accessibilityLabel': 'Hang up';

@@ -13,8 +13,8 @@ import { mergeAgentTheme } from '../src/theme/merge';
 const dark = {
   colors: {
     backgroundCoreElevation1: '#050509',
-    backgroundCoreSurfaceDefault: '#27272F',
-    textPrimary: '#FFFFFF',
+    messageBubbleBgOutgoing: '#27272F',
+    messageBubbleTextOutgoing: '#FFFFFF',
   },
 };
 
@@ -107,7 +107,7 @@ describe('theme', () => {
     // Without palette changes, the design's own colors stay, not the palette's.
     expect(
       mergeAgentTheme({ conversation: {} }).message?.userMessageBackground,
-    ).toBe('#ebeef1');
+    ).toBe('#e3edff');
   });
 
   it("draws the person's bubble in the theme's colors", () => {
@@ -128,7 +128,8 @@ describe('theme', () => {
     expect(darkAgentTheme.composer.background).toBe('#1c1c1c');
     expect(darkAgentTheme.composer.primaryButtonIcon).toBe('#ffffff');
     expect(darkAgentTheme.composer.removeControlBackground).toBe('#ffffff');
-    expect(darkAgentTheme.message?.userMessageText).toBe('#f8f8f8');
+    expect(darkAgentTheme.message?.userMessageBackground).toBe('#142f63');
+    expect(darkAgentTheme.message?.userMessageText).toBe('#f3f7ff');
     expect(darkAgentTheme.suggestions?.iconBackground).toBe('#142f63');
     expect(darkAgentTheme.voiceVisualization?.colors).toEqual(['#4586ff']);
     // The light theme keeps its own.

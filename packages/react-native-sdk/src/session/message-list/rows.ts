@@ -5,11 +5,12 @@ import type {
 import { Easing, FadeIn } from 'react-native-reanimated';
 import { primitives } from '../../internal/tokens';
 
-// From the design tokens: turns 8 apart, each with 16 above it, its messages 16 apart, and 16
-// around the whole.
+// From the design tokens: messages 16 apart, a reply with 8 of its own around it.
+const MESSAGE_GAP = primitives.spacingXs + primitives.spacingMd;
+
 export const ROW_GAPS: Record<RowPosition, number> = {
-  message: primitives.spacingMd,
-  turn: primitives.spacingXs + primitives.spacingMd,
+  message: MESSAGE_GAP,
+  turn: MESSAGE_GAP,
 };
 
 export const REPLY_ACTIONS_IN = FadeIn.duration(200).easing(

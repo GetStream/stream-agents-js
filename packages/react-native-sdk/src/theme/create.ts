@@ -26,9 +26,10 @@ export const PALETTE_COLORED_PARTS = [
   ['conversation', 'scrollButtonBackground', 'backgroundCoreElevation1'],
   ['conversation', 'scrollButtonBorder', 'borderCoreDefault'],
   ['conversation', 'scrollButtonIcon', 'textPrimary'],
-  ['message', 'userMessageBackground', 'backgroundCoreSurfaceDefault'],
-  ['message', 'userMessageText', 'textPrimary'],
+  ['message', 'userMessageBackground', 'messageBubbleBgOutgoing'],
+  ['message', 'userMessageText', 'messageBubbleTextOutgoing'],
   ['message', 'messageAction', 'textSecondary'],
+  ['messageParts', 'successColor', 'accentSuccess'],
   ['message', 'attachmentBackground', 'backgroundCoreElevation1'],
   ['message', 'attachmentBorder', 'borderCoreDefault'],
   ['message', 'attachmentIcon', 'textOnAccent'],
@@ -69,7 +70,10 @@ export const PALETTE_COLORED_PARTS = [
   keyof AgentColors,
 ])[];
 
-const createAgentTheme = (colors: AgentColors): AgentTheme => {
+const createAgentTheme = (
+  colors: AgentColors,
+  { spinnerColor }: { spinnerColor?: string } = {},
+): AgentTheme => {
   const theme: AgentTheme = {
     colors,
     shapes,
@@ -105,7 +109,6 @@ const createAgentTheme = (colors: AgentColors): AgentTheme => {
       url: {},
       noMargin: {},
       paragraph: {},
-      paragraphCenter: {},
       del: {},
       text: {},
       table: {},
@@ -141,7 +144,7 @@ const createAgentTheme = (colors: AgentColors): AgentTheme => {
       colors: [colors.accentPrimary],
     },
     messageParts: {
-      successColor: '#20E070',
+      ...(spinnerColor ? { spinnerColor } : {}),
       container: {},
       reasoning: {
         container: {},
@@ -151,7 +154,14 @@ const createAgentTheme = (colors: AgentColors): AgentTheme => {
         summary: {},
         panel: {},
       },
-      toolCall: { container: {}, title: {}, detail: {}, duration: {} },
+      toolCall: {
+        container: {},
+        title: {},
+        detail: {},
+        duration: {},
+        declined: {},
+        declinedText: {},
+      },
       approvalCard: {
         container: {},
         title: {},
@@ -270,4 +280,6 @@ export const defaultAgentTheme = createAgentTheme(lightColors);
  * <AgentThemeProvider theme={scheme === 'dark' ? darkAgentTheme : defaultAgentTheme}>
  * ```
  */
-export const darkAgentTheme = createAgentTheme(darkColors);
+export const darkAgentTheme = createAgentTheme(darkColors, {
+  spinnerColor: darkColors.textPrimary,
+});

@@ -5,7 +5,7 @@ import type {
 } from '@stream-io/stream-agents/chat';
 import type { ToolCallActions } from '@stream-io/stream-agents/react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ActivityIndicator, I18nManager, StyleSheet, Text } from 'react-native';
+import { I18nManager, StyleSheet, Text } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 
 import { AIToolCallPartView } from '../src/message/AIMessagePartView';
@@ -67,21 +67,18 @@ describe('AIToolCallView', () => {
     },
   );
 
-  it('says nothing under a running or completed call without a detail of its own', () => {
+  it('says a running or completed call without a detail of its own is running or done', () => {
     const { rerender } = render(
       <AIToolCallView part={toolCall({ status: 'running' })} />,
     );
-    expect(screen.getAllByText(/./).map((text) => text.props.children)).toEqual(
-      ['Searching flights'],
-    );
+    expect(screen.getByText('Running')).toBeTruthy();
 
     rerender(<AIToolCallView part={toolCall({ status: 'completed' })} />);
-    expect(screen.getAllByText(/./).map((text) => text.props.children)).toEqual(
-      ['Searching flights'],
-    );
+    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.queryByText('Running')).toBeNull();
   });
 
-  it("prefers the call's own detail, and says a declined call was declined", () => {
+  it("prefers the call's own detail, and says only that a declined call was declined", () => {
     const { rerender } = render(
       <AIToolCallView
         part={toolCall({ status: 'failed', detail: 'No network' })}
@@ -99,6 +96,7 @@ describe('AIToolCallView', () => {
       />,
     );
     expect(screen.getByText('Declined')).toBeTruthy();
+    expect(screen.queryByText('Searching flights')).toBeNull();
 
     rerender(
       <AIToolCallView
@@ -118,23 +116,30 @@ describe('AIToolCallView', () => {
       />,
     );
 
-    expect(screen.UNSAFE_getAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(screen.getByText('Running')).toBeTruthy();
   });
 
-  it('shows how long a finished call took, in tenths below a second', () => {
+  it('shows how long a finished call took, in tenths below ten seconds', () => {
     const { rerender } = render(
       <AIToolCallView
         part={toolCall({ status: 'completed', durationMs: 420 })}
       />,
     );
-    expect(screen.getByText('0.4s')).toBeTruthy();
+    expect(screen.getByText('· 0.4s')).toBeTruthy();
+
+    rerender(
+      <AIToolCallView
+        part={toolCall({ status: 'completed', durationMs: 1_240 })}
+      />,
+    );
+    expect(screen.getByText('· 1.2s')).toBeTruthy();
 
     rerender(
       <AIToolCallView
         part={toolCall({ status: 'completed', durationMs: 65_000 })}
       />,
     );
-    expect(screen.getByText('1m 5s')).toBeTruthy();
+    expect(screen.getByText('· 1m 5s')).toBeTruthy();
   });
 
   it('ticks while a call runs, shows no time while it waits for the person, and stops once it is done', () => {
@@ -143,10 +148,10 @@ describe('AIToolCallView', () => {
     const { rerender } = render(
       <AIToolCallView part={toolCall({ status: 'running', startedAt })} />,
     );
-    expect(screen.getByText('0s')).toBeTruthy();
+    expect(screen.getByText('· 0s')).toBeTruthy();
 
     act(() => jest.advanceTimersByTime(3_000));
-    expect(screen.getByText('3s')).toBeTruthy();
+    expect(screen.getByText('· 3s')).toBeTruthy();
 
     rerender(
       <AIToolCallView
@@ -157,7 +162,7 @@ describe('AIToolCallView', () => {
         })}
       />,
     );
-    expect(screen.queryByText('3s')).toBeNull();
+    expect(screen.queryByText('· 3s')).toBeNull();
 
     rerender(
       <AIToolCallView
@@ -165,7 +170,7 @@ describe('AIToolCallView', () => {
       />,
     );
     act(() => jest.advanceTimersByTime(5_000));
-    expect(screen.getByText('3s')).toBeTruthy();
+    expect(screen.getByText('· 3s')).toBeTruthy();
   });
 });
 
@@ -181,18 +186,26 @@ describe('ToolCallsPanel', () => {
     }),
   });
 
-  it('shows a row per call, and offers to try again a sign-in that expired', () => {
+  it('shows a row per call, and a card for a sign-in that expired, to try again or not now', () => {
     const retried: string[] = [];
+    const dismissed: string[] = [];
     render(
       <ToolCallsPanel
+        onDeclineAuthorization={(id) => dismissed.push(id)}
         onRetryAuthorization={(call) => retried.push(call.id)}
         toolCalls={[toolCall(), expired]}
       />,
     );
 
-    expect(screen.getAllByTestId('ai-tool-call')).toHaveLength(2);
+    expect(screen.getAllByTestId('ai-tool-call')).toHaveLength(1);
+    expect(screen.getByText('Sign-in failed')).toBeTruthy();
+    expect(
+      screen.getByText('The sign-in expired. Try again to connect.'),
+    ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     expect(retried).toEqual(['call-2']);
+    expect(dismissed).toEqual(['call-2']);
   });
 
   it('keeps a sign-in to retry while the rows are hidden, and renders nothing with nothing to show', () => {
@@ -203,7 +216,7 @@ describe('ToolCallsPanel', () => {
         toolCalls={[toolCall(), expired]}
       />,
     );
-    expect(screen.getByText('Connect Linear')).toBeTruthy();
+    expect(screen.getByText('Sign-in failed')).toBeTruthy();
     expect(screen.queryByText('Searching flights')).toBeNull();
 
     rerender(<ToolCallsPanel showToolCalls={false} toolCalls={[toolCall()]} />);
@@ -517,9 +530,10 @@ describe('AIToolCallPartView', () => {
       />,
     );
 
-    expect(screen.getAllByTestId('ai-tool-call')).toHaveLength(1);
+    expect(screen.queryByTestId('ai-tool-call')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(answers).toEqual(['call-2:retry']);
+    fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(answers).toEqual(['call-2:retry', 'call-2:not now']);
   });
 
   it('hides a passive row when told, but never the question it asks', () => {

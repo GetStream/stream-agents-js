@@ -9,6 +9,7 @@ import {
   ChevronIcon,
   CopiedIcon,
   CopyIcon,
+  DeclinedIcon,
   DeviceIcon,
   EditIcon,
   FailedIcon,
@@ -17,10 +18,12 @@ import {
   ImageIcon,
   InfoIcon,
   KeyIcon,
+  LockIcon,
   PdfIcon,
-  ReasoningIcon,
   RegenerateIcon,
   ShareIcon,
+  SparkleIcon,
+  ThinkHarderIcon,
   ThumbsDownFilledIcon,
   ThumbsDownIcon,
   ThumbsUpFilledIcon,
@@ -46,7 +49,7 @@ export const defaultAIIcons = {
   ArrowDown: ArrowDownIcon,
   /** An audio file, on its attachment. */
   Audio: AudioIcon,
-  /** A tool call that was cancelled or declined. */
+  /** A tool call that was cancelled. */
   Cancelled: CancelledIcon,
   /** A tool call that completed. */
   Check: CheckIcon,
@@ -56,6 +59,8 @@ export const defaultAIIcons = {
   Copied: CopiedIcon,
   /** The copy action. */
   Copy: CopyIcon,
+  /** A tool call the person declined. */
+  Declined: DeclinedIcon,
   /** A tool call that waits for the person's device. */
   Device: DeviceIcon,
   /** The edit action on the person's message. */
@@ -72,14 +77,18 @@ export const defaultAIIcons = {
   Info: InfoIcon,
   /** A tool call that waits for the person to sign in. */
   Key: KeyIcon,
+  /** The sign-in card. */
+  Lock: LockIcon,
   /** A PDF, on its attachment. */
   Pdf: PdfIcon,
   /** A reasoning step. */
-  Reasoning: ReasoningIcon,
+  Reasoning: SparkleIcon,
   /** The regenerate action. */
   Regenerate: RegenerateIcon,
   /** The share action. */
   Share: ShareIcon,
+  /** The "Think harder" chat option. */
+  ThinkHarder: ThinkHarderIcon,
   /** The bad response rating, and the same once chosen. */
   ThumbsDown: ThumbsDownIcon,
   ThumbsDownFilled: ThumbsDownFilledIcon,
