@@ -78,9 +78,10 @@ for `/voice`'s call (one of them, never both; `src/voice/webrtc.ts` resolves whi
 `react-native-image-picker` for the composer's photos, and `expo-document-picker` or
 `@react-native-documents/picker` for its files (without either it offers none);
 `expo-clipboard` or `@react-native-clipboard/clipboard` for copying a reply (without either it
-offers no copy); `expo-video` or `react-native-video` for video, and `expo-audio` or
-`react-native-video` for audio, played in place in a reply's UI (without them each is a link that
-opens where the device plays it); `expo` for the config plugin.
+offers no copy); `expo-video` or `react-native-video` for video, played in place in a person's
+message and in a reply's UI, and `expo-audio` or `react-native-video` for audio in a reply's UI
+(without them each is a file or a link that opens where the device plays it); `expo` for the config
+plugin.
 
 ## Working on this package
 
