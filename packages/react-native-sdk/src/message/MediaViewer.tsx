@@ -73,9 +73,10 @@ export type MediaViewerProps = {
 };
 
 /**
- * Photos over the whole screen, one at a time, with the name of the one shown and its place among
- * them. A sideways swipe moves to the next, which slides in beside it; a pinch or a double tap
- * zooms in; a drag down, the close button or the system's back closes it.
+ * Photos and videos over the whole screen, one at a time, with the name of the one shown and its
+ * place among them. A sideways swipe moves to the next, which slides in beside it; a pinch or a
+ * double tap zooms in; a drag down, the close button or the system's back closes it. A video plays
+ * as it is shown, unless the system asks for less motion, and a tap pauses it and plays it again.
  */
 export const MediaViewer = ({
   items,
@@ -93,6 +94,8 @@ export const MediaViewer = ({
   const count = items.length;
 
   const [index, setIndex] = useState(startIndex);
+  // A double tap on a video pauses it and plays it again.
+  const doubleTapZooms = items[index]?.kind !== 'video';
   const shown = useSharedValue(0);
   const position = useSharedValue(startIndex);
   const settled = useSharedValue(startIndex);
@@ -247,6 +250,7 @@ export const MediaViewer = ({
       });
     const doubleTap = Gesture.Tap()
       .withTestId('ai-media-viewer-double-tap')
+      .enabled(doubleTapZooms)
       .numberOfTaps(2)
       .onEnd(({ x: tapX, y: tapY }, success) => {
         if (!success) return;
@@ -268,6 +272,7 @@ export const MediaViewer = ({
     areaHeight,
     close,
     count,
+    doubleTapZooms,
     down,
     drag,
     fit,

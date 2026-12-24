@@ -10,6 +10,7 @@ import Animated, {
 import { useAgentTheme } from '../../theme/context';
 import { usePhotoSize } from './photoSize';
 import { PHOTO_RADIUS } from './photoStyles';
+import { PlayableVideo } from './PlayableVideo';
 
 const DIRECTION = I18nManager.isRTL ? -1 : 1;
 
@@ -54,7 +55,7 @@ export const ViewerPage = ({
   zoom,
 }: ViewerPageProps) => {
   const { message } = useAgentTheme();
-  const { onLoad, size } = usePhotoSize(photo);
+  const { measure, onLoad, size } = usePhotoSize(photo);
   const { height, width } = fitWithin(size, area);
   useLayoutEffect(() => {
     if (isShown) onFit({ height, width });
@@ -84,21 +85,33 @@ export const ViewerPage = ({
       <Animated.View
         style={[{ height, width }, size ? styles.photo : null, zoomed]}
       >
-        <Image
-          accessibilityIgnoresInvertColors
-          accessibilityLabel={label}
-          accessibilityRole="image"
-          accessible
-          onLoad={onLoad}
-          resizeMode="contain"
-          source={{ uri: photo.url }}
-          style={[
-            StyleSheet.absoluteFill,
-            size ? styles.rounded : null,
-            message?.mediaViewer?.image,
-          ]}
-          testID={isShown ? 'ai-media-viewer-photo' : undefined}
-        />
+        {photo.kind === 'video' ? (
+          <PlayableVideo
+            autoplay
+            fit="contain"
+            isShown={isShown}
+            measure={measure}
+            onThumbnailLoad={onLoad}
+            testID="ai-media-viewer-video"
+            video={photo}
+          />
+        ) : (
+          <Image
+            accessibilityIgnoresInvertColors
+            accessibilityLabel={label}
+            accessibilityRole="image"
+            accessible
+            onLoad={onLoad}
+            resizeMode="contain"
+            source={{ uri: photo.url }}
+            style={[
+              StyleSheet.absoluteFill,
+              size ? styles.rounded : null,
+              message?.mediaViewer?.image,
+            ]}
+            testID={isShown ? 'ai-media-viewer-photo' : undefined}
+          />
+        )}
       </Animated.View>
     </Animated.View>
   );
