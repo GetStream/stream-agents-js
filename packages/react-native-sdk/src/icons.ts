@@ -7,9 +7,12 @@ import {
   CancelledIcon,
   CheckIcon,
   ChevronIcon,
+  ClearIcon,
+  ConversationsIcon,
   CopiedIcon,
   CopyIcon,
   DeclinedIcon,
+  DeleteIcon,
   DeviceIcon,
   DownloadIcon,
   EditIcon,
@@ -20,8 +23,12 @@ import {
   InfoIcon,
   KeyIcon,
   LockIcon,
+  MenuIcon,
+  MoreIcon,
   PdfIcon,
+  PinIcon,
   RegenerateIcon,
+  SearchIcon,
   ShareIcon,
   SparkleIcon,
   ThinkHarderIcon,
@@ -29,6 +36,7 @@ import {
   ThumbsDownIcon,
   ThumbsUpFilledIcon,
   ThumbsUpIcon,
+  UnpinIcon,
   VideoIcon,
 } from './internal/icons/AgentIcons';
 import { useAgentTheme } from './theme/context';
@@ -56,17 +64,23 @@ export const defaultAIIcons = {
   Check: CheckIcon,
   /** A reasoning step's fold. */
   Chevron: ChevronIcon,
+  /** The button that empties the history's search. */
+  Clear: ClearIcon,
+  /** A history without any conversations. */
+  Conversations: ConversationsIcon,
   /** The copy action, for a moment after it copied. */
   Copied: CopiedIcon,
   /** The copy action. */
   Copy: CopyIcon,
   /** A tool call the person declined. */
   Declined: DeclinedIcon,
+  /** The action that deletes a conversation. */
+  Delete: DeleteIcon,
   /** A tool call that waits for the person's device. */
   Device: DeviceIcon,
   /** The action that saves a photo to the device. */
   Download: DownloadIcon,
-  /** The edit action on the person's message. */
+  /** The edit action on the person's message, a new chat, and a conversation's rename. */
   Edit: EditIcon,
   /** A tool call that didn't complete. */
   Failed: FailedIcon,
@@ -82,12 +96,20 @@ export const defaultAIIcons = {
   Key: KeyIcon,
   /** The sign-in card. */
   Lock: LockIcon,
+  /** The button that opens the history. */
+  Menu: MenuIcon,
+  /** The button that opens a conversation's menu. */
+  More: MoreIcon,
   /** A PDF, on its attachment. */
   Pdf: PdfIcon,
+  /** The action that pins a conversation. */
+  Pin: PinIcon,
   /** A reasoning step. */
   Reasoning: SparkleIcon,
   /** The regenerate action. */
   Regenerate: RegenerateIcon,
+  /** The history's search, and one that found nothing. */
+  Search: SearchIcon,
   /** The share action. */
   Share: ShareIcon,
   /** The "Think harder" chat option. */
@@ -98,6 +120,8 @@ export const defaultAIIcons = {
   /** The good response rating, and the same once chosen. */
   ThumbsUp: ThumbsUpIcon,
   ThumbsUpFilled: ThumbsUpFilledIcon,
+  /** The action that unpins a conversation. */
+  Unpin: UnpinIcon,
   /** A video, on its attachment. */
   Video: VideoIcon,
 } satisfies Record<string, AIIcon>;
