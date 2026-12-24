@@ -6,11 +6,17 @@ import {
 } from '@stream-io/stream-agents/react';
 import { useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { MessageComposerState } from '../composer/MessageComposerState';
 import { useStarters } from '../composer/useStarters';
 import type { AIUIHost } from '../generative-ui/AIUIHost';
+import { useBottomSafeArea } from '../internal/hooks/useBottomSafeArea';
 import type { ReplyMarkdownOptions } from '../message/ReplyMarkdown';
+import {
+  keyboardOverlapOf,
+  useKeyboardFrame,
+} from './chat-list/useKeyboardOverlap';
 import { type AgentSessionComponentFactory } from './component-factory/types';
 import { ComponentFactoryProvider } from './component-factory/context';
 import { useComponentFactory } from './component-factory/defaults';
@@ -43,6 +49,25 @@ export type AgentSessionViewProps = {
 
 const NO_SUGGESTIONS: readonly SuggestionItem[] = [];
 
+/** The `ConnectingView` over a conversation, in the room the composer and the keyboard leave. */
+const ConnectingOverlay = ({ bottomInset }: { bottomInset: number }) => {
+  const { ConnectingView } = useComponentFactory();
+  const keyboard = useKeyboardFrame();
+  const offset = useBottomSafeArea();
+  const lift = useAnimatedStyle(() => ({
+    paddingBottom: bottomInset + keyboardOverlapOf(keyboard.value, offset),
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, lift]}
+      testID="ai-session-connecting"
+    >
+      <ConnectingView />
+    </Animated.View>
+  );
+};
+
 const SessionBody = ({
   actions,
   markdown,
@@ -69,7 +94,7 @@ const SessionBody = ({
     if (shows === 'connecting') {
       return <factory.ConnectingView />;
     }
-    if (connection.kind === 'failed') {
+    if (shows === 'failed' && connection.kind === 'failed') {
       return (
         <factory.ConnectionFailedView failed={connection} onRetry={retry} />
       );
@@ -93,9 +118,7 @@ const SessionBody = ({
             ui={ui}
           />
           {connecting ? (
-            <View style={[StyleSheet.absoluteFill, { bottom: composerHeight }]}>
-              <factory.ConnectingView />
-            </View>
+            <ConnectingOverlay bottomInset={composerHeight} />
           ) : null}
           <View
             onLayout={(event) =>

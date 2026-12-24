@@ -1319,12 +1319,20 @@ describe('useAgentSessionView', () => {
     } as AgentSessionStateValue);
     let retried = 0;
     const state = {
+      conversation: {},
       state: store,
       retry: () => {
         retried += 1;
       },
-    } as unknown as AgentSessionState;
-    return { retried: () => retried, state, store };
+    };
+    return {
+      retried: () => retried,
+      state: state as unknown as AgentSessionState,
+      store,
+      switchConversation: () => {
+        state.conversation = {};
+      },
+    };
   }
 
   it('shows the session opening only while there is nothing to show under it', async () => {
@@ -1335,9 +1343,73 @@ describe('useAgentSessionView', () => {
     });
     const view = hooked(() => useAgentSessionView(state), {});
     assert.equal(view.current.body, 'connecting');
-    store.partialNext({ hasMessages: true });
+    store.partialNext({
+      hasMessages: true,
+      session: {} as NonNullable<AgentSessionStateValue['session']>,
+    });
     await view.settle((shown) => shown.body === 'conversation');
     assert.equal(view.current.connecting, true);
+    await view.unmount();
+  });
+
+  it('says nothing of the first session opening under the first question', async () => {
+    const { state, store } = conversation({
+      connection: { kind: 'idle' } as AgentSessionStateValue['connection'],
+    });
+    const view = hooked(() => useAgentSessionView(state), {});
+    store.partialNext({
+      connection: {
+        kind: 'connecting',
+      } as AgentSessionStateValue['connection'],
+      hasMessages: true,
+    });
+    await view.settle((shown) => shown.hasMessages);
+    assert.equal(view.current.body, 'conversation');
+    assert.equal(view.current.connecting, false);
+    await view.unmount();
+  });
+
+  it('keeps an empty conversation that shows while its session opens, or could not', async () => {
+    const { state, store } = conversation({
+      connection: { kind: 'idle' } as AgentSessionStateValue['connection'],
+    });
+    const view = hooked(() => useAgentSessionView(state), {});
+    assert.equal(view.current.body, 'conversation');
+    // Opened while the first question is written.
+    store.partialNext({
+      connection: {
+        kind: 'connecting',
+      } as AgentSessionStateValue['connection'],
+    });
+    await view.settle((shown) => shown.connection.kind === 'connecting');
+    assert.equal(view.current.body, 'conversation');
+    assert.equal(view.current.connecting, false);
+    store.partialNext({
+      connection: { kind: 'failed' } as AgentSessionStateValue['connection'],
+    });
+    await view.settle((shown) => shown.connection.kind === 'failed');
+    assert.equal(view.current.body, 'conversation');
+    // The question was asked, and the session could not open for it either.
+    store.partialNext({ hasMessages: true });
+    await view.settle((shown) => shown.hasMessages);
+    assert.equal(view.current.body, 'failed');
+    await view.unmount();
+  });
+
+  it('shows another conversation opening in place of an empty one', async () => {
+    const { state, store, switchConversation } = conversation({
+      connection: { kind: 'idle' } as AgentSessionStateValue['connection'],
+    });
+    const view = hooked(() => useAgentSessionView(state), {});
+    assert.equal(view.current.body, 'conversation');
+    switchConversation();
+    store.partialNext({
+      connection: {
+        kind: 'connecting',
+      } as AgentSessionStateValue['connection'],
+    });
+    await view.settle((shown) => shown.connection.kind === 'connecting');
+    assert.equal(view.current.body, 'connecting');
     await view.unmount();
   });
 
