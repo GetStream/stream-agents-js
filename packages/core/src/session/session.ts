@@ -553,7 +553,12 @@ export class Session {
 
   private async dialFirst(): Promise<void> {
     const unstarted = this.unstarted;
-    if (!unstarted || this.unwatching.signal.aborted || this.ended) {
+    if (
+      !unstarted ||
+      this.closing ||
+      this.unwatching.signal.aborted ||
+      this.ended
+    ) {
       throw new SocketClosedError(
         'the session was let go of before its socket opened',
       );
@@ -579,6 +584,12 @@ export class Session {
         this.resume = undefined;
         if (!this.unwatching.signal.aborted && !this.ended) {
           this.described(resumed);
+        }
+        // A `close()` waited for the resume, and stops the session now: dialling would reopen it.
+        if (this.closing) {
+          throw new SocketClosedError(
+            'the session was let go of before its socket opened',
+          );
         }
       }
       socket = await dial(
@@ -1202,9 +1213,17 @@ export class Session {
     return this.peers.video();
   }
 
-  /** Resolves when the conversation ends. */
+  /**
+   * Resolves when the conversation ends, and once a `close()` under way has been answered: what
+   * comes after it, such as a process exiting, does not cut off the request that ends it.
+   */
   async wait(): Promise<void> {
-    await this.finished;
+    try {
+      await this.finished;
+    } finally {
+      // Whoever closes it is told of a stop that failed.
+      await this.closing?.catch(() => undefined);
+    }
   }
 
   /**
@@ -1341,6 +1360,19 @@ export class Session {
     if (this.socket && this.writable(this.socket)) {
       this.socket.send({ type: 'close' });
     } else {
+      // Dialling reopens a session the router ended, so this side stops dialling before it asks.
+      // Until the router has answered, the conversation may still be going: the session says it
+      // was let go of, not that it ended. So does one attached with `start: false` that has not
+      // started.
+      const unstarted = !this.socket && this.unstarted !== undefined;
+      if (this.socket || unstarted) {
+        this.letGo ??= 'detached';
+      }
+      this.unwatching.abort();
+      if (unstarted && !this.ended) {
+        // It has no socket whose end says so.
+        this.end({ kind: 'closed', reason: 'user' });
+      }
       try {
         await this.client.post('/v1/agents/sessions/{id}/stop', {
           path: { id: this.id },
@@ -1352,19 +1384,19 @@ export class Session {
           cause.status === 404 &&
           (cause.code === 'not_found' || cause.code === 'session_not_found');
         if (!gone) {
-          // The conversation may still be going, and closing again asks again. But a session
-          // told to close stops watching now: one whose socket is away would otherwise keep
-          // dialling, and come back, after the app was done with it. Its socket then says this
-          // client let go, not that the conversation ended.
-          // One attached with `start: false` that has not started is let go of the same way:
-          // `wait()` settles with it detached, rather than while it still reads as live.
-          const unstarted = !this.socket && this.unstarted !== undefined;
-          if (this.socket || unstarted) {
-            this.letGo ??= 'detached';
-          }
-          this.unwatching.abort();
-          if (unstarted && !this.ended) {
-            this.end({ kind: 'closed', reason: 'user' });
+          // Closing again asks again, but what was let go of above stays so: watching it again
+          // would bring it back after the app was done with it.
+          if (this.notTheirs()) {
+            // They signed out meanwhile, which a session already let go of was not told.
+            this.letGo = 'signed_out';
+            this.peers.letGo();
+            const { connection } = this.fold.state;
+            if (
+              connection.kind === 'closed' &&
+              connection.reason === 'detached'
+            ) {
+              this.end({ kind: 'closed', reason: 'user' });
+            }
           }
           throw cause;
         }

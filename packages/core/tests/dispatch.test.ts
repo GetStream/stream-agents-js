@@ -14,6 +14,7 @@ import {
 import { captureLogs, messages, quiet } from './logs.js';
 import { TestRouter, claimsOf, wsTokenOf } from './router.js';
 import { useFakeClock } from './clock.js';
+import { until } from './stream-chat.js';
 
 describe('Dispatch', () => {
   let router: TestRouter;
@@ -1337,6 +1338,56 @@ describe('Dispatch', () => {
     const next = await reopening;
 
     assert.notEqual(next, ended);
+    assert.equal(next.id, 'sess_2');
+    second.socket.close();
+    await next.wait();
+  });
+
+  it('opens no new session on a channel until the one being closed there is stopped', async () => {
+    router.serve('POST', '/v1/agents/sessions', (_, calls) => ({
+      status: 201,
+      body: {
+        id: `sess_${calls + 1}`,
+        call_type: 'agent',
+        user_id: 'john',
+        agent_id: 'john',
+        state: 'live',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    }));
+    let answerStop: () => void = () => undefined;
+    const stopAnswered = new Promise<void>((resolve) => {
+      answerStop = resolve;
+    });
+    router.serve('POST', '/v1/agents/sessions/sess_1/stop', async () => {
+      await stopAnswered;
+      return { status: 204 };
+    });
+    const dispatch = new Dispatch({ client: api });
+    const create = () => new Agent({ name: 'John', client: api });
+    const opening = dispatch.sessionFor(channelMessage('msg_1'), create);
+    const first = await router.socket();
+    const closed = await opening;
+    let down = true;
+    router.refuseSockets(() => down);
+    first.socket.terminate();
+    await until(
+      () => closed.state.getLatestValue().connection.kind === 'reconnecting',
+    );
+    const closing = closed.close();
+    await until(
+      () => closed.state.getLatestValue().connection.kind === 'closed',
+    );
+    down = false;
+
+    const reopening = dispatch.sessionFor(channelMessage('msg_2'), create);
+    const early = await router.socketWithin(50);
+    const opened = router.requestsTo('POST', '/v1/agents/sessions').length;
+    answerStop();
+    await closing;
+    const second = early ?? (await router.socket());
+    const next = await reopening;
+    assert.equal(opened, 1);
     assert.equal(next.id, 'sess_2');
     second.socket.close();
     await next.wait();
