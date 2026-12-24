@@ -49,7 +49,7 @@ export const jpegSizeOf = (uri: string): MediaSize | undefined => {
   return undefined;
 };
 
-/** The sizes of photos that came without one, by their web address, once loaded. */
+/** The sizes of photos and videos that came without one, by their web address, once loaded. */
 const measuredSizes = new Map<string, MediaSize>();
 
 const sizeOf = (photo: MessageAttachment) =>
@@ -58,18 +58,20 @@ const sizeOf = (photo: MessageAttachment) =>
     ? (measuredSizes.get(photo.url) ?? jpegSizeOf(photo.url))
     : undefined);
 
-/** A photo's size, when it is known before it loads or once it has, and what measures it. */
+/** A photo's or a video's size, when it is known before it loads or once it has, and what measures it. */
 export const usePhotoSize = (photo: MessageAttachment) => {
   const [measured, setMeasured] = useState<MediaSize>();
   const known = useMemo(() => sizeOf(photo), [photo]);
   const { url } = photo;
-  const onLoad = known
+  const measure = known
     ? undefined
-    : ({ nativeEvent }: ImageLoadEvent) => {
-        const { height, width } = nativeEvent.source;
+    : ({ height, width }: MediaSize) => {
         if (!url || !(width > 0 && height > 0)) return;
         if (!url.startsWith('data:')) measuredSizes.set(url, { height, width });
         setMeasured({ height, width });
       };
-  return { onLoad, size: known ?? measured };
+  const onLoad =
+    measure &&
+    (({ nativeEvent }: ImageLoadEvent) => measure(nativeEvent.source));
+  return { measure, onLoad, size: known ?? measured };
 };
