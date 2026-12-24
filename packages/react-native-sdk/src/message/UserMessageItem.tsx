@@ -1,4 +1,5 @@
-import { useContext } from 'react';
+import type { MessageAttachment } from '@stream-io/stream-agents/chat';
+import { useContext, useMemo } from 'react';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAIIcons } from '../icons';
@@ -10,11 +11,14 @@ import { EditingComposerContext } from '../session/editing';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
+import { MessageMediaView } from './MessageMediaView';
+
+const isPhoto = ({ kind, url }: MessageAttachment) => kind === 'image' && !!url;
 
 export type UserMessageItemProps = UserMessageParams;
 
 /**
- * A message the person sent: its attachments, then its text in a bubble on the trailing side, and
+ * A message the person sent: its photos, its other attachments, then its text in a bubble on the trailing side, and
  * a ‹ i/n › switcher under it when it has several versions. With `onEdit`, its edit button puts
  * the text in the composer of the `MessageList` around it, and sending from there saves the edit.
  */
@@ -26,10 +30,18 @@ export const UserMessageItem = ({
 }: UserMessageItemProps) => {
   const { t } = useAgentTranslation();
   const { colors, message, shapes } = useAgentTheme();
-  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
+  const {
+    Attachment = AIMessageAttachmentView,
+    MessageMedia = MessageMediaView,
+  } = useComponentOverrides();
   const { Edit } = useAIIcons();
   const composer = useContext(EditingComposerContext);
   const styles = message?.userMessage;
+  const photos = useMemo(() => attachments.filter(isPhoto), [attachments]);
+  const files = useMemo(
+    () => attachments.filter((attachment) => !isPhoto(attachment)),
+    [attachments],
+  );
   const edit =
     onEdit && composer ? () => composer.startEditing(text, onEdit) : undefined;
 
@@ -38,9 +50,22 @@ export const UserMessageItem = ({
       style={[defaultStyles.container, styles?.container]}
       testID="ai-user-message"
     >
-      {attachments.length > 0 ? (
+      {photos.length > 0 ? (
+        <View
+          key={photos[0]?.url}
+          style={[
+            defaultStyles.media,
+            photos.length === 1 && (files.length > 0 || text !== '')
+              ? defaultStyles.photo
+              : null,
+          ]}
+        >
+          <MessageMedia attachments={photos} role="user" />
+        </View>
+      ) : null}
+      {files.length > 0 ? (
         <View style={[defaultStyles.attachments, styles?.attachments]}>
-          {attachments.map((attachment, index) => (
+          {files.map((attachment, index) => (
             <Attachment
               attachment={attachment}
               key={`${index}-${attachment.url ?? ''}`}
@@ -115,6 +140,9 @@ const defaultStyles = StyleSheet.create({
     paddingStart: 48,
   },
   editButton: { padding: 4 },
+  media: { alignItems: 'flex-end', alignSelf: 'stretch' },
+  // A photo alone stands further from the text than a stack, which has its label between them.
+  photo: { marginBottom: primitives.spacingMd },
   row: {
     alignItems: 'flex-end',
     flexDirection: 'row',

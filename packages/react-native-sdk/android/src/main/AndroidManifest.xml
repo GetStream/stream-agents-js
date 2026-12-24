@@ -9,7 +9,18 @@
     </intent>
   </queries>
 
+  <!-- Lends the app a photo is shared with a copy of it, and nothing else. -->
   <application>
+    <provider
+      android:name=".photos.StreamAgentsPhotosProvider"
+      android:authorities="${applicationId}.streamagents.photos"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/stream_agents_photos" />
+    </provider>
+
     <!-- Opens a sign-in's Custom Tab above itself, in a task of its own: no affinity, so never the
          app's. It shows nothing, and is not opened again from Recents after a restart. -->
     <activity

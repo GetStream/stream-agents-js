@@ -128,7 +128,7 @@ npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native 
   expo-image-picker expo-clipboard @react-native-community/netinfo
 ```
 
-`expo-image-picker` lets the composer attach photos, `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
+`expo-image-picker` lets the composer attach photos, `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Add `expo-media-library`, with its `savePhotosPermission`, to let people save the photos of a message to their device. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
 
 In a React Native app without Expo, install with npm, use `react-native-image-picker` and `@react-native-clipboard/clipboard` in place of the Expo modules, and then:
 
@@ -136,6 +136,7 @@ In a React Native app without Expo, install with npm, use `react-native-image-pi
 - For dictation, put `$StreamAgentsEnableDictation = true` above `use_native_modules!` in the Podfile, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` to `Info.plist`, and add `RECORD_AUDIO` to the Android manifest. iOS stops the app if a usage text is missing.
 - For voice, add `NSMicrophoneUsageDescription` and the `audio` entry of `UIBackgroundModes` to `Info.plist`. On Android the package's own manifest declares the microphone foreground service and its permissions, merged only into apps with WebRTC (see [Voice](#voice)).
 - For the composer's camera, add `NSCameraUsageDescription` and `CAMERA`.
+- To let people save the photos of a message, install `@react-native-camera-roll/camera-roll` and add `NSPhotoLibraryAddUsageDescription`.
 - For the camera the agent looks through on a voice call, also put `$StreamAgentsEnableCamera = true` above `use_native_modules!` in the Podfile (see [The camera](#the-camera)).
 - An app that React Native 0.88+ builds with Swift Package Manager (`npx react-native spm`) links the package without CocoaPods. The Podfile switch doesn't apply there: turn dictation on with `"stream-agents": { "enableDictation": true }` in the app's `package.json` (CocoaPods reads it too), and reset Xcode's package caches after changing it.
 
@@ -158,7 +159,7 @@ export async function signIn() {
 
 ### 2. Show a chat
 
-`useAgentSessionState` opens a session with the agent and closes it when the component unmounts. `AgentSessionView` shows it: messages streaming in, reasoning, tool calls and the composer. The app's root needs `GestureHandlerRootView`, so the starters open with a swipe and code blocks and tables scroll sideways, and `KeyboardProvider`, so the composer rides the keyboard:
+`useAgentSessionState` opens a session with the agent and closes it when the component unmounts. `AgentSessionView` shows it: messages streaming in, reasoning, tool calls and the composer. The app's root needs `GestureHandlerRootView`, so the starters open with a swipe, stacked photos are swiped through, and code blocks and tables scroll sideways, and `KeyboardProvider`, so the composer rides the keyboard:
 
 ```tsx
 import { useEffect, useState } from 'react';

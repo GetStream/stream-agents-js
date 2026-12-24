@@ -11,6 +11,7 @@ import {
   CopyIcon,
   DeclinedIcon,
   DeviceIcon,
+  DownloadIcon,
   EditIcon,
   FailedIcon,
   FileIcon,
@@ -63,6 +64,8 @@ export const defaultAIIcons = {
   Declined: DeclinedIcon,
   /** A tool call that waits for the person's device. */
   Device: DeviceIcon,
+  /** The action that saves a photo to the device. */
+  Download: DownloadIcon,
   /** The edit action on the person's message. */
   Edit: EditIcon,
   /** A tool call that didn't complete. */

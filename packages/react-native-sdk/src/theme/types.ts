@@ -213,6 +213,22 @@ export type AgentTheme = {
       fileName?: TextStyle;
       fileDetails?: TextStyle;
     };
+    /** The photos the person sent, above their message's text. */
+    media?: {
+      container?: ViewStyle;
+      image?: ImageStyle;
+      /** What counts the photos under a stack of them. */
+      count?: TextStyle;
+    };
+    /** The photos over the whole screen. */
+    mediaViewer?: {
+      container?: ViewStyle;
+      image?: ImageStyle;
+      button?: ViewStyle;
+      title?: ViewStyle;
+      name?: TextStyle;
+      position?: TextStyle;
+    };
     replyActions?: {
       container?: ViewStyle;
       button?: ViewStyle;

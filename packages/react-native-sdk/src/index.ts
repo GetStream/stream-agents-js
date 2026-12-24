@@ -57,6 +57,11 @@ export {
   type AIMessageAttachmentViewProps,
 } from './message/AIMessageAttachmentView';
 export {
+  MessageMediaView,
+  type MessageMediaViewProps,
+} from './message/MessageMediaView';
+export { MediaViewer, type MediaViewerProps } from './message/MediaViewer';
+export {
   AIReplyActionsView,
   type AIReplyActionsViewProps,
 } from './message/AIReplyActionsView';

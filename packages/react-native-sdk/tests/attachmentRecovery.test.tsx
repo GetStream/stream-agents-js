@@ -88,7 +88,7 @@ const statuses = (composer: MessageComposerState) =>
 
 describe('MessageComposer photos that cannot be sent yet', () => {
   // Defect: a photo shows nothing while its bytes are read, or is sent before they are in.
-  it('shows a photo at once while it loads, and holds the send until it has', async () => {
+  it('shows a photo at once while it loads, with no notice, and holds the send until it has', async () => {
     const read = pendingPhotoFile();
     files({ 'file:///ohrid.jpg': read.file });
     fakePicker().library = [photo('ohrid.jpg')];
@@ -101,9 +101,7 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     );
 
     expect(statuses(composer)).toEqual(['loading']);
-    expect(
-      screen.getByText('Sending is paused until photos finish loading.'),
-    ).toBeTruthy();
+    expect(screen.queryByTestId(/^ai-composer-photos-/)).toBeNull();
     expect(screen.getByLabelText('Loading photo 1 of 1')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(lastAsked(state)).toBeUndefined();
@@ -111,9 +109,6 @@ describe('MessageComposer photos that cannot be sent yet', () => {
     await act(async () => read.resolve('AAAA'));
 
     expect(statuses(composer)).toEqual(['ready']);
-    expect(
-      screen.queryByText('Sending is paused until photos finish loading.'),
-    ).toBeNull();
     expect(screen.getByLabelText('Photo 1 of 1')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() =>

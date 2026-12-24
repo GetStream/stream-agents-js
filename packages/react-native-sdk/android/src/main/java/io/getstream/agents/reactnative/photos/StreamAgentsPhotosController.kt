@@ -1,6 +1,9 @@
 package io.getstream.agents.reactnative.photos
 
+import android.app.Activity
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -11,10 +14,16 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import com.facebook.react.bridge.Promise
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.net.URL
+import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
@@ -31,6 +40,38 @@ internal class StreamAgentsPhotosController(private val context: Context) {
       } catch (error: Throwable) {
         promise.reject("stream_agents_photo", "the photo at $uri could not be read", error)
       }
+    }
+  }
+
+  fun copyPhoto(uri: String, name: String, promise: Promise) {
+    executor.execute {
+      try {
+        val folder = File(File(context.cacheDir, SHARED_FOLDER), UUID.randomUUID().toString())
+        check(folder.mkdirs()) { "the folder for the copy could not be made" }
+        val copy = File(folder, File(name).name)
+        read(uri).use { source -> copy.outputStream().use { source.copyTo(it) } }
+        promise.resolve(Uri.fromFile(copy).toString())
+      } catch (error: Throwable) {
+        promise.reject("stream_agents_photo", "the photo could not be copied", error)
+      }
+    }
+  }
+
+  fun sharePhoto(uri: String, activity: Activity?, promise: Promise) {
+    try {
+      val copy = File(requireNotNull(Uri.parse(uri).path))
+      val shared = FileProvider.getUriForFile(context, "${context.packageName}.streamagents.photos", copy)
+      val send = Intent(Intent.ACTION_SEND).apply {
+        type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(copy.extension.lowercase()) ?: "image/*"
+        putExtra(Intent.EXTRA_STREAM, shared)
+        clipData = ClipData.newRawUri(null, shared)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      requireNotNull(activity) { "there is no screen to share from" }
+        .startActivity(Intent.createChooser(send, null))
+      promise.resolve(null)
+    } catch (error: Throwable) {
+      promise.reject("stream_agents_photo", "the photo could not be shared", error)
     }
   }
 
@@ -104,10 +145,24 @@ internal class StreamAgentsPhotosController(private val context: Context) {
     return opaque
   }
 
+  private fun read(uri: String): InputStream =
+    when {
+      uri.startsWith("data:") ->
+        ByteArrayInputStream(Base64.decode(uri.substringAfter(','), Base64.DEFAULT))
+      uri.startsWith("http://") || uri.startsWith("https://") ->
+        URL(uri).openConnection().apply {
+          connectTimeout = TIMEOUT_MS
+          readTimeout = TIMEOUT_MS
+        }.getInputStream()
+      else -> open(Uri.parse(uri))
+    }
+
   private fun open(uri: Uri): InputStream =
     context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
 
   companion object {
     const val NAME = "StreamAgentsPhotos"
+    private const val SHARED_FOLDER = "stream-agents-photos"
+    private const val TIMEOUT_MS = 30_000
   }
 }

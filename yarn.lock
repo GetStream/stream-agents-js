@@ -4632,6 +4632,7 @@ __metadata:
     expo-constants: "npm:~58.0.11"
     expo-image-picker: "npm:~58.0.10"
     expo-linking: "npm:~58.0.12"
+    expo-media-library: "npm:~58.0.15"
     expo-router: "npm:~58.0.18"
     expo-video: "npm:~58.0.14"
     jest: "npm:~30.5.2"
@@ -4710,6 +4711,7 @@ __metadata:
     victory-native: "npm:^42.0.1"
   peerDependencies:
     "@a2ui/web_core": ~0.18.0
+    "@react-native-camera-roll/camera-roll": "*"
     "@react-native-clipboard/clipboard": "*"
     "@react-native-community/netinfo": "*"
     "@shopify/react-native-skia": ">=2.0.0"
@@ -4720,6 +4722,7 @@ __metadata:
     expo-audio: "*"
     expo-clipboard: "*"
     expo-image-picker: "*"
+    expo-media-library: "*"
     expo-video: "*"
     react: ^19.0.0
     react-native: ">=0.80.0"
@@ -4734,6 +4737,8 @@ __metadata:
     victory-native: ">=41.0.0"
   peerDependenciesMeta:
     "@a2ui/web_core":
+      optional: true
+    "@react-native-camera-roll/camera-roll":
       optional: true
     "@react-native-clipboard/clipboard":
       optional: true
@@ -4752,6 +4757,8 @@ __metadata:
     expo-clipboard:
       optional: true
     expo-image-picker:
+      optional: true
+    expo-media-library:
       optional: true
     expo-video:
       optional: true
@@ -8358,6 +8365,16 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10/475b020a655f887bf87188425cb5f61103809de96d370d328caeafeba43870a6e63cc98b2b33c034383e9a98a6a22cb8ae922d7e3c93b5615c0539a29d38b4d2
+  languageName: node
+  linkType: hard
+
+"expo-media-library@npm:~58.0.15":
+  version: 58.0.15
+  resolution: "expo-media-library@npm:58.0.15"
+  peerDependencies:
+    expo: "*"
+    react-native: "*"
+  checksum: 10/2370627cd0acf60609f781258adc0e2bc0b517cbf8a148ede0ffa33ed559b91c3e08a47267cdc663c4459f0135eaefdee30cd49e0d704e500e37bc21bf5546ce
   languageName: node
   linkType: hard
 
