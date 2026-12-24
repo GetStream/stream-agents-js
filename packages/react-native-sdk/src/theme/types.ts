@@ -217,14 +217,19 @@ export type AgentTheme = {
       fileName?: TextStyle;
       fileDetails?: TextStyle;
     };
-    /** The photos the person sent, above their message's text. */
+    /** The photos and videos the person sent, above their message's text. */
     media?: {
       container?: ViewStyle;
       image?: ImageStyle;
-      /** What counts the photos under a stack of them. */
+      /** What counts them under a stack of them. */
       count?: TextStyle;
+      /** The round button over a video that plays and pauses it. */
+      playButton?: ViewStyle;
+      /** A video's length, on its corner. */
+      badge?: ViewStyle;
+      badgeText?: TextStyle;
     };
-    /** The photos over the whole screen. */
+    /** The photos and videos over the whole screen. */
     mediaViewer?: {
       container?: ViewStyle;
       image?: ImageStyle;
