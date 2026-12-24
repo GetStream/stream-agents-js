@@ -8,7 +8,7 @@
 
 The React Native SDK for the open source [Stream Agents Go framework](https://github.com/getstream/agents). Build AI chat and voice into an iOS and Android app: use the drop-in views, or build your own on the same state.
 
-- **Build quickly**. One component, `AgentSessionView`, gives you a complete assistant: streaming replies, reasoning, tool calls, approvals and a composer with on-device dictation and photos.
+- **Build quickly**. One component, `AgentSessionView`, gives you a complete assistant: streaming replies, reasoning, tool calls, approvals and a composer with on-device dictation, photos and files.
 - **Sovereign AI**. No lock-in to a model, its persistence or its memory: the agent's model is your backend's choice, so swap it without shipping a new build.
 - **Performance and edge**. A fast Go backend on an edge network around the world, and voice on Stream's audio-only WebRTC build, without the Stream Video SDK.
 
@@ -18,7 +18,7 @@ Features: drop-in chat and voice views, state stores for a UI of your own, tools
 
 Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, or customize any slot with `componentFactory`, `AgentThemeProvider` and `AgentTranslationProvider`. They are the views of [`@stream-io/stream-agents-react`](https://github.com/GetStream/stream-agents-js/tree/main/packages/react-sdk#ui-components), native on iOS and Android:
 
-- **Chat, reasoning and Markdown.** Streaming text, collapsible reasoning, tables and code that scroll sideways, and a composer that rides the keyboard, with dictation and photo attachments.
+- **Chat, reasoning and Markdown.** Streaming text, collapsible reasoning, tables and code that scroll sideways, and a composer that rides the keyboard, with dictation, photos and files.
 - **Tools, approvals and OAuth.** Tools that run on the phone, human-in-the-loop approval cards, and connector sign-in in the system's sign-in browser.
 - **Real-time voice.** `VoiceView` with the Skia-drawn `VoiceGlow` and `VoiceWave`, live captions, the tools the agent calls and a tool's question, over the same conversation as the chat.
 
@@ -110,14 +110,14 @@ React 19 and React Native 0.80 or later. The package has native code, so an Expo
 
 Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs WebRTC or a chart library.
 
-| Package                                                | What it provides                                                                                                                                                          | Needs                                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/voice`. No UI.                      |                                                                                        |
-| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser. | `@stream-io/stream-agents`                                                             |
-| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`.                                                                                   | `@shopify/react-native-skia`, and one WebRTC package for the call: see [Voice](#voice) |
-| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. See [Generative UI](#generative-ui).                                                                                  | `@a2ui/web_core`                                                                       |
-| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`.                                                                                                                         | `react-syntax-highlighter`                                                             |
-| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`.                                                                                                                                 | `@shopify/react-native-skia` and `victory-native`                                      |
+| Package                                                | What it provides                                                                                                                                                                              | Needs                                                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `@stream-io/stream-agents`                             | The client (`StreamAgents`), sessions, tools (`Tools`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/voice`. No UI.                                          |                                                                                        |
+| `@stream-io/stream-agents-react-native`                | Drop-in views: `AgentSessionView`, `AgentHistoryView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser. | `@stream-io/stream-agents`                                                             |
+| `@stream-io/stream-agents-react-native/voice`          | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`.                                                                                                       | `@shopify/react-native-skia`, and one WebRTC package for the call: see [Voice](#voice) |
+| `@stream-io/stream-agents-react-native/a2ui`           | Renders the interactive UI an agent writes in A2UI. See [Generative UI](#generative-ui).                                                                                                      | `@a2ui/web_core`                                                                       |
+| `@stream-io/stream-agents-react-native/plugins/code`   | Highlighted code in replies, with `aiCodePlugin`.                                                                                                                                             | `react-syntax-highlighter`                                                             |
+| `@stream-io/stream-agents-react-native/plugins/charts` | Charts in replies, with `aiChartsPlugin`.                                                                                                                                                     | `@shopify/react-native-skia` and `victory-native`                                      |
 
 ## Installation
 
@@ -125,17 +125,18 @@ Install only what your app uses. Voice, charts, highlighted code and generative 
 npx expo install @stream-io/stream-agents @stream-io/stream-agents-react-native \
   react-native-reanimated react-native-worklets react-native-gesture-handler \
   react-native-keyboard-controller react-native-safe-area-context react-native-svg \
-  expo-image-picker expo-clipboard @react-native-community/netinfo
+  expo-image-picker expo-document-picker expo-clipboard @react-native-community/netinfo
 ```
 
-`expo-image-picker` lets the composer attach photos, `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
+`expo-image-picker` lets the composer attach photos, `expo-document-picker` a PDF or Word file (up to 8 MB, one per question; turn it off with `enableFiles={false}` where your router takes none, such as for guests), `expo-clipboard` lets a reply be copied, and `@react-native-community/netinfo` lets the conversation say the device is offline; leave any out to go without. Add `expo-media-library`, with its `savePhotosPermission`, to let people save the photos and videos of a message to their device. Without NetInfo a lost network shows only as reconnecting, unless the app says where its network is with `network.setStatusReporter` or `network.setStatus`. `npx expo install` adds the package's config plugin to `app.json` (check that `plugins` lists `@stream-io/stream-agents-react-native`). It turns on dictation, with the iOS usage texts and the Android permission it needs. Run the app with `npx expo run:ios` or `npx expo run:android`.
 
-In a React Native app without Expo, install with npm, use `react-native-image-picker` and `@react-native-clipboard/clipboard` in place of the Expo modules, and then:
+In a React Native app without Expo, install with npm, use `react-native-image-picker`, `@react-native-documents/picker` and `@react-native-clipboard/clipboard` in place of the Expo modules, and then:
 
 - Add `react-native-worklets/plugin` last in `babel.config.js`, and run `pod install` in `ios/`.
 - For dictation, put `$StreamAgentsEnableDictation = true` above `use_native_modules!` in the Podfile, add `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` to `Info.plist`, and add `RECORD_AUDIO` to the Android manifest. iOS stops the app if a usage text is missing.
 - For voice, add `NSMicrophoneUsageDescription` and the `audio` entry of `UIBackgroundModes` to `Info.plist`. On Android the package's own manifest declares the microphone foreground service and its permissions, merged only into apps with WebRTC (see [Voice](#voice)).
 - For the composer's camera, add `NSCameraUsageDescription` and `CAMERA`.
+- To let people save the photos of a message, install `@react-native-camera-roll/camera-roll` and add `NSPhotoLibraryAddUsageDescription`.
 - For the camera the agent looks through on a voice call, also put `$StreamAgentsEnableCamera = true` above `use_native_modules!` in the Podfile (see [The camera](#the-camera)).
 - An app that React Native 0.88+ builds with Swift Package Manager (`npx react-native spm`) links the package without CocoaPods. The Podfile switch doesn't apply there: turn dictation on with `"stream-agents": { "enableDictation": true }` in the app's `package.json` (CocoaPods reads it too), and reset Xcode's package caches after changing it.
 
@@ -158,7 +159,7 @@ export async function signIn() {
 
 ### 2. Show a chat
 
-`useAgentSessionState` opens a session with the agent and closes it when the component unmounts. `AgentSessionView` shows it: messages streaming in, reasoning, tool calls and the composer. The app's root needs `GestureHandlerRootView`, so code blocks and tables scroll sideways, and `KeyboardProvider`, so the composer rides the keyboard:
+`useAgentSessionState` opens a session with the agent and closes it when the component unmounts. `AgentSessionView` shows it: messages streaming in, reasoning, tool calls and the composer. The app's root needs `GestureHandlerRootView`, so the starters open with a swipe, stacked photos are swiped through, and code blocks and tables scroll sideways, and `KeyboardProvider`, so the composer rides the keyboard:
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -322,8 +323,37 @@ The app only does what a device may: configuring agents, switching models, minti
 
   `aiCodePlugin` needs `react-syntax-highlighter`, and `aiChartsPlugin` needs `@shopify/react-native-skia` and `victory-native` 42. `aiCodePlugin({ languages: [zig] })` highlights more languages, each a grammar from `react-syntax-highlighter/dist/esm/languages/prism/<language>`. A plugin of your own draws a language's blocks with a view, `{ codeBlocks: { mermaid: MyDiagram } }`, or highlights code, `{ highlighter: MyHighlighter }`.
 
+- **Videos in a person's message** show with its photos and play in place with `expo-video` or `react-native-video`; without either, a video is a file that opens where the device plays it. Give the attachment its `thumb_url`, `original_width`, `original_height` and `duration`: the video itself only loads once it plays, and until then one without a thumbnail is a plain card.
 - **Video and audio in a reply's UI** play in place with `expo-video` or `react-native-video`, and `expo-audio` or `react-native-video`; without them each is a link that opens where the device plays it.
-- **Conversation history.** Query, search, pin, rename and fork sessions, and keep a guest's history before they sign up.
+- **Conversation history.** `AgentHistoryView` lists an agent's past conversations, with a search. It goes in the drawer your app already has, such as `expo-router/drawer`'s. In the header of the conversation, `AgentHistoryToggle` opens that drawer, and `AgentHistoryMenuButton` pins, renames and deletes the conversation on screen. They show an `AgentHistoryState`, from `useAgentHistoryState`, which reads the list again as each reply ends:
+
+  ```tsx
+  import {
+    AgentHistoryView,
+    useAgentHistoryState,
+  } from '@stream-io/stream-agents-react-native';
+
+  // Once the person is signed in.
+  const history = useAgentHistoryState(agent, { conversation: state });
+
+  const drawerContent = ({ navigation }) =>
+    history && (
+      <AgentHistoryView
+        state={history}
+        selectedId={sessionId}
+        onOpen={(item) => {
+          setSessionId(item.id);
+          navigation.closeDrawer();
+        }}
+        onNewChat={() => {
+          setSessionId(undefined);
+          navigation.closeDrawer();
+        }}
+      />
+    );
+  ```
+
+  Sessions can be forked too, and a guest's history kept before they sign up.
 
 ## Voice
 

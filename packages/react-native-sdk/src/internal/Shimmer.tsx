@@ -7,6 +7,8 @@ import { useReduceMotion } from './hooks/useReduceMotion';
 
 type ShimmerProps = PropsWithChildren<{
   active?: boolean;
+  /** The colour behind the content, which the sweep fades it into. The app's by default. */
+  background?: string;
   style?: StyleProp<ViewStyle>;
 }>;
 
@@ -16,10 +18,13 @@ type ShimmerProps = PropsWithChildren<{
  * transparent base: the highlight has to cross the glyphs, which would otherwise hide it. It holds
  * still under Reduce Motion.
  */
-export const Shimmer = ({ active = true, children, style }: ShimmerProps) => {
-  const {
-    colors: { backgroundCoreApp: shimmer },
-  } = useAgentTheme();
+export const Shimmer = ({
+  active = true,
+  background,
+  children,
+  style,
+}: ShimmerProps) => {
+  const { colors } = useAgentTheme();
   const reduceMotion = useReduceMotion();
 
   return (
@@ -29,7 +34,7 @@ export const Shimmer = ({ active = true, children, style }: ShimmerProps) => {
         <StreamAgentsShimmerView
           baseColor="transparent"
           duration={1200}
-          gradientColor={shimmer}
+          gradientColor={background ?? colors.backgroundCoreApp}
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, styles.shimmer]}
         />

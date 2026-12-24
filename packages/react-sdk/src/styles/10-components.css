@@ -1342,6 +1342,13 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* A column down the middle, however wide the list, which scrolls from anywhere in it. */
+.str-agents__message-list__empty,
+.str-agents__message-list__turns {
+  width: 100%;
+  max-width: var(--str-agents__message-list-max-width);
+  margin-inline: auto;
+}
 .str-agents__message-list__empty {
   box-sizing: border-box;
   display: flex;

@@ -11,8 +11,11 @@ export const agents = new StreamAgents({
   url: AgentConfig.routerUrl,
 });
 
+/** The agent the app talks to: the same handle all along, which its history is kept for. */
+export const assistant = agents.agent(AgentConfig.agentName);
+
 /** The agent's conversations: opening a new one and carrying an old one on. */
-export const agentSessions = () => agents.agent(AgentConfig.agentName).sessions;
+export const agentSessions = () => assistant.sessions;
 
 /** Asks the token backend for this user's Stream token, which both the chat and the router take. */
 export const streamToken = async (): Promise<string> => {

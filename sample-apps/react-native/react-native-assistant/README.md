@@ -148,7 +148,7 @@ The app talks to the router through
 [`@stream-io/stream-agents`](../../../packages/core) (`agent/`).
 
 - Each conversation is a router session, kept in an `agent` channel. The drawer lists the user's
-  `agent` channels. `+` starts a new session, and one that is never asked anything is deleted
+  `agent` channels with `AgentHistoryView`. New chat starts a new session, and one that is never asked anything is deleted
   when you leave it.
 - The chat is `MessageList` and `MessageComposer` from `@stream-io/stream-agents-react-native`,
   over the SDK's `AgentSessionState` (`@stream-io/stream-agents/chat`), which `agent/conversation.ts`

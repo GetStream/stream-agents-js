@@ -24,34 +24,34 @@ The names follow iOS, as `@stream-io/stream-agents-react`'s do. The last column 
 stream-chat-react-native's AI components called each view, for an app moving over; "none" means
 there is no public view of that name.
 
-| Here                                                | iOS (`StreamAgentsUI`, `StreamAgentsVoice`) | Android (`ui`, `voice`)                  | stream-chat-react-native              |
-| --------------------------------------------------- | ------------------------------------------- | ---------------------------------------- | ------------------------------------- |
-| `AgentSessionView`                                  | `AgentSessionView`                          | `AgentSessionScreen`                     | none                                  |
-| `AgentSessionComponentFactory`                      | `AgentSessionComponentFactory`              | `SessionComponentFactory`                | `AIConversation`'s props              |
-| `MessageList`, `MessageListActions`                 | the same                                    | `MessageList`                            | `AIConversation`                      |
-| `UserMessageItem`                                   | `UserMessageItem`                           | `UserMessage` slot                       | `AIUserMessage`                       |
-| `AssistantMessageItem`, `AIMessagePartView`         | `AssistantMessageItem`, `AIMessagePartView` | `AssistantMessage` slot, `AIMessageItem` | `AIAssistantMessage`, `AIMessagePart` |
-| `UnsupportedPartView`                               | `UnsupportedPartView`                       | none                                     | inside `AIMessagePart`                |
-| `StreamingMessageView`                              | `StreamingMessageView`                      | none                                     | `StreamingMessageView`                |
-| `StreamingReasoningView`, `AIThinkingView`          | `StreamingReasoningView`, `AIThinkingView`  | none                                     | `AIReasoning`, `AIThinking`           |
-| `AITypingIndicatorView`                             | `AITypingIndicatorView`                     | none                                     | `AITypingIndicatorView`               |
-| `AIReplyActionsView`                                | `AIReplyActionsView`                        | `ReplyActions` slot                      | `AIReplyActions`                      |
-| `AIBranchSwitcher`                                  | `AIBranchSwitcher`                          | none                                     | `AIBranchSwitcher`                    |
-| `AIMessageAttachmentView`                           | `AIMessageAttachmentView`                   | `Attachment` slot                        | `AIMessageAttachment`                 |
-| `AIToolCallView`, `ToolCallsPanel`                  | `AIToolCallView`, `ToolCallsPanel`          | `ToolCallsPanel`                         | `AIToolCall`                          |
-| `ToolApprovalCard`                                  | `ToolApprovalCard`                          | `ToolApprovalCard`                       | `AIToolApproval`                      |
-| `ToolAuthorizationCard`                             | `ToolAuthorizationCard`                     | `ToolAuthorizationCard`                  | `AIToolAuthorization`                 |
-| `SourcesRow`                                        | `SourcesRow`                                | none                                     | none                                  |
-| `authSessionSignIn`                                 | `AIWebAuthentication.signIn`                | none                                     | `createAuthSessionAuthorizer`         |
-| `SessionErrorState`, `OfflineBanner`                | the same                                    | the same                                 | none                                  |
-| `SuggestionsView`                                   | `SuggestionsView`                           | `Suggestions`                            | `AISuggestions`                       |
-| `MessageComposer`                                   | `MessageComposer`                           | `MessageComposer`                        | `ComposerView`                        |
-| `MessageComposerState`                              | `MessageComposerState`                      | none                                     | the composer store                    |
-| `SpeechToTextButton`                                | `SpeechToTextButton`                        | none                                     | `SpeechToTextButton`                  |
-| `AIMarkdown`, `AIChart`                             | none                                        | none                                     | `Markdown`                            |
-| `AIUIHost`, `AIUIView` and the other `AIUI*`        | the same                                    | none                                     | the same                              |
-| `AgentThemeProvider`, `useAgentTheme`, `AgentTheme` | `AIAppearance`                              | `AgentTheme`                             | `StreamTheme`, `useTheme`, `Theme`    |
-| `VoiceGlow`, `VoiceWave`                            | `AIVoiceGlowView`, `AIVoiceWaveView`        | `VoiceGlow`, `VoiceWave`                 | `VoiceGlow`, `VoiceWave`              |
+| Here                                                           | iOS (`StreamAgentsUI`, `StreamAgentsVoice`) | Android (`ui`, `voice`)                  | stream-chat-react-native              |
+| -------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------- | ------------------------------------- |
+| `AgentSessionView`                                             | `AgentSessionView`                          | `AgentSessionScreen`                     | none                                  |
+| `AgentSessionComponentFactory`                                 | `AgentSessionComponentFactory`              | `SessionComponentFactory`                | `AIConversation`'s props              |
+| `MessageList`, `MessageListActions`                            | the same                                    | `MessageList`                            | `AIConversation`                      |
+| `UserMessageItem`                                              | `UserMessageItem`                           | `UserMessage` slot                       | `AIUserMessage`                       |
+| `AssistantMessageItem`, `AIMessagePartView`                    | `AssistantMessageItem`, `AIMessagePartView` | `AssistantMessage` slot, `AIMessageItem` | `AIAssistantMessage`, `AIMessagePart` |
+| `UnsupportedPartView`                                          | `UnsupportedPartView`                       | none                                     | inside `AIMessagePart`                |
+| `StreamingMessageView`                                         | `StreamingMessageView`                      | none                                     | `StreamingMessageView`                |
+| `StreamingReasoningView`, `AIThinkingView`                     | `StreamingReasoningView`, `AIThinkingView`  | none                                     | `AIReasoning`, `AIThinking`           |
+| `AITypingIndicatorView`                                        | `AITypingIndicatorView`                     | none                                     | `AITypingIndicatorView`               |
+| `AIReplyActionsView`                                           | `AIReplyActionsView`                        | `ReplyActions` slot                      | `AIReplyActions`                      |
+| `AIBranchSwitcher`                                             | `AIBranchSwitcher`                          | none                                     | `AIBranchSwitcher`                    |
+| `AIMessageAttachmentView`                                      | `AIMessageAttachmentView`                   | `Attachment` slot                        | `AIMessageAttachment`                 |
+| `AIToolCallView`, `ToolCallsPanel`                             | `AIToolCallView`, `ToolCallsPanel`          | `ToolCallsPanel`                         | `AIToolCall`                          |
+| `ToolApprovalCard`                                             | `ToolApprovalCard`                          | `ToolApprovalCard`                       | `AIToolApproval`                      |
+| `ToolAuthorizationCard`                                        | `ToolAuthorizationCard`                     | `ToolAuthorizationCard`                  | `AIToolAuthorization`                 |
+| `SourcesRow`                                                   | `SourcesRow`                                | none                                     | none                                  |
+| `authSessionSignIn`                                            | `AIWebAuthentication.signIn`                | none                                     | `createAuthSessionAuthorizer`         |
+| `SessionErrorState`, `ConnectionFailedBanner`, `OfflineBanner` | the same                                    | the same                                 | none                                  |
+| `SuggestionsView`                                              | `SuggestionsView`                           | `Suggestions`                            | `AISuggestions`                       |
+| `MessageComposer`                                              | `MessageComposer`                           | `MessageComposer`                        | `ComposerView`                        |
+| `MessageComposerState`                                         | `MessageComposerState`                      | none                                     | the composer store                    |
+| `SpeechToTextButton`                                           | `SpeechToTextButton`                        | none                                     | `SpeechToTextButton`                  |
+| `AIMarkdown`, `AIChart`                                        | none                                        | none                                     | `Markdown`                            |
+| `AIUIHost`, `AIUIView` and the other `AIUI*`                   | the same                                    | none                                     | the same                              |
+| `AgentThemeProvider`, `useAgentTheme`, `AgentTheme`            | `AIAppearance`                              | `AgentTheme`                             | `StreamTheme`, `useTheme`, `Theme`    |
+| `VoiceGlow`, `VoiceWave`                                       | `AIVoiceGlowView`, `AIVoiceWaveView`        | `VoiceGlow`, `VoiceWave`                 | `VoiceGlow`, `VoiceWave`              |
 
 ## Dependencies
 
@@ -75,11 +75,13 @@ for `/voice`'s call (one of them, never both; `src/voice/webrtc.ts` resolves whi
 `@react-native-community/netinfo` for the network, which the sessions and the call follow;
 `@shopify/react-native-skia` for `/voice`, and with `victory-native` for charts
 (without them a chart shows as its code); `@a2ui/web_core` for `/a2ui`; `expo-image-picker` or
-`react-native-image-picker` for the composer's photos (without either it offers none);
+`react-native-image-picker` for the composer's photos, and `expo-document-picker` or
+`@react-native-documents/picker` for its files (without either it offers none);
 `expo-clipboard` or `@react-native-clipboard/clipboard` for copying a reply (without either it
-offers no copy); `expo-video` or `react-native-video` for video, and `expo-audio` or
-`react-native-video` for audio, played in place in a reply's UI (without them each is a link that
-opens where the device plays it); `expo` for the config plugin.
+offers no copy); `expo-video` or `react-native-video` for video, played in place in a person's
+message and in a reply's UI, and `expo-audio` or `react-native-video` for audio in a reply's UI
+(without them each is a file or a link that opens where the device plays it); `expo` for the config
+plugin.
 
 ## Working on this package
 

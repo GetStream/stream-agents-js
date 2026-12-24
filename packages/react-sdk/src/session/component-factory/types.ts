@@ -42,7 +42,7 @@ export type ToolViewParams = {
   readonly actions: ToolCallActions;
 };
 
-/** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
+/** What the `ConnectionFailedView` and `ConnectionFailedBanner` slots render: why the session could not be opened. */
 export type ConnectionFailedParams = SessionErrorStateProps;
 
 /** What the `TopBar` slot renders: the bar over the conversation. */
@@ -69,6 +69,8 @@ export type AgentSessionComponentFactory = {
   readonly EmptyView: ComponentType;
   readonly ConnectingView: ComponentType;
   readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;
+  /** Why the session could not open, in a line over a conversation that shows. */
+  readonly ConnectionFailedBanner: ComponentType<ConnectionFailedParams>;
   readonly OfflineBanner: ComponentType<OfflineBannerProps>;
   readonly Footer: ComponentType<DefaultSessionFooterProps>;
   readonly SuggestionsView: ComponentType<SuggestionCardDeckProps>;

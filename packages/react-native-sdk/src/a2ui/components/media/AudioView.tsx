@@ -14,7 +14,7 @@ import {
   playInSilentMode,
   rnVideo,
   type RNVideoRef,
-} from './optionalModules';
+} from '../../../internal/mediaPlayers';
 
 type AudioRowProps = {
   description: string | undefined;

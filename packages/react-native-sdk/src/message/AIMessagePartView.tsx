@@ -48,7 +48,11 @@ export const AIToolCallPartView = ({
   return (
     <View style={styles.tool}>
       {retry ? (
-        <ToolCallsPanel onRetryAuthorization={retry} toolCalls={[call]} />
+        <ToolCallsPanel
+          onDeclineAuthorization={actions.onDeclineAuthorization}
+          onRetryAuthorization={retry}
+          toolCalls={[call]}
+        />
       ) : showsRow ? (
         <AIToolCallView part={call} />
       ) : null}

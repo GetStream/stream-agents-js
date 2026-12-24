@@ -1,132 +1,115 @@
-import React, { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-
+import { useEffect, useState } from 'react';
+import {
+  Keyboard,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
-import type { Schemas } from '@stream-io/stream-agents';
-import { useStableCallback } from '@stream-io/stream-agents/react';
-import type { DrawerContentComponentProps } from 'expo-router/drawer';
+import { AgentHistoryView } from '@stream-io/stream-agents-react-native';
+import {
+  type DrawerContentComponentProps,
+  useDrawerStatus,
+} from 'expo-router/drawer';
 
-import { agentSessions } from '../agent/agents';
+import { AgentConfig } from '../agent/config';
 import { useAppContext } from '../contexts/AppContext';
 import { Settings } from './Settings';
 
-type SessionRow = Schemas['Session'];
-
-const keyExtractor = (session: SessionRow) => session.id;
-
-const PlusIcon = () => (
-  <Svg fill="none" height={24} viewBox="0 0 20 20" width={24}>
-    <Path
-      d="M3.125 10H16.875M10 3.125V16.875"
-      stroke="#000000"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={1.5}
-    />
-  </Svg>
-);
-
-// When the conversation was last answered, or else started. The router lists conversations by when
-// they were last touched, which opening one to read it does too, so a conversation looked at would
-// jump to the top. When the agent last answered moves only when it is used.
-const lastUsed = (session: SessionRow) =>
-  Date.parse(session.last_response_at ?? session.created_at ?? '') || 0;
-
-const byLastUsed = (sessions: readonly SessionRow[]) =>
-  [...sessions].sort((a, b) => lastUsed(b) - lastUsed(a));
-
-/**
- * The agent's conversations, most recently used first. Only those kept in Stream Chat: a session
- * with no conversation id has no channel to read back.
- */
-export const MenuDrawer = ({ navigation }: DrawerContentComponentProps) => {
-  const {
-    conversationsVersion,
-    isReady,
-    openConversation,
-    sessionId,
-    startConversation,
-  } = useAppContext();
-  const [sessions, setSessions] = useState<readonly SessionRow[]>([]);
-
-  useEffect(() => {
-    // Not before sign-in: a query with no user lists every user's conversations in proxy mode.
-    if (!isReady) return;
-    let cancelled = false;
-    agentSessions()
-      .query({ limit: 50 })
-      .then((page) => {
-        if (!cancelled)
-          setSessions(
-            byLastUsed(page.items.filter((item) => item.conversation_id)),
-          );
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [conversationsVersion, isReady]);
-
-  const onSelect = useStableCallback((session: SessionRow) => {
-    openConversation(session.id);
-    navigation.closeDrawer();
-  });
-
-  const onCreateNewChat = useStableCallback(() => {
-    startConversation();
-    navigation.closeDrawer();
-  });
-
-  const renderItem = ({ item }: { item: SessionRow }) => (
-    <Pressable
-      onPress={() => onSelect(item)}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-    >
-      <Text
-        numberOfLines={1}
-        style={[styles.previewText, item.id === sessionId && styles.current]}
-      >
-        {item.title || 'New conversation'}
-      </Text>
-    </Pressable>
-  );
-
+/** Who is using the app, under the conversations. It opens the settings. */
+const Account = () => {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
-    <SafeAreaView style={styles.wrapper}>
-      <View style={styles.container}>
-        <Text style={styles.title}>Conversations</Text>
-        <Pressable
-          accessibilityLabel="New conversation"
-          onPress={onCreateNewChat}
-        >
-          <PlusIcon />
-        </Pressable>
-      </View>
-      {/* Under the conversations, so a short screen scrolls to it. */}
-      <FlatList
-        data={sessions}
-        keyExtractor={keyExtractor}
-        ListFooterComponent={Settings}
-        renderItem={renderItem}
-      />
-    </SafeAreaView>
+    <>
+      <Pressable
+        accessibilityHint="Opens the settings"
+        accessibilityRole="button"
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [
+          styles.account,
+          { opacity: pressed ? 0.6 : 1 },
+        ]}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.initial}>{AgentConfig.user.name[0]}</Text>
+        </View>
+        <Text style={styles.name}>{AgentConfig.user.name}</Text>
+      </Pressable>
+      <Modal animationType="slide" onRequestClose={close} visible={open}>
+        <SafeAreaView style={styles.settings}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={close}
+            style={styles.done}
+          >
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
+          <ScrollView>
+            <Settings />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    </>
+  );
+};
+
+/** The person's conversations with the agent, in the drawer beside the open one. */
+export const MenuDrawer = ({ navigation }: DrawerContentComponentProps) => {
+  const { history, openConversation, sessionId, startConversation } =
+    useAppContext();
+  // The drawer itself hides the keyboard only when it is dragged.
+  const status = useDrawerStatus();
+  useEffect(() => Keyboard.dismiss(), [status]);
+
+  if (!history) {
+    return null;
+  }
+  return (
+    <AgentHistoryView
+      footer={<Account />}
+      onNewChat={() => {
+        startConversation({ write: true });
+        navigation.closeDrawer();
+      }}
+      onOpen={(item) => {
+        openConversation(item);
+        navigation.closeDrawer();
+      }}
+      selectedId={sessionId}
+      state={history}
+    />
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    borderBottomColor: 'grey',
-    borderBottomWidth: 1,
+  account: {
+    alignItems: 'center',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginHorizontal: 12,
-    paddingVertical: 16,
+    gap: 12,
+    minHeight: 48,
+    paddingHorizontal: 16,
   },
-  current: { color: '#005FFF' },
-  previewText: { fontSize: 15, fontWeight: 'bold' },
-  row: { paddingHorizontal: 12, paddingVertical: 8 },
-  title: { fontSize: 15, fontWeight: 'bold' },
-  wrapper: { backgroundColor: '#FFFFFF', flex: 1 },
+  avatar: {
+    alignItems: 'center',
+    backgroundColor: '#E3EDFF',
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  done: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: 16,
+  },
+  doneText: { color: '#005FFF', fontSize: 17, fontWeight: '600' },
+  initial: { color: '#005FFF', fontWeight: '600' },
+  name: { fontSize: 16, fontWeight: '600' },
+  settings: { backgroundColor: '#FFFFFF', flex: 1 },
 });

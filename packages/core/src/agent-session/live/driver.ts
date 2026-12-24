@@ -62,6 +62,7 @@ import {
   type Failure,
   failureOf,
   SENDING,
+  SIGN_IN_DISMISSED,
 } from './decisions.js';
 import { Exchange } from './exchange.js';
 import { keptConsents } from './kept-consents.js';
@@ -279,6 +280,8 @@ class LiveConversation {
 
   /** The answers to tool calls on their way, or that failed, by the call's id. */
   private decisions = new Map<string, Decision>();
+  /** The calls whose expired or failed sign-in the person dismissed, kept on this device. */
+  private readonly dismissedSignIns = new Set<string>();
 
   private connection: SessionConnectionState = Object.freeze({ kind: 'idle' });
   /** The chat's opening that `connecting` follows. */
@@ -428,6 +431,9 @@ class LiveConversation {
     this.stops.push(
       followNetwork((gone) => {
         this.networkGone = gone;
+        if (!gone) {
+          this.resume();
+        }
         this.refresh();
       }),
     );
@@ -690,6 +696,11 @@ class LiveConversation {
   }
 
   declineToolAuthorization(toolCallId: string): void {
+    if (!this.closed && this.offersRetry(toolCallId)) {
+      this.dismissedSignIns.add(toolCallId);
+      this.refresh();
+      return;
+    }
     if (
       this.closed ||
       !this.offered(toolCallId, 'awaiting_authorization') ||
@@ -968,6 +979,19 @@ class LiveConversation {
     return opening;
   }
 
+  /**
+   * Goes on where the network was missing, now that it is back: sends the question that failed for
+   * it, under its id, which the router answers once, or opens the session that could not open.
+   */
+  private resume(): void {
+    const { connection, exchange } = this;
+    if (exchange?.state === 'failed' && exchange.isOffline) {
+      this.start(exchange.retryRequest(this.received));
+    } else if (connection.kind === 'failed' && connection.isOffline) {
+      this.open();
+    }
+  }
+
   /** Asks what `request` asks, as the kit's controller starts an exchange. */
   private start(request: Request): void {
     const id = ++this.generation;
@@ -1105,6 +1129,7 @@ class LiveConversation {
       this.exchange = undefined;
     } else {
       exchange.state = 'failed';
+      exchange.isOffline = this.networkGone || reachedNothing(error);
       this.error = this.failureOf(error);
     }
     this.refresh();
@@ -1259,6 +1284,18 @@ class LiveConversation {
           (status === 'awaiting_approval'
             ? part.call.approval
             : part.call.authorization) !== undefined,
+      ),
+    );
+  }
+
+  /** Whether the sign-in of call `id` expired or failed and can be started again. */
+  private offersRetry(id: string): boolean {
+    return this.received.some((message) =>
+      message.parts.some(
+        (part) =>
+          part.type === 'tool' &&
+          part.call.id === id &&
+          part.call.authorization?.canRetry,
       ),
     );
   }
@@ -1461,6 +1498,9 @@ class LiveConversation {
       if (decision && part.type === 'tool') {
         key += `|${part.call.id}:${decision.isSending ? 'sending' : ''}${decision.failed ? 'failed' : ''}`;
       }
+      if (part.type === 'tool' && this.dismissedSignIns.has(part.call.id)) {
+        key += `|${part.call.id}:dismissed`;
+      }
     }
     if (!key) {
       return message;
@@ -1472,10 +1512,25 @@ class LiveConversation {
     const parts = message.parts.map((part): MessagePart => {
       const decision =
         part.type === 'tool' ? this.decisions.get(part.call.id) : undefined;
-      if (!decision || part.type !== 'tool') {
+      if (part.type !== 'tool') {
         return part;
       }
       const { call } = part;
+      if (this.dismissedSignIns.has(call.id) && call.authorization?.canRetry) {
+        return Object.freeze({
+          type: 'tool',
+          call: Object.freeze({
+            ...call,
+            authorization: Object.freeze({
+              ...call.authorization,
+              ...SIGN_IN_DISMISSED,
+            }),
+          }),
+        });
+      }
+      if (!decision) {
+        return part;
+      }
       return Object.freeze({
         type: 'tool',
         call: Object.freeze({

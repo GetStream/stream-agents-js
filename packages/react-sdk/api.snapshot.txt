@@ -27,6 +27,7 @@ type AgentSessionComponentFactory = {…}
     AssistantMessage: ComponentType<AssistantMessageParams>
     Attachment: ComponentType<AttachmentParams>
     ConnectingView: ComponentType
+    ConnectionFailedBanner: ComponentType<SessionErrorStateProps>
     ConnectionFailedView: ComponentType<SessionErrorStateProps>
     EmptyView: ComponentType
     Footer: ComponentType<DefaultSessionFooterProps>
@@ -348,6 +349,7 @@ type ComposerPrimaryButtonProps = {…}
     isAnswering: boolean
     onStartVoice?: (() => void) | undefined
     onStop: () => void
+const ConnectionFailedBanner: ({ failed, onRetry, }: SessionErrorStateProps) => JSX.Element
 type ConnectionFailedParams = {…}
     failed: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; }
     onRetry: () => void
@@ -372,6 +374,7 @@ const DefaultAgentSessionComponentFactory: {…}
     AssistantMessage: ComponentType<AssistantMessageParams>
     Attachment: ComponentType<AttachmentParams>
     ConnectingView: ComponentType
+    ConnectionFailedBanner: ComponentType<SessionErrorStateProps>
     ConnectionFailedView: ComponentType<SessionErrorStateProps>
     EmptyView: ComponentType
     Footer: ComponentType<DefaultSessionFooterProps>

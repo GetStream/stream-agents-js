@@ -75,6 +75,42 @@ describe('ChatScreen', () => {
     expect(asked).toEqual([undefined]);
   });
 
+  // Defect: a session asked for again with every letter, the line that says why blinking with it.
+  it('tries a session that could not open again once the person stops writing, not with every letter', async () => {
+    const { deps } = router();
+    let tries = 0;
+    const screen = screenOf(
+      undefined,
+      {
+        ...deps,
+        open: async () => {
+          tries += 1;
+          throw new Error('the router refused the socket');
+        },
+      },
+      () => undefined,
+    );
+    const failed = () => conversationOf(screen).connection.kind === 'failed';
+    screen.draftChanged('R');
+    await until(failed);
+    expect(tries).toBe(1);
+
+    for (const text of ['Re', 'Rem', 'Remi']) {
+      screen.draftChanged(text);
+      await settle();
+      expect(failed()).toBe(true);
+    }
+    expect(tries).toBe(1);
+
+    await until(() => tries === 2);
+    await until(failed);
+    // Nothing more is asked once the conversation is left.
+    screen.draftChanged('Remin');
+    screen.leave();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(tries).toBe(2);
+  });
+
   it("deletes a new conversation's session the person left without sending", async () => {
     const { deps, sessions, open } = router();
     const screen = screenOf(undefined, deps, () => undefined);

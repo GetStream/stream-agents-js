@@ -26,7 +26,7 @@ describe('durations', () => {
       </AgentTranslationProvider>,
     );
 
-    expect(await screen.findByText('0,4 Sek.')).toBeTruthy();
+    expect(await screen.findByText('· 0,4 Sek.')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Thought for 1 Min. 5 Sek.' }),
     ).toBeTruthy();
@@ -38,7 +38,7 @@ describe('durations', () => {
         part={toolCall({ status: 'completed', durationMs: 65_000 })}
       />,
     );
-    expect(screen.getByText('1m 5s')).toBeTruthy();
+    expect(screen.getByText('· 1m 5s')).toBeTruthy();
 
     render(<StreamingReasoningView part={round} />);
     expect(

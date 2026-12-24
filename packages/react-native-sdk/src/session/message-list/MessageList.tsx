@@ -29,6 +29,7 @@ import {
 import { EditingComposerContext } from '../editing';
 import { AIChatList } from '../chat-list/AIChatList';
 import { ListContext, type ListContextValue, type TurnFloor } from './context';
+import { EmptyConversation } from './EmptyConversation';
 import { renderRow } from './Row';
 import { keyOf, typeOf } from './rows';
 
@@ -188,11 +189,10 @@ const MessageListContent = ({
             data={rows}
             emptyContent={
               // The footer can say why a first message isn't there, such as an error to retry.
-              <>
-                <EmptyView />
+              <EmptyConversation greeting={<EmptyView />}>
                 {suggestionsView}
                 <Footer showToolCalls={showToolCalls} state={state} />
-              </>
+              </EmptyConversation>
             }
             getItemType={typeOf}
             keyboardOffset={keyboardOffset}

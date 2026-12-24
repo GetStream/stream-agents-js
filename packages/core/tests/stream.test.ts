@@ -496,7 +496,7 @@ describe('signing out', () => {
     try {
       api.clearUser();
       await eventually(
-        () => logged.length > 0,
+        () => logged.some(({ level }) => level === 'warn'),
         'the failed goodbye was never logged',
       );
 

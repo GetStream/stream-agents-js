@@ -4,12 +4,14 @@ import { MessageComposer } from '../../composer/MessageComposer';
 import { SuggestionCardContent } from '../../composer/suggestions/SuggestionCardContent';
 import { SuggestionCardDeck } from '../../composer/suggestions/SuggestionCardDeck';
 import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView';
+import { MessageMediaView } from '../../message/MessageMediaView';
 import { UnsupportedPartView } from '../../message/AIMessagePartView';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem';
 import { UserMessageItem } from '../../message/UserMessageItem';
 import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard';
 import { MessageList } from '../message-list/MessageList';
 import {
+  ConnectionFailedBanner,
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
   DefaultSessionFooter,
@@ -26,6 +28,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     EmptyView: DefaultSessionEmptyState,
     ConnectingView: DefaultSessionConnectingState,
     ConnectionFailedView: SessionErrorState,
+    ConnectionFailedBanner,
     OfflineBanner,
     Footer: DefaultSessionFooter,
     SuggestionsView: SuggestionCardDeck,
@@ -35,6 +38,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     UserMessage: UserMessageItem,
     AssistantMessage: AssistantMessageItem,
     Attachment: AIMessageAttachmentView,
+    MessageMedia: MessageMediaView,
     ReplyActions: Nothing,
     ToolAuthorization: ToolAuthorizationCard,
     OtherPart: UnsupportedPartView,

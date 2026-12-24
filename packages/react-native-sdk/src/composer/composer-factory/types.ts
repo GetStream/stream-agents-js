@@ -32,6 +32,11 @@ export type ComposerInputParams =
      * that button is a send button, which can't be pressed until there is something to send.
      */
     readonly onStartVoice?: (() => void) | undefined;
+    /**
+     * Reads a photo or file that failed again, or opens the library again for a photo that is no
+     * longer there to read.
+     */
+    readonly onRetryAttachment?: ((id: string) => void) | undefined;
   };
 
 /** What the `ComposerInputTrailingView` slot renders: the controls before the main button, such as dictation. */
