@@ -2,6 +2,7 @@ import type { Declaration } from '../../agent/types.js';
 import type { Schemas } from '../../client/client.js';
 import { ConfigurationError } from '../../errors/index.js';
 import { AGENT_FILE } from '../constants.js';
+import { agents } from './agents.js';
 import { calls } from './calls.js';
 import { channels } from './channels.js';
 import { chatChannels } from './chat-channels.js';
@@ -191,6 +192,11 @@ export function parseDeclaration(
       const types = chatChannels(indented, inline, where);
       if (types) {
         declared.chatChannels = types;
+      }
+    } else if (key === 'agents') {
+      const children = agents(indented, inline, where);
+      if (children) {
+        declared.agents = children;
       }
     } else if (key === 'calls') {
       const tools = calls(indented, inline, where);
