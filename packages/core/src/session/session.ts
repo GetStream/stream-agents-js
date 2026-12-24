@@ -553,14 +553,14 @@ export class Session {
 
   private async dialFirst(): Promise<void> {
     const unstarted = this.unstarted;
-    if (
-      !unstarted ||
-      this.closing ||
-      this.unwatching.signal.aborted ||
-      this.ended
-    ) {
+    if (!unstarted || this.unwatching.signal.aborted || this.ended) {
       throw new SocketClosedError(
         'the session was let go of before its socket opened',
+      );
+    }
+    if (this.closing) {
+      throw new SocketClosedError(
+        'the session is being closed, so its socket was not opened',
       );
     }
     this.apply({ type: 'connection', connection: { kind: 'connecting' } });
@@ -588,7 +588,7 @@ export class Session {
         // A `close()` waited for the resume, and stops the session now: dialling would reopen it.
         if (this.closing) {
           throw new SocketClosedError(
-            'the session was let go of before its socket opened',
+            'the session is being closed, so its socket was not opened',
           );
         }
       }

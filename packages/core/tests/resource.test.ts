@@ -519,8 +519,25 @@ describe('sessions', () => {
         answerResume();
         await settle(held, closing);
 
-        assert.ok((await starting) instanceof SocketClosedError);
+        const error = await starting;
+        assert.ok(error instanceof SocketClosedError);
+        assert.match(error.message, /is being closed/);
         assert.deepEqual(reached, ['resume', 'stop']);
+      });
+
+      it('says it is being closed to a start() right after close()', async () => {
+        const held = await api
+          .agent('docs')
+          .sessions.attach('session-4', { start: false });
+
+        const closing = held.close();
+        const starting = held.start().catch((cause: unknown) => cause);
+        await settle(held, closing);
+
+        const error = await starting;
+        assert.ok(error instanceof SocketClosedError);
+        assert.match(error.message, /is being closed/);
+        assert.deepEqual(reached, ['stop']);
       });
 
       for (const dialling of [false, true]) {
