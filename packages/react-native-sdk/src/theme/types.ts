@@ -303,6 +303,40 @@ export type AgentTheme = {
     actionTitleText?: TextStyle;
   };
   /**
+   * A voice call: `VoiceView`, `VoiceCallBar`, `useVoicePermission`'s dialog, and the line a call
+   * leaves in the conversation. Optional, as above.
+   */
+  voice?: {
+    /** Over the call: its title and how long it has lasted. */
+    header?: ViewStyle;
+    title?: TextStyle;
+    status?: TextStyle;
+    caption?: ViewStyle;
+    captionText?: TextStyle;
+    /** What says that something waits in the chat. */
+    chatPrompt?: ViewStyle;
+    chatPromptText?: TextStyle;
+    controls?: ViewStyle;
+    /** The round buttons under the call. */
+    button?: ViewStyle;
+    /** How much waits in the chat, on the chat button. */
+    badge?: ViewStyle;
+    badgeText?: TextStyle;
+    /** The call over the chat. */
+    bar?: ViewStyle;
+    barTitle?: TextStyle;
+    barStatus?: TextStyle;
+    barButton?: ViewStyle;
+    /** The line a call leaves in the conversation once it is over. */
+    callStatus?: ViewStyle;
+    callStatusText?: TextStyle;
+    dialog?: ViewStyle;
+    dialogTitle?: TextStyle;
+    dialogDescription?: TextStyle;
+    dialogButton?: ViewStyle;
+    dialogButtonText?: TextStyle;
+  };
+  /**
    * `AgentHistoryView`: the past conversations, and `AgentHistoryMenuButton`'s menu and dialogs.
    * Optional, as above.
    */

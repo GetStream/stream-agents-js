@@ -9,7 +9,7 @@ const hidden = {
   importantForAccessibility: 'no-hide-descendants',
 } as const;
 
-const strokeIcon = (d: string, grid = 20) => {
+export const strokeIcon = (d: string, grid = 20) => {
   const Icon = ({ color, size = grid }: ComposerIconProps) => (
     <Svg {...hidden} height={size} viewBox={`0 0 ${grid} ${grid}`} width={size}>
       <Path
@@ -25,7 +25,7 @@ const strokeIcon = (d: string, grid = 20) => {
   return Icon;
 };
 
-const fillIconOn = (grid: number, ...paths: string[]) => {
+export const fillIconOn = (grid: number, ...paths: string[]) => {
   const Icon = ({ color, size = grid }: ComposerIconProps) => (
     <Svg {...hidden} height={size} viewBox={`0 0 ${grid} ${grid}`} width={size}>
       {paths.map((d) => (
