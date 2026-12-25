@@ -1,3 +1,4 @@
+import type { VoiceCallRecord } from '@stream-io/stream-agents/chat';
 import {
   AIThinkingTurnContext,
   AIUIErrorBoundary,
@@ -24,9 +25,15 @@ import {
   useRisesFromComposer,
 } from '../chat-list/riseFromComposer';
 import { DefaultSessionFooter } from '../SessionStates';
+import { VoiceCallStatusView } from '../VoiceCallStatusView';
 import { ListContext } from './context';
 import { EntryView } from './EntryView';
-import { ROW_GAPS, THINKING_AFTER_RISE, THINKING_IN } from './rows';
+import {
+  type ListRow,
+  ROW_GAPS,
+  THINKING_AFTER_RISE,
+  THINKING_IN,
+} from './rows';
 
 const reportRowError = (error: unknown) => {
   if (__DEV__)
@@ -139,11 +146,32 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
 });
 Row.displayName = 'MessageListRow';
 
-export const renderRow = ({
-  item,
-}: LegendListRenderItemProps<MessageListRow>) => <Row row={item} />;
+const CallRow = memo(({ call }: { call: VoiceCallRecord }) => {
+  const { VoiceCallStatus = VoiceCallStatusView } = useComponentOverrides();
+  const { conversation } = useAgentTheme();
+  return (
+    <View style={[styles.row, styles.call, conversation?.row]}>
+      <View style={styles.callStatus}>
+        <VoiceCallStatus call={call} />
+      </View>
+    </View>
+  );
+});
+CallRow.displayName = 'VoiceCallRow';
+
+export const renderRow = ({ item }: LegendListRenderItemProps<ListRow>) =>
+  item.kind === 'voice-call' ? (
+    <CallRow call={item.call} />
+  ) : (
+    <Row row={item} />
+  );
 
 const styles = StyleSheet.create({
+  call: { paddingTop: ROW_GAPS.message },
+  // What follows brings the gap between messages, and a call's line has a smaller one.
+  callStatus: {
+    marginBottom: primitives.spacingMd - ROW_GAPS.message,
+  },
   row: { paddingHorizontal: primitives.spacingMd },
   tail: { gap: primitives.spacingMd },
   thinking: { marginTop: primitives.spacingXs },
