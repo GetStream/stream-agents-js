@@ -48,6 +48,8 @@ export function declaredRequest(
     ...(declared.channels ? { channels: declared.channels } : {}),
     // An empty list is sent, since that is how a file leaves the agent its own channel alone.
     ...(declared.chatChannels ? { chat_channels: declared.chatChannels } : {}),
+    // An empty list is sent, since that is how a file removes the stored agents.
+    ...(declared.agents ? { agents: declared.agents } : {}),
     ...(declared.calls ? { calls: declared.calls } : {}),
     ...(declared.scheduling ? { scheduling: declared.scheduling } : {}),
     ...(declared.floorControl ? { floor_control: declared.floorControl } : {}),
