@@ -66,7 +66,11 @@ const agent = new Agent({
   client: api,
   name: 'support',
   instructions: 'You are a friendly assistant. Keep replies short.',
-  pipeline: { llm: 'llm-fast', stt: 'en-low-latency', tts: 'sonic_36' },
+  pipeline: {
+    llm: 'llm-fast',
+    stt: 'en-low-latency',
+    tts: 'cartesia/sonic-3.6',
+  },
 });
 
 agent.tools.register<{ city: string }>({
@@ -81,6 +85,10 @@ agent.tools.register<{ city: string }>({
 });
 
 await agent.sync(); // stores the agent's config with Stream
+// The agent may call only the tools its config names in a tool group.
+await api.agent('support').updateConfig({
+  tools: [{ name: 'weather', tools: ['get_weather'] }],
+});
 const session = await agent.join(); // a session with voice on; agent.chat() for text only
 
 for await (const event of session.events()) {
@@ -88,7 +96,7 @@ for await (const event of session.events()) {
 }
 ```
 
-The tool runs in this process: the agent asks for it, this package runs it and hands back what it returns.
+The tool runs in this process: the agent asks for it, this package runs it and hands back what it returns. Without the tool group, `join()` and `chat()` are refused with a `tool_not_configured` error. An agent kept as a folder names its tool groups under `tools:` in its `agent.yaml` instead: see [tool groups](https://getstream.io/agents/docs/tool-calling-and-dispatch/?client=react&server=javascript#tool-groups).
 
 ### 2. Talk to it from a browser
 
