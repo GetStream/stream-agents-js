@@ -499,6 +499,53 @@ describe('AgentSessionState', () => {
     );
   });
 
+  it('leaves a call where it ended when another one follows with nothing asked', async () => {
+    const { conversation: state } = await opened([
+      question('q0', 1),
+      reply('r0', 2, 'Hi.'),
+    ]);
+    state.voiceCallOver('ended', 1000);
+    void state.sessionOnCall().catch(() => undefined);
+    assert.deepEqual(state.voiceCalls.getLatestValue().calls[0]?.after, {
+      questionId: 'q0',
+      messageId: 'r0',
+    });
+  });
+
+  it('shows a reply spoken on a call as finished once it is written, though the router keeps it open', async () => {
+    const { value, connection } = await opened([
+      question('q0', 1),
+      reply('r0', 2, 'The Tagus.', [], { generating: true }),
+    ]);
+    connection.send({ type: 'joined', on_call: true });
+    connection.send({ type: 'responding', turn_id: 't1' });
+    await until(
+      () => value().session?.state.getLatestValue().isOnCall === true,
+      'the call never started',
+    );
+    assert.equal(value().status.kind, 'streaming');
+
+    connection.send({
+      type: 'responded',
+      turn_id: 't1',
+      text: 'The Tagus.',
+      pending_work: true,
+    });
+    await until(
+      () => value().status.kind === 'idle',
+      'the reply never finished',
+    );
+    assert.equal(value().messages.at(-1)?.isGenerating, false);
+
+    connection.send({ type: 'joined', on_call: false });
+    await until(
+      () => value().session?.state.getLatestValue().isOnCall === false,
+      'the call never ended',
+    );
+    assert.equal(value().status.kind, 'idle', 'it is finished after the call');
+    assert.equal(value().messages.at(-1)?.isGenerating, false);
+  });
+
   it('hands back the same message for one that did not change, and a new frozen one for one that did', async () => {
     const { streamChat, value } = await opened([
       question('q0', 1),
