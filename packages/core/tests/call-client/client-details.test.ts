@@ -44,11 +44,11 @@ describe('client details: which SDK calls', () => {
     });
     assert.equal(
       coordinatorUserAgent(),
-      `stream-video-js-v${major}.${minor}.${patch}|client_bundle=browser`,
+      `stream-agents-video-v${major}.${minor}.${patch}|client_bundle=browser`,
     );
     assert.equal(
       getStreamClientId(getSdkInfo()),
-      `stream-video-js-v${major}.${minor}.${patch}`,
+      `stream-agents-video-v${major}.${minor}.${patch}`,
     );
   });
 
@@ -63,9 +63,9 @@ describe('client details: which SDK calls', () => {
     });
     assert.equal(
       coordinatorUserAgent(),
-      'stream-video-js-v0.4.2|client_bundle=browser',
+      'stream-agents-video-v0.4.2|client_bundle=browser',
     );
-    assert.equal(getStreamClientId(getSdkInfo()), 'stream-video-react-v0.4.2');
+    assert.equal(getStreamClientId(getSdkInfo()), 'stream-agents-video-v0.4.2');
   });
 
   it('reports the React Native SDK at its own release, as a react-native bundle', () => {
@@ -74,12 +74,9 @@ describe('client details: which SDK calls', () => {
     assert.equal(getSdkInfo().type, SdkType.REACT_NATIVE);
     assert.equal(
       coordinatorUserAgent(),
-      'stream-video-js-v0.7.1|client_bundle=react-native',
+      'stream-agents-video-v0.7.1|client_bundle=react-native',
     );
-    assert.equal(
-      getStreamClientId(getSdkInfo()),
-      'stream-video-react-native-v0.7.1',
-    );
+    assert.equal(getStreamClientId(getSdkInfo()), 'stream-agents-video-v0.7.1');
   });
 
   it('sends the SDK with what the platform says, and the browser where there is one', async () => {

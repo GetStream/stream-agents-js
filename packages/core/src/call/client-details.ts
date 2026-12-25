@@ -118,27 +118,27 @@ export const getSdkName = (sdk: Sdk | undefined): string =>
 export const getSdkVersion = (sdk: Sdk | undefined): string =>
   sdk ? `${sdk.major}.${sdk.minor}.${sdk.patch}` : '0.0.0-development';
 
-// Ported from stream-video-js@beec92140 packages/client/src/coordinator/connection/client.ts (getUserAgent)
 /**
- * What the coordinator receives in `X-Stream-Client`. stream-video-js's SDKs set no
- * `clientAppIdentifier`, so they send the default `sdkName` (`js`) and the bundle they run: here
- * with the release of the SDK `setSdkInfo` named, and `react-native` or `browser` by that SDK.
+ * What names this package's call client in `X-Stream-Client`, with the release of the SDK
+ * `setSdkInfo` named: a name of its own, so its calls are not counted as stream-video-js's. The
+ * same for every SDK, which `ClientDetails` tells apart.
+ */
+const clientId = (sdk: Sdk | undefined): string =>
+  `stream-agents-video-v${getSdkVersion(sdk)}`;
+
+// Shaped as stream-video-js@beec92140 packages/client/src/coordinator/connection/client.ts (getUserAgent)
+/**
+ * What the coordinator receives in `X-Stream-Client`: the call client, and the bundle it runs,
+ * `react-native` or `browser` by the SDK `setSdkInfo` named.
  */
 export const coordinatorUserAgent = (): string => {
   const sdk = getSdkInfo();
   return [
-    `stream-video-js-v${getSdkVersion(sdk)}`,
+    clientId(sdk),
     `client_bundle=${sdk.type === SdkType.REACT_NATIVE ? 'react-native' : 'browser'}`,
   ].join('|');
 };
 
-// Ported from stream-video-js@beec92140 packages/client/src/stats/utils.ts (getStreamClientId)
 /** What the SFU receives in `X-Stream-Client`. */
-export const getStreamClientId = (sdk: Sdk | undefined): string => {
-  const sdkPlatforms: Partial<Record<SdkType, string>> = {
-    [SdkType.REACT]: 'react',
-    [SdkType.REACT_NATIVE]: 'react-native',
-  };
-  const platform = (sdk && sdkPlatforms[sdk.type]) || 'js';
-  return `stream-video-${platform}-v${getSdkVersion(sdk)}`;
-};
+export const getStreamClientId = (sdk: Sdk | undefined): string =>
+  clientId(sdk);

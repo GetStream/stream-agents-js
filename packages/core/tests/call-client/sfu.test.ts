@@ -48,7 +48,7 @@ describe('call client: coordinator', () => {
     assert.equal(headers['stream-auth-type'], 'jwt');
     assert.match(
       headers['X-Stream-Client'] ?? '',
-      /^stream-video-js-v.+\|client_bundle=browser$/,
+      /^stream-agents-video-v.+\|client_bundle=browser$/,
     );
     assert.deepEqual(call.body, { location: 'FRA', create: true });
   });
