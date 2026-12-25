@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emptyText: { fontSize: 24, fontWeight: 'bold' },
+  emptyText: { fontSize: 24, fontWeight: 'bold', pointerEvents: 'none' },
   failureText: {
     color: '#B00020',
     fontSize: 15,

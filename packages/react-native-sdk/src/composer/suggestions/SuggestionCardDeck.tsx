@@ -5,6 +5,7 @@ import {
 } from '@stream-io/stream-agents/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   type LayoutChangeEvent,
   Platform,
   Pressable,
@@ -61,6 +62,9 @@ const FLICK_SECONDS = 0.15;
 
 const MIN_WAY = 80;
 
+// Further than any side of the conversation, which clips it.
+const ANYWHERE = 2000;
+
 const FADE_OUT = { duration: 200 };
 
 const FADE_IN = { duration: 300 };
@@ -72,10 +76,11 @@ const clamp = (value: number, low: number, high: number) => {
 
 /**
  * The starters of an empty conversation, under its greeting: a stack of cards, the front one with
- * the next two peeking out beneath it. A tap on the stack, or a swipe up, opens the list of them
- * all under the greeting, each card moving from its place in the stack to its place in the list and
- * growing to show all of itself. The cards follow the finger, and once they are all the way open the
- * same swipe goes on to scroll the list. Pulling down from the top of the list takes them back.
+ * the next two peeking out beneath it. A tap on the stack, or a swipe up on it or anywhere around
+ * it, opens the list of them all under the greeting, each card moving from its place in the stack to
+ * its place in the list and growing to show all of itself. The cards follow the finger, and once
+ * they are all the way open the same swipe goes on to scroll the list. Pulling down from the top of
+ * the list takes them back.
  *
  * Picking a card, or its button, fades the starters out and hands on what it asks. They stay away while
  * `suggestions` is empty, as `useStarters` leaves it while the composer holds something. A lone starter is picked
@@ -188,6 +193,7 @@ export const SuggestionCardDeck = ({
     const out = Gesture.Pan()
       .enabled(canOpen)
       .withTestId('ai-suggestions-open')
+      .hitSlop(ANYWHERE)
       .activeOffsetY(-SWIPE_SLOP)
       .failOffsetY(SWIPE_SLOP)
       .onBegin(({ absoluteY }) => {
@@ -364,8 +370,12 @@ export const SuggestionCardDeck = ({
       <GestureDetector gesture={swipe.out}>
         <Animated.View
           accessibilityElementsHidden={!resting}
+          // iOS gives the swipe only the touches the view itself takes, taps around the stack included.
+          hitSlop={Platform.OS === 'ios' && canOpen ? ANYWHERE : undefined}
           importantForAccessibility={resting ? 'auto' : 'no-hide-descendants'}
           onLayout={onStackLayout}
+          onResponderRelease={Keyboard.dismiss}
+          onStartShouldSetResponder={() => true}
           pointerEvents={resting ? 'auto' : 'none'}
           style={[styles.stack, theme?.stack]}
           testID={resting ? 'ai-suggestions' : undefined}
@@ -458,5 +468,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     height: STACK_HEIGHT,
     marginTop: GREETING_GAP,
+    // Under the greeting, so that a button in it still works within the hit slop.
+    zIndex: -1,
   },
 });
