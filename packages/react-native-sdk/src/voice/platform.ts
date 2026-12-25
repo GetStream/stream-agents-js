@@ -34,7 +34,7 @@ const camera = nativeCamera(NativeStreamAgentsCamera);
  * `@stream-io/react-native-webrtc-audio-only` or else `@stream-io/react-native-webrtc`, the
  * network from NetInfo, the audio session and the device from `StreamAgentsAudio`, and the camera
  * the agent looks through from `StreamAgentsCamera`, where the app has it. WebRTC plays the remote
- * audio on its own, so there is no `attachRemoteAudio`.
+ * audio on its own, so there is no `createAudioPlayback`.
  */
 export const reactNativeMediaPlatform: MediaPlatform = {
   ...(camera ? { camera } : {}),

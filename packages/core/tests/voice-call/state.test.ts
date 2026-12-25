@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { AgentSessionState } from '../../src/chat.js';
 import { StreamAgents, Tools } from '../../src/index.js';
-import { VoiceState as VideoVoiceState } from '../../src/video.js';
 import { VoiceState, type VoiceStateValue } from '../../src/voice.js';
 import { TestRouter, type Connection } from '../router.js';
 import { QUERY_PATH, channelPage, chatClient, until } from '../stream-chat.js';
@@ -593,6 +592,80 @@ describe('VoiceState on the audio-only call', () => {
     await until(() => voice.audioLevel() === undefined);
   });
 
+  it("speaks with the agent's level as this device plays it, where the call measures it, over the SFU's flag", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const { voice, value, connection } = await opened();
+    await onCall(voice, value, connection);
+
+    // The SFU has not said the agent speaks yet; its audio is already heard here.
+    calls[0]!.levels.set('agent_user-session', 0.3);
+    await until(
+      () => value().phase.kind === 'speaking',
+      'the agent never showed speaking from its measured level',
+    );
+    assert.equal(voice.audioLevel(), 0.3);
+
+    // Silent here while the SFU still says it speaks: the audio heard wins.
+    calls[0]!.others(agent(true, 0.8));
+    calls[0]!.levels.set('agent_user-session', 0);
+    await until(
+      () => value().phase.kind === 'ready',
+      'the agent never went back to ready once silent',
+    );
+  });
+
+  it('shows the agent blocked by autoplay, and plays it on resumeAudio', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const { voice, value, connection } = await opened();
+    await onCall(voice, value, connection);
+
+    calls[0]!.state.partialNext({ isAudioBlocked: true });
+    await until(() => value().isAudioBlocked, 'never shown blocked');
+
+    await voice.resumeAudio();
+    assert.ok(log.includes('audio.resume'));
+    await until(() => !value().isAudioBlocked, 'still shown blocked');
+
+    voice.hangUp();
+    assert.equal(value().isAudioBlocked, false);
+  });
+
+  it('plays the call on the output picked, before the call and on it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const media = globalThis as { HTMLMediaElement?: unknown };
+    const had = media.HTMLMediaElement;
+    media.HTMLMediaElement = class {
+      setSinkId(): Promise<void> {
+        return Promise.resolve();
+      }
+    };
+    t.after(() => {
+      media.HTMLMediaElement = had;
+    });
+    const { voice, value, connection } = await opened();
+
+    await voice.setAudioOutput('speaker-2');
+    assert.equal(value().audioOutput, 'speaker-2');
+    await onCall(voice, value, connection);
+    await until(
+      () => log.includes('audio.output speaker-2'),
+      'the call never played on the output picked before it',
+    );
+
+    await voice.setAudioOutput(undefined);
+    assert.ok(log.includes('audio.output default'));
+    await until(() => value().audioOutput === undefined);
+  });
+
+  it('rejects picking an output where the device picks it itself', async () => {
+    const { voice, value } = await opened();
+    await assert.rejects(voice.setAudioOutput('speaker-2'), {
+      name: 'ConfigurationError',
+      message: /picks itself/,
+    });
+    assert.equal(value().audioOutput, undefined);
+  });
+
   it('mutes and unmutes the microphone on the call', async (t) => {
     useFakeClock(t, { autoAdvance: true });
     const { voice, value, connection } = await opened();
@@ -603,16 +676,6 @@ describe('VoiceState on the audio-only call', () => {
     voice.setMuted(false);
     await until(() => !value().isMuted, 'never shown unmuted');
     assert.deepEqual(log.slice(-2), ['mic.off', 'mic.on']);
-  });
-
-  it("refuses to be a state's voice when one of /video already is", async () => {
-    const state = AgentSessionState.create(api.agent('support'));
-    closing.push(() => state.close());
-    await router.socket();
-    const video = VideoVoiceState.forSession(state);
-
-    assert.throws(() => VoiceState.forSession(state), /\/video/);
-    assert.equal(state.voiceSlot?.voice, video, 'the voice it had is kept');
   });
 
   it('hears only the agent as the agent, not somebody else speaking on the call', async (t) => {

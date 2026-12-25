@@ -16,23 +16,8 @@ export interface ChatClient {
   disconnectUser(): Promise<unknown>;
 }
 
-/** The parts of a `StreamVideoClient` this package touches. */
-export interface VideoClient {
-  readonly streamClient: { readonly userID?: string };
-  call(type: string, id: string): unknown;
-  disconnectUser(): Promise<unknown>;
-}
-
 /** Stream clients the app already holds, handed over with `client.use`. */
 export interface StreamClients {
   /** The app's `StreamChat`, stream-chat 9 or 10. */
   chat?: ChatClient;
-  video?: VideoClient;
 }
-
-/** `StreamVideoClient`, typed as far as this package uses it. */
-export type VideoConstructor = new (options: {
-  apiKey: string;
-  user: { id: string };
-  tokenProvider: () => Promise<string>;
-}) => VideoClient;

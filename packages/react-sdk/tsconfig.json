@@ -24,7 +24,7 @@
       "@stream-io/stream-agents/react/a2ui-engine": [
         "../core/src/react/a2ui-engine.ts"
       ],
-      "@stream-io/stream-agents/video": ["../core/src/video.ts"]
+      "@stream-io/stream-agents/voice": ["../core/src/voice.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"]

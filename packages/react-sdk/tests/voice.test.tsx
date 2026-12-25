@@ -2,13 +2,15 @@ import {
   type ToolApprovalRequest,
   UserQuestions,
 } from '@stream-io/stream-agents';
-import { VoiceState } from '@stream-io/stream-agents/video';
-import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { browserCamera } from '@stream-io/stream-agents';
+import { VoiceState } from '@stream-io/stream-agents/voice';
+import { act, useState } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   useAudioLevel,
   type VoiceAgentState,
+  VoiceCameraPreview,
   VoiceCaptions,
   VoiceControls,
   VoiceGlow,
@@ -180,6 +182,49 @@ describe('VoiceControls', () => {
     expect(
       (byLabel(container, 'Start voice call') as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('shows a camera button beside mute only when it can be toggled, off until the call can be muted', () => {
+    const toggled: string[] = [];
+    const controls = (canMute: boolean, isCameraEnabled: boolean) => (
+      <VoiceControls
+        canMute={canMute}
+        failed={false}
+        isActive
+        isCameraEnabled={isCameraEnabled}
+        isMuted={false}
+        onHangUp={() => undefined}
+        onStart={() => undefined}
+        onToggleCamera={() => toggled.push('camera')}
+        onToggleMute={() => undefined}
+      />
+    );
+    const { container, rerender } = render(controls(false, false));
+    const off = byLabel(container, 'Turn camera on') as HTMLButtonElement;
+    expect(off.disabled).toBe(true);
+    expect(off.getAttribute('aria-pressed')).toBe('false');
+
+    rerender(controls(true, false));
+    click(byLabel(container, 'Turn camera on'));
+    expect(toggled).toEqual(['camera']);
+
+    rerender(controls(true, true));
+    expect(
+      byLabel(container, 'Turn camera off').getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    const without = render(
+      <VoiceControls
+        canMute
+        failed={false}
+        isActive
+        isMuted={false}
+        onHangUp={() => undefined}
+        onStart={() => undefined}
+        onToggleMute={() => undefined}
+      />,
+    ).container;
+    expect(queryByLabel(without, 'Turn camera on')).toBeUndefined();
   });
 
   it('keeps the microphone button off until the call can be muted', () => {
@@ -466,10 +511,93 @@ describe('VoiceView', () => {
     ).toBe(true);
   });
 
+  it('turns the camera on and off with `camera`, showing what it shows meanwhile, and has no button without it', () => {
+    const voice = VoiceState.preview({ phase: { kind: 'listening' } });
+    const { container } = render(<VoiceView camera voice={voice} />);
+    expect(container.querySelector('video')).toBeNull();
+
+    const stream = new MediaStream();
+    browserCamera().preview.next({ stream, mirrored: true });
+    try {
+      click(byLabel(container, 'Turn camera on'));
+      const video = container.querySelector('video');
+      expect(video?.className).toContain(
+        'str-agents__camera-preview--mirrored',
+      );
+      expect(video?.srcObject).toBe(stream);
+      expect(video?.muted).toBe(true);
+      expect(video?.getAttribute('aria-hidden')).toBe('true');
+
+      click(byLabel(container, 'Turn camera off'));
+      expect(container.querySelector('video')).toBeNull();
+    } finally {
+      browserCamera().preview.next({ stream: undefined, mirrored: false });
+    }
+
+    const plain = render(<VoiceView voice={voice} />).container;
+    expect(queryByLabel(plain, 'Turn camera on')).toBeUndefined();
+  });
+
+  it('takes the camera back when its button is clicked while it is coming on', () => {
+    const voice = VoiceState.preview({ phase: { kind: 'listening' } });
+    const told: boolean[] = [];
+    voice.setCameraEnabled = (enabled) => void told.push(enabled);
+    const { container } = render(<VoiceView camera voice={voice} />);
+
+    act(() =>
+      voice.state.next({
+        ...voice.state.getLatestValue(),
+        isCameraStarting: true,
+      }),
+    );
+    click(byLabel(container, 'Turn camera off'));
+    expect(told).toEqual([false]);
+  });
+
+  it('offers to play the agent while the browser blocks its audio, and stops once it plays', () => {
+    const voice = VoiceState.preview({ phase: { kind: 'speaking' } });
+    const { container } = render(<VoiceView voice={voice} />);
+    expect(buttonsNamed(container, 'Tap to hear the agent')).toHaveLength(0);
+
+    act(() => voice.state.partialNext({ isAudioBlocked: true }));
+    click(buttonsNamed(container, 'Tap to hear the agent')[0]!);
+
+    expect(voice.state.getLatestValue().isAudioBlocked).toBe(false);
+    expect(buttonsNamed(container, 'Tap to hear the agent')).toHaveLength(0);
+  });
+
+  it('plays nothing itself: the call plays the agent', () => {
+    const { container } = render(
+      <VoiceView voice={VoiceState.preview({ phase: { kind: 'speaking' } })} />,
+    );
+    expect(container.querySelector('audio')).toBeNull();
+  });
+
   it('offers to retry once the call failed', () => {
     const voice = VoiceState.preview({ phase: { kind: 'failed' } });
     const { container } = render(<VoiceView voice={voice} />);
 
     expect(byLabel(container, 'Retry voice call').textContent).toBe('Retry');
+  });
+});
+
+describe('VoiceCameraPreview', () => {
+  afterEach(() => {
+    act(() =>
+      browserCamera().preview.next({ stream: undefined, mirrored: false }),
+    );
+  });
+
+  it('draws nothing while the camera is off, and the page camera unmirrored for a back lens', () => {
+    const voice = VoiceState.preview();
+    const stream = new MediaStream();
+    browserCamera().preview.next({ stream, mirrored: false });
+    const { container } = render(<VoiceCameraPreview voice={voice} />);
+    expect(container.querySelector('video')).toBeNull();
+
+    act(() => voice.setCameraEnabled(true));
+    const video = container.querySelector('video');
+    expect(video?.srcObject).toBe(stream);
+    expect(video?.className).not.toContain('--mirrored');
   });
 });

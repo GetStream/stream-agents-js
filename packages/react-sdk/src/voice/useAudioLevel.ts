@@ -1,4 +1,4 @@
-import { AudioLevel } from '@stream-io/stream-agents/video';
+import { AudioLevel } from '@stream-io/stream-agents/voice';
 import { useCallback, useEffect, useRef } from 'react';
 
 /**

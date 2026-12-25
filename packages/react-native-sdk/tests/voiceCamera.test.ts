@@ -100,7 +100,7 @@ describe('the camera of the React Native platform', () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     const module = native('denied');
     await expect(camera(module).start(jest.fn(), jest.fn())).rejects.toThrow(
-      /camera permission was not given/,
+      /camera was not allowed/,
     );
     expect(module.start).not.toHaveBeenCalled();
   });
@@ -124,7 +124,7 @@ describe('the camera of the React Native platform', () => {
       .mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);
     const module = native('denied');
     await expect(camera(module).start(jest.fn(), jest.fn())).rejects.toThrow(
-      /camera permission was not given/,
+      /camera was not allowed/,
     );
     expect(module.start).not.toHaveBeenCalled();
   });

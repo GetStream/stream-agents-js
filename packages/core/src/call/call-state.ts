@@ -64,7 +64,8 @@ export type InternalCallState = {
   startedAt: Date | undefined;
   ownCapabilities: string[];
   callGrants: CallGrants | undefined;
-  settings: { audio?: AudioSettings } | undefined;
+  /** The call's settings, as the coordinator's join answered: the audio part, and `extra_opts`. */
+  settings: { audio?: AudioSettings; extra_opts?: unknown } | undefined;
   backstage: boolean;
 };
 

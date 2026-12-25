@@ -222,3 +222,9 @@ export * from './shared/message.js';
 export * from './shared/tools.js';
 export * from './shared/generative-ui.js';
 export * from './shared/composer.js';
+
+export {
+  SessionCameraPreview,
+  type SessionCameraPreviewProps,
+} from './camera/SessionCameraPreview.js';
+export { useSessionCamera } from './camera/useSessionCamera.js';

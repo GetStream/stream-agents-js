@@ -254,16 +254,21 @@ export type {
   ToolCall,
 } from './session/state-types.js';
 
+export { CameraFrames, type CameraFrame } from './voice/camera-frames.js';
 export {
-  CameraFrames,
-  type CameraFrame,
-  type CameraTrackSampler,
-  registerCameraTrackSampler,
-} from './voice/camera-frames.js';
+  SessionCamera,
+  type SessionCameraState,
+} from './camera/session-camera.js';
+export {
+  type BrowserCamera,
+  type BrowserCameraPreview,
+  browserCamera,
+} from './camera/browser-camera.js';
+export { cameraError } from './camera/camera-error.js';
 
 export type { ChatChannel } from './chat/connection/channel.js';
 export type { ChatChannelState, ChatMessage } from './chat/connection/types.js';
-export type { ChatClient, StreamClients, VideoClient } from './stream/types.js';
+export type { ChatClient, StreamClients } from './stream/types.js';
 
 export { Session } from './session/session.js';
 export { Voice } from './session/voice.js';
@@ -280,7 +285,6 @@ export {
   type SessionChat,
   type SessionEvent,
   type SessionOptions,
-  type SessionVideo,
   type ToolApprovalRequest,
   type ToolDecision,
 } from './session/types.js';

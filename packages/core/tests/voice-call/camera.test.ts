@@ -112,6 +112,20 @@ describe('VoiceSession camera on the audio-only call', () => {
     await voice.end();
   });
 
+  it('stays joined when the camera a later join asks for cannot be had, and says why', async () => {
+    const [voice] = await started();
+    await voice.join();
+    camera.refuse = new Error('the person refused the camera');
+    await voice.join({ camera: true });
+    await until(() => voice.state.getLatestValue().failure !== undefined);
+
+    const { call, failure } = voice.state.getLatestValue();
+    assert.equal(call, calls[0]);
+    assert.equal(enabled(voice), false);
+    assert.match(failure?.message ?? '', /refused the camera/);
+    await voice.end();
+  });
+
   it('leaves the camera off on a join that does not ask for it', async () => {
     const [voice] = await started();
     await voice.join();
@@ -194,6 +208,83 @@ describe('VoiceSession camera on the audio-only call', () => {
     assert.equal(camera.isOn, false);
     assert.equal(enabled(voice), false);
     assert.deepEqual(log.slice(-2), ['camera.stop', 'leave']);
+  });
+
+  it('leaves on, as it leaves the call, a camera the session had on before (D7)', async () => {
+    const [owner] = await started();
+    // Handed over, so leaving the call leaves the session, and the text chat, running.
+    const voice = VoiceSession.of(owner.session);
+    await voice.session.camera.setCameraEnabled(true);
+    await voice.join({ camera: true });
+    assert.equal(enabled(voice), true, 'shows the session camera that is on');
+    await voice.leave();
+
+    assert.equal(camera.isOn, true);
+    assert.equal(
+      voice.session.camera.state.getLatestValue().isCameraEnabled,
+      true,
+    );
+    assert.equal(log.filter((each) => each === 'camera.start').length, 1);
+    await owner.end();
+    assert.equal(camera.isOn, false, 'off once the session ends');
+  });
+
+  it('leaves on, as it leaves the call, a camera the session was already turning on (D7)', async () => {
+    const [owner] = await started();
+    const voice = VoiceSession.of(owner.session);
+    await voice.join();
+    let open = (): void => undefined;
+    camera.held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const chat = owner.session.camera.setCameraEnabled(true);
+    const joined = voice.setCameraEnabled(true);
+    open();
+    await Promise.all([chat, joined]);
+    assert.equal(enabled(voice), true);
+    await voice.leave();
+
+    assert.equal(camera.isOn, true);
+    await owner.end();
+  });
+
+  it('turns off, as it leaves the call, a camera it turned on even once the session had it', async () => {
+    const [owner] = await started();
+    const voice = VoiceSession.of(owner.session);
+    await joinLooking(voice);
+    // The text chat asking for the camera that is on changes nothing about who turned it on.
+    await voice.session.camera.setCameraEnabled(true);
+    await voice.leave();
+
+    assert.equal(camera.isOn, false);
+    await owner.end();
+  });
+
+  it('stops following the session camera once it has left the call', async () => {
+    const [owner] = await started();
+    const store = owner.session.camera.state;
+    const subscribe = store.subscribeWithSelector.bind(store);
+    let live = 0;
+    store.subscribeWithSelector = ((...args: Parameters<typeof subscribe>) => {
+      live++;
+      const unsubscribe = subscribe(...args);
+      return () => {
+        live--;
+        unsubscribe();
+      };
+    }) as typeof store.subscribeWithSelector;
+    try {
+      // A chat's voice makes a voice session for each call, as VoiceState.forSession does.
+      for (let call = 0; call < 3; call++) {
+        const voice = VoiceSession.of(owner.session);
+        await voice.join();
+        await voice.leave();
+      }
+      assert.equal(live, 0, 'no voice session left behind is still following');
+    } finally {
+      store.subscribeWithSelector = subscribe;
+    }
+    await owner.end();
   });
 
   it('turns the camera off when the call ends by itself', async () => {

@@ -9,35 +9,56 @@ import {
 import type { SendStatsRequest } from '../generated/sfu/video/sfu/signal_rpc/signal.js';
 import type { DeviceState, MediaPlatform } from './media-platform.js';
 
-/**
- * The `SdkType` this client tells the SFU it is, in `ClientDetails`, the stats and the
- * `X-Stream-Client` header.
- *
- * `REACT_NATIVE`, as stream-video-js's React Native SDK sends: the agents SDK has no value of
- * its own, by decision.
- */
-export const SDK_TYPE: SdkType = SdkType.REACT_NATIVE;
+/** Which SDK is calling, as `setSdkInfo` takes it. */
+export type SdkName = 'PLAIN_JAVASCRIPT' | 'REACT' | 'REACT_NATIVE';
 
-// Ported from stream-video-js@87866c1d9 packages/client/src/helpers/client-details.ts (sdkInfo)
-/** This SDK, as the SFU's `Sdk`: its type and this package's release. */
-export const getSdkInfo = (): Sdk => {
-  const [major = '0', minor = '0', patch = '0'] = VERSION.split('.');
-  return { type: SDK_TYPE, major, minor, patch };
+/** `version` split into the SFU's `Sdk`. */
+const sdkOf = (type: SdkType, version: string): Sdk => {
+  const [major = '0', minor = '0', patch = '0'] = version.split('.');
+  return { type, major, minor, patch };
 };
 
-// Ported from stream-video-js@87866c1d9 packages/client/src/helpers/client-details.ts (getClientDetails)
+// Ported from stream-video-js@beec92140 packages/client/src/helpers/client-details.ts (sdkInfo)
 /**
- * Who is calling, for the join request and the stats: the React Native branch of
- * stream-video-js's `getClientDetails`, with the platform's part read from
- * `MediaPlatform.clientDetails()` rather than from what `setOSInfo` and friends stored.
+ * The SDK this client tells the SFU and the coordinator it is, in `ClientDetails`, the stats
+ * and `X-Stream-Client`: this package alone, until a UI SDK says which it is.
+ */
+let sdkInfo: Sdk = sdkOf(SdkType.PLAIN_JAVASCRIPT, VERSION);
+
+// Ported from stream-video-js@beec92140 packages/client/src/helpers/client-details.ts (setSdkInfo)
+/**
+ * Says which SDK makes the calls, and its release, for Stream's call statistics: an app never
+ * calls it. `@stream-io/stream-agents-react` and `@stream-io/stream-agents-react-native` call it
+ * as they load, as stream-video-js's SDKs do: React as `REACT`, React Native as `REACT_NATIVE`.
+ * Without them, this package reports itself as `PLAIN_JAVASCRIPT`, with its own version.
+ */
+export const setSdkInfo = (info: {
+  readonly type: SdkName;
+  readonly version: string;
+}): void => {
+  sdkInfo = sdkOf(SdkType[info.type], info.version);
+};
+
+// Ported from stream-video-js@beec92140 packages/client/src/helpers/client-details.ts (getSdkInfo)
+/** The SDK calling, as `setSdkInfo` last said, as the SFU's `Sdk`. */
+export const getSdkInfo = (): Sdk => sdkInfo;
+
+// Ported from stream-video-js@beec92140 packages/client/src/helpers/client-details.ts (getClientDetails)
+/**
+ * Who is calling, for the join request and the stats: the SDK as `setSdkInfo` said, and the
+ * platform's part from `MediaPlatform.clientDetails()`, which in a browser carries the browser
+ * too, rather than from what `setOSInfo` and friends stored.
  */
 export const getClientDetails = async (
   platform: MediaPlatform,
 ): Promise<ClientDetails> => {
-  const { os, device, webrtcVersion } = await platform.clientDetails();
+  const { os, device, webrtcVersion, browser } = await platform.clientDetails();
   return {
     sdk: getSdkInfo(),
     os: { name: os.name, version: os.version, architecture: os.architecture },
+    ...(browser
+      ? { browser: { name: browser.name, version: browser.version } }
+      : {}),
     device: { name: device.name, version: device.version },
     webrtcVersion,
   };
@@ -97,25 +118,27 @@ export const getSdkName = (sdk: Sdk | undefined): string =>
 export const getSdkVersion = (sdk: Sdk | undefined): string =>
   sdk ? `${sdk.major}.${sdk.minor}.${sdk.patch}` : '0.0.0-development';
 
-// Ported from stream-video-js@87866c1d9 packages/client/src/coordinator/connection/client.ts (getUserAgent)
 /**
- * What the coordinator receives in `X-Stream-Client`. stream-video-js's React Native SDK sets no
- * `clientAppIdentifier`, so it sends the default `sdkName` (`js`) and the bundle it runs. Kept
- * as it is, as `SDK_TYPE` is.
+ * What names this package's call client in `X-Stream-Client`, with the release of the SDK
+ * `setSdkInfo` named: a name of its own, so its calls are not counted as stream-video-js's. The
+ * same for every SDK, which `ClientDetails` tells apart.
  */
-export const coordinatorUserAgent = (): string =>
-  [
-    `stream-video-js-v${getSdkVersion(getSdkInfo())}`,
-    'client_bundle=react-native',
-  ].join('|');
+const clientId = (sdk: Sdk | undefined): string =>
+  `stream-agents-video-v${getSdkVersion(sdk)}`;
 
-// Ported from stream-video-js@87866c1d9 packages/client/src/stats/utils.ts (getStreamClientId)
-/** What the SFU receives in `X-Stream-Client`. */
-export const getStreamClientId = (sdk: Sdk | undefined): string => {
-  const sdkPlatforms: Partial<Record<SdkType, string>> = {
-    [SdkType.REACT]: 'react',
-    [SdkType.REACT_NATIVE]: 'react-native',
-  };
-  const platform = (sdk && sdkPlatforms[sdk.type]) || 'js';
-  return `stream-video-${platform}-v${getSdkVersion(sdk)}`;
+// Shaped as stream-video-js@beec92140 packages/client/src/coordinator/connection/client.ts (getUserAgent)
+/**
+ * What the coordinator receives in `X-Stream-Client`: the call client, and the bundle it runs,
+ * `react-native` or `browser` by the SDK `setSdkInfo` named.
+ */
+export const coordinatorUserAgent = (): string => {
+  const sdk = getSdkInfo();
+  return [
+    clientId(sdk),
+    `client_bundle=${sdk.type === SdkType.REACT_NATIVE ? 'react-native' : 'browser'}`,
+  ].join('|');
 };
+
+/** What the SFU receives in `X-Stream-Client`. */
+export const getStreamClientId = (sdk: Sdk | undefined): string =>
+  clientId(sdk);

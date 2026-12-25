@@ -4,14 +4,14 @@ import { ChatConnection } from '../chat/connection/connection.js';
 import { ConfigurationError } from '../errors/index.js';
 import { agentsLoggerSystem, described } from '../logger.js';
 import { chatUser, streamTokens } from './credentials.js';
-import type { ChatClient, StreamClients, VideoClient } from './types.js';
-import { installed, registered } from './video-registry.js';
+import type { ChatClient, StreamClients } from './types.js';
 
 const logger = agentsLoggerSystem.getLogger('agents:stream');
 
 /**
- * The chat and video clients: the app's, or else built from the identity `setUser` gave. The
- * chat client built here is this package's own; the app's is a stream-chat 9 or 10 `StreamChat`.
+ * The chat client: the app's, or else built from the identity `setUser` gave. The one built here
+ * is this package's own; the app's is a stream-chat 9 or 10 `StreamChat`. A voice call is not
+ * among them: it is joined with this package's own call client, which asks for its own tokens.
  *
  * One of each per key and user, however many sessions ask: a second connection as the same
  * person is a second socket for nothing, and on a phone the SDKs refuse one outright. Each
@@ -19,14 +19,13 @@ const logger = agentsLoggerSystem.getLogger('agents:stream');
  * started with.
  *
  * Only the signed-in user's are kept. Signing out, or in as somebody else, disconnects the ones
- * built for whoever was there before, since they would go on receiving that person's messages
- * and calls, and one built next waits for that, so two of a kind are never connected at once.
+ * built for whoever was there before, since they would go on receiving that person's messages,
+ * and one built next waits for that, so two of a kind are never connected at once.
  */
 export class StreamPeers {
   private readonly backend: Backend;
   private readonly given: StreamClients = {};
   private readonly chats = new Map<string, Built<ChatClient>>();
-  private readonly videos = new Map<string, Built<VideoClient>>();
   /** Disconnecting the clients of whoever signed out or was replaced, which one built next waits for. */
   private leaving: Promise<void> = Promise.resolve();
   /** Somebody was signed in and nobody is now: an app's own client still connected is theirs. */
@@ -44,9 +43,6 @@ export class StreamPeers {
   use(clients: StreamClients): void {
     if (clients.chat) {
       this.given.chat = clients.chat;
-    }
-    if (clients.video) {
-      this.given.video = clients.video;
     }
   }
 
@@ -82,38 +78,13 @@ export class StreamPeers {
     });
   }
 
-  /** The `StreamVideoClient` for the current user. */
-  async video(): Promise<VideoClient> {
-    if (this.given.video) {
-      return this.sameUser(
-        'video',
-        this.given.video,
-        this.given.video.streamClient.userID,
-      );
-    }
-    return this.shared('video', this.videos, async () => {
-      const credentials = await this.credentials('video');
-      const StreamVideoClient = installed(
-        registered.video,
-        'video',
-        '@stream-io/video-client',
-      );
-      return new StreamVideoClient({
-        apiKey: credentials.apiKey,
-        user: credentials.user,
-        tokenProvider: streamTokens(this.backend, credentials, 'video'),
-      });
-    });
-  }
-
   /**
    * Disconnects every client built here, once those of a user who signed out are. The app's own
    * are left connected.
    */
   async disconnect(): Promise<void> {
-    const opened = [...this.chats.values(), ...this.videos.values()];
+    const opened = [...this.chats.values()];
     this.chats.clear();
-    this.videos.clear();
     this.generationValue += 1;
     const before = this.leaving;
     const gone = (async () => {
@@ -151,10 +122,10 @@ export class StreamPeers {
     // Nobody now after somebody, or still nobody after a sign-out.
     this.signedOut = !user && (this.followed !== '' || this.signedOut);
     this.followed = user;
-    const left = [
-      ...leave(this.chats, user).map((built) => ({ what: 'chat', built })),
-      ...leave(this.videos, user).map((built) => ({ what: 'video', built })),
-    ];
+    const left = leave(this.chats, user).map((built) => ({
+      what: 'chat',
+      built,
+    }));
     if (left.length === 0) {
       return;
     }

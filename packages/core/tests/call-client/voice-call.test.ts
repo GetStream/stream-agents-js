@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import type { AudioPlaybackContext } from '../../src/call/media-platform.js';
 import { VoiceCallClient } from '../../src/call/voice-call.js';
 import type { SfuRequest } from '../../src/generated/sfu/video/sfu/event/events.js';
 import {
@@ -17,7 +18,9 @@ import {
   type FetchCall,
   FakePeerConnection,
   FakeStream,
+  FakeTrack,
   FakeWebSocket,
+  fakeAudioPlayback,
   fakePlatform,
   installFakeFetch,
   installFakeWebSocket,
@@ -46,6 +49,12 @@ class FakeBackend {
   edge = 'sfu-1';
   /** Withhold the join response, e.g. to leave while joining. */
   holdJoinResponse = false;
+  /** What the coordinator answers a join with instead of the call, such as a refusal. */
+  coordinatorFailure: { status: number; body: unknown } | undefined;
+  /** Whether the SFU refuses what the publisher offers. */
+  refusePublisher = false;
+  /** The call settings' `extra_opts`, as Stream manages them per call type. */
+  extraOpts: unknown;
   restore: () => void;
 
   constructor() {
@@ -72,6 +81,7 @@ class FakeBackend {
       return { body: {}, headers: { 'x-amz-cf-pop': 'FRA56-P1' } };
     if (url.origin === COORDINATOR_URL) {
       this.coordinatorJoins.push(call);
+      if (this.coordinatorFailure) return this.coordinatorFailure;
       return {
         body: {
           credentials: {
@@ -94,6 +104,9 @@ class FakeBackend {
                 redundant_coding_enabled: true,
                 hifi_audio_enabled: false,
               },
+              ...(this.extraOpts !== undefined && {
+                extra_opts: this.extraOpts,
+              }),
             },
           },
         },
@@ -102,6 +115,15 @@ class FakeBackend {
     const method = url.pathname.split('/').at(-1) ?? '';
     this.twirp.push({ method, body: call.body });
     if (method === 'SetPublisher') {
+      if (this.refusePublisher) {
+        return {
+          body: {
+            sdp: '',
+            sessionId: 's',
+            error: { code: 'ERROR_CODE_REQUEST_VALIDATION_FAILED' },
+          },
+        };
+      }
       return {
         body: {
           sdp: AUDIO_OFFER_SDP.replace('a=sendonly', 'a=recvonly'),
@@ -175,6 +197,23 @@ const audioSession = () => {
   };
 };
 
+/** Runs `body` with `navigator` as given, then puts the real one back. */
+const withNavigator = async (
+  navigator: { product?: string; userAgent?: string },
+  body: () => Promise<void>,
+) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: navigator,
+  });
+  try {
+    await body();
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', original);
+  }
+};
+
 describe('call client: VoiceCallClient', () => {
   let backend: FakeBackend;
   beforeEach(() => {
@@ -237,7 +276,8 @@ describe('call client: VoiceCallClient', () => {
     assert.equal(join.reconnectDetails, undefined);
     assert.deepEqual(join.capabilities, []);
     assert.deepEqual(join.preferredSubscribeOptions, []);
-    assert.equal(join.clientDetails?.sdk?.type, SdkType.REACT_NATIVE);
+    // This package alone, until a UI SDK says which it is.
+    assert.equal(join.clientDetails?.sdk?.type, SdkType.PLAIN_JAVASCRIPT);
     assert.equal(join.clientDetails?.os?.name, 'ios');
     assert.match(join.publisherSdp, /m=audio/);
     assert.doesNotMatch(join.publisherSdp, /m=video/);
@@ -311,6 +351,179 @@ describe('call client: VoiceCallClient', () => {
     assert.equal(call.state.getLatestValue().callingState, 'joined');
     assert.equal(call.state.getLatestValue().isMuted, true);
     await call.leave();
+  });
+
+  it('leaves at once while the microphone is still being asked for, and lets go of one allowed after', async () => {
+    const asked: ((stream: FakeStream) => void)[] = [];
+    const platform = fakePlatform({
+      getMicrophone: () =>
+        new Promise((resolve) => {
+          asked.push(resolve as unknown as (stream: FakeStream) => void);
+        }),
+    });
+    const call = makeCall(platform);
+    await call.join({ muted: true });
+    const unmuting = call.setMuted(false);
+    // Taken back and asked for again, so a second start waits behind the first.
+    const muting = call.setMuted(true);
+    const again = call.setMuted(false);
+    await waitFor(() => asked.length === 1);
+
+    await call.leave();
+    await Promise.all([unmuting, muting, again]);
+    assert.equal(asked.length, 1, 'nothing asks again for a call left');
+    assert.equal(call.state.getLatestValue().isMuted, true);
+
+    const track = new FakeTrack();
+    asked[0]!(new FakeStream([track]));
+    await waitFor(() => track.readyState === 'ended');
+    assert.equal(call.state.getLatestValue().isMuted, true);
+    assert.equal(backend.twirpCalls('SetPublisher').length, 0);
+  });
+
+  it('turns the microphone off when its track ends by itself, and on again when asked', async () => {
+    const tracks: FakeTrack[] = [];
+    const platform = fakePlatform({
+      getMicrophone: async () => {
+        const track = new FakeTrack();
+        tracks.push(track);
+        return new FakeStream([track]) as unknown as MediaStream;
+      },
+    });
+    const call = makeCall(platform);
+    await call.join();
+    assert.equal(call.state.getLatestValue().isMuted, false);
+
+    // As a headset unplugged, or the permission taken back.
+    tracks[0]!.end();
+    await waitFor(() => call.state.getLatestValue().isMuted);
+    assert.equal(
+      call.state.getLatestValue().localParticipant?.publishesAudio,
+      false,
+    );
+
+    await call.setMuted(false);
+    assert.equal(tracks.length, 2);
+    tracks[0]!.end();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(
+      call.state.getLatestValue().isMuted,
+      false,
+      'the track before is no news',
+    );
+    await call.leave();
+  });
+
+  describe('the clone it publishes', () => {
+    /** Unmutes with the SFU refusing it, and returns the clone that was to be sent. */
+    const refused = async () => {
+      const call = makeCall();
+      await call.join({ muted: true });
+      backend.refusePublisher = true;
+      await assert.rejects(call.setMuted(false));
+      assert.equal(call.state.getLatestValue().isMuted, true);
+      const clones = FakeTrack.clones;
+      assert.equal(clones.length, 1);
+      return { call, clone: clones[0]! };
+    };
+
+    beforeEach(() => {
+      FakeTrack.clones = [];
+    });
+
+    it('stops, the SFU refusing it, in a browser, where a live clone keeps the microphone open', async () => {
+      const { call, clone } = await refused();
+      assert.equal(clone.readyState, 'ended');
+      await call.leave();
+    });
+
+    it('stops as a later one replaces it in a browser, and not on React Native', async () => {
+      const replaced = async () => {
+        FakeTrack.clones = [];
+        const call = makeCall();
+        await call.join();
+        const stream = new FakeStream() as unknown as MediaStream;
+        await call['publish'](stream, TrackType.AUDIO);
+        const states = FakeTrack.clones.map(({ readyState }) => readyState);
+        await call.leave();
+        return states;
+      };
+      assert.deepEqual(await replaced(), ['ended', 'live']);
+      await withNavigator({ product: 'ReactNative' }, async () => {
+        assert.deepEqual(await replaced(), ['live', 'live']);
+      });
+    });
+
+    it('is left alone, the SFU refusing it, on React Native, where stopping it stops its source', async () => {
+      await withNavigator({ product: 'ReactNative' }, async () => {
+        const { call, clone } = await refused();
+        assert.equal(clone.readyState, 'live');
+        assert.ok(
+          FakePeerConnection.created.every((pc) =>
+            pc.transceivers.every(({ sender }) => sender.track === null),
+          ),
+          'but nothing sends it',
+        );
+        await call.leave();
+        assert.equal(clone.readyState, 'ended');
+      });
+    });
+  });
+
+  describe('a microphone the system mutes and unmutes, as for Siri', () => {
+    /** Joins as `userAgent`, unmutes the device's track, and returns what its sender was given. */
+    const interrupted = async (
+      userAgent: string,
+      visibilityState: DocumentVisibilityState,
+    ) => {
+      const track = new FakeTrack();
+      const given: (FakeTrack | null)[] = [];
+      let sent: FakeTrack | null = null;
+      const scope = globalThis as { document?: unknown };
+      const call = makeCall(
+        fakePlatform({
+          getMicrophone: async () =>
+            new FakeStream([track]) as unknown as MediaStream,
+        }),
+      );
+      await withNavigator({ userAgent }, async () => {
+        await call.join();
+        const sender = FakePeerConnection.created
+          .flatMap((pc) => pc.transceivers)
+          .find(({ sender: { track: each } }) => each !== null)!.sender;
+        sent = sender.track;
+        const replaceTrack = sender.replaceTrack;
+        sender.replaceTrack = async (next) => {
+          given.push(next);
+          await replaceTrack(next);
+        };
+        scope.document = { visibilityState };
+        try {
+          track.dispatchEvent(new Event('mute'));
+          track.dispatchEvent(new Event('unmute'));
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        } finally {
+          delete scope.document;
+        }
+      });
+      assert.equal(call.state.getLatestValue().isMuted, false);
+      await call.leave();
+      return { given, sent };
+    };
+    const SAFARI =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+    const CHROME =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+    it('is taken off its sender and put back in WebKit, whose encoder can stay stalled', async () => {
+      const { given, sent } = await interrupted(SAFARI, 'visible');
+      assert.deepEqual(given, [null, sent]);
+    });
+
+    it('is left alone while the page is hidden, and in other browsers', async () => {
+      assert.deepEqual((await interrupted(SAFARI, 'hidden')).given, []);
+      assert.deepEqual((await interrupted(CHROME, 'visible')).given, []);
+    });
   });
 
   it('starts the audio session before the microphone', async () => {
@@ -676,5 +889,140 @@ describe('call client: VoiceCallClient', () => {
     await call.leave();
     await joining.catch(() => undefined);
     assert.equal(call.state.getLatestValue().callingState, 'left');
+  });
+  describe('audio playback', () => {
+    it('keeps playback unlocked from the join, and disposes of it as the call is left', async () => {
+      const playback = fakeAudioPlayback();
+      const call = makeCall(
+        fakePlatform({ createAudioPlayback: () => playback }),
+      );
+      await call.join();
+      assert.equal(playback.calls[0], 'keepUnlocked');
+      assert.ok(!playback.calls.includes('releaseUnlock'));
+
+      await call.leave();
+      // the microphone stops after it: the silent element is gone by then, as in stream-video-js
+      assert.deepEqual(playback.calls.slice(-2), [
+        'dispose',
+        'microphoneReleased',
+      ]);
+    });
+
+    it('lets go of the unlock when the join fails', async () => {
+      const playback = fakeAudioPlayback();
+      backend.coordinatorFailure = {
+        status: 403,
+        body: { code: 17, message: 'not allowed', unrecoverable: true },
+      };
+      const call = makeCall(
+        fakePlatform({ createAudioPlayback: () => playback }),
+      );
+      await assert.rejects(call.join(), /not allowed/);
+      assert.deepEqual(playback.calls, ['keepUnlocked', 'releaseUnlock']);
+    });
+
+    it('keeps the unlock of a joined call that is asked to join again', async () => {
+      const playback = fakeAudioPlayback();
+      const call = makeCall(
+        fakePlatform({ createAudioPlayback: () => playback }),
+      );
+      await call.join();
+      playback.calls.length = 0;
+
+      // Refused, as stream-video-js refuses it, before anything about the live call changes.
+      await assert.rejects(call.join(), /shall be called only once/);
+      assert.ok(
+        !playback.calls.includes('releaseUnlock'),
+        `the live call is still unlocked: ${playback.calls.join(', ')}`,
+      );
+      await call.leave();
+    });
+
+    it('hands the playback the call settings, and tells it when they change', async () => {
+      backend.extraOpts = { audio: { play_silence: false } };
+      let context: AudioPlaybackContext | undefined;
+      const call = makeCall(
+        fakePlatform({
+          createAudioPlayback: (c) => {
+            context = c;
+            return fakeAudioPlayback();
+          },
+        }),
+      );
+      let changes = 0;
+      context!.watchCallSettings(() => changes++);
+      assert.equal(context!.callSettings(), undefined);
+
+      await call.join();
+      assert.deepEqual(context!.callSettings()?.extra_opts, {
+        audio: { play_silence: false },
+      });
+      assert.ok(changes > 0);
+      await call.leave();
+    });
+
+    it('says when the browser blocks the agent, plays it on resumeAudio, and picks the output', async () => {
+      const playback = fakeAudioPlayback();
+      const call = makeCall(
+        fakePlatform({ createAudioPlayback: () => playback }),
+      );
+      assert.equal(call.state.getLatestValue().isAudioBlocked, false);
+
+      playback.state.partialNext({ isBlocked: true });
+      assert.equal(call.state.getLatestValue().isAudioBlocked, true);
+
+      await call.resumeAudio();
+      assert.equal(call.state.getLatestValue().isAudioBlocked, false);
+
+      await call.setAudioOutput('headset');
+      assert.equal(call.state.getLatestValue().audioOutput, 'headset');
+      assert.deepEqual(playback.calls, ['resume', 'output:headset']);
+    });
+
+    it('plays what the browser blocked once the microphone is on, which allows it', async () => {
+      const playback = fakeAudioPlayback();
+      const call = makeCall(
+        fakePlatform({ createAudioPlayback: () => playback }),
+      );
+      await call.join({ muted: true });
+      await call.setMuted(false);
+      assert.ok(!playback.calls.includes('resume'), 'nothing was blocked');
+      await call.setMuted(true);
+
+      playback.state.partialNext({ isBlocked: true });
+      await call.setMuted(false);
+      assert.equal(playback.calls.filter((c) => c === 'resume').length, 1);
+      assert.equal(call.state.getLatestValue().isAudioBlocked, false);
+      await call.leave();
+    });
+
+    it('plays nothing itself where the platform plays the call, and can not pick an output there', async () => {
+      const platform = fakePlatform();
+      delete (platform as Partial<typeof platform>).createAudioPlayback;
+      const call = makeCall(platform);
+      await call.resumeAudio();
+      assert.equal(call.remoteAudioLevel('agent-session'), null);
+      await assert.rejects(call.setAudioOutput('headset'), {
+        name: 'ConfigurationError',
+      });
+      await call.join();
+      await call.leave();
+    });
+
+    it('tells the playback once the microphone is let go of', async () => {
+      const playback = fakeAudioPlayback();
+      const call = makeCall(
+        fakePlatform({ createAudioPlayback: () => playback }),
+      );
+      await call.join();
+      assert.ok(!playback.calls.includes('microphoneReleased'));
+
+      await call.setMuted(true);
+      assert.equal(
+        playback.calls.filter((c) => c === 'microphoneReleased').length,
+        1,
+      );
+      await call.leave();
+    });
   });
 });

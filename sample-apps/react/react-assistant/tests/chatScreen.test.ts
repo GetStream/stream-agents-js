@@ -38,10 +38,7 @@ const pages: Root[] = [];
 afterEach(() => {
   for (const page of pages.splice(0)) act(() => page.unmount());
   // The one call every voice mode joins starts each test with nobody on it, never joined.
-  voiceCall.state.remoteParticipants$.next([]);
-  voiceCall.joins = 0;
-  voiceCall.leaves = 0;
-  voiceCall.held = undefined;
+  voiceCall.reset();
 });
 
 /** The screen `useChatScreen` makes in a mounted component, as the app's conversation pane does. */
@@ -431,12 +428,12 @@ describe('ChatScreen', () => {
     const { deps, open } = router();
     const screen = screenOf(undefined, deps, () => undefined);
     open();
-    voiceCall.state.remoteParticipants$.next([]);
+    voiceCall.others([]);
     await screen.talk();
-    voiceCall.state.remoteParticipants$.next([AGENT_ON_CALL]);
+    voiceCall.others([AGENT_ON_CALL]);
     expect(screen.get().isVoiceShown).toBe(true);
 
-    voiceCall.state.remoteParticipants$.next([]);
+    voiceCall.others([]);
 
     await until(() => !screen.get().isVoiceShown);
   });
@@ -445,12 +442,12 @@ describe('ChatScreen', () => {
     const { deps, open } = router();
     const screen = screenOf(undefined, deps, () => undefined);
     open();
-    voiceCall.state.remoteParticipants$.next([]);
+    voiceCall.others([]);
     await screen.talk();
-    voiceCall.state.remoteParticipants$.next([AGENT_ON_CALL, GUEST]);
+    voiceCall.others([AGENT_ON_CALL, GUEST]);
     expect(screen.get().isVoiceShown).toBe(true);
 
-    voiceCall.state.remoteParticipants$.next([GUEST]);
+    voiceCall.others([GUEST]);
 
     await until(() => !screen.get().isVoiceShown);
   });
@@ -459,11 +456,11 @@ describe('ChatScreen', () => {
     const { deps, sessions, open } = router();
     const screen = screenOf(undefined, deps, () => undefined);
     open();
-    voiceCall.state.remoteParticipants$.next([]);
+    voiceCall.others([]);
     await screen.talk();
 
-    voiceCall.state.remoteParticipants$.next([GUEST]);
-    voiceCall.state.remoteParticipants$.next([]);
+    voiceCall.others([GUEST]);
+    voiceCall.others([]);
     await settle();
 
     expect(screen.get().isVoiceShown).toBe(true);

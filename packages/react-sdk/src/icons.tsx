@@ -350,6 +350,25 @@ export const IconCamera = icon(
   </>,
 );
 
+/** The camera, struck through, while it is off. */
+export const IconCameraOff = icon(
+  'camera-off',
+  <path
+    d="M7.4 3.125H12.5L13.75 5H16.25C16.94 5 17.5 5.56 17.5 6.25V14.2M15.4 16.25H3.75C3.06 16.25 2.5 15.69 2.5 15V6.25C2.5 5.56 3.06 5 3.75 5H4.77M7.95 8.38C6.93 9.46 6.95 11.17 8.02 12.25C9.09 13.33 10.8 13.4 11.92 12.4M3.125 3.125L16.875 16.875"
+    {...stroke}
+  />,
+);
+
+/** The agent's voice, for the button that plays it once the browser blocked it. */
+export const IconSpeaker = icon(
+  'speaker',
+  <path
+    d="M3.33 7.92H6.25L10 4.17V15.83L6.25 12.08H3.33V7.92ZM12.92 7.5C14.3 8.88 14.3 11.12 12.92 12.5M15 5.42C17.53 7.95 17.53 12.05 15 14.58"
+    {...stroke}
+  />,
+  true,
+);
+
 export const IconAIReasoning = icon(
   'aireasoning',
   <path

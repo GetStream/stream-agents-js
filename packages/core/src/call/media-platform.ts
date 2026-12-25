@@ -1,7 +1,10 @@
+import type { StateStore } from '@stream-io/state-store';
+
 /**
  * What the slim call client behind `@stream-io/stream-agents/voice` needs from the platform it
- * runs on. React Native is the only one: `@stream-io/stream-agents-react-native` provides it,
- * on `@stream-io/react-native-webrtc-audio-only` or else the full `@stream-io/react-native-webrtc`.
+ * runs on: React Native, which `@stream-io/stream-agents-react-native` provides on
+ * `@stream-io/react-native-webrtc-audio-only` or else the full `@stream-io/react-native-webrtc`,
+ * and the browser, which the call client brings itself.
  *
  * The WebRTC types are the DOM's, as stream-video-js uses them on React Native too: what
  * react-native-webrtc hands out has the same shape. The call is audio only: no video, no screen
@@ -19,10 +22,12 @@ export interface MediaPlatform {
   getMicrophone(constraints: MediaTrackConstraints): Promise<MediaStream>;
 
   /**
-   * Plays a remote participant's audio, until the returned function is called. Left out on
-   * React Native, where WebRTC plays every remote audio track on its own.
+   * Plays the remote participants' audio for one call: made with the call, disposed of each
+   * time it is left, and used again if it is joined again. Left out on React Native, where WebRTC plays every remote audio track on
+   * its own. The browser's follows stream-video-js: an `<audio>` per participant, recovered when
+   * it stops, and kept unlocked on iOS.
    */
-  attachRemoteAudio?(stream: MediaStream, sessionId: string): () => void;
+  createAudioPlayback?(context: AudioPlaybackContext): AudioPlayback;
 
   /**
    * Calls `listener` each time the device goes online or offline, until the returned function
@@ -42,10 +47,11 @@ export interface MediaPlatform {
   };
 
   /**
-   * How loud this device's microphone is now, from 0 to 1, for the meter. Left out where the
-   * call's own stats are all there is.
+   * How loud this device's microphone is now, from 0 to 1, for the meter, or null while the
+   * platform can't hear it, such as a meter on a suspended audio context: the call's own stats
+   * are used then. Left out where the call's own stats are all there is.
    */
-  localLevel?(): number;
+  localLevel?(): number | null;
 
   /**
    * This device's camera, for the agent to look through. Left out where the platform has none
@@ -86,6 +92,68 @@ export interface MediaCamera {
   jpeg(id: number): Promise<string>;
 }
 
+/** What a call hands the audio playback it makes. */
+export type AudioPlaybackContext = {
+  /** Records what playback did, for the call's stats, as stream-video-js traces it. */
+  readonly trace: (tag: string, data: unknown) => void;
+  /** The call's settings, once joined: `extra_opts.audio` tunes playback. */
+  readonly callSettings: () => { readonly extra_opts?: unknown } | undefined;
+  /** Calls `listener` each time the call's settings change, until the returned function is called. */
+  readonly watchCallSettings: (listener: () => void) => () => void;
+};
+
+/** Whether the browser keeps the agent from being heard, and where it plays. */
+export type AudioPlaybackState = {
+  /**
+   * Whether the browser's autoplay policy keeps remote audio from playing: `resume()` from a
+   * user gesture plays it, and so does any click, tap or key press on the page.
+   */
+  readonly isBlocked: boolean;
+  /**
+   * Whether the system interrupted playback, as a phone call or an alarm does on iOS:
+   * stream-video-js's `call.state.mediaInterrupted`.
+   */
+  readonly isInterrupted: boolean;
+  /** The output device remote audio plays on, as `setOutputDevice` set it; the default if unset. */
+  readonly outputDeviceId: string | undefined;
+};
+
+/**
+ * The remote participants' audio of one call, as a platform plays it: stream-video-js's
+ * `DynascaleManager` audio half, with its `BlockedAudioTracker` and speaker selection.
+ */
+export interface AudioPlayback {
+  /**
+   * Plays `stream`, the audio of the participant `sessionId`, until the returned function is
+   * called. Attaching another stream for the same participant replaces it in place: the earlier
+   * returned function then does nothing.
+   */
+  attach(stream: MediaStream, sessionId: string): () => void;
+  /** The participant `sessionId` published audio again: a paused element is played again. */
+  republished(sessionId: string): void;
+  /** How loud the participant `sessionId` is now, from 0 to 1, as heard here; null if unknown. */
+  remoteLevel(sessionId: string): number | null;
+  readonly state: StateStore<AudioPlaybackState>;
+  /** Plays what the autoplay policy blocked. Call it from a user gesture. */
+  resume(): Promise<void>;
+  /**
+   * Plays remote audio on the output device `deviceId`, or the default one with `undefined`.
+   * Rejects where the browser can't pick one. A device it then refuses is logged, not rejected.
+   */
+  setOutputDevice(deviceId: string | undefined): Promise<void>;
+  /** Keeps playback unlocked for audio that comes later: as the call is joined, or on a tap. */
+  keepUnlocked(): void;
+  /** Lets go of what `keepUnlocked` holds: a join that failed. */
+  releaseUnlock(): void;
+  /** The microphone was let go of: iOS takes its audio route back. */
+  microphoneReleased(): void;
+  /** Reloads remote audio that arrives but is not played out, as the stall detector reports it. */
+  recoverStalled(trackIds: string[], allStalled: boolean): void;
+  /** Whether any remote audio plays through an element, which `recoverStalled` can recover. */
+  hasPlaying(): boolean;
+  dispose(): Promise<void>;
+}
+
 /** A frame the camera kept: its id, to load it with `jpeg`, and when it was taken. */
 export type MediaCameraFrame = {
   readonly id: number;
@@ -96,7 +164,7 @@ export type MediaCameraFrame = {
 /** The platform's part of the SFU's `ClientDetails`; the SDK's own part is the call client's. */
 export type PlatformDetails = {
   readonly os: {
-    /** `ios` or `android`. */
+    /** Such as `ios`, `android`, `macOS` or `Windows`. */
     readonly name: string;
     readonly version: string;
     readonly architecture: string;
@@ -105,11 +173,16 @@ export type PlatformDetails = {
     readonly name: string;
     readonly version: string;
   };
-  /** The WebRTC build's version, such as `156.0.8`. */
+  /** The browser, where the call runs in one: its name and version, such as `Chrome` `131.0`. */
+  readonly browser?: {
+    readonly name: string;
+    readonly version: string;
+  };
+  /** The WebRTC build's version, such as `156.0.8`; in a browser, the browser's version. */
   readonly webrtcVersion: string;
   /**
    * Whether that build is the audio-only one: `@stream-io/react-native-webrtc-audio-only`
-   * rather than the full package an app with Stream Video also has.
+   * rather than the full package an app with Stream Video also has. False in a browser.
    */
   readonly webrtcAudioOnly: boolean;
 };

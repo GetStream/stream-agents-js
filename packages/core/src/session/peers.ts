@@ -7,39 +7,33 @@ import {
   pruneRewound,
 } from '../chat/branches/rewinds.js';
 import { interruptsOnStop } from './stop-hooks.js';
-import type { SessionChat, SessionVideo } from './types.js';
+import type { SessionChat } from './types.js';
 
-/** What a session's channel and call read of the session they belong to. */
+/** What a session's channel reads of the session it belongs to. */
 export interface SessionPeersHost {
   readonly client: StreamAgents;
-  /** The session's id, which names its call. */
-  id(): string;
   /** The conversation replies are written into, as `type:id`. Empty for an incognito session. */
   conversationId(): string;
   /** Whether the session was closed: its channel then follows no rewinds and stops nothing. */
   closed(): boolean;
   /** Whether the session's socket has ended, which leaves its stop button nothing to interrupt. */
   ended(): boolean;
-  /** Whether the agent is on the session's call. */
-  onCall(): boolean;
   /** Interrupts the reply being written, as the channel's stop button asks. */
   interrupt(): Promise<void>;
 }
 
 /**
- * The Stream Chat channel and the video call of one session, each opened on first use, and
- * what the channel is kept in step with while the session holds it: the rewinds a regenerate,
+ * The Stream Chat channel of one session, opened on first use, and what it is kept in step with while the session holds it: the rewinds a regenerate,
  * an edit or an activation makes, and Stream Chat's stop button.
  */
 export class SessionPeers {
   private readonly host: SessionPeersHost;
   /**
-   * The Stream Chat channel and the video call, each opened on first use, and the peers'
-   * generation each was opened in: once the client lets its Stream clients go, they open again.
+   * The Stream Chat channel, opened on first use, and the peers' generation it was opened in:
+   * once the client lets its Stream clients go, it opens again.
    */
   private chatPeer: Promise<SessionChat> | undefined;
   private chatPeerAt = 0;
-  private videoPeerAt = 0;
   /** The channel once it has opened, which a regenerate, an edit or an activation prunes. */
   private chatOpened: SessionChat | undefined;
   /** Channels shown from elsewhere, such as one an `AgentChat` was handed, pruned as the session's own is. */
@@ -48,7 +42,6 @@ export class SessionPeers {
   private unfollowRewinds: (() => void) | undefined;
   /** Gives the channel back the `stopAIResponse` Stream Chat gave it. */
   private detachStop: (() => void) | undefined;
-  private videoPeer: Promise<SessionVideo> | undefined;
 
   constructor(host: SessionPeersHost) {
     this.host = host;
@@ -70,23 +63,6 @@ export class SessionPeers {
       });
     }
     return this.chatPeer;
-  }
-
-  /** The session's call, opened on first use, and again once the client's peers changed. */
-  video(): Promise<SessionVideo> {
-    const { generation } = this.host.client.peers;
-    if (!this.videoPeer || this.videoPeerAt !== generation) {
-      const opening = this.openVideo();
-      this.videoPeer = opening;
-      this.videoPeerAt = generation;
-      // Not kept when it fails, for the same reason as chat's, and so a failed join can be tried again.
-      opening.catch(() => {
-        if (this.videoPeer === opening) {
-          this.videoPeer = undefined;
-        }
-      });
-    }
-    return this.videoPeer;
   }
 
   /** Stops following the channel's rewinds, and gives it back its stop button. */
@@ -168,17 +144,5 @@ export class SessionPeers {
     }
     this.chatOpened = opened;
     return opened;
-  }
-
-  private async openVideo(): Promise<SessionVideo> {
-    if (!this.host.onCall()) {
-      throw new ConfigurationError(
-        'this conversation is held in writing, so there is no call to join',
-      );
-    }
-
-    const connected = await this.host.client.peers.video();
-    throwIfAborted(this.host.client.userSignal);
-    return { client: connected, call: connected.call('agent', this.host.id()) };
   }
 }

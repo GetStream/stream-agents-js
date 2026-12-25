@@ -11,7 +11,7 @@ import {
 import {
   VoiceState,
   type VoiceStateValue,
-} from '@stream-io/stream-agents/video';
+} from '@stream-io/stream-agents/voice';
 import { useEffect, useRef, useState } from 'react';
 
 import { messageOf } from './errors';
