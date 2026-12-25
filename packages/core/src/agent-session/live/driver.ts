@@ -373,7 +373,7 @@ class LiveConversation {
         return aiMessageOf(message, {
           agentId: described?.agent_id ?? '',
           voiceAgentId: described?.user_id ?? '',
-          person: session?.openedAs || described?.user_id || '',
+          person: session?.openedAs || described?.owner_user_id || '',
           isTurn: session !== undefined && !session.conversationId,
           reasoningText,
           began: (id, status, durationMs) => this.began(id, status, durationMs),

@@ -10,6 +10,12 @@ export interface FinalResponse {
   readonly reasoning: string;
   readonly blocked: boolean;
   readonly interrupted: boolean;
+  /**
+   * Why the model stopped before it finished the reply, such as `max_output_tokens`,
+   * `content_filter` or `schema_failed`: the last reason given, when more than one step of the
+   * reply was cut off. Absent when every step is whole.
+   */
+  readonly incompleteReason?: string;
   readonly items: Items;
 }
 
@@ -29,6 +35,7 @@ export class LiveResponse {
   private readonly steps: string[] = [];
   private partial = '';
   private reasoning = '';
+  private incompleteReason: string | undefined;
   private result: Omit<FinalResponse, 'items'> | RouterError | undefined;
 
   constructor(requestId: string, limit: number, unsubscribe: () => void) {
@@ -86,6 +93,7 @@ export class LiveResponse {
         break;
       case 'responded':
         this.completeStep(event.text || this.partial);
+        this.incompleteReason = event.incompleteReason ?? this.incompleteReason;
         if (!event.pendingWork || event.interrupted) {
           this.finish(false, event.interrupted);
           return;
@@ -106,6 +114,9 @@ export class LiveResponse {
       reasoning: this.reasoning,
       blocked,
       interrupted,
+      ...(this.incompleteReason
+        ? { incompleteReason: this.incompleteReason }
+        : {}),
     };
     this.detach();
     this.wake();

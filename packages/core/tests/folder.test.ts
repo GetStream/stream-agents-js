@@ -1589,6 +1589,42 @@ describe('loadFolder', () => {
         'agents:\n  - config: billing\n    tool: ask_billing\n    description:\n    timeout_ms: ~\n',
         [{ config: 'billing', tool: 'ask_billing' }],
       ],
+      // A subagent written here, with no config of its own.
+      [
+        'agents:\n  - tool: ask_docs\n    description: Finds what the docs say.\n    instructions: |\n      Answer from the docs only.\n\n      # Name the page.\n    llm: llm-fast\n    tools:\n      - search_docs\n      - lookup\n    max_cost_micros: 500000\n    timeout_ms: 60000\n',
+        [
+          {
+            tool: 'ask_docs',
+            instructions: 'Answer from the docs only.\n\n# Name the page.\n',
+            llm: 'llm-fast',
+            tools: ['search_docs', 'lookup'],
+            description: 'Finds what the docs say.',
+            timeout_ms: 60000,
+            max_cost_micros: 500000,
+          },
+        ],
+      ],
+      [
+        'agents:\n  - {tool: ask_docs, instructions: Name the page., tools: [search_docs]}\n  - {tool: ask_poet, instructions: Rhyme., tools: []}\n  - {tool: ask_critic, instructions: Judge., tools: , llm: }\n',
+        [
+          {
+            tool: 'ask_docs',
+            instructions: 'Name the page.',
+            tools: ['search_docs'],
+          },
+          { tool: 'ask_poet', instructions: 'Rhyme.', tools: [] },
+          { tool: 'ask_critic', instructions: 'Judge.' },
+        ],
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    max_cost_micros: 1000\n',
+        [{ config: 'billing', tool: 'ask_billing', max_cost_micros: 1000 }],
+      ],
+      // Which settings go with a config is the router's to say.
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    llm: llm-fast\n',
+        [{ config: 'billing', tool: 'ask_billing', llm: 'llm-fast' }],
+      ],
       ['agents: []\n', []],
       ['agents:\nllm: llm-fast\n', undefined],
       ['agents: null\n', undefined],
@@ -1605,14 +1641,17 @@ describe('loadFolder', () => {
     for (const [declared, reason] of [
       ['agents: billing\n', /agents should be a list/],
       ['agents:\n  config: billing\n', /agents should be a list/],
-      ['agents:\n  - billing\n', /agents.* mapping with a config and a tool/],
+      [
+        'agents:\n  - billing\n',
+        /agents.* mapping with a tool, and a config or instructions/,
+      ],
       [
         'agents:\n  - tool: ask_billing\n',
-        /agents.* mapping with a config and a tool/,
+        /agents.* mapping with a tool, and a config or instructions/,
       ],
       [
         'agents:\n  - config: billing\n',
-        /agents.* mapping with a config and a tool/,
+        /agents.* mapping with a tool, and a config or instructions/,
       ],
       [
         'agents:\n  - config: billing\n    tool: ask_billing\n    timeout: 60000\n',
@@ -1625,6 +1664,26 @@ describe('loadFolder', () => {
       [
         'agents:\n  - config: billing\n    tool: ask_billing\n    max_tool_rounds: 2.5\n',
         /agents\.max_tool_rounds must be a whole number/,
+      ],
+      [
+        'agents:\n  - instructions: Name the page.\n',
+        /agents.* mapping with a tool, and a config or instructions/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    instructions: Name the page.\n',
+        /agents.*"ask_billing" has a config or instructions, not both/,
+      ],
+      [
+        'agents:\n  - tool: ask_docs\n    instructions: Name the page.\n    max_cost_micros: 0.5\n',
+        /agents\.max_cost_micros must be a whole number/,
+      ],
+      [
+        'agents:\n  - tool: ask_docs\n    instructions: Name the page.\n    tools: search_docs\n',
+        /agents\.tools should be a list/,
+      ],
+      [
+        'agents:\n  - tool: ask_docs\n    instructions: Name the page.\n    tools:\n      - name: search_docs\n',
+        /agents\.tools is one value, not a list or a mapping/,
       ],
     ] as const) {
       await assert.rejects(

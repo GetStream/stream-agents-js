@@ -76,6 +76,12 @@ export interface SessionEvent {
   readonly interrupted: boolean;
   readonly pendingWork: boolean;
   readonly error: string;
+  /**
+   * On `responded`, why the model stopped before it finished the reply, such as
+   * `max_output_tokens`, `content_filter` or `schema_failed`. Absent when the reply is whole.
+   * More may come, so a `switch` over it needs a `default`.
+   */
+  readonly incompleteReason?: string;
   readonly frame: Frame;
 }
 

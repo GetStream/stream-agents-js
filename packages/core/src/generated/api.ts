@@ -168,7 +168,7 @@ export type paths = {
          *     A message with the role `assistant` can also have `reasoning: [{text, signature, redacted, after_tool_calls, after_text}]`. Send the list from the `complete` frame of that response without changes. Only the provider anthropic uses it, deepseek and baseten (Kimi and GLM) their `plain` blocks, and openai its `openai:` blocks. The other providers ignore it. `after_tool_calls` is the number of tool calls before the block. For a block before the first tool call, `after_text` is the number of bytes (UTF-8) of the text before the block. The router refuses a position that the message does not have, and blocks that are not in order. Also send the earlier part of the conversation without changes: the same instructions, tools and earlier messages, with new turns only at the end. If it changes, Claude can refuse the request or reply with old reasoning. A provider that signs its reasoning also sends a `reasoning` frame `{id, block}` when each block ends. Use these frames only to show the reasoning. For a replay, use only the blocks in `complete`. `complete` has only the blocks that the router can put back in the correct position, and no blocks for a failed response.
          *     For sts, the client sends binary frames of PCM16 mono audio at `sample_rate`. The default `sample_rate` is 16000. `started` also has `sample_rate`, the sample rate of the audio of the model. The router sends the voice of the model as binary frames. Each binary frame starts with a 16-byte little-endian header: the sample rate as a uint32, the channel count as a uint16, the header version as a uint16, the generation of the reply as a uint32 and the chunk index as a uint32. PCM16 samples follow the header. Use the generation to drop the audio of a reply that `response_complete` reported as interrupted. The router also sends `speech_started` and `speech_stopped` when the model hears the caller start or stop speaking, with `segment_id` and the audio offsets if the model gives them. It sends `input_transcript` and `output_transcript` for what the model heard and said. Each has `mode`, `text` and `group_closed`, and `segment_id`, `event_id`, `revision`, `snapshot`, `provider_finality`, `capture_status`, `start_ms` and `end_ms` if the model gives them. For each reply, it sends `response_started` (`id`, `generation`) and `response_complete` (`id`, `generation`, `text`, `interrupted` and the token counts). It sends `tool_call` (`id`, `response`, `name`, `arguments`) when the model calls a function, `tool_cancel` (`ids`) when the model cancels calls, and `session_expiring` (`time_left_ms`) before the vendor ends the session.
          *     On sts, the client can send these JSON frames. To send a typed turn, send `text` with `text`. To change the session, if the model allows it, send `instructions` with `instructions`, or `tools` with `tools`. For a model that accepts images, send `frame` with `image_url`, an image as a data URI. To answer a call, send `tool_result` with `tool_call_id` and `output` or `error`. The output must be text. To give the progress of a running call, send `tool_update` with `tool_call_id`, `text` and optional `verbatim`. To hold a call that the model still waits for, send `tool_hold` with `tool_call_id`: the router answers `tool_held` (`id`), or `tool_cancel` if the model does not wait for the call. To stop the reply, send `interrupt` with optional `played_ms`. `played_ms` is the part of the reply that the listener heard, in milliseconds. If the model cannot do the action of a frame, the router sends an `error` frame. The router sends a WebSocket ping every 45 seconds. If the client does not answer for 90 seconds, the router ends the session.
-         *     Every `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field has the value of the matching field in the HTTP response to the same failure. An error of a model also has `context` and `fatal`. For tts, llm and sts, it also has `id`. A failed model has the code `model_failed` (`unavailable`). A failed database or network has the code `unavailable` (`unavailable`). Any other failure of the router has the code `internal_error` (`internal`). A response that the prompt injection screen refused has the code `prompt_injection`, and its `complete` frame has the status `failed`. A refusal about money has a code such as `account_suspended` (`permission`), or `insufficient_credits`, `system_limit_reached` or `spend_limit_reached` (`payment_required`). `account_suspended` applies to every model. The other codes apply only to a model that costs money.
+         *     Every `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field except `error` has the value of the matching field in the HTTP response to the same failure. The `error` of a failed model can say what kind of failure it was. An error of a model also has `context` and `fatal`. For tts, llm and sts, it also has `id`. A failed model has the code `model_failed` (`unavailable`). A failed database or network has the code `unavailable` (`unavailable`). Any other failure of the router has the code `internal_error` (`internal`). A response that the prompt injection screen refused has the code `prompt_injection`, and its `complete` frame has the status `failed`. A refusal about money has a code such as `account_suspended` (`permission`), or `insufficient_credits`, `system_limit_reached` or `spend_limit_reached` (`payment_required`). `account_suspended` applies to every model. The other codes apply only to a model that costs money.
          *     After the router reads the config and the tags of the start frame, the last frame is `closed`. Then the router closes the socket with 1000. After a failure, the close code is 1008 if the router refused the routing request, for example an unknown target, or if the refusal is about money. For other failures, the close code is 1011, also for a refused start frame and an unknown `config_id`. The close reason is the `code` of the failure.
          *     A settled `transcript`, a `synthesis_complete`, a `complete` and a `response_complete` have `cost_micros`: the cost of that turn, utterance or response, in millionths of a US dollar. A cost that the router records when the socket closes is on no frame, for example the last audio of a transcriber. When the balance of the organization goes down to `low` or `exhausted`, the router sends a `balance` frame with `balance_micros` and `warning`. These are the values of the X-Stream-Balance-Micros and X-Stream-Balance-Warning headers of an HTTP response. The router sends the frame one time for each change of state, and immediately after `started` if the balance is already in that state.
          *     The socket serves only stt, tts, llm and sts. For another modality, the response is a 400. Use `/v1/search` for search. A client device cannot call it.
@@ -979,6 +979,26 @@ export type paths = {
         readonly patch: operations["proxyConnectionPatch"];
         readonly trace?: never;
     };
+    readonly "/v1/agents/connections/{id}/take-tool-edits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set whether a connection takes tool edits
+         * @description Sets whether a connection of a custom connector takes tool edits with no approval. An edit is a tool or the instructions that the MCP server changed. If take_tool_edits is true, the next validate or session uses a changed tool or changed instructions, and nobody checks the change first. A validate takes a changed tool that the connection pinned even if an agent config sets its schema_digest, but a session does not use that tool until you save the config with the new digest. A server that someone else controls, or that is hacked, can then give your agents new instructions or parameters. A tool marked read-only (read_only, read_only_tools) is used after an edit too, which matters when the agent also has a sensitive connector. Each change that the router takes is in the connector audit as tool_edit_taken. If the connection uses a built-in connector, the response is a 400. If the caller cannot read the connection, the response is a 404. A client device cannot call it.
+         */
+        readonly put: operations["setConnectionTakeToolEdits"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/v1/agents/connections/{id}/token": {
         readonly parameters: {
             readonly query?: never;
@@ -1030,7 +1050,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve the tools of a connection again
-         * @description Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. That approval does not apply to a schema_digest that an agent config grants.
+         * @description Pins tools of the connection at their current schema, for the current grant of the connection. A session pins a tool when it first offers the tool to the model. If the provider later lists the tool with a different schema, sessions do not use the tool, and a validate gives needs_reapproval. This operation gives the tools back to sessions. An OAuth connection can also connect again, which starts a new grant. For a built-in connector, Stream can approve a new schema of a tool itself. Then sessions use the tool and you do not need this operation. For a custom connector, a connection with take_tool_edits set to true uses a changed tool with no approval. Neither Stream's approval nor take_tool_edits makes a session use a tool whose schema_digest an agent config grants.
          *
          *     Each tool must be in the list of GET .../tools, with the schema_digest of that list. If a tool is not in the list, the response is a 400. If a schema_digest is different, the response is a 409. If a pin or the grant changes during the approval, the response is a 409. If the router refuses the approval, it approves no tools. The next session uses the approved tools. last_validation does not change until the next validate. The router records one tool_reapproved audit row with the tools and their digests. To change a schema_digest that an agent config grants, update the agent config.
          *
@@ -1054,7 +1074,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Validate a connection
-         * @description Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. A validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
+         * @description Gets the credential of the connection and asks the provider for the tools of the connection. The router renews the credential if necessary. GET .../tools then shows the tools. If the connection is not connected, the router does not ask the provider. The router compares the granted scopes with the scopes that the tools need: all tools, or the tools in the body. If scopes are missing, the status is needs_scopes. The router also compares the pinned tools with the list. If a tool has a different schema, the status is needs_reapproval, and sessions do not use the tool. If both occur, the status is needs_scopes. A tool of a built-in connector that Stream approved at the schema listed now is no change: a session that pinned the tool uses it, and it is not in changed_tools. Stream approves a description that holds a value of the connection, such as the id of the signed-in user, with that value replaced, so GET .../tools can show another digest than the one Stream approved. A pinned tool that the provider does not list now is not in changed_tools. If the instructions of the MCP server changed, sessions do not add them to the prompt of the agent. If the connection is of a custom connector and its take_tool_edits is true, the validate pins the changed tools and instructions at the version listed now. They are not in changed_tools, and the connector audit records them as tool_edit_taken. With take_tool_edits on, the validate takes each changed tool it can. A validate takes a changed tool that the connection pinned even when an agent config sets its schema_digest. A session does not use a tool whose schema_digest an agent config sets until the config is saved with the new digest. Otherwise, a validate does not pin tools again: use POST .../tools/approve. After the approval, or after an OAuth connection connects again, sessions use the changed tools and instructions. If the caller cannot read the connection, the response is a 404. If the connector no longer takes the owner.type of the connection, the response is a 409. A client device cannot call it.
          */
         readonly post: operations["validateConnection"];
         readonly delete?: never;
@@ -1072,7 +1092,7 @@ export type paths = {
         };
         /**
          * List the connector audit
-         * @description Lists the connector audit events of the app, newest first: grants, token exports, direct calls to providers and tool approvals. The router does not delete the events of a deleted connection from the audit. A client device cannot call it.
+         * @description Lists the connector audit events of the app, newest first: grants, token exports, direct calls to providers, tool approvals and tool edits that a validate or a session took. The router does not delete the events of a deleted connection from the audit. A client device cannot call it.
          */
         readonly get: operations["listConnectorAudit"];
         readonly put?: never;
@@ -1233,7 +1253,7 @@ export type paths = {
         readonly get: operations["getConnectorOAuthClient"];
         /**
          * Set the OAuth client of a connector
-         * @description Stores your own OAuth client at the provider of the connector. A consent of a connection to the connector uses this client first. If you set the client again, the new client replaces the old client. A connection uses a new client_secret from its next token refresh. If you change client_id, the connections that the old client connected cannot refresh their tokens: connect them again. If the client.registration of the connector does not include customer, the response is a 400. With provider_app_id and signing_secret, the record is also your own provider app. The router verifies the events at /v1/connectors/events/{id}/{provider_app_id} with the signing secret, and only your app gets them. For a connector that does not use oauth2_code, you can set only provider_app_id and signing_secret. A client device cannot call it.
+         * @description Stores your own OAuth client at the provider of the connector. A consent of a connection to the connector uses this client first. If you set the client again, the new client replaces the old client. A connection uses a new client_secret from its next token refresh. If you change client_id, the connections that the old client connected cannot refresh their tokens: connect them again. If the client.registration of the connector does not include customer, the response is a 400. With provider_app_id, the record is also your own provider app. If the connector gets events from your own provider app and ROUTER_PUBLIC_URL is set, the response has its events_url. The router checks each event sent to events_url with signing_secret, and the event reaches only your app. For a connector that does not use oauth2_code, you can set only provider_app_id and signing_secret. If the record already has a signing secret, a put without client_id and signing_secret is a 400, so the put cannot erase the stored secret. A client device cannot call it.
          */
         readonly put: operations["setConnectorOAuthClient"];
         readonly post?: never;
@@ -1257,7 +1277,7 @@ export type paths = {
         readonly get?: never;
         /**
          * Create or update a provider app
-         * @description Creates your Slack app for the connector, or updates the manifest of the app if it exists. The app gets the scopes and the events of the connector, the name, and the callback URL of this deployment. For a connector with a channel, the app also gets the events URL of this deployment. Each later consent of a connection to the connector uses the OAuth client of the app. You must set config_refresh_token in the first request, and in the first request after a delete. If the connector cannot use an app that the router creates, the response is a 400. If you have an OAuth client of another registration for the connector, the response is a 409. A client device cannot call it.
+         * @description Creates your Slack app for the connector, or updates the manifest of the app if it exists. The app gets the scopes and the events of the connector, the name, and the callback URL of this deployment. For a connector with a channel, the app also gets its own events URL as its Request URL. Each later consent of a connection to the connector uses the OAuth client of the app. You must set config_refresh_token in the first request, and in the first request after a delete. If the connector cannot use an app that the router creates, the response is a 400. If you have an OAuth client of another registration for the connector, the response is a 409. A client device cannot call it.
          */
         readonly put: operations["setConnectorProviderApp"];
         readonly post?: never;
@@ -2098,11 +2118,11 @@ export type paths = {
          * Watch a session and answer its tool calls
          * @description Opens a WebSocket for the events of a session. The client also answers the tool calls of the session on it. OpenAPI cannot describe the frames after the upgrade. Each frame is a JSON object with a `type` and the fields of that event.
          *     The router sends these frames: `joined`, `participant_joined`, `participant_left`, `speech_started`, `speech_stopped`, `hearing`, `heard`, `responding`, `response_delta`, `reasoning_delta`, `ui_delta`, `ui_completed`, `responded`, `blocked`, `said`, `speaking`, `spoke`, `turn`, `model_call`, `decision`, `delegated`, `task_settled`, `task_cancelled`, `tool_call`, `tool_cancel`, `tool_held`, `tool_updated`, `tool_started`, `tool_ran`, `tool_call.started`, `tool_call.progress`, `tool_call.finished`, `tool_approval_ignored`, `tool_result_ignored`, `transferred`, `pressed`, `looked_up`, `backchannel`, `interrupted`, `overlap_decided`, `conversation_compacted`, `models_changed`, `connector_unavailable`, `connector_scope_required`, `consent_confirmed`, `conversation_updated`, `command_accepted`, `command_stopped`, `error` and `left`. A resumable socket also gets `resumed`. A socket with `healthcheck=true` also gets `healthcheck`.
-         *     `joined` has `on_call`: true if the agent is on the call of the session, false if the conversation is in text. The router sends it again each time voice starts or stops. `speech_started` and `speech_stopped` have `participant`, `line_id` and `at`. Use `at` to put an utterance of a person before a reply that overlaps it. `heard` has `line_id`, and optional `revision`, `provider_finality` and `capture_status`. `responding` has an optional `in_reply_to`: the `line_id` of the person. `response_delta` has an optional `replace`, true if its text replaces the earlier text, and an optional `revision`. `reasoning_delta` has `turn_id` and `text`: the next part of the thinking of the model on a written reply. The agent does not speak it. `responded` has `pending_work`, true while tools or delegated work are not finished. `said` is a line that the agent says as written, without the model, for example its greeting. It can have `purpose`.
+         *     `joined` has `on_call`: true if the agent is on the call of the session, false if the conversation is in text. The router sends it again each time voice starts or stops. `speech_started` and `speech_stopped` have `participant`, `line_id` and `at`. Use `at` to put an utterance of a person before a reply that overlaps it. `heard` has `line_id`, and optional `revision`, `provider_finality` and `capture_status`. `responding` has an optional `in_reply_to`: the `line_id` of the person. `response_delta` has an optional `replace`, true if its text replaces the earlier text, and an optional `revision`. `reasoning_delta` has `turn_id` and `text`: the next part of the thinking of the model on a written reply. The agent does not speak it. `responded` has `pending_work`, true while tools or delegated work are not finished. If the model stopped before it finished the reply, `responded` also has `incomplete_reason`, for example `max_output_tokens` or `content_filter`. `said` is a line that the agent says as written, without the model, for example its greeting. It can have `purpose`.
          *     The router sends `speaking` when a person starts to hear an utterance. It has `turn_id`, `synthesis_id`, `text` (the text that the router sent to the voice for the utterance until then), `at` and `delay_ms`. `at` is the time of the first audible frame on the track of the call. If the router reports the utterance before the track plays it, `delay_ms` is the expected time from `at` until the person hears it. The router sends `spoke` when the synthesis of an utterance ends. It has `turn_id`, `synthesis_id`, `characters`, `audio_duration_ms` and `time_to_first_byte_ms`. It comes after the `speaking` of the utterance. `interrupted` has `turn_id`. If the person heard part of the utterance, it also has `synthesis_id` and `heard_ms`, the milliseconds of the utterance that the person heard. All character counts on this socket are in Unicode code points.
          *     `speaking`, `spoke` and `interrupted` can have `message_start` and `message_end`: the start and end of the text of the utterance in the Chat message of the reply, in Unicode code points. The Chat message is the message whose `turn_id` is the turn. Its text is not the same as the text of the voice: for example, directions for the voice and held sentences can be in one text and not in the other. The text of a streaming voice grows while the router sends it more text. The frames do not have the offsets if the router does not know them.
-         *     `task_settled` has `files`: the files that the code of the work returned, each with `name`, `mime_type`, `url` and `size`. In a persistent conversation, the router uploads them to the channel and attaches them to the reply. `tool_started` has `tool_call_id`, `tool`, `turn_id` and `started_at`, and `pre_speech` if the connector binding of the tool sets it in its policy. `tool_ran` has `tool_call_id`, and `files` for `run_code`, as on `task_settled`. A `decision` frame is one decision of the conversation, with the fields of a CallEvent. The decisions show why the call went as it did. The router also stores them: for a call that ended, get them from `/v1/agents/calls/{id}/events`.
-         *     Each `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field has the value of the matching field in the HTTP response to the same failure. Most `error` frames also have `context`, for example `tool` or `command`. A failed model has the code `model_failed`. A failed database or network has the code `unavailable`. Any other failure of the router has the code `internal_error`. If the prompt injection screen refuses a turn, the `error` frame has the code `prompt_injection`, and the `responded` of the turn has empty text: the text that the router streamed before the decision is not the answer.
+         *     `task_settled` has `files`: the files that the code of the work returned, each with `name`, `mime_type`, `url` and `size`. In a persistent conversation, the router uploads them to the channel and attaches them to the reply. `tool_started` has `tool_call_id`, `tool`, `turn_id` and `started_at`, and `pre_speech` if the connector binding of the tool sets it in its policy. `tool_ran` has `tool_call_id`, and `files` for `run_code`, as on `task_settled`. For a call that an inline subagent made, both have `parent_tool_call_id`: the `tool_call_id` of the call to the subagent. A `decision` frame is one decision of the conversation, with the fields of a CallEvent. The decisions show why the call went as it did. The router also stores them: for a call that ended, get them from `/v1/agents/calls/{id}/events`.
+         *     Each `error` frame has the fields `error` (the message), `code`, `error_type` and `doc_url`. Each field except `error` has the value of the matching field in the HTTP response to the same failure. The `error` of a failed model can say more than the HTTP response, as below. Most `error` frames also have `context`, for example `tool` or `command`. A failed model has the code `model_failed`. If the model provider answered with a status that says why, the message says what kind of failure it was: that the provider rate limits the requests, is unavailable or did not answer in time, or, for a request on the app's own key or model, that its account is out of quota or credit or that its key was refused. A failed database or network has the code `unavailable`. Any other failure of the router has the code `internal_error`. If the prompt injection screen refuses a turn, the `error` frame has the code `prompt_injection`, and the `responded` of the turn has empty text: the text that the router streamed before the decision is not the answer.
          *     The router sends `connector_unavailable` when the session opens without an optional connector binding. It has `name` (the alias of the binding), `connector_id` and `reason`. Available reasons: "no_selection", "shared_session", "caller_unverified", "connection_unavailable", "provider_mismatch", "needs_reauthorization", "credential_rejected", "not_connected", "open_failed", "tool_unavailable", "selection_dropped". With credential_rejected, the provider rejected the token or key of a bearer or api_key connection, or the connection uses a connector revision that is marked broken. Only new credentials for the connection fix it, so the router offers no login. With selection_dropped, a fork or a reopened chat has a selection for an alias that its config does not declare now. Each watcher gets these frames when it attaches.
          *     The router sends `connector_scope_required` when it refuses a connector tool call and starts a step-up consent. The connection of the caller does not have the access that the provider asked for (insufficient_scope or a claims challenge). The frame has `name` (the alias of the binding), `connector_id`, `connection_id`, `scopes` (the access that the provider asked for, empty for a claims challenge), `authorization_id`, `launch_url`, `handoff_token` and `expires_at`. A page with the origin of the `return_url` of the session opens `launch_url` in a popup and posts `handoff_token` to it, as for `createAuthorization` with that `return_url`. For a session with no `return_url`, the dashboard does this. The launch page accepts the handoff from that origin, or, for a native app or a loopback http `return_url`, from the fragment of `launch_url`. After the consent, the browser goes to the `return_url` of the session, or to the dashboard. The old grant works until the step-up succeeds. After it, the same call works in the same session. While the step-up is open, the router sends no second frame for calls that it refuses for the same access.
          *     A persistent text session also sends `conversation_updated`, with `conversation_id` and the full `message`, for example `id`, `request_id`, `question_id`, `role`, `text`, `state`, `response_started_at`, `state_started_at`, `finished_at`, `duration_ms`, `saved`, `persistence_error`, `refused` (true on a reply that the prompt injection screen refused), `blocked` (on a reply that is the refusal of a guardrail: the `kind` of the guardrail) and `attachments`. Available states: "thinking", "queued", "tools", "writing", "completed", "failed", "cancelled", "interrupted". Each tool_calling attachment has `tool_call_id`, `name`, `title`, `status`, `phase`, `summary`, `started_at` (it does not change), `execution_started_at`, `finished_at` and `duration_ms`.
@@ -2411,7 +2431,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Stop a session
-         * @description Stops the session. If the agent is on a call, it leaves the call. The records of the session do not change. You can still get, rename and fork the session. The router does not delete the memories of the session. The next conversation can use them. To remove them, delete the session. A client device can call it.
+         * @description Stops the session. If the agent is on a call, it leaves the call. The records of the session do not change, except that the session is marked as ended. A session that is listed as live but that no server runs any more is marked as ended too. You can still get, rename and fork the session. The router does not delete the memories of the session. The next conversation can use them. To remove them, delete the session. A client device can call it.
          */
         readonly post: operations["stopSession"];
         readonly delete?: never;
@@ -2845,7 +2865,7 @@ export type paths = {
         readonly post?: never;
         /**
          * Delete all connections of a user
-         * @description Deletes all connections of a user permanently, for example for an erasure request. The delete includes connections that were deleted before, their credentials, their pending consents and their tool call records. If the connector sets revoke_on_delete, the router also asks the provider to revoke the grant. For each connection with a grant, the router adds a grant_revoked event to the audit. The audit events of these connections lose their request, session and attempt IDs. The operation does not delete sessions. The tool calls and audit events of the connections of the app still contain the IDs of the sessions of the user. If the user has no connections, the response is a 204. A client device cannot call it.
+         * @description Deletes all connections of a user permanently, for example for an erasure request. The delete includes connections that were deleted before, their credentials, their pending consents and their tool call records. If the connector sets revoke_on_delete, the router also asks the provider to revoke the grant. For each connection with a grant, the router adds a grant_revoked event to the audit. The audit events of these connections lose their request, session and attempt IDs, and the text of the tool edits that a validate or a session took. The operation does not delete sessions. The tool calls and audit events of the connections of the app still contain the IDs of the sessions of the user. If the user has no connections, the response is a 204. A client device cannot call it.
          */
         readonly delete: operations["deleteUserConnections"];
         readonly options?: never;
@@ -3124,13 +3144,13 @@ export type paths = {
         };
         /**
          * Answer the handshake of a provider app
-         * @description Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the provider app in the URL. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. For another connector, a provider app that does not exist, or a deployment without connectors, the response is a 405. It has no authentication. Only the provider calls it.
+         * @description Answers the check that a provider does on the events URL of a provider app before it sends events, for example the Verify Token check of Meta for the WhatsApp webhook of a customer. Only a connector whose manifest declares channel.handshake answers it. The verify token is the ID of the app at the provider, also when the URL ends in an events ID. The router still checks each event with the secret of the app. If hub.mode is subscribe, hub.verify_token is the ID of the provider app, and hub.challenge has only digits, the response is the challenge as text/plain. In every other case, for example a query that does not match or a provider app that does not exist, the response is a 405. It has no authentication. Only the provider calls it.
          */
         readonly get: operations["answerProviderAppHandshake"];
         readonly put?: never;
         /**
          * Receive an event of a provider app
-         * @description Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
+         * @description Receives the events that a provider sends for the provider app of one customer, for example to the Request URL of the Slack app of a customer. The router checks each request with the verifier of the connector manifest (channel.verifier) and the signing secret of that app. An event that is signed for another app gets a 401 and changes nothing. If the provider app does not exist, the response is the same 401. The router answers a URL verification with its challenge as text/plain. If an event ends a grant, the connections of the customer to that provider account go to needs_reauthorization, except connections that connected after the event. The router writes each message that an agent answers into the thread channel of its external thread in Stream Chat, and drops a message that the provider sends again. The router also forwards each event to the event destinations of the customer. The body must be 256 KiB or smaller. It has no authentication. Only the provider calls it.
          */
         readonly post: operations["receiveProviderAppEvent"];
         readonly delete?: never;
@@ -4026,7 +4046,7 @@ export type paths = {
         };
         /**
          * Get the price list
-         * @description Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. The response also has the prices of the scheduled price changes, soonest first, with their reasons and the items that they withdraw. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
+         * @description Gets the prices of all items of this router, at the rates that customers pay. The router calculates the X-Stream-Cost-Micros header of each response from these rates. A rate is a price in USD for the number of units in `per` of its meter. The router prices a long prompt fully at the rates of its tier. The router prices each item in its `region`, and work with the customer's own key at its `byok` price, a fee in addition to the bill of the vendor. There is no fallback to the price of another region or of the other `byok` state. A change on another router shows within 30 seconds. All customers have the same prices. A client device can call it.
          */
         readonly get: operations["getPrices"];
         readonly put?: never;
@@ -4880,7 +4900,7 @@ export type components = {
             readonly type: string;
         };
         readonly AgentConfig: {
-            /** @description The text agents of the app that this agent can give work to. */
+            /** @description The subagents that this text agent can give work to. */
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
             readonly calls?: components["schemas"]["AgentCalls"];
             readonly channels?: components["schemas"]["AgentChannels"];
@@ -4954,7 +4974,7 @@ export type components = {
         };
         /** @description The changes to an agent config. If you do not set a field, its stored value does not change. */
         readonly AgentConfigPatch: {
-            /** @description The text agents of the app that this agent can give work to. Only a text agent can have agents. It replaces the stored list. With an empty list, the router removes it. */
+            /** @description The subagents that this agent can give work to: other text agents of the app, or subagents with instructions of their own. Only a text agent can have agents. It replaces the stored list. With an empty list, the router removes it. */
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
             readonly calls?: components["schemas"]["AgentCalls"];
             readonly channels?: components["schemas"]["AgentChannels"];
@@ -5046,7 +5066,7 @@ export type components = {
             readonly voice?: string;
         };
         readonly AgentConfigRequest: {
-            /** @description The text agents of the app that this text agent can give work to, as tools of its model. Each agent must be a text agent that has no agents. The list must not contain this agent. If you do not set it in an update, the stored list does not change. */
+            /** @description The subagents of a text agent, as tools of its model. An item names another text agent of the app (config), or has the instructions of a subagent that works with the tools of this agent. A subagent cannot have agents. The list must not contain this agent. If you do not set it in an update, the stored list does not change. */
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
             /** @description The tools of the agent on a phone call: end the call, press keys, hear keys and transfer. If you do not set a tool in an update, the stored settings of that tool do not change. A tool that you set replaces all stored settings of that tool, except that a transfer sent without sip_destinations keeps the stored SIP destinations. */
             readonly calls?: components["schemas"]["AgentCalls"];
@@ -5298,7 +5318,7 @@ export type components = {
             readonly kind: "said" | "thought" | "tool_call" | "tool_result" | "answer" | "blocked" | "error";
             /** @description The position of the item in the response. */
             readonly ordinal: number;
-            /** @description The data of the item that the text field cannot contain, for example the arguments of a tool, the reason of a guardrail, or the ID that connects a tool call to its result. */
+            /** @description The data of the item that the text field cannot contain, for example the arguments of a tool, the reason of a guardrail, the ID that connects a tool call to its result, or the incomplete_reason of an answer that the model did not finish. For a call that an inline subagent made, parent_call_id is the ID of the call to the subagent. */
             readonly payload?: {
                 readonly [key: string]: unknown;
             };
@@ -5414,10 +5434,14 @@ export type components = {
         };
         readonly ApprovedConnectionTool: {
             readonly name: string;
+            /** @description For tool_edit_taken, the tool as it was pinned before the edit. It is absent if the router did not keep the old text of the tool. A long version is kept in part: if its description and input schema together are longer than 64 KiB, description has the first 32 KiB and the last 32 KiB of that text with a marker of the bytes left out between them, and input_schema is absent. For (instructions), description is the text of the instructions. */
+            readonly previous?: components["schemas"]["ConnectionToolVersion"];
             /** @description The digest at which the tool was pinned before. It is absent if the tool had no pin for the current grant of the connection. */
             readonly previous_schema_digest?: string;
             /** @description The digest at which the tool is pinned now. */
             readonly schema_digest: string;
+            /** @description For tool_edit_taken, the tool as the provider listed it. The router pinned this version. It is absent in a row that an earlier release of the router wrote without this text. A long version is kept in part: if its description and input schema together are longer than 64 KiB, description has the first 32 KiB and the last 32 KiB of that text with a marker of the bytes left out between them, and input_schema is absent. For (instructions), description is the text of the instructions. */
+            readonly taken?: components["schemas"]["ConnectionToolVersion"];
         };
         readonly ApprovedConnectionTools: {
             readonly connection_id: string;
@@ -6170,12 +6194,21 @@ export type components = {
             /** @description The name of the reader on its messages. Defaults to user_id. */
             readonly user_name?: string;
         };
-        /** @description A text agent of the same app that a text agent can give work to. Its model gets it as a tool. */
+        /** @description A subagent of a text agent: another text agent of the same app (config), or one that is written here (instructions). The model gets it as a tool, and can call many at the same time. */
         readonly ChildAgent: {
-            /** @description The agent config that gets the work, by name or ID. It must be a text agent of the same app. The router stores its name. */
-            readonly config: string;
+            /** @description The agent config that gets the work, by name or ID. It must be a text agent of the same app, and it uses its own model, connectors and tools. The router stores its name. Each item must have config or instructions, and not both. It is an empty string for an item with instructions. */
+            readonly config?: string;
             /** @description The description of the agent for the model. The model uses it to decide when to call the agent. */
             readonly description?: string;
+            /** @description The system prompt of a subagent that has no agent config of its own. It works inside the session of this agent: it uses only the tools of this agent that tools names, for the same user, and its cost counts to the session. Each item must have config or instructions, and not both. */
+            readonly instructions?: string;
+            /** @description The model of a subagent with instructions, as a provider/model or a shortcut. Defaults to the model of this agent, with its fallbacks. It must be empty if the item has config. */
+            readonly llm?: string;
+            /**
+             * Format: int64
+             * @description The maximum cost of the model calls of one call, in micro-USD. If a reply reaches it and is the answer, the model of this agent gets the answer. If not, the router stops the agent: the model of this agent gets a failed tool call and the run continues. The cost can be more than the limit by the reply in progress. By default, there is no limit.
+             */
+            readonly max_cost_micros?: number;
             /**
              * Format: int64
              * @description The maximum number of tool rounds after the agent gets its input. After them, the agent gets no tools and must answer. All tool calls of one reply are one round. Defaults to 8. The value 0 means 8. With a negative value, the agent always gets tools.
@@ -6188,6 +6221,8 @@ export type components = {
             readonly timeout_ms?: number;
             /** @description The tool name that the model uses to call the agent. The tool names in agents must be unique. */
             readonly tool: string;
+            /** @description The names of the tools of this agent that a subagent with instructions can call. A tool of a connector has the name that the model of this agent gets. Defaults to no tools. The names must be unique. They must not include a tool of agents, or a tool that the router gives only to this agent: run_code, generate_image, forget_memories, load_skill, search_tool, load_tool, confirm_tool_call, delegate_skill, cancel_skill, or the tools of a phone call (transfer, press and end_call). The router ignores a name that the session has no tool for. The field must be empty if the item has config. */
+            readonly tools?: readonly string[];
         };
         readonly ClaimGuestRequest: {
             readonly guest_id: string;
@@ -6370,6 +6405,8 @@ export type components = {
              */
             readonly revision: number;
             readonly status: components["schemas"]["ConnectionStatus"];
+            /** @description If true, a validate or a new session uses a changed tool or changed instructions of the custom connector at the version listed now, and nobody approves the change. A validate takes a changed tool that the connection pinned even if an agent config sets its schema_digest, but a session does not use that tool until you save the config with the new digest. A server that someone else controls, or that is hacked, can then give your agents new instructions or parameters. A tool marked read-only (read_only, read_only_tools) is used after an edit too, which matters when the agent also has a sensitive connector. Each change is in the connector audit as tool_edit_taken. */
+            readonly take_tool_edits?: boolean;
             /** Format: date-time */
             readonly updated_at: string;
             /** @description The bindings of agent configs that use this connection as their fixed connection. A binding that uses the connection of the session caller is not in the list. */
@@ -6399,10 +6436,24 @@ export type components = {
          */
         readonly ConnectionDefinitionStatus: "current" | "outdated" | "broken";
         readonly ConnectionInstructions: {
-            /** @description The digest of the instructions. If the server changes its instructions, a validate gives needs_reapproval with (instructions) in changed_tools. To approve the new text, set the name (instructions) and this digest in POST .../tools/approve. */
+            /** @description The digest of the instructions. If the server changes its instructions, a validate gives needs_reapproval with (instructions) in changed_tools, unless take_tool_edits of the connection is true. To approve the new text, set the name (instructions) and this digest in POST .../tools/approve. */
             readonly digest: string;
             /** @description The instructions from the server, without leading or trailing white space. It is empty if the server sent no instructions. */
             readonly text: string;
+        };
+        /** @description The instructions of an MCP server after the server changed them: the version that is pinned and the version that the server sends now. */
+        readonly ConnectionInstructionsChange: {
+            /** @description The instructions that the server sends now. POST .../tools/approve pins this version. */
+            readonly listed: components["schemas"]["ConnectionInstructionsVersion"];
+            /** @description The instructions as they were when they were pinned. */
+            readonly pinned: components["schemas"]["ConnectionInstructionsVersion"];
+        };
+        /** @description One version of the instructions of an MCP server: its text and its digest. */
+        readonly ConnectionInstructionsVersion: {
+            /** @description The digest of the instructions. */
+            readonly digest: string;
+            /** @description The text of the instructions. It is absent in pinned if the router did not keep the old text. */
+            readonly text?: string;
         };
         /** @description A connector tool call that a session made through a connection. It does not contain the argument values or the result of the call. */
         readonly ConnectionInvocation: {
@@ -6491,6 +6542,11 @@ export type components = {
          * @enum {string}
          */
         readonly ConnectionStatus: "pending" | "connected" | "needs_reauthorization" | "disconnected";
+        /** @description Whether a connection takes the tool edits of its custom connector without an approval. */
+        readonly ConnectionTakeToolEditsRequest: {
+            /** @description If true, a validate or a new session uses a changed tool or changed instructions of the custom connector at the version listed now, and nobody approves the change. A validate takes a changed tool that the connection pinned even if an agent config sets its schema_digest, but a session does not use that tool until you save the config with the new digest. Turn it on only for a server that you control: a server that someone else controls, or that is hacked, can then give your agents new instructions or parameters. */
+            readonly take_tool_edits: boolean;
+        };
         /** @description The access credential of a connection, for direct calls from your backend to the provider. It does not contain a refresh token. */
         readonly ConnectionToken: {
             readonly connection_id: string;
@@ -6516,7 +6572,7 @@ export type components = {
             readonly needs_scopes?: readonly string[] | null;
             /** @description If true, the tool only reads data on the latest revision of the connector. For an HTTP tool, it also only reads on the connection's revision at this digest. For an MCP tool, it also only reads on the connection's revision if a later revision changes fields that the connection uses. Beside a sensitive connector, an agent config accepts such a tool without require_approval by name for MCP, or at the latest revision's schema_digest for HTTP. */
             readonly read_only: boolean;
-            /** @description The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again. For a tool of a built-in connector, Stream may have approved the new definition already. Then sessions keep using the tool and you do not approve it. If the description holds a value of the connection, such as the id of the signed-in user, Stream approves the digest with that value replaced, so the approved digest is not this one: a session that leaves the tool out logs it as masked_digests. A digest that an agent config sets is not covered by Stream's approval: save the config again with the new digest. */
+            /** @description The SHA-256 digest of the tool definition. If an agent config grants the tool without a schema_digest, a session pins the tool at this digest. If the digest changes, sessions do not use the tool until you approve it again. For a custom connector, a session of a connection with take_tool_edits set to true uses the new definition with no approval, unless an agent config sets the digest. For a tool of a built-in connector, Stream may have approved the new definition already. Then sessions keep using the tool and you do not approve it. If the description holds a value of the connection, such as the id of the signed-in user, Stream approves the digest with that value replaced, so the approved digest is not this one: a session that leaves the tool out logs it as masked_digests. A digest that an agent config sets is not covered by Stream's approval: save the config again with the new digest. */
             readonly schema_digest: string;
         };
         readonly ConnectionToolApproval: {
@@ -6524,6 +6580,15 @@ export type components = {
             readonly name: string;
             /** @description The schema_digest of the tool. It must be the schema_digest that GET .../tools shows now. For (instructions), set instructions.digest from GET .../tools. */
             readonly schema_digest: string;
+        };
+        /** @description A tool that the provider changed: the version that is pinned and the version that the provider lists now. */
+        readonly ConnectionToolChange: {
+            /** @description The tool as the provider lists it now. POST .../tools/approve pins this version. */
+            readonly listed: components["schemas"]["ConnectionToolVersion"];
+            /** @description The name of the tool, as in changed_tools. */
+            readonly name: string;
+            /** @description The tool as it was when it was pinned. */
+            readonly pinned: components["schemas"]["ConnectionToolVersion"];
         };
         /** @description The tools of a connection, from the last validate that listed them. */
         readonly ConnectionTools: {
@@ -6544,6 +6609,17 @@ export type components = {
             /** @description The tools to approve. The tool names must be unique. */
             readonly tools: readonly components["schemas"]["ConnectionToolApproval"][] | null;
         };
+        /** @description One version of a tool: its description, its input schema and the digest of its definition. */
+        readonly ConnectionToolVersion: {
+            /** @description The description of the tool. It is absent in pinned if the router did not keep the old text of the tool. */
+            readonly description?: string;
+            /** @description The JSON Schema of the arguments. It is absent if the tool has no input schema, in a version that the audit kept in part, and in pinned if the router did not keep the old text of the tool. */
+            readonly input_schema?: {
+                readonly [key: string]: unknown;
+            };
+            /** @description The SHA-256 digest of the tool definition. */
+            readonly schema_digest: string;
+        };
         readonly ConnectionUse: {
             /** @description The alias of the binding in the agent config. */
             readonly binding: string;
@@ -6552,7 +6628,7 @@ export type components = {
         };
         /** @description The result of a validate of a connection. The router asks the provider for the tools with the credential of the connection. */
         readonly ConnectionValidation: {
-            /** @description The names of the pinned tools whose schema at the provider changed, sorted. A tool of a built-in connector that Stream approved at its new schema is not in the list. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions. */
+            /** @description The names of the pinned tools whose schema at the provider changed, sorted. A tool of a built-in connector that Stream approved at its new schema is not in the list. A tool that the validate pinned because take_tool_edits is true is not in the list either. It is present only with needs_reapproval. The name (instructions) means that the MCP server of a custom connector changed its instructions. */
             readonly changed_tools?: readonly string[] | null;
             /**
              * Format: date-time
@@ -6564,9 +6640,13 @@ export type components = {
             readonly connection_id: string;
             /** @description The reason for a status other than connected, for a person to read. */
             readonly error?: string;
+            /** @description The pinned version and the listed version of the server instructions. This field is present only if changed_tools has the name (instructions). It is not in last_validation. */
+            readonly instructions_change?: components["schemas"]["ConnectionInstructionsChange"];
             /** @description The scopes that the checked tools need and that the grant does not have, sorted. Only with needs_scopes. */
             readonly missing_scopes?: readonly string[] | null;
             readonly status: components["schemas"]["ConnectionValidationStatus"];
+            /** @description The pinned version and the listed version of each tool in changed_tools, sorted by name. The server instructions are not in this list: they are in instructions_change. This field is present only with needs_reapproval. It is not in last_validation. The digest of a tool of an HTTP source also covers its method, path, read_only, accepted and flags, which this answer does not show. If the two versions show the same description and input schema but different digests, the change is in one of those. */
+            readonly tool_changes?: readonly components["schemas"]["ConnectionToolChange"][] | null;
             /** @description The digest of the tool list in GET .../tools. It is absent if the validate did not list the tools. */
             readonly tools_digest?: string;
         };
@@ -6576,7 +6656,7 @@ export type components = {
             readonly tools?: readonly string[] | null;
         };
         /**
-         * @description The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. A tool of a built-in connector that Stream approved at its new schema is not one of them. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
+         * @description The result of a validate. With connected, the credential works and the router listed the tools. With pending, the connection has no credentials. With needs_reauthorization, the provider does not accept the credential: connect the connection again. If the code is connector_credential_rejected, save the credentials again. With needs_scopes, the grant does not have all the scopes that the tools need: missing_scopes has them. With needs_reapproval, the provider changed the schema of a pinned tool, and sessions do not use the tool until you approve it again: changed_tools has the tools. A tool of a built-in connector that Stream approved at its new schema is not one of them. With take_tool_edits on, the validate takes each changed tool it can. With failed, the router could not list the tools, or the provider refused a consent (code connector_consent_refused): error has the reason.
          * @enum {string}
          */
         readonly ConnectionValidationStatus: "connected" | "pending" | "needs_reauthorization" | "needs_scopes" | "needs_reapproval" | "failed";
@@ -6607,7 +6687,7 @@ export type components = {
             readonly owner_email?: boolean;
             /** @description The owner types that a connection to the connector can have. When you create a connection, set owner.type to one of them. */
             readonly owners: readonly components["schemas"]["ConnectionOwnerType"][];
-            /** @description Your own app at the provider. It sends its events to the router. Set its ID and secret as provider_app_id and signing_secret in the OAuth client of the connector. At the provider, set the events URL to events_url_prefix followed by the ID. It is absent if the connector reads no events from your own app. */
+            /** @description Your own app at the provider. It sends its events to the router. Set its ID and secret as provider_app_id and signing_secret in the OAuth client of the connector. At the provider, set the events URL to the events_url of that OAuth client. It is absent if the connector reads no events from your own app. */
             readonly provider_app?: components["schemas"]["ConnectorProviderAppFields"];
             /** @description The connections that pause together after the provider answers 429. It is present only for a custom connector. */
             readonly rate_limit_per?: components["schemas"]["ConnectorRateLimitScope"];
@@ -6653,10 +6733,10 @@ export type components = {
             readonly tool_sources?: readonly components["schemas"]["ConnectorSource"][];
         };
         /**
-         * @description The action of a connector audit event. With grant_created, a consent or a save of credentials gave the connection a grant. With grant_refreshed, the router renewed the credential. With grant_revoked, the grant ended: the provider refused or revoked it, or the connection was deleted. With token_export, your backend exported the access credential. With proxy_call, a direct call went to the provider through the connection. With tool_reapproved, your backend approved tools with their current schemas (approveConnectionTools). The tools field has these tools.
+         * @description The action of a connector audit event. With grant_created, a consent or a save of credentials gave the connection a grant. With grant_refreshed, the router renewed the credential. With grant_revoked, the grant ended: the provider refused or revoked it, or the connection was deleted. With token_export, your backend exported the access credential. With proxy_call, a direct call went to the provider through the connection. With tool_reapproved, your backend approved tools with their current schemas (approveConnectionTools). The tools field has these tools. With tool_edit_taken, a validate or a session pinned the changed tools of a custom connector at their new schema without an approval. The tools field has these tools, with their text before and after the edit. A long version of a tool is kept in part.
          * @enum {string}
          */
-        readonly ConnectorAuditAction: "grant_created" | "grant_refreshed" | "grant_revoked" | "token_export" | "proxy_call" | "tool_reapproved";
+        readonly ConnectorAuditAction: "grant_created" | "grant_refreshed" | "grant_revoked" | "token_export" | "proxy_call" | "tool_reapproved" | "tool_edit_taken";
         /** @description The token fingerprints of a grant event. A fingerprint is the first 4 bytes of the SHA-256 of the token, as 8 lowercase hex characters. Two equal fingerprints are the same token. */
         readonly ConnectorAuditCredential: {
             /**
@@ -6680,7 +6760,7 @@ export type components = {
             /** @description If true, the event replaced the refresh token that the connection had. */
             readonly rotated: boolean;
         };
-        /** @description An event in the connector audit: a grant of a connection, a token export, a direct call to the provider or a tool approval. It does not contain a user ID or a provider account ID. */
+        /** @description An event in the connector audit: a grant of a connection, a token export, a direct call to the provider, a tool approval or a tool edit that a validate or a session took. It does not contain a user ID or a provider account ID. */
         readonly ConnectorAuditEvent: {
             readonly action: components["schemas"]["ConnectorAuditAction"];
             /** @description The ID of the authorization attempt of the consent. It is absent after a delete of the connections of the user. */
@@ -6690,7 +6770,7 @@ export type components = {
             readonly connector_id: string;
             /** Format: date-time */
             readonly created_at: string;
-            /** @description The token fingerprints of a grant event. For grant_revoked, the tokens that ended. It is absent for proxy_call, token_export, a delete of the connections of a user, a delete of a connector, and an auth scheme that has no token fingerprints. */
+            /** @description The token fingerprints of a grant event. For grant_revoked, the tokens that ended. It is absent for proxy_call, token_export, tool_reapproved, tool_edit_taken, a delete of the connections of a user, a delete of a connector, and an auth scheme that has no token fingerprints. */
             readonly credential?: components["schemas"]["ConnectorAuditCredential"];
             readonly id: string;
             /**
@@ -6708,7 +6788,7 @@ export type components = {
              * @description The revision of the credentials after the change. It is absent if the change has no revision, for example a delete.
              */
             readonly revision?: number;
-            /** @description The ID of the session whose tool call caused the event. It is absent for an incognito session, and after a delete of the connections of the user. */
+            /** @description The ID of the session whose tool call caused the event. For tool_edit_taken, it is the session that took the edit when it opened, and it is absent for a validate. It is absent for an incognito session, and after a delete of the connections of the user. */
             readonly session_id?: string;
             /**
              * Format: int64
@@ -6717,7 +6797,7 @@ export type components = {
             readonly status_code?: number;
             /** @description For proxy_call, the host that the call went to. */
             readonly target?: string;
-            /** @description For tool_reapproved, the approved tools, sorted by name. Each tool has the approved schema digest and the digest from before the approval. */
+            /** @description For tool_reapproved, the approved tools, sorted by name. Each tool has the approved schema digest and the digest from before the approval. For tool_edit_taken, the tools that a validate or a session pinned without an approval, sorted by name. Each tool also has its text before and after the edit. */
             readonly tools?: readonly components["schemas"]["ApprovedConnectionTool"][] | null;
         };
         readonly ConnectorAuditPage: {
@@ -6841,6 +6921,11 @@ export type components = {
             readonly connector_id: string;
             /** Format: date-time */
             readonly created_at: string;
+            /**
+             * Format: uri
+             * @description The URL where your provider app sends its events. Set it at the provider, for example as the Request URL of a Slack app or the Callback URL of a Meta webhook. It is absent if ROUTER_PUBLIC_URL is not set, the record has no provider_app_id, or the connector gets no events from your own provider app.
+             */
+            readonly events_url?: string;
             /** @description The ID of the app at the provider. */
             readonly provider_app_id?: string;
             /** @description The source of the client. It is always customer: your own OAuth client. */
@@ -6860,11 +6945,11 @@ export type components = {
         readonly ConnectorOAuthClientRequest: {
             /** @description The auth method of the client. It replaces the client.auth_method of the connector. By default, the client uses the client.auth_method of the connector. If the connector has none, the router selects the auth method. */
             readonly auth_method?: components["schemas"]["ConnectorOAuthClientAuthMethod"];
-            /** @description The client ID at the provider. For a connector that does not use oauth2_code, you can set only provider_app_id and signing_secret, with no client_id. */
+            /** @description The client ID at the provider. For a connector that does not use oauth2_code, you can set only provider_app_id and signing_secret, with no client_id. You can set signing_secret later. */
             readonly client_id?: string;
             /** @description The client secret. The router encrypts it and never returns it. For the auth method none, it must be empty. For client_secret_basic and client_secret_post, it must not be empty. */
             readonly client_secret?: string;
-            /** @description The ID of the app at the provider, for example a Slack app ID (A012ABCD0A0). The router gets the events of the app at /v1/connectors/events/{id}/{provider_app_id}. It must not be "." or "..". If another app uses the same provider app, the response is a 409. */
+            /** @description The ID of the app at the provider, for example a Slack app ID (A012ABCD0A0). The router accepts the events of this app at events_url. It must not be "." or "..". */
             readonly provider_app_id?: string;
             /** @description The secret that the provider uses to sign the events of the app, for example the signing secret of a Slack app. If you set it, provider_app_id must not be empty and the connector must get events from your own provider app. The router encrypts it and never returns it. */
             readonly signing_secret?: string;
@@ -6898,7 +6983,7 @@ export type components = {
         readonly ConnectorProviderAppFields: {
             /**
              * Format: uri
-             * @description The URL where your provider app sends events, without the ID of the app: ROUTER_PUBLIC_URL followed by /v1/connectors/events/{id}/, where {id} is the ID of the connector. Add your provider_app_id at the end. For a Meta app, it is the Callback URL of the webhook. For a Slack app, it is the Request URL under Event Subscriptions. It is absent if ROUTER_PUBLIC_URL is not set.
+             * @description The first part of the URL where your provider app sends events: ROUTER_PUBLIC_URL, then /v1/connectors/events/{id}/, where {id} is the ID of the connector. The events_url of the OAuth client of the connector is this prefix followed by an ID that the router chose for the record. That holds for a record you put and for the app the router manages for you. A record saved before the router chose IDs is this prefix followed by its provider_app_id, until you change the provider_app_id. So is a record that Stream staff set from Stream's own app. Set the events_url at the provider, not the prefix. It is absent if ROUTER_PUBLIC_URL is not set.
              */
             readonly events_url_prefix?: string;
             /** @description Where a person finds the app ID at the provider. It is absent if the manifest does not give it. */
@@ -9108,7 +9193,7 @@ export type components = {
             readonly custom?: {
                 readonly [key: string]: string;
             };
-            /** @description If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it. */
+            /** @description If true, the vendor of the number reports whether an answering machine answers the call. For a machine, the agent does the action in the phone.voicemail field of the session. A vendor that cannot detect machines ignores it. For such a vendor and for your own SIP trunk, the router decides from the first words on the call whether a machine answers. The router does this only if the session sets phone.voicemail and phone.vendor_call_id. */
             readonly detect_voicemail?: boolean;
             /** @description One of your phone numbers. The person sees this number. */
             readonly from: string;
@@ -9235,13 +9320,9 @@ export type components = {
         readonly Price: {
             /** @description If true, the entry is for work with the customer's own key, which the vendor bills to the customer. Only a BYOK entry prices this work, and a BYOK entry prices no other work. */
             readonly byok?: boolean;
-            /** @description The price change that set the price. For an entry in force, it is the price_version of each usage row that it prices. It is absent for a model that the deployment runs itself and that no price change prices. */
-            readonly change?: string;
-            /** @description It is present only in upcoming. The reason for the price change. */
-            readonly description?: string;
             /**
              * Format: date-time
-             * @description The time when the price took effect or takes effect. It is absent if no price change set it.
+             * @description The time when the price took effect. It is absent if no price change set it.
              */
             readonly effective_at?: string;
             /** @description If true, the work is free. */
@@ -9266,8 +9347,6 @@ export type components = {
             readonly when?: {
                 readonly [key: string]: string;
             };
-            /** @description It is present only in upcoming. If true, the router stops pricing the item from effective_at. */
-            readonly withdrawn?: boolean;
         };
         readonly PriceChange: {
             readonly cancel_reason?: string;
@@ -9533,8 +9612,6 @@ export type components = {
             readonly at: string;
             /** @description All items with a price now, by modality, provider, model and region. The BYOK price of an item comes after its price without BYOK. */
             readonly entries: readonly components["schemas"]["Price"][];
-            /** @description The prices from the price changes after at, soonest first. */
-            readonly upcoming: readonly components["schemas"]["Price"][];
         };
         readonly PriceTier: {
             /**
@@ -9968,6 +10045,8 @@ export type components = {
             };
             /** @description The last text of the agent. */
             readonly final_text: string;
+            /** @description The reason that the model stopped before it finished final_text, for example max_output_tokens. It is absent if the text is complete. */
+            readonly incomplete_reason?: string;
             /** @description The provider and model that answered, as provider/model. */
             readonly model_route: string;
             /** @description The ID of the session of the run. The session ended with the run. It is incognito, so you cannot read it. */
@@ -10009,7 +10088,7 @@ export type components = {
         };
         /** @description The image, resources, network access and run time of the sandbox. They apply only if sandbox is set. */
         readonly SandboxOptions: {
-            /** @description The domains that code in the sandbox can connect to, for example api.example.com. If you set it, the sandbox blocks all other domains, even if network is true. It also allows the hosts of a connector binding with sandbox true. You cannot set both allowed_domains and network_allow_list. A domain must not be an IP address or contain a comma, a space or a slash. */
+            /** @description The domains that code in the sandbox can connect to, for example api.example.com. If you set it, the sandbox blocks all other domains, even if network is true. It also allows the hosts of a connector binding with sandbox true. You cannot set both allowed_domains and network_allow_list. Each item must be a host name, or *. and a domain, such as *.example.com. An item must not be an IP address or a public suffix such as com or co.uk. An item must be a domain on the internet, not a name such as metadata.google.internal or localhost. An item must not have a scheme, a port or a path. */
             readonly allowed_domains?: readonly string[];
             /**
              * Format: int64
@@ -10030,7 +10109,7 @@ export type components = {
             readonly memory_gb?: number;
             /** @description If true, code in the sandbox can connect to any host, unless you set allowed_domains or network_allow_list. By default, code can connect only to allowed_domains, network_allow_list and the hosts of connector bindings with sandbox true. If you set network_allow_list, the hosts of connector bindings are not added. */
             readonly network?: boolean;
-            /** @description The CIDR ranges that code in the sandbox can connect to, for example 10.0.0.0/8. If you set it, the sandbox blocks all other addresses, even if network is true. You cannot set both allowed_domains and network_allow_list. Each item must be a CIDR range. */
+            /** @description The IPv4 CIDR ranges that code in the sandbox can connect to, for example 203.0.113.0/24. If you set it, the sandbox blocks all other addresses, even if network is true. You cannot set both allowed_domains and network_allow_list. Each item must be an IPv4 CIDR range of public addresses, /8 or narrower. An item must not include a private, loopback, link-local, shared (CGNAT), multicast, reserved or unspecified address. IPv6 ranges are refused. The list must have 10 items or fewer. */
             readonly network_allow_list?: readonly string[];
             /** @description Shell commands that run once on the image when the provider builds it, for example to install packages. The provider stores the built image, so only the first sandbox with the same setup waits for the build. Each command must contain a character that is not white space. */
             readonly setup?: readonly string[];
@@ -10291,6 +10370,8 @@ export type components = {
             readonly modality: components["schemas"]["SessionModality"];
             readonly mode?: components["schemas"]["SessionMode"];
             readonly model_overwrites?: components["schemas"]["ModelOverwrites"];
+            /** @description The ID of the user that owns the session. It is absent if no user owns the session. */
+            readonly owner_user_id?: string;
             /**
              * Format: date-time
              * @description The time when the session was pinned. It is absent if the session is not pinned.
@@ -10324,7 +10405,7 @@ export type components = {
             readonly tts?: string;
             /** @description The usage of all models of the conversation, for text and speech, after the conversation ends. Only a server-side caller gets it. */
             readonly usage?: components["schemas"]["CallUsage"];
-            /** @description The user ID that the agent used to join the call. This user does not own the session. */
+            /** @description The user ID that the agent used to join the call. This user does not own the session: owner_user_id is the owner. It is empty if the router did not record this user for the session. */
             readonly user_id: string;
             readonly video?: components["schemas"]["SessionVideo"];
             /** @description The voice ID of the provider. If the session set no voice, it is the default voice of the provider. */
@@ -10436,9 +10517,9 @@ export type components = {
             readonly number: string;
             /** @description The vendor that carries the outbound call. */
             readonly vendor?: string;
-            /** @description The ID of the outbound call at the vendor, for a call that the agent placed. Without it, the agent cannot press keys. */
+            /** @description The ID of the outbound call at the vendor, for a call that the agent placed. Set it so that the agent can press keys and the router can detect an answering machine from the first words on the call. */
             readonly vendor_call_id?: string;
-            /** @description The action of the agent when an answering machine answers the placed call. The router uses the verdict of the vendor if the placed call sets detect_voicemail. By default, the agent talks to a machine as to a person. */
+            /** @description The action of the agent when an answering machine answers the placed call. The router uses the verdict of the vendor if the placed call sets detect_voicemail. If the vendor of the number cannot detect machines and the session sets vendor_call_id, the router detects them from the first words on the call. By default, the agent talks to a machine as to a person. */
             readonly voicemail?: components["schemas"]["SessionVoicemail"];
         };
         readonly SessionQuery: {
@@ -10981,6 +11062,11 @@ export type components = {
             readonly connector_id: string;
             /** Format: date-time */
             readonly created_at: string;
+            /**
+             * Format: uri
+             * @description The URL where your provider app sends its events. Set it at the provider, for example as the Request URL of a Slack app or the Callback URL of a Meta webhook. It is absent if ROUTER_PUBLIC_URL is not set, the record has no provider_app_id, or the connector gets no events from your own provider app.
+             */
+            readonly events_url?: string;
             /** @description If true, the router stores a client secret for the client. */
             readonly has_client_secret: boolean;
             /** @description If true, the router stores a signing secret for the events of the provider app. */
@@ -11168,7 +11254,7 @@ export type components = {
         };
         /** @description An agent directory: agent.yaml, instructions.md, guardrail.md, skills/, knowledge/ and simulations/. If you do not set instructions, guardrail, ui_instructions, skills or knowledge, the sync removes the stored value. If you do not set any other field, its stored value does not change. */
         readonly SyncAgentRequest: {
-            /** @description The text agents of the app that this text agent can give work to, as tools of its model. Each agent must be a text agent that has no agents. The list must not contain this agent. Sync these agents first. It replaces the stored list. With an empty list, the router removes it. */
+            /** @description The subagents of a text agent, as tools of its model. An item names another text agent of the app (config), or has the instructions of a subagent that works with the tools of this agent. A subagent cannot have agents. The list must not contain this agent. Sync the agents that config names first. It replaces the stored list. With an empty list, the router removes it. */
             readonly agents?: readonly components["schemas"]["ChildAgent"][];
             /** @description The last_change from GET /v1/agents/configs/{id}/changes. The sync does not fail with unsynced_changes for this change or for older changes. */
             readonly base_change?: string;
@@ -11545,6 +11631,8 @@ export type components = {
             readonly duration_ms: number;
             /** @description The reason that the call failed, or the text that a declined call shows, for example "Not allowed in time". */
             readonly error?: string;
+            /** @description The ID of the call to a subagent that made this call. It is present only for a call that an inline subagent made. */
+            readonly parent_tool_call_id?: string;
             /** @description The last progress text of the running call, for example "Searching for flights". It comes from a tool_update, from the pre_speech of the connector binding, or from the question that a person must answer before the call continues. */
             readonly progress?: string;
             /**
@@ -11593,7 +11681,7 @@ export type components = {
              * @example 30d
              */
             readonly output_retention?: string;
-            /** @description The names of the functions that the SDK registers. A function can be in only one group. */
+            /** @description The names of the functions that the SDK registers. A function can be in only one group. The names transfer, press, end_call, lookup and search are the built-in tools of the router: a group that lists one sets the loading and output_retention of the built-in tool. The router refuses a function of your own by one of these names: a definition with the name, or, in a config with no definitions, the name in a group with no loading and no output_retention. */
             readonly tools: readonly string[];
         };
         /**
@@ -15161,6 +15249,44 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    readonly setConnectionTakeToolEdits: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The ID of the connection. */
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ConnectionTakeToolEditsRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The connection */
+            readonly 200: {
+                headers: {
+                    readonly "X-Stream-Balance-Micros": components["headers"]["X-Stream-Balance-Micros"];
+                    readonly "X-Stream-Balance-Warning": components["headers"]["X-Stream-Balance-Warning"];
+                    readonly "X-Stream-Cost-Estimated": components["headers"]["X-Stream-Cost-Estimated"];
+                    readonly "X-Stream-Cost-Micros": components["headers"]["X-Stream-Cost-Micros"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Connection"];
+                };
+            };
+            readonly 400: components["responses"]["BadRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 402: components["responses"]["PaymentRequired"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 503: components["responses"]["Unavailable"];
         };
     };
     readonly exportConnectionToken: {
@@ -20298,7 +20424,7 @@ export interface operations {
             readonly path: {
                 /** @description The ID of the connector of the provider app, for example whatsapp. */
                 readonly connector_id: string;
-                /** @description The ID of the app at the provider, for example a Meta app ID. */
+                /** @description The ID at the end of the events URL. It is the record's events ID. For a record that has no events ID, it is the ID of the app at the provider, for example a Meta app ID. */
                 readonly provider_app_id: string;
             };
             readonly cookie?: never;
@@ -20314,14 +20440,7 @@ export interface operations {
                     readonly "text/plain": string;
                 };
             };
-            /** @description The query does not match the handshake of this URL: another mode or token, or a challenge that does not have only digits */
-            readonly 404: {
-                headers: {
-                    readonly [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description This connector or this deployment does not answer a handshake at this URL */
+            /** @description This URL does not answer the query: the query does not match the handshake, the provider app does not exist, its connector has no handshake, or the deployment has no connectors. */
             readonly 405: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -20338,7 +20457,7 @@ export interface operations {
             readonly path: {
                 /** @description The ID of the connector of the provider app, for example slack_bot. */
                 readonly connector_id: string;
-                /** @description The ID of the app at the provider, for example a Slack app ID. */
+                /** @description The ID at the end of the events URL. It is the record's events ID. For a record that has no events ID, it is the ID of the app at the provider, for example a Slack app ID. */
                 readonly provider_app_id: string;
             };
             readonly cookie?: never;
@@ -20354,14 +20473,14 @@ export interface operations {
                     readonly "text/plain": string;
                 };
             };
-            /** @description The request is not signed with the signing secret of the app, or its signed timestamp is more than the max_age of the manifest from the time of the router */
+            /** @description The request is not signed with the signing secret of the app, or its signed timestamp is more than the max_age of the manifest from the time of the router. The response is the same if the provider app does not exist or its connector does not accept events at this URL. */
             readonly 401: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The provider app does not exist, or its connector does not accept events at this URL */
+            /** @description This deployment has no connectors, so it does not accept events at this URL */
             readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
