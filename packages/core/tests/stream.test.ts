@@ -181,7 +181,9 @@ function counted(goodbye: { ms: number; fails?: boolean } = { ms: 0 }): {
   ChatConnection.prototype.disconnectUser = async function (
     this: ChatConnection,
   ) {
-    await delay(goodbye.ms);
+    if (goodbye.ms > 0) {
+      await delay(goodbye.ms);
+    }
     await chatGoodbye.call(this);
     if (goodbye.fails) {
       throw new Error('the network went away');
