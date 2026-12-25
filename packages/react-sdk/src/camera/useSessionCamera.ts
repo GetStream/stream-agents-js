@@ -9,10 +9,10 @@ const cameraOf = ({
 }: SessionCameraState) => ({ failure, isCameraEnabled, isCameraStarting });
 
 /**
- * This device's camera for `session`'s agent to look through, in a text chat as on a call:
- * whether it is on or coming on, why turning it on last failed, and a setter. The agent's vision skill asks
- * what the camera showed when a question was put; the frames stay in the page until it does.
- * Turning it on asks for the camera permission, from a click.
+ * This device's camera for `session`'s agent to look through on a voice call: whether it is on or
+ * coming on, why turning it on last failed, and a setter. The agent's vision skill asks what the
+ * camera showed when a question was put; the frames stay in the page until it does. In a text
+ * chat it asks for none. Turning it on asks for the camera permission, from a click.
  *
  * ```tsx
  * const { isCameraEnabled, setCameraEnabled } = useSessionCamera(session);

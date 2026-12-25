@@ -362,7 +362,7 @@ export class VoiceSession {
    * off, what it showed is forgotten. It goes off by itself when the session ends, when the app
    * or the page goes to the background, and when the camera fails or another app takes it,
    * which is logged; it stays off until turned on again. Leaving the call, or the call ending,
-   * turns it off only if this voice session turned it on: one the text chat turned on stays on.
+   * turns it off only if this voice session turned it on: one turned on before stays on.
    */
   async setCameraEnabled(enabled: boolean): Promise<void> {
     const camera = this.session.camera;

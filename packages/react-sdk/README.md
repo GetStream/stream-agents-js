@@ -212,7 +212,7 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 
 `VoiceView` plays the agent through the call itself; where the browser's autoplay policy blocks it, it shows a "Tap to hear the agent" button (`voice.resumeAudio()`). To pick the speaker, call `voice.setAudioOutput(deviceId)` with one of `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices, where the browser supports it (not iOS Safari).
 
-To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. In a text chat, `useSessionCamera(session)` and `SessionCameraPreview` do the same over `session.camera`.
+To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. A call screen of your own can use `VoiceCameraPreview`, or `useSessionCamera(session)` and `SessionCameraPreview` where it holds the session. The camera works on calls only: in a text chat the agent doesn't ask for frames.
 
 Moving from `@stream-io/stream-agents/video`: import `VoiceState` from `/voice`, uninstall `@stream-io/video-client`, and remove `CallAudio`, which is gone: the call plays the agent. The [core's README](https://github.com/GetStream/stream-agents-js/tree/main/packages/core#moving-from-video) lists the rest.
 

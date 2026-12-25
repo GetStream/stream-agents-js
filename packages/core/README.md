@@ -151,7 +151,7 @@ The call is audio only, and a fast reconnect is done as a rejoin.
 
 #### The camera
 
-`session.camera` lets the agent look through this device's camera, in a text chat and on a call alike: its vision skill asks what the camera showed when a question was put, and the session answers with frames it kept. The frames stay on the device until asked for; no video goes on the call. In a browser it is the page's camera (`browserCamera()`, whose `preview` holds the stream for a `<video>`); on React Native, the SDK's, which `@stream-io/stream-agents-react-native/voice` brings: import it, in a text chat too.
+`session.camera` lets the agent look through this device's camera on a voice call: its vision skill asks what the camera showed when a question was put, and the session answers with frames it kept. It works on calls only: in a text chat the router doesn't ask for frames, so there the agent can't see through it. The frames stay on the device until asked for; no video goes on the call. In a browser it is the page's camera (`browserCamera()`, whose `preview` holds the stream for a `<video>`); on React Native, the SDK's, which `@stream-io/stream-agents-react-native/voice` brings.
 
 ```ts
 await session.camera.setCameraEnabled(true); // from a click: it asks for the camera

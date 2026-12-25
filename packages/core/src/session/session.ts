@@ -837,9 +837,10 @@ export class Session {
   }
 
   /**
-   * This device's camera, for the agent to look through: in a text chat and on a voice call
-   * alike, while it is on, the agent's vision skill can ask what it showed. The same one for the
-   * life of the session; a `VoiceSession` turns this one on and off too. See `SessionCamera`.
+   * This device's camera, for the agent to look through on a voice call: while it is on, the
+   * agent's vision skill can ask what it showed. In a text chat it asks for nothing. The same one
+   * for the life of the session; a `VoiceSession` turns this one on and off too. See
+   * `SessionCamera`.
    */
   get camera(): SessionCamera {
     return (this.sessionCamera ??= new SessionCamera(this));

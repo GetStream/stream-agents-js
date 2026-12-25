@@ -44,10 +44,11 @@ const OFF: SessionCameraState = Object.freeze({
 
 /**
  * This device's camera, for a session's agent to look through: `session.camera`, as in the Swift
- * and Kotlin SDKs. In a text chat and on a voice call alike, the agent's vision skill asks what
- * the camera showed when a question was put, with `get_video_frames`, and the session answers
- * with frames it sampled twice a second. They are kept on this device until asked for, and never
- * sent on a call. A `VoiceSession` turns this same camera on and off.
+ * and Kotlin SDKs. On a voice call, the agent's vision skill asks what the camera showed when a
+ * question was put, with `get_video_frames`, and the session answers with frames it sampled twice
+ * a second. They are kept on this device until asked for, and never sent on the call. In a text
+ * chat the router asks for none, so the agent can't see through it there. A `VoiceSession` turns
+ * this same camera on and off.
  *
  * The camera is React Native's, from `@stream-io/stream-agents-react-native`, where the app has
  * it, and the page's otherwise: see `browserCamera`. It prefers the back lens. Turning it on asks
@@ -242,6 +243,6 @@ function deviceCamera(): MediaCamera {
   throw new ConfigurationError(
     'this device offers no camera to look through: the camera works in a browser, and on ' +
       'React Native once the app imports @stream-io/stream-agents-react-native/voice, which ' +
-      'brings the camera, in a text chat too',
+      'brings the camera',
   );
 }
