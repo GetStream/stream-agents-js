@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { setVoiceLive } from '../src/internal/voiceActivity';
 import { useEffect } from 'react';
 import { Image, Keyboard, Platform, Pressable, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -568,6 +569,20 @@ describe('the attach menu and the main button', () => {
       screen.queryByRole('button', { name: 'Start voice mode' }),
     ).toBeNull();
     expect(sendButton().props.accessibilityState.disabled).toBe(false);
+  });
+
+  // Defect: a second call offered over the one that is up.
+  it('keeps voice mode and dictation off while a call is up', () => {
+    const start = jest.fn();
+    setUp({ onStartVoice: start });
+    act(() => setVoiceLive(true));
+    const button = screen.getByRole('button', { name: 'Start voice mode' });
+    expect(button.props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(button);
+    expect(start).not.toHaveBeenCalled();
+    act(() => setVoiceLive(false));
+    fireEvent.press(screen.getByRole('button', { name: 'Start voice mode' }));
+    expect(start).toHaveBeenCalledTimes(1);
   });
 
   // Defect: the text losing its focus, and the keyboard, as the composer grows to two rows.
