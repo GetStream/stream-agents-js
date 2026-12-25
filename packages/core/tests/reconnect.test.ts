@@ -1522,6 +1522,105 @@ describe('Session reconnecting', () => {
     assert.deepEqual(await told, { type: 'close' });
   });
 
+  describe('closed while its socket is away', () => {
+    let reached: string[];
+    let answerStop: (answer: { status: number; body?: unknown }) => void;
+
+    /** A session whose socket dropped, and a `close()` whose stop the router has not answered. */
+    async function closingAway(): Promise<[Session, Promise<void>]> {
+      reached = [];
+      const stopAnswer = new Promise<{ status: number; body?: unknown }>(
+        (resolve) => {
+          answerStop = resolve;
+        },
+      );
+      router.serve('POST', '/v1/agents/sessions/sess_1/stop', () => {
+        reached.push('stop');
+        return stopAnswer;
+      });
+      const [session, first] = await opened();
+      let down = true;
+      router.refuseSockets(() => {
+        if (!down) reached.push('dial');
+        return down;
+      });
+      first.socket.terminate();
+      await until(
+        () => session.state.getLatestValue().connection.kind === 'reconnecting',
+      );
+      const closing = session.close();
+      await until(() => reached.includes('stop'));
+      down = false;
+      return [session, closing];
+    }
+
+    it('stops dialling before the router is told, as a later dial would reopen the session', async () => {
+      const [session, closing] = await closingAway();
+      await router.socketWithin(500);
+      answerStop({ status: 204 });
+      await closing;
+
+      assert.deepEqual(reached, ['stop']);
+      assert.deepEqual(session.state.getLatestValue().connection, {
+        kind: 'closed',
+        reason: 'user',
+      });
+    });
+
+    it('keeps wait() until the stop is answered, so a process exiting after it cannot cut it off', async () => {
+      const [session, closing] = await closingAway();
+      let waited = false;
+      const waiting = session.wait().then(() => {
+        waited = true;
+      });
+      await until(
+        () => session.state.getLatestValue().connection.kind === 'closed',
+      );
+      await router.socketWithin(20);
+      const waitedBefore = waited;
+      answerStop({ status: 204 });
+      await waiting;
+      await closing;
+      assert.equal(waitedBefore, false);
+    });
+
+    it('settles wait() when the stop fails, which only close() rejects with', async () => {
+      const [session, closing] = await closingAway();
+      const waiting = session.wait();
+      answerStop({ status: 400 });
+      await assert.rejects(closing);
+      await waiting;
+    });
+
+    it('says it only let go when the stop fails, as the conversation may go on', async () => {
+      const [session, closing] = await closingAway();
+      answerStop({
+        status: 400,
+        body: { error: { message: 'no', type: 'invalid_request_error' } },
+      });
+      await assert.rejects(closing);
+
+      assert.deepEqual(session.state.getLatestValue().connection, {
+        kind: 'closed',
+        reason: 'detached',
+      });
+    });
+
+    it('says the person signed out when they do before a stop that fails', async () => {
+      const [session, closing] = await closingAway();
+      const settled = closing.catch(() => undefined);
+      // Opened as nobody, it is let go of once somebody signs in.
+      await api.setUser({ id: 'john' }, tokenFor('john'));
+      answerStop({ status: 400 });
+      await settled;
+
+      assert.deepEqual(session.state.getLatestValue().connection, {
+        kind: 'closed',
+        reason: 'signed_out',
+      });
+    });
+  });
+
   it('waits for the network rather than dialling without one, and dials as soon as it is back', async (t) => {
     useFakeClock(t, { autoAdvance: true });
     const network = new TestNetwork();

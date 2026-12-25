@@ -2,9 +2,10 @@ import type {
   AgentSessionStateValue,
   ToolPart,
 } from '@stream-io/stream-agents/chat';
-import { sendSuggestion, useStateStore } from '@stream-io/stream-agents/react';
+import { useStateStore } from '@stream-io/stream-agents/react';
 import {
   type AgentSessionComponentFactory,
+  AgentSessionView,
   AIReplyActionsView,
   aiUIActionJSON,
   AIUIHost,
@@ -13,20 +14,17 @@ import {
   DefaultSessionEmptyState,
   isAnswering,
   MessageComposer,
-  MessageComposerState,
-  MessageList,
+  type MessageComposerProps,
   type MessageListActions,
-  SuggestionCardDeck,
   taskPlanViews,
   thinkHarderChatOption,
   useAgentTranslation,
   userQuestionViews,
-  useStarters,
 } from '@stream-io/stream-agents-react';
 import type { Suggestion } from '@stream-io/stream-agents/react';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 import type { ChatScreen } from './chatScreen';
 import { plans, questions } from './deviceTools';
@@ -86,31 +84,43 @@ function StarterIcon({ d }: { d: string }) {
 /** Regenerating and editing, which the state offers only where there are versions to keep. */
 const ACTIONS: MessageListActions = ['regenerate', 'rate', 'edit'];
 
-const shown = ({
-  connection,
-  hasMessages,
-  status,
-}: AgentSessionStateValue) => ({ connection, hasMessages, status });
+/** What a card in the conversation asked and could not send, for the line over the composer. */
+const UnsentContext = createContext<string | undefined>(undefined);
 
 /**
- * One conversation: the messages, the composer floating over the bottom of them, and the way into
- * voice mode.
+ * One conversation, as Stream's `AgentSessionView` shows it: the messages, the composer with the
+ * way into voice mode, and what shows while the session opens, fails or is offline.
  *
  * Everything about the conversation is the SDK's `AgentSessionState` (`screen.state`): the
  * question on its way, whether the agent thinks or writes, an error with a way to try again, the
- * reply actions and the Send button turning into Stop. Stream's views show it.
+ * reply actions and the Send button turning into Stop. What is Juno's own goes in the view's slots
+ * (`COMPONENTS`).
  */
 export function ChatView({ screen }: { screen: ChatScreen }) {
-  const { state } = screen;
-  const { failure: screenFailure } = useStore(screen);
-  const { connection, hasMessages, status } = useStateStore(state.state, shown);
-  const [barHeight, setBarHeight] = useState(0);
-  const bar = useRef<HTMLDivElement>(null);
   const { ui, unsent } = useGeneratedUI(screen);
-  const [composer] = useState(() => new MessageComposerState());
-  // A starter picked goes into the composer, to send as it is or change first; the starters
-  // step aside for a question of the person's own.
-  const starters = useStarters(composer, STARTERS);
+  return (
+    <UnsentContext value={unsent}>
+      <AgentSessionView
+        actions={ACTIONS}
+        className="chat"
+        componentFactory={COMPONENTS}
+        state={screen.state}
+        suggestions={STARTERS}
+        ui={ui}
+      />
+    </UnsentContext>
+  );
+}
+
+/**
+ * The composer, with Think harder and voice mode, under a line saying what of the page's own
+ * failed. Why the session could not open, or a question failed, the view says itself.
+ */
+function Composer(props: MessageComposerProps) {
+  const { composerState } = props;
+  const screen = useContext(ChatScreenContext)!;
+  const { failure } = useStore(screen);
+  const unsent = useContext(UnsentContext);
   const { t } = useAgentTranslation();
   // The short title keeps the picked option from crowding the composer on a phone.
   const chatOptions = useMemo(
@@ -118,79 +128,26 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
     [t],
   );
 
-  useEffect(() => {
-    const element = bar.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() =>
-      setBarHeight(element.offsetHeight),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
   // A new conversation opens its session while its first question is written.
   useEffect(
     () =>
-      composer.subscribe(() =>
-        screen.draftChanged(composer.getSnapshot().text),
+      composerState?.subscribe(() =>
+        screen.draftChanged(composerState.getSnapshot().text),
       ),
-    [composer, screen],
+    [composerState, screen],
   );
 
-  const isWelcoming =
-    !hasMessages && (!screen.carriesOn || connection.kind === 'ready');
-  const hasStarters = isWelcoming && starters.suggestions.length > 0;
-  // A question that failed says why itself, with Try again, under the conversation.
-  const openFailure =
-    connection.kind === 'failed' && status.kind !== 'error'
-      ? connection.message
-      : undefined;
-
   return (
-    <div className="chat str-agents">
-      <MessageList
-        actions={ACTIONS}
-        bottomInset={barHeight}
-        componentFactory={COMPONENTS}
-        state={state}
-        // The starters sit under the greeting, and their list unfolds below them.
-        suggestionsView={
-          hasStarters ? (
-            <SuggestionCardDeck
-              {...starters}
-              onSuggestionSend={(prompt) =>
-                sendSuggestion(state, composer, prompt)
-              }
-            />
-          ) : undefined
-        }
-        ui={ui}
+    <>
+      {(failure ?? unsent) && (
+        <p className="failure-pill">{failure ?? unsent}</p>
+      )}
+      <MessageComposer
+        {...props}
+        chatOptions={chatOptions}
+        onStartVoice={() => void screen.talk()}
       />
-      {/* The conversation fades away under the composer, rather than stopping at a hairline. */}
-      <div className="composer-bar" ref={bar}>
-        {(screenFailure ?? unsent) && (
-          <p className="failure-pill">{screenFailure ?? unsent}</p>
-        )}
-        {!screenFailure && !unsent && openFailure && (
-          <p className="failure-pill">
-            {openFailure}{' '}
-            <button
-              className="link-button"
-              onClick={() => state.retry()}
-              type="button"
-            >
-              Try again
-            </button>
-          </p>
-        )}
-        <MessageComposer
-          chatOptions={chatOptions}
-          composerState={composer}
-          onStartVoice={() => void screen.talk()}
-          state={state}
-        />
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -272,29 +229,35 @@ function JunoReply(props: AssistantMessageParams) {
   );
 }
 
-/** What a conversation shows before anything is said, or while a listed one opens. */
+/** What a conversation shows before anything is said. */
 function Empty() {
-  const screen = useContext(ChatScreenContext);
-  const { connection } = useStateStore(screen!.state.state, connectionOf);
-  if (
-    screen?.carriesOn &&
-    (connection.kind === 'idle' || connection.kind === 'connecting')
-  )
-    return <LoadingConversation />;
-  return screen?.incognito ? (
+  return useContext(ChatScreenContext)?.incognito ? (
     <IncognitoWelcome />
   ) : (
     <DefaultSessionEmptyState />
   );
 }
 
-const connectionOf = ({ connection }: AgentSessionStateValue) => ({
-  connection,
+/**
+ * What shows while a session opens: where a listed conversation's messages will be, until they are
+ * read. They show while the session comes back on the router, and nothing covers them meanwhile: a
+ * question asked then is sent once it is ready.
+ */
+function Connecting() {
+  const screen = useContext(ChatScreenContext)!;
+  const { hasMessages } = useStateStore(screen.state.state, messagesOf);
+  return hasMessages ? null : <LoadingConversation />;
+}
+
+const messagesOf = ({ hasMessages }: AgentSessionStateValue) => ({
+  hasMessages,
 });
 
 const COMPONENTS: Partial<AgentSessionComponentFactory> = {
   AssistantMessage: JunoReply,
+  ConnectingView: Connecting,
   EmptyView: Empty,
+  MessageComposer: Composer,
   ReplyActions: AIReplyActionsView,
   // Juno's questions and plans, on cards of their own in its replies.
   ToolViews: { ...userQuestionViews(questions), ...taskPlanViews(plans) },

@@ -255,6 +255,9 @@ export class Dispatch {
       if (open && isLive(open.state.getLatestValue())) {
         return open;
       }
+      // One being closed is let go of before the router has stopped it: a conversation opened
+      // meanwhile would answer the channel beside it.
+      await open?.wait().catch(() => undefined);
       // Ended or failed. Another message waiting on the same one may already have replaced it,
       // in which case that is the one to wait for.
       if (this.answering.get(channel) === pending) {

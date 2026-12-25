@@ -1561,6 +1561,81 @@ describe('loadFolder', () => {
     }
   });
 
+  it('reads agents with the keys the router takes, an empty list included', async () => {
+    for (const [declared, children] of [
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    description: Answers questions about invoices.\n    timeout_ms: 60000\n    max_tool_rounds: -1\n  - {config: returns, tool: ask_returns}\n',
+        [
+          {
+            config: 'billing',
+            tool: 'ask_billing',
+            description: 'Answers questions about invoices.',
+            timeout_ms: 60000,
+            max_tool_rounds: -1,
+          },
+          { config: 'returns', tool: 'ask_returns' },
+        ],
+      ],
+      [
+        'agents: [{config: billing, tool: ask_billing, max_tool_rounds: 0}]\n',
+        [{ config: 'billing', tool: 'ask_billing', max_tool_rounds: 0 }],
+      ],
+      // Whether a value is in range is the router's to say, so it is sent as written.
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: 0\n',
+        [{ config: 'billing', tool: 'ask_billing', timeout_ms: 0 }],
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    description:\n    timeout_ms: ~\n',
+        [{ config: 'billing', tool: 'ask_billing' }],
+      ],
+      ['agents: []\n', []],
+      ['agents:\nllm: llm-fast\n', undefined],
+      ['agents: null\n', undefined],
+      ['agents:\n  # later\n', undefined],
+    ] as const) {
+      const { settings } = await loadFolder(
+        await agentDir({ 'agent.yaml': declared }),
+      );
+      assert.deepEqual(settings?.agents, children, declared);
+    }
+  });
+
+  it('refuses agents it would otherwise have to guess at', async () => {
+    for (const [declared, reason] of [
+      ['agents: billing\n', /agents should be a list/],
+      ['agents:\n  config: billing\n', /agents should be a list/],
+      ['agents:\n  - billing\n', /agents.* mapping with a config and a tool/],
+      [
+        'agents:\n  - tool: ask_billing\n',
+        /agents.* mapping with a config and a tool/,
+      ],
+      [
+        'agents:\n  - config: billing\n',
+        /agents.* mapping with a config and a tool/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    timeout: 60000\n',
+        /unknown agents setting "timeout"/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: 1m\n',
+        /agents\.timeout_ms must be a whole number/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    max_tool_rounds: 2.5\n',
+        /agents\.max_tool_rounds must be a whole number/,
+      ],
+    ] as const) {
+      await assert.rejects(
+        async () => loadFolder(await agentDir({ 'agent.yaml': declared })),
+        (error: Error) =>
+          error instanceof ConfigurationError && reason.test(error.message),
+        declared,
+      );
+    }
+  });
+
   it('reads scheduling, and sends it on a sync', async () => {
     const folder = await loadFolder(
       await agentDir({

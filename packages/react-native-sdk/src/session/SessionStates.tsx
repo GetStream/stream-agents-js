@@ -120,17 +120,19 @@ export const SessionErrorState = ({
   );
 };
 
-export type OfflineBannerProps = {
+type BannerProps = {
+  readonly liveRegion: 'assertive' | 'polite';
   readonly onRetry: () => void;
+  readonly text: string;
 };
 
-/** A line over the conversation while the device is offline, with a button that tries again. */
-export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
+/** A line over the conversation, with a button that tries again. */
+const Banner = ({ liveRegion, onRetry, text }: BannerProps) => {
   const { t } = useAgentTranslation();
   const { colors, shapes } = useAgentTheme();
   return (
     <View
-      accessibilityLiveRegion="polite"
+      accessibilityLiveRegion={liveRegion}
       style={[
         styles.banner,
         {
@@ -140,10 +142,7 @@ export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
       ]}
     >
       <Text style={[styles.bannerText, { color: colors.textPrimary }]}>
-        {t(
-          'session.offlineBanner.text',
-          "You're offline. Messages will send when you're back.",
-        )}
+        {text}
       </Text>
       <Pressable accessibilityRole="button" hitSlop={8} onPress={onRetry}>
         <Text style={[styles.buttonText, { color: colors.accentPrimary }]}>
@@ -151,6 +150,40 @@ export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
         </Text>
       </Pressable>
     </View>
+  );
+};
+
+/** A line over the conversation saying why its session could not open, with a button that tries again. */
+export const ConnectionFailedBanner = ({
+  failed,
+  onRetry,
+}: SessionErrorStateProps) => {
+  const { t } = useAgentTranslation();
+  return (
+    <Banner
+      liveRegion="assertive"
+      onRetry={onRetry}
+      text={sessionFailureText(failed, t).message}
+    />
+  );
+};
+
+export type OfflineBannerProps = {
+  readonly onRetry: () => void;
+};
+
+/** A line over the conversation while the device is offline, with a button that tries again. */
+export const OfflineBanner = ({ onRetry }: OfflineBannerProps) => {
+  const { t } = useAgentTranslation();
+  return (
+    <Banner
+      liveRegion="polite"
+      onRetry={onRetry}
+      text={t(
+        'session.offlineBanner.text',
+        "You're offline. Messages will send when you're back.",
+      )}
+    />
   );
 };
 
@@ -179,6 +212,7 @@ export const DefaultSessionFooter = ({
     <View style={styles.footer} testID="ai-session-footer">
       {label ? <AITypingIndicatorView text={label} /> : null}
       <ToolCallsPanel
+        onDeclineAuthorization={(id) => state.declineToolAuthorization(id)}
         onRetryAuthorization={(call) => state.retryToolAuthorization(call)}
         showToolCalls
         toolCalls={toolCalls}
@@ -242,7 +276,7 @@ const styles = StyleSheet.create({
   empty: {
     alignItems: 'center',
     gap: primitives.spacingXs,
-    padding: primitives.spacingXl,
+    paddingHorizontal: primitives.spacingXl,
   },
   error: { gap: primitives.spacingXs },
   errorText: { textAlign: 'auto' },

@@ -21,6 +21,9 @@ import { Store } from './store';
 /** How many messages are read at a time. */
 export const PAGE_SIZE = 30;
 
+/** How long after the last letter a session that could not open is tried again, in milliseconds. */
+const RETRY_AFTER = 600;
+
 /** What a screen does with the router, handed in so the screen itself holds no client. */
 export interface ChatScreenDeps {
   /**
@@ -111,6 +114,8 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
   /** The session once something was asked in it or said on its call. A new conversation joins the list then. */
   private usedSessionId: string | undefined;
   private stopVoice: (() => void) | undefined;
+  /** Tries the session again once the person stops writing. */
+  private retry: ReturnType<typeof setTimeout> | undefined;
   private left = false;
 
   /**
@@ -151,10 +156,18 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
     );
   }
 
-  /** Follows what the person is writing, to open a new conversation's session meanwhile. */
+  /**
+   * Follows what the person is writing, to open a new conversation's session meanwhile. One that
+   * could not open is tried again once they pause, rather than with every letter.
+   */
   draftChanged(text: string): void {
+    clearTimeout(this.retry);
     if (this.sessionId || !text || this.left || this.get().session) return;
-    this.state.open();
+    if (this.state.state.getLatestValue().connection.kind !== 'failed') {
+      this.state.open();
+      return;
+    }
+    this.retry = setTimeout(() => this.state.open(), RETRY_AFTER);
   }
 
   /**
@@ -333,6 +346,7 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
     if (this.left) return;
     this.hangUp();
     this.left = true;
+    clearTimeout(this.retry);
     for (const stop of this.stops.splice(0)) stop();
     void this.closeState();
   }

@@ -28,6 +28,7 @@ import {
 import { inPage, offPage } from './device.js';
 import { type Connection, TestRouter } from './router.js';
 import { useFakeClock } from './clock.js';
+import { until } from './stream-chat.js';
 
 /** A session as the router describes one, with only the fields a test cares about set. */
 function session(over: Partial<Schemas['Session']> = {}): Schemas['Session'] {
@@ -442,10 +443,133 @@ describe('sessions', () => {
         router.requestsTo('POST', '/v1/agents/sessions/session-4/stop').length,
         1,
       );
-      // The socket may open before the stop is answered, and closes with the session.
       await starting.catch(() => undefined);
       await held.wait();
       assert.equal(held.state.getLatestValue().connection.kind, 'closed');
+    });
+
+    describe('closed while its socket is dialled', () => {
+      let reached: string[];
+      let answerStop: () => void;
+
+      beforeEach(() => {
+        reached = [];
+        const stopAnswered = new Promise<void>((resolve) => {
+          answerStop = resolve;
+        });
+        router.serve('POST', '/v1/agents/sessions/session-4/stop', async () => {
+          reached.push('stop');
+          await stopAnswered;
+          return { status: 204 };
+        });
+        router.refuseSockets(() => {
+          reached.push('dial');
+          return false;
+        });
+      });
+
+      /** Lets a dial that should not come reach the router, then answers the stop. */
+      const settle = async (held: Session, closing: Promise<void>) => {
+        await until(() => reached.includes('stop'));
+        await router.socketWithin(50);
+        answerStop();
+        await closing;
+        assert.deepEqual(held.state.getLatestValue().connection, {
+          kind: 'closed',
+          reason: 'user',
+        });
+      };
+
+      it('opens no socket for a start() during the close, which would reopen it', async () => {
+        const held = await api
+          .agent('docs')
+          .sessions.attach('session-4', { start: false });
+
+        const closing = held.close();
+        await until(() => reached.includes('stop'));
+        const starting = held.start().catch((cause: unknown) => cause);
+        await settle(held, closing);
+
+        assert.ok((await starting) instanceof SocketClosedError);
+        assert.deepEqual(reached, ['stop']);
+      });
+
+      it('opens no socket once the resume it waited for has answered', async () => {
+        let answerResume: () => void = () => undefined;
+        const resumeAnswered = new Promise<void>((resolve) => {
+          answerResume = resolve;
+        });
+        router.serve(
+          'POST',
+          '/v1/agents/sessions/session-4/resume',
+          async () => {
+            reached.push('resume');
+            await resumeAnswered;
+            return { body: session({ id: 'session-4', state: 'live' }) };
+          },
+        );
+        const held = await api.agent('docs').sessions.attach('session-4', {
+          tool_timeout_ms: 180_000,
+          start: false,
+        });
+
+        const starting = held.start().catch((cause: unknown) => cause);
+        await until(() => reached.includes('resume'));
+        const closing = held.close();
+        answerResume();
+        await settle(held, closing);
+
+        const error = await starting;
+        assert.ok(error instanceof SocketClosedError);
+        assert.match(error.message, /is being closed/);
+        assert.deepEqual(reached, ['resume', 'stop']);
+      });
+
+      it('says it is being closed to a start() right after close()', async () => {
+        const held = await api
+          .agent('docs')
+          .sessions.attach('session-4', { start: false });
+
+        const closing = held.close();
+        const starting = held.start().catch((cause: unknown) => cause);
+        await settle(held, closing);
+
+        const error = await starting;
+        assert.ok(error instanceof SocketClosedError);
+        assert.match(error.message, /is being closed/);
+        assert.deepEqual(reached, ['stop']);
+      });
+
+      for (const dialling of [false, true]) {
+        it(`reads as let go of while it is stopped, ${dialling ? 'its socket being dialled' : 'never started'}`, async () => {
+          const held = await api
+            .agent('docs')
+            .sessions.attach('session-4', { start: false });
+          const starting = dialling
+            ? held.start().catch(() => undefined)
+            : undefined;
+
+          const closing = held.close();
+          await until(() => reached.includes('stop'));
+          const { connection } = held.state.getLatestValue();
+          await settle(held, closing);
+          await starting;
+          assert.deepEqual(connection, { kind: 'closed', reason: 'detached' });
+        });
+      }
+
+      it('never dials after the stop when start() was already dialling', async () => {
+        const held = await api
+          .agent('docs')
+          .sessions.attach('session-4', { start: false });
+
+        const starting = held.start().catch((cause: unknown) => cause);
+        const closing = held.close();
+        await settle(held, closing);
+
+        await starting;
+        assert.equal(reached.at(-1), 'stop');
+      });
     });
 
     it('ends one never started as let go of when close fails, rather than leaving wait() on a live one', async () => {

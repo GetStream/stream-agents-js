@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {
   AgentSessionState,
   type AgentSessionStateOptions,
+  type AgentSessionStateValue,
   type AIMessage,
   type AIToolCall,
 } from '../src/chat.js';
-import { StreamAgents, Tools } from '../src/index.js';
+import { RouterError, StreamAgents, Tools } from '../src/index.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
 import { type Answer, type Connection, TestRouter } from './router.js';
 import {
@@ -26,6 +28,7 @@ const SESSIONS = '/v1/agents/sessions';
 const RESPONSES = '/v1/agents/sessions/sess_1/responses';
 const PENDING = '__pending_user_message__';
 const COULD_NOT_ANSWER = "The agent couldn't answer.";
+const OFFLINE = "You're offline. Check your internet connection and try again.";
 
 /** The support agent's session, held in the channel `agent:support-1`, opened for john. */
 const KEPT = {
@@ -1566,6 +1569,30 @@ describe('AgentSessionState', () => {
     assert.equal(asked()[0]?.['text'], 'Please try connecting GitHub again.');
   });
 
+  it('dismisses a sign-in that expired, with nothing sent to the agent', async () => {
+    const { conversation, frames, value } = await opened([
+      question('q0', 1),
+      reply('r1', 2, '', [
+        {
+          type: 'ai_tool_call',
+          id: 'call_gh',
+          name: 'list_issues',
+          status: 'failed',
+          authorization: { title: 'Connect GitHub', status: 'expired' },
+        },
+      ]),
+    ]);
+    const card = () => callIn(value().messages, 'call_gh')?.authorization;
+    assert.equal(card()?.canRetry, true);
+
+    conversation.declineToolAuthorization('call_gh');
+    assert.deepEqual([card()?.canRetry, card()?.status], [false, 'declined']);
+    assert.equal(
+      frames.some((frame) => frame['type'] === 'tool_approval'),
+      false,
+    );
+  });
+
   describe('its session', () => {
     it('opens the session with the first question when it does not start at once', async () => {
       await channelOf([]);
@@ -1978,6 +2005,126 @@ describe('AgentSessionState', () => {
       } finally {
         restore();
       }
+    });
+
+    describe('once the network is back', () => {
+      let network: TestNetworkSource;
+      let reachable: boolean;
+
+      beforeEach(() => {
+        network = new TestNetworkSource();
+        setNetworkSource(network);
+        reachable = true;
+      });
+
+      afterEach(() => setNetworkSource(undefined));
+
+      const goOffline = () => {
+        reachable = false;
+        network.set(true);
+      };
+      const comeBack = () => {
+        reachable = true;
+        network.set(false);
+      };
+      /** Has the router reached only while the device has its network. */
+      const serveWhileReachable = () =>
+        router.serve('POST', RESPONSES, () =>
+          reachable ? ANSWERING : { drop: true },
+        );
+      const failedOffline = async (value: () => AgentSessionStateValue) => {
+        await until(
+          () => value().status.kind === 'error',
+          'the failure never showed',
+        );
+        const { status } = value();
+        assert.equal(status.kind === 'error' && status.message, OFFLINE);
+      };
+
+      it('sends the question that failed for want of it, under the same id', async () => {
+        serveWhileReachable();
+        const { conversation, value } = await opened();
+        goOffline();
+        conversation.createResponse('Where is my order?');
+        await failedOffline(value);
+        const before = asked();
+
+        comeBack();
+
+        await until(
+          () => asked().length > before.length,
+          'the question was never sent again',
+        );
+        assert.equal(asked().at(-1)?.['request_id'], before[0]?.['request_id']);
+        assert.equal(value().status.kind === 'error', false);
+        assert.equal(value().isOffline, false);
+      });
+
+      it('opens the session that could not open for want of it', async () => {
+        await channelOf([]);
+        let attempts = 0;
+        goOffline();
+        const conversation = AgentSessionState.create(() => {
+          attempts += 1;
+          return reachable
+            ? api.agent('support').sessions.create()
+            : Promise.reject(
+                new RouterError(0, `POST ${SESSIONS}`, 'unreachable'),
+              );
+        });
+        const value = held(conversation);
+        await until(
+          () => value().connection.kind === 'failed',
+          'the failure never showed',
+        );
+
+        comeBack();
+
+        await router.socket();
+        await until(
+          () => value().connection.kind === 'ready',
+          'the session never opened again',
+        );
+        assert.equal(value().isOffline, false);
+        assert.ok(attempts > 1);
+      });
+
+      it('leaves a question the person dismissed unsent', async () => {
+        serveWhileReachable();
+        const { conversation, value } = await opened();
+        goOffline();
+        conversation.createResponse('Where is my order?');
+        await failedOffline(value);
+        conversation.clearError();
+        const before = asked().length;
+
+        comeBack();
+
+        await delay(50);
+        assert.equal(asked().length, before);
+        assert.equal(value().messages.length, 0);
+      });
+
+      it('leaves a question the router refused for the person to retry', async () => {
+        router.serve('POST', RESPONSES, {
+          status: 400,
+          body: { error: { message: 'too long', code: 'validation_failed' } },
+        });
+        const { conversation, value } = await opened();
+        conversation.createResponse('Where is my order?');
+        await until(
+          () => value().status.kind === 'error',
+          'the failure never showed',
+        );
+        const before = asked().length;
+
+        goOffline();
+        comeBack();
+
+        await delay(50);
+        assert.equal(asked().length, before);
+        assert.equal(value().status.kind, 'error');
+      });
     });
 
     it('shows the device offline from the network source the app set, where there is no browser to ask', async () => {

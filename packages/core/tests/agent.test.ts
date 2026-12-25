@@ -1531,6 +1531,27 @@ describe('Agent', () => {
         }
       });
 
+      it('sends agents as the router takes them, an empty list included, and none when agent.yaml names none', async () => {
+        const body = await synced(
+          'name: jean\nmode: text\nagents:\n  - config: billing\n    tool: ask_billing\n    description: Answers questions about invoices.\n    timeout_ms: 60000\n    max_tool_rounds: 4\n',
+        );
+        assert.deepEqual(body['agents'], [
+          {
+            config: 'billing',
+            tool: 'ask_billing',
+            description: 'Answers questions about invoices.',
+            timeout_ms: 60000,
+            max_tool_rounds: 4,
+          },
+        ]);
+
+        const emptied = await synced('name: jean\nagents: []\n');
+        assert.deepEqual(emptied['agents'], []);
+
+        const silent = await synced('name: jean\nllm: llm-fast\n');
+        assert.equal('agents' in silent, false);
+      });
+
       it('refuses limits Go would refuse, naming what is wrong', async () => {
         for (const [declared, reason] of [
           ['limits: 5\n', /limits is a mapping/],

@@ -1,5 +1,6 @@
 import {
   AgentSessionState,
+  type AgentSessionStateValue,
   type AIMessage,
 } from '@stream-io/stream-agents/chat';
 import {
@@ -9,6 +10,8 @@ import {
   within,
 } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardController } from 'react-native-keyboard-controller';
+import { getAnimatedStyle } from 'react-native-reanimated';
 
 import { thinkHarderChatOption } from '../src/composer/chat-options/thinkHarder';
 import {
@@ -38,6 +41,11 @@ const show = (
       <AgentSessionView state={state} {...props} />
     </GestureHandlerRootView>,
   );
+
+// Reanimated types this as its web stub, which takes nothing.
+const animatedStyleOf = getAnimatedStyle as unknown as (view: {
+  props: Record<string, unknown>;
+}) => object;
 
 const input = () => screen.queryByPlaceholderText('Ask anything');
 
@@ -101,7 +109,11 @@ describe('AgentSessionView', () => {
 
   it('shows why the session failed in place of the conversation, with a retry', async () => {
     await show(
-      AgentSessionState.preview({ connection: failed(false), reply: null }),
+      AgentSessionState.preview({
+        connection: failed(false),
+        messages: [],
+        reply: null,
+      }),
     );
     expect(screen.getByText("Couldn't connect")).toBeTruthy();
     expect(screen.getByText("The agent wasn't found")).toBeTruthy();
@@ -112,9 +124,35 @@ describe('AgentSessionView', () => {
 
   it("says the device is offline, not the session's error, when that is why it failed", async () => {
     await show(
-      AgentSessionState.preview({ connection: failed(true), reply: null }),
+      AgentSessionState.preview({
+        connection: failed(true),
+        messages: [],
+        reply: null,
+      }),
     );
     expect(screen.getByText("You're offline")).toBeTruthy();
+    expect(screen.queryByText("The agent wasn't found")).toBeNull();
+  });
+
+  // Defect: the messages and the composer going away when a session could not open again.
+  it('keeps the messages and what is written when the session could not open again, and says why', async () => {
+    const state = AgentSessionState.preview({
+      messages: conversation,
+      reply: null,
+    });
+    await show(state);
+    fireEvent.changeText(input()!, 'And tomorrow?');
+
+    await update(() => state.state.partialNext({ connection: failed(false) }));
+    expect(screen.getByText('Sunny, 24°C.')).toBeTruthy();
+    expect(input()?.props.value).toBe('And tomorrow?');
+    expect(screen.queryByText("Couldn't connect")).toBeNull();
+    expect(screen.getByText("The agent wasn't found")).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+
+    await update(() =>
+      state.state.partialNext({ connection: { kind: 'ready' } }),
+    );
     expect(screen.queryByText("The agent wasn't found")).toBeNull();
   });
 
@@ -139,7 +177,7 @@ describe('AgentSessionView', () => {
     expect(input()).toBeTruthy();
   });
 
-  it('shows that it connects in place of an empty conversation, and over one it already has', async () => {
+  it('shows that it connects in place of an empty conversation, and over one that had a session', async () => {
     const connecting = { kind: 'connecting' } as const;
     const fresh = await show(
       AgentSessionState.preview({
@@ -154,17 +192,78 @@ describe('AgentSessionView', () => {
     expect(input()).toBeNull();
     fresh.unmount();
 
+    // The first question of a new conversation shows on its own while its first session opens.
+    const state = AgentSessionState.preview({
+      connection: connecting,
+      messages: conversation,
+      reply: null,
+    });
+    await show(state);
+    expect(screen.queryByText('Connecting…')).toBeNull();
+
     // A conversation that reconnects keeps its messages, and the composer to write the next one.
-    await show(
-      AgentSessionState.preview({
-        connection: connecting,
-        messages: conversation,
-        reply: null,
+    await update(() =>
+      state.state.partialNext({
+        session: {} as NonNullable<AgentSessionStateValue['session']>,
       }),
     );
     expect(screen.getByText('Connecting…')).toBeTruthy();
     expect(screen.getByText('Sunny, 24°C.')).toBeTruthy();
     expect(input()).toBeTruthy();
+  });
+
+  // Defect: the composer going away, and the keyboard with it, under the person writing in it.
+  it('keeps the greeting and what is written while a new conversation opens, or could not', async () => {
+    const state = AgentSessionState.preview({
+      connection: { kind: 'idle' },
+      messages: [],
+      reply: null,
+    });
+    await show(state);
+    fireEvent.changeText(input()!, 'Plan a trip');
+
+    await update(() =>
+      state.state.partialNext({ connection: { kind: 'connecting' } }),
+    );
+    expect(screen.queryByText('Connecting…')).toBeNull();
+    expect(screen.getByTestId('ai-session-empty')).toBeTruthy();
+    expect(input()?.props.value).toBe('Plan a trip');
+
+    await update(() => state.state.partialNext({ connection: failed(false) }));
+    expect(screen.queryByText("Couldn't connect")).toBeNull();
+    expect(input()?.props.value).toBe('Plan a trip');
+  });
+
+  // Defect: centered as if the keyboard were down, so partly behind the composer riding it.
+  it('shows that it connects above the keyboard', async () => {
+    const closed = KeyboardController.state();
+    const keyboard = jest
+      .mocked(KeyboardController.state)
+      .mockReturnValue({ ...closed, height: 300 });
+    try {
+      const state = AgentSessionState.preview({
+        messages: conversation,
+        reply: null,
+      });
+      await show(state);
+      await update(() =>
+        state.state.partialNext({
+          connection: { kind: 'connecting' },
+          session: {} as NonNullable<AgentSessionStateValue['session']>,
+        }),
+      );
+      // The composer's height, as `layOut` gives it, and the keyboard's.
+      expect(
+        animatedStyleOf(screen.getByTestId('ai-session-connecting')),
+      ).toMatchObject({ paddingBottom: 60 + 300 });
+      // The messages under it still scroll.
+      expect(screen.getByTestId('ai-session-connecting')).toHaveProp(
+        'pointerEvents',
+        'none',
+      );
+    } finally {
+      keyboard.mockReturnValue(closed);
+    }
   });
 
   it('puts a picked starter in the composer to send, and offers starters only while the conversation is empty', async () => {
@@ -192,40 +291,29 @@ describe('AgentSessionView', () => {
     state.interrupt();
   });
 
-  it('offers its starters under the greeting, and has the top bar close their list, taking the picked prompt out of the composer', async () => {
-    const bars: { open: boolean; close: () => void }[] = [];
+  it('offers its starters under the greeting, and again once the picked one is taken out of the composer', async () => {
     await show(AgentSessionState.preview({ messages: [], reply: null }), {
-      componentFactory: {
-        TopBar: ({ closeSuggestions, suggestionsOpen }) => {
-          bars.push({ close: closeSuggestions, open: suggestionsOpen });
-          return null;
-        },
-      },
       suggestions: ['Where is my order?', 'Track a parcel'],
     });
-    expect(
+    const starters = () =>
       within(screen.getByTestId('ai-message-list-empty')).getByTestId(
         'ai-suggestions',
-      ),
-    ).toBeTruthy();
-
-    fireEvent.press(
-      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
-    );
-    expect(bars.at(-1)?.open).toBe(true);
-    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
-      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
-    });
+      );
+    const layOut = () =>
+      fireEvent(starters(), 'layout', {
+        nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
+      });
+    layOut();
+    fireEvent.press(within(starters()).getByRole('button'));
+    layOut();
     fireEvent.press(screen.getByRole('button', { name: 'Track a parcel' }));
     await waitFor(() => expect(input()?.props.value).toBe('Track a parcel'));
+    expect(screen.queryByTestId('ai-suggestions')).toBeNull();
 
-    await update(() => bars.at(-1)?.close());
-    expect(bars.at(-1)?.open).toBe(false);
-    expect(input()?.props.value).toBe('');
+    // Starters gone for good after a pick, or their list left open behind the composer.
+    fireEvent.changeText(input()!, '');
     await waitFor(() =>
-      expect(
-        within(screen.getByTestId('ai-suggestions')).getAllByRole('button'),
-      ).toHaveLength(1),
+      expect(within(starters()).getAllByRole('button')).toHaveLength(1),
     );
   });
 
@@ -259,51 +347,6 @@ describe('AgentSessionView', () => {
     expect(createResponse).toHaveBeenCalledWith('Plan my trip', {
       reasoningEffort: option.reasoningEffort,
     });
-    state.interrupt();
-  });
-
-  it("asks a card's prompt at once from its button, past the composer, with the way to ask picked there", async () => {
-    const state = AgentSessionState.preview({ messages: [], reply: null });
-    const createResponse = jest.spyOn(state, 'createResponse');
-    const option = thinkHarderChatOption(englishT);
-    const WithOptions = (props: MessageComposerProps) => (
-      <MessageComposer {...props} chatOptions={[option]} />
-    );
-    const bars: boolean[] = [];
-    await show(state, {
-      componentFactory: {
-        MessageComposer: WithOptions,
-        TopBar: ({ suggestionsOpen }) => {
-          bars.push(suggestionsOpen);
-          return null;
-        },
-      },
-      suggestions: [
-        { actionTitle: 'Check my calendar', title: 'My calendar' },
-        'Track a parcel',
-      ],
-    });
-    fireEvent.press(screen.getByRole('button', { name: 'Add files' }));
-    fireEvent.press(screen.getByRole('radio'));
-    await waitFor(() =>
-      expect(screen.queryByTestId('ai-composer-attach-menu')).toBeNull(),
-    );
-    fireEvent.press(
-      within(screen.getByTestId('ai-suggestions')).getByRole('button'),
-    );
-    fireEvent(screen.getByTestId('ai-suggestions'), 'layout', {
-      nativeEvent: { layout: { height: 800, width: 400, x: 0, y: 0 } },
-    });
-    fireEvent.press(screen.getByRole('button', { name: 'Check my calendar' }));
-
-    // The button put the prompt in the composer, or went without the effort picked there.
-    expect(createResponse).toHaveBeenCalledWith('My calendar', {
-      reasoningEffort: option.reasoningEffort,
-    });
-    expect(input()?.props.value).toBe('');
-    expect(bars.at(-1)).toBe(false);
-    await update(() => undefined);
-    expect(screen.queryByTestId('ai-suggestions')).toBeNull();
     state.interrupt();
   });
 

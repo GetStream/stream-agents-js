@@ -2,8 +2,8 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import type { ComposerAttachment } from './MessageComposerState';
 
-/** A photo the person picked or took, before the composer gives it an id. */
-export type PickedPhoto = Omit<ComposerAttachment, 'id'>;
+/** A photo or a file the person picked, before the composer gives it an id. */
+export type PickedAttachment = Omit<ComposerAttachment, 'id'>;
 
 /**
  * The system's photo library and camera, through `react-native-image-picker` or
@@ -13,9 +13,9 @@ export type PickedPhoto = Omit<ComposerAttachment, 'id'>;
  */
 export type MediaPicker = {
   /** Photos from the library, up to `limit`. None when the person cancels or may not pick. */
-  readonly pickPhotos: (limit: number) => Promise<PickedPhoto[]>;
+  readonly pickPhotos: (limit: number) => Promise<PickedAttachment[]>;
   /** A photo from the camera. None when the person cancels or may not take one. */
-  readonly takePhoto: () => Promise<PickedPhoto[]>;
+  readonly takePhoto: () => Promise<PickedAttachment[]>;
 };
 
 // Only the parts of the optional pickers read here.
@@ -86,7 +86,7 @@ type Asset = {
 const photoOf = (
   { fileName, fileSize, height, mimeType, uri, width }: Asset,
   fromCamera: boolean,
-): PickedPhoto => ({
+): PickedAttachment => ({
   uri,
   name: fileName ?? (fromCamera ? cameraPhotoName(uri) : undefined),
   mimeType,

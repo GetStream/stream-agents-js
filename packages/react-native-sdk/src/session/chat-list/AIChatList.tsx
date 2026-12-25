@@ -14,6 +14,7 @@ import type {
 } from '@legendapp/list/react-native';
 
 import { EmptyLiftContext } from './emptyLift';
+import { EndContentContext } from './endContent';
 import {
   type RiseFromComposer,
   RiseFromComposerContext,
@@ -90,7 +91,7 @@ const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
         'Scroll to bottom',
       )}
       accessibilityRole="button"
-      hitSlop={4}
+      hitSlop={2}
       onPress={onPress}
       style={({ pressed }) => [
         styles.scrollButton,
@@ -141,6 +142,7 @@ export const AIChatList = <T,>({
     listProps,
     loadsOlder,
     scrollToEnd,
+    setEndContent,
   } = useChatListController({
     anchorKey,
     bottomInset,
@@ -195,26 +197,28 @@ export const AIChatList = <T,>({
           move, so one mounted while the keyboard is up would leave the first turn under it. The
           keyboard comes up over the list, which makes room for it below the latest turn: the room
           the pinned question leaves takes it first. */}
-      <RiseFromComposerContext.Provider value={rise}>
-        <KeyboardAwareLegendList
-          {...listProps}
-          contentContainerStyle={contentContainerStyle}
-          contentInsetEndAdjustment={composerInset}
-          data={data}
-          drawDistance={DRAW_DISTANCE}
-          getItemType={getItemType}
-          initialScrollAtEnd
-          keyboardOffset={offset}
-          keyboardShouldPersistTaps="handled"
-          keyExtractor={keyExtractor}
-          ListHeaderComponent={loadsOlder ? LoadingOlder : null}
-          maintainVisibleContentPosition
-          recycleItems
-          ref={listRef}
-          renderItem={renderItem}
-          {...(testID ? { testID: `${testID}-list` } : {})}
-        />
-      </RiseFromComposerContext.Provider>
+      <EndContentContext.Provider value={setEndContent}>
+        <RiseFromComposerContext.Provider value={rise}>
+          <KeyboardAwareLegendList
+            {...listProps}
+            contentContainerStyle={contentContainerStyle}
+            contentInsetEndAdjustment={composerInset}
+            data={data}
+            drawDistance={DRAW_DISTANCE}
+            getItemType={getItemType}
+            initialScrollAtEnd
+            keyboardOffset={offset}
+            keyboardShouldPersistTaps="handled"
+            keyExtractor={keyExtractor}
+            ListHeaderComponent={loadsOlder ? LoadingOlder : null}
+            maintainVisibleContentPosition
+            recycleItems
+            ref={listRef}
+            renderItem={renderItem}
+            {...(testID ? { testID: `${testID}-list` } : {})}
+          />
+        </RiseFromComposerContext.Provider>
+      </EndContentContext.Provider>
       {isEmpty ? (
         <Animated.View
           pointerEvents="box-none"
@@ -251,6 +255,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     left: 0,
+    overflow: 'hidden',
     position: 'absolute',
     right: 0,
     top: 0,
@@ -258,16 +263,16 @@ const styles = StyleSheet.create({
   loadingOlder: { alignItems: 'center', paddingTop: primitives.spacingMd },
   scrollButton: {
     alignItems: 'center',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     elevation: 2,
-    height: 40,
+    height: 44,
     justifyContent: 'center',
     shadowColor: '#000000',
     shadowOffset: { height: 2, width: 0 },
     shadowOpacity: 0.14,
     shadowRadius: 3,
-    width: 40,
+    width: 44,
   },
   scrollButtonContainer: {
     alignItems: 'center',

@@ -11,8 +11,10 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration: 260ms;
   --duration-fast: 150ms;
-  /* How wide the conversation's column is, padding included, however wide the pane. */
-  --column: 820px;
+  /* How wide the conversation's column is, its messages and its composer, however wide the pane. */
+  --str-agents__composer-max-width: 820px;
+  /* The conversation is on the page's own background, in either appearance. */
+  --str-agents__background-core-app: var(--bg);
   color-scheme: light;
   font-family:
     system-ui,
@@ -203,83 +205,17 @@ button {
   font-size: 0.85rem;
 }
 
-/* One conversation, with the composer floating over its bottom edge. */
-/* One conversation across the whole pane, so it scrolls from anywhere in it and its scrollbar
-   is on the pane's edge, with what it says in a column down the middle. */
+/* One conversation, Stream's `AgentSessionView`, across the whole pane. */
 .chat {
-  position: relative;
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
   /* A picked conversation rises into place rather than appearing. */
   animation: rise var(--duration) var(--ease) backwards;
 }
 
-/* A gutter the scrollbar's width on both sides, so the column is centred in the pane, as the
-   composer under it is, whether or not the scrollbar takes room. */
-.chat .str-agents__message-list__scroller {
-  scrollbar-gutter: stable both-edges;
-}
-
-.chat .str-agents__message-list__turns,
-.chat .str-agents__message-list__empty {
-  width: 100%;
-  max-width: var(--column);
-  margin-inline: auto;
-}
-
-.chat > :first-child {
-  flex: 1;
-  min-height: 0;
-}
-
-/* Across the pane like the conversation, with the composer in the column. Only the controls
-   take the pointer, so the scrollbar under the bar's edges still scrolls. */
-.composer-bar {
-  position: absolute;
-  inset: auto 0 0 0;
-  padding: 24px max(12px, calc((100% - var(--column)) / 2 + 12px)) 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.composer-bar > * {
-  position: relative;
-  pointer-events: auto;
-}
-
-/* The composer floats in the column, no wider than the SDK's Wide composer. */
-.composer-bar > .str-agents__message-composer__form {
-  align-self: center;
-  width: 100%;
-  max-width: var(--str-agents__composer-max-width);
-}
-
-/* The conversation fades out under the composer, in the column it is in: the bar's own fade, in
-   place of the list's. */
-.chat .str-agents__message-list__edge {
-  display: none;
-}
-
-.composer-bar::before {
-  position: absolute;
-  inset: 0 max(0px, calc((100% - var(--column)) / 2));
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--bg) 85%, transparent) 30%,
-    var(--bg)
-  );
-  content: '';
-}
-
 .failure-pill {
   align-self: center;
-  margin: 0;
+  margin: 0 12px 8px;
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--surface);
@@ -307,12 +243,13 @@ button {
    flashes it, then shimmers until the messages take its place. It sits at the top, where the
    first question will, rather than in the middle as the greeting does. */
 .loading-conversation {
-  align-self: flex-start;
+  align-self: center;
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  padding-top: 1rem;
+  max-width: var(--str-agents__message-list-max-width);
+  padding: 1rem;
   animation: fade-in var(--duration) 200ms var(--ease) backwards;
 }
 

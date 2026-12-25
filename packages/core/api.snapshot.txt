@@ -479,6 +479,7 @@ interface CreateSessionOptions
     watch?: boolean
 function daytona: () => Sandbox
 interface Declaration
+    agents?: Array<{ readonly config: string; readonly description?: string; readonly max_tool_rounds?: number; readonly timeout_ms?: number; readonly tool: string; }>
     calls?: { readonly end_call?: components['schemas']['EndCallSettings']; readonly keypad?: components['schemas']['KeypadSettings']; readonly press?: components['schemas']['PressSettings']; readonly transfer?: components['schemas']['TransferSettings']; }
     channels?: { readonly identity?: components['schemas']['ChannelIdentity']; readonly imessage?: components['schemas']['ChannelLineRequest']; readonly sms?: components['schemas']['ChannelLineRequest']; readonly whatsapp?: components['schemas']['ChannelLineRequest']; }
     chatChannels?: Array<{ readonly answer?: components['schemas']['ChatChannelAnswer']; readonly type: string; }>
@@ -3277,6 +3278,7 @@ type AgentSessionView = {…}
     body: 'failed' | 'connecting' | 'conversation'
     connecting: boolean
     connection: SessionConnectionState
+    failure: { readonly kind: 'failed'; readonly message: string; readonly cause: Error | undefined; readonly isOffline: boolean; } | undefined
     hasMessages: boolean
     isOffline: boolean
     retry: () => void

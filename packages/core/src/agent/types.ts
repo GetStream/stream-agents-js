@@ -164,6 +164,11 @@ export interface Declaration {
    */
   chatChannels?: Schemas['AgentChatChannel'][];
   /**
+   * The app's other text agents this one may hand work to, each offered to its model as a tool
+   * named `tool`. Undefined leaves the stored list; an empty one removes it.
+   */
+  agents?: Schemas['ChildAgent'][];
+  /**
    * What the agent can do on a phone call: end it, press keys, hear the keys the caller presses
    * and transfer them. The router keeps what it stored for a tool left out here, and
    * for `sip_destinations` left out of `transfer`; `loadFolder` fills in the default of each one
