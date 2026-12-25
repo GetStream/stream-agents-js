@@ -3,6 +3,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import { setVoiceLive } from '../internal/voiceActivity';
 import NativeStreamAgentsAudio from '../native-specs/NativeStreamAgentsAudio';
+import { resolveWebRTC } from './webrtc';
 
 let starting: Promise<void> | undefined;
 /** Counts starts, so a start that failed, or a stop that finished late, leaves a newer call be. */
@@ -99,23 +100,49 @@ export const audioSessionStarted = async (): Promise<void> => {
   }
 };
 
+const microphoneState = () =>
+  resolveWebRTC()?.module.permissions?.query({ name: 'microphone' });
+
+/** Set once Android answered that it won't show its question again. Only asking tells. */
+let isRefusedForGood = false;
+
+/**
+ * Whether the microphone was not allowed yet and can still be asked for. Android doesn't tell one
+ * that was refused from one never asked for, so there it is until asking shows no question.
+ */
+export const isMicrophoneUndecided = async (): Promise<boolean> =>
+  Platform.OS === 'android'
+    ? !isRefusedForGood &&
+      !(await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+      ))
+    : (await microphoneState()) === 'prompt';
+
+/** Shows the system's question for the microphone. Resolves whether it is allowed. */
+export const askForMicrophone = async (): Promise<boolean> =>
+  Platform.OS === 'android'
+    ? requestMicrophone(() => true)
+    : ((await resolveWebRTC()?.module.permissions?.request({
+        name: 'microphone',
+      })) ?? true);
+
 /**
  * Asks for the microphone, as iOS's and Android's `VoiceView` do before a call. Android asks here;
- * iOS asks as the call turns the microphone on. Resolves whether the call can hear the person.
+ * iOS asks as the call turns the microphone on, unless it was refused before. Resolves whether the
+ * call can hear the person.
  */
 export const requestMicrophone = async (
   stillWanted: () => boolean,
 ): Promise<boolean> => {
   if (Platform.OS !== 'android') {
-    return true;
+    return (await microphoneState()) !== 'denied';
   }
   const permission = PermissionsAndroid.PERMISSIONS.RECORD_AUDIO;
   if (await PermissionsAndroid.check(permission)) {
     return true;
   }
   if (!stillWanted()) return false;
-  return (
-    (await PermissionsAndroid.request(permission)) ===
-    PermissionsAndroid.RESULTS.GRANTED
-  );
+  const answer = await PermissionsAndroid.request(permission);
+  isRefusedForGood = answer === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
+  return answer === PermissionsAndroid.RESULTS.GRANTED;
 };
