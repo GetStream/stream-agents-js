@@ -832,6 +832,25 @@ describe('SuggestionCardDeck', () => {
     await waitFor(() => expect(buttons()).toHaveLength(1));
   });
 
+  // Defect: a swipe next to the stack doing nothing, a tap there leaving the keyboard up, or a lone
+  // starter, which has no list to open, taking the touches around it.
+  it('takes a swipe up around the stack too, unless there is only one starter', () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const { rerender } = render(
+      deck({ onSuggestionTap: () => {}, suggestions: starters }),
+    );
+    const stack = () => screen.getByTestId('ai-suggestions');
+    expect(stack().props.hitSlop).toBeGreaterThan(1000);
+    expect(getByGestureTestId('ai-suggestions-open').config.hitSlop).toBe(
+      stack().props.hitSlop,
+    );
+    fireEvent(stack(), 'responderRelease');
+    expect(dismiss).toHaveBeenCalledTimes(1);
+
+    rerender(deck({ onSuggestionTap: () => {}, suggestions: [starters[0]!] }));
+    expect(stack().props.hitSlop).toBeUndefined();
+  });
+
   // Defect: a lone starter opening a list of one, or the prompt lost for the title.
   it('picks a lone starter from the stack, and shows nothing without any', async () => {
     const tapped: string[] = [];

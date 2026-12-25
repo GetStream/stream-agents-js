@@ -30,6 +30,7 @@ export const EmptyConversation = ({
         onLayout={(event) => {
           stage.greeting.value = event.nativeEvent.layout.height;
         }}
+        pointerEvents="box-none"
         style={move}
       >
         {greeting}

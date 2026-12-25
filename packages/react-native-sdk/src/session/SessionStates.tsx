@@ -24,7 +24,7 @@ export const DefaultSessionEmptyState = () => {
   const { t } = useAgentTranslation();
   const { colors } = useAgentTheme();
   return (
-    <View style={styles.empty} testID="ai-session-empty">
+    <View pointerEvents="none" style={styles.empty} testID="ai-session-empty">
       <Text style={[styles.title, { color: colors.textPrimary }]}>
         {t('session.emptyState.title', 'How can I help?')}
       </Text>
