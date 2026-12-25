@@ -28,13 +28,13 @@ import { useDrawerStatus } from 'expo-router/drawer';
 import type { Conversation } from '../agent/conversation';
 import { useSuggestions } from '../components/Starters';
 import { AnsweringContext, tripComponents } from '../components/TripComponents';
-import { useOpenVoiceMode, VoiceMode } from '../components/VoiceMode';
+import { useVoiceMode, VoiceMode, VoiceModeBar } from '../components/VoiceMode';
 import { useAppContext } from '../contexts/AppContext';
 
 const Composer = (props: MessageComposerProps) => {
   const { composerState, state } = props;
   const { startsWriting } = useAppContext();
-  const openVoiceMode = useOpenVoiceMode();
+  const { startCall } = useVoiceMode();
   const { t } = useAgentTranslation();
   const chatOptions = useMemo(() => [thinkHarderChatOption(t)], [t]);
 
@@ -67,7 +67,7 @@ const Composer = (props: MessageComposerProps) => {
     <MessageComposer
       {...props}
       chatOptions={chatOptions}
-      onStartVoice={openVoiceMode}
+      onStartVoice={startCall}
     />
   );
 };
@@ -86,6 +86,7 @@ const COMPONENTS: Partial<AgentSessionComponentFactory> = {
   EmptyView: EmptyState,
   MessageComposer: Composer,
   ReplyActions: AIReplyActionsView,
+  TopBar: VoiceModeBar,
 };
 
 const answeringSelector = ({ status }: AgentSessionStateValue) => ({

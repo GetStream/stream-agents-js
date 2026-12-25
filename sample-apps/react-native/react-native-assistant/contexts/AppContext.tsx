@@ -34,12 +34,15 @@ const deps: ConversationDeps = {
     sessionId
       ? // Handed back before its socket opens, so its channel shows while the router carries it on.
         agentSessions().attach(sessionId, {
+          interim: true,
           start: false,
           tools: deviceTools(),
         })
       : // A conversation keeps the format it starts with: one changing in Settings goes first.
         formatSaved().then(() =>
           agentSessions().create({
+            // A voice call shows the person's words as they say them.
+            interim: true,
             return_url: SIGN_IN_RETURN_URL,
             tools: deviceTools(),
           }),
