@@ -68,4 +68,5 @@ export {
   VoiceCaptionTracker,
   sentenceIn,
 } from './voice/captions.js';
+export type { VoiceChatPrompt } from './voice/chat-prompt.js';
 export { VoiceMeter } from './voice/meter.js';

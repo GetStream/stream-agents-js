@@ -1,130 +1,27 @@
-import { type ReactNode, useRef, useState } from 'react';
-import {
-  I18nManager,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { type ComponentProps, useRef, useState } from 'react';
+import { I18nManager, StyleSheet, Text, TextInput } from 'react-native';
 
 import { useAgentTranslation } from '../i18n';
+import { Dialog, DialogButton, dialogDescription } from '../internal/Dialog';
 import { primitives } from '../internal/tokens';
 import { useAgentTheme } from '../theme/context';
 
-const DialogButton = ({
-  kind,
-  label,
-  onPress,
-}: {
-  readonly kind: 'destructive' | 'primary' | 'secondary';
-  readonly label: string;
-  readonly onPress: () => void;
-}) => {
-  const { colors, history } = useAgentTheme();
-  const look = {
-    destructive: {
-      box: { backgroundColor: colors.buttonDestructiveBg },
-      text: colors.buttonDestructiveTextOnAccent,
-    },
-    primary: {
-      box: { backgroundColor: colors.buttonPrimaryBg },
-      text: colors.buttonPrimaryTextOnAccent,
-    },
-    secondary: {
-      box: { borderColor: colors.buttonSecondaryBorder, borderWidth: 1 },
-      text: colors.buttonSecondaryText,
-    },
-  }[kind];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        look.box,
-        { opacity: pressed ? 0.7 : 1 },
-        history?.dialogButton,
-      ]}
-    >
-      <Text
-        style={[
-          styles.buttonText,
-          { color: look.text },
-          history?.dialogButtonText,
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-};
-
-/** A question over the whole screen. A press around it is a no. */
-const Dialog = ({
-  actions,
-  children,
-  onCancel,
-  title,
-}: {
-  readonly actions: ReactNode;
-  readonly children: ReactNode;
-  readonly onCancel: () => void;
-  readonly title: string;
-}) => {
+/** A dialog of the history's, with a Cancel button. */
+const HistoryDialog = (
+  props: Pick<
+    ComponentProps<typeof Dialog>,
+    'actions' | 'children' | 'onCancel' | 'title'
+  >,
+) => {
   const { t } = useAgentTranslation();
-  const { colors, history } = useAgentTheme();
+  const { history } = useAgentTheme();
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={[styles.screen, { backgroundColor: colors.backgroundCoreScrim }]}
-    >
-      <Pressable
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        onPress={onCancel}
-        style={StyleSheet.absoluteFill}
-        testID="ai-history-dialog-backdrop"
-      />
-      <View
-        accessibilityViewIsModal
-        style={[
-          styles.dialog,
-          { backgroundColor: colors.backgroundCoreElevation1 },
-          history?.dialog,
-        ]}
-      >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          style={styles.scroller}
-        >
-          <View style={styles.words}>
-            <Text
-              accessibilityRole="header"
-              style={[
-                styles.title,
-                { color: colors.textPrimary },
-                history?.dialogTitle,
-              ]}
-            >
-              {title}
-            </Text>
-            {children}
-          </View>
-          <View style={styles.actions}>
-            {actions}
-            <DialogButton
-              kind="secondary"
-              label={t('common.cancel.label', 'Cancel')}
-              onPress={onCancel}
-            />
-          </View>
-        </ScrollView>
-      </View>
-    </KeyboardAvoidingView>
+    <Dialog
+      {...props}
+      backdropTestID="ai-history-dialog-backdrop"
+      cancelLabel={t('common.cancel.label', 'Cancel')}
+      look={history}
+    />
   );
 };
 
@@ -153,10 +50,11 @@ export const RenameDialog = ({
     onDone(typed && typed !== before.trim() ? typed : undefined);
   };
   return (
-    <Dialog
+    <HistoryDialog
       actions={
         <DialogButton
           kind="primary"
+          look={history}
           label={t('history.rename.save.label', 'Save')}
           onPress={save}
         />
@@ -185,7 +83,7 @@ export const RenameDialog = ({
         ]}
         value={title}
       />
-    </Dialog>
+    </HistoryDialog>
   );
 };
 
@@ -202,10 +100,11 @@ export const DeleteDialog = ({
   const { t } = useAgentTranslation();
   const { colors, history } = useAgentTheme();
   return (
-    <Dialog
+    <HistoryDialog
       actions={
         <DialogButton
           kind="destructive"
+          look={history}
           label={t('history.row.delete.label', 'Delete')}
           onPress={onDelete}
         />
@@ -215,7 +114,7 @@ export const DeleteDialog = ({
     >
       <Text
         style={[
-          styles.description,
+          dialogDescription,
           { color: colors.textSecondary },
           history?.dialogDescription,
         ]}
@@ -226,37 +125,11 @@ export const DeleteDialog = ({
           { title: title ?? t('history.untitled.label', 'New conversation') },
         )}
       </Text>
-    </Dialog>
+    </HistoryDialog>
   );
 };
 
 const styles = StyleSheet.create({
-  actions: { gap: primitives.spacingXs },
-  button: {
-    alignItems: 'center',
-    borderRadius: 24,
-    justifyContent: 'center',
-    minHeight: 48,
-    paddingHorizontal: primitives.spacingMd,
-  },
-  buttonText: {
-    fontSize: primitives.typographyFontSizeMd,
-    fontWeight: '600',
-    lineHeight: primitives.typographyLineHeightNormal,
-  },
-  content: { gap: 32, padding: primitives.spacingXl, paddingTop: 32 },
-  description: {
-    fontSize: primitives.typographyFontSizeSm,
-    lineHeight: primitives.typographyLineHeightNormal,
-    textAlign: 'center',
-  },
-  dialog: {
-    borderRadius: 32,
-    flexShrink: 1,
-    maxWidth: '100%',
-    overflow: 'hidden',
-    width: 306,
-  },
   input: {
     alignSelf: 'stretch',
     borderRadius: primitives.radiusXl,
@@ -268,18 +141,4 @@ const styles = StyleSheet.create({
     paddingVertical: primitives.spacingSm,
     textAlign: I18nManager.isRTL ? 'right' : 'left',
   },
-  screen: {
-    alignItems: 'center',
-    flex: 1,
-    justifyContent: 'center',
-    padding: primitives.spacingMd,
-  },
-  scroller: { flexGrow: 0 },
-  title: {
-    fontSize: primitives.typographyFontSizeMd,
-    fontWeight: '600',
-    lineHeight: primitives.typographyLineHeightNormal,
-    textAlign: 'center',
-  },
-  words: { gap: primitives.spacingXs },
 });

@@ -278,6 +278,39 @@ export type SessionConnectionState =
       readonly isOffline: boolean;
     };
 
+/**
+ * How a voice call ended: `ended` once it was joined, `cancelled` when the person hung up before
+ * that, and `failed` when it could not be joined. A set that can grow.
+ */
+export type VoiceCallOutcome = 'ended' | 'cancelled' | 'failed';
+
+/** A voice call made from this device in the conversation, once it is over. */
+export type VoiceCallRecord = {
+  readonly id: string;
+  readonly outcome: VoiceCallOutcome;
+  /** How long it lasted, in milliseconds: undefined for one that was never joined. */
+  readonly durationMs: number | undefined;
+  readonly endedAt: Date;
+  /**
+   * Where it shows, set as something is asked or another call starts: after the turn of the
+   * person's question `questionId`, which is undefined where nothing had been asked before, and
+   * right after the message `messageId` where a call followed. Until then it shows after the latest
+   * message, so the last words of the call, which can arrive after it, stay above it.
+   */
+  readonly after:
+    | {
+        readonly questionId: string | undefined;
+        readonly messageId?: string | undefined;
+      }
+    | undefined;
+};
+
+/** The voice calls of an `AgentSessionState`: `state.voiceCalls`. */
+export type VoiceCallsValue = {
+  /** Oldest first. Kept on this device, while the conversation is open. */
+  readonly calls: readonly VoiceCallRecord[];
+};
+
 /** What an `AgentSessionState` shows: `state.state`. */
 export type AgentSessionStateValue = {
   readonly connection: SessionConnectionState;

@@ -2739,6 +2739,7 @@ class AgentSessionState: typeof AgentSessionState
     interrupt: () => void
     loadOlderMessages: () => Promise<boolean>
     open: () => void
+    placeVoiceCalls: any
     rate: (reply: AIMessage, rating: MessageRating | null) => void
     regenerate: (reply: AIMessage, options?: Pick<AgentSessionResponseOptions, 'reasoningEffort'>) => void
     reset: () => Promise<void>
@@ -2747,6 +2748,7 @@ class AgentSessionState: typeof AgentSessionState
     state: StateStore<AgentSessionStateValue>
     switchBranch: (message: AIMessage, to: 'previous' | 'next') => void
     switchTo: (sessionId: string) => Promise<void>
+    voiceCalls: StateStore<VoiceCallsValue>
 type AgentSessionStateOptions = {…}
     closeOnDispose?: boolean | undefined
     pageSize?: number | undefined
@@ -2916,6 +2918,15 @@ type UIPart = {…}
     isStreaming: boolean
     type: 'ui'
     version: string | undefined
+type VoiceCallOutcome = 'failed' | 'cancelled' | 'ended'
+type VoiceCallRecord = {…}
+    after: { readonly questionId: string | undefined; readonly messageId?: string | undefined; } | undefined
+    durationMs: number | undefined
+    endedAt: Date
+    id: string
+    outcome: VoiceCallOutcome
+type VoiceCallsValue = {…}
+    calls: ReadonlyArray<VoiceCallRecord>
 
 ## @stream-io/stream-agents/voice
 class AudioLevel: typeof AudioLevel
@@ -3025,6 +3036,10 @@ class VoiceCaptionTracker: typeof VoiceCaptionTracker
     spoken: any
     turnId: any
     update: (input: { turn: Turn | undefined; agentIsAudible: boolean; agentIsAnswering: boolean; now: number; elapsed: number; }) => VoiceCaption | undefined
+type VoiceChatPrompt = {…}
+    count: number
+    options: number | undefined
+    turnId: string
 class VoiceMeter: typeof VoiceMeter
     new(audible: number, onset?: number): VoiceMeter
     static HOLD_MS: any
@@ -3123,15 +3138,20 @@ class VoiceState: typeof VoiceState
     follow: any
     following: any
     hangUp: () => void
+    isMicrophoneStarting: any
+    isUnderWay: any
     later: any
     leave: any
     leaving: any
     level: any
+    markChatSeen: () => void
     marked: any
     meter: any
     metering: any
     mode: any
+    over: any
     resumeAudio: () => Promise<void>
+    seenInChat: any
     setAudioOutput: (deviceId: string | undefined) => Promise<void>
     setCameraEnabled: (enabled: boolean) => void
     setMuted: (muted: boolean) => void
@@ -3148,12 +3168,14 @@ type VoiceStatePreviewOptions = {…}
     error?: VoiceTrouble | undefined
     isCallJoined?: boolean | undefined
     isMuted?: boolean | undefined
+    joinedAt?: number | undefined
     onDecideTool?: ((toolCallId: string, allowed: boolean) => void) | undefined
     onHangUp?: (() => void) | undefined
     onStart?: (() => void) | undefined
     pendingApproval?: VoiceToolApproval | undefined
     phase?: VoicePhase | undefined
     toolCalls?: ReadonlyArray<AIToolCall> | undefined
+    waitingInChat?: VoiceChatPrompt | undefined
 type VoiceStateValue = {…}
     audioOutput: string | undefined
     call: VoiceCall | undefined
@@ -3166,9 +3188,11 @@ type VoiceStateValue = {…}
     isCameraEnabled: boolean
     isCameraStarting: boolean
     isMuted: boolean
+    joinedAt: number | undefined
     pendingApproval: VoiceToolApproval | undefined
     phase: VoicePhase
     toolCalls: ReadonlyArray<AIToolCall>
+    waitingInChat: VoiceChatPrompt | undefined
 type VoiceStatus = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 type VoiceToolApproval = {…}
     failed: boolean

@@ -177,6 +177,99 @@ describe('VoiceState on the audio-only call', () => {
     );
   });
 
+  it('keeps each call of the conversation once it is over, with how it ended', async () => {
+    const { state, voice, value, connection } = await opened();
+    const kept = () => state.voiceCalls.getLatestValue().calls;
+    assert.equal(value().joinedAt, undefined);
+
+    voice.start();
+    voice.hangUp();
+    assert.deepEqual(
+      kept().map(({ durationMs, outcome }) => [outcome, durationMs]),
+      [['cancelled', undefined]],
+    );
+
+    await onCall(voice, value, connection);
+    const { joinedAt } = value();
+    assert.ok(joinedAt !== undefined && joinedAt <= Date.now());
+    voice.hangUp();
+    assert.equal(value().joinedAt, undefined);
+    voice.hangUp();
+    assert.deepEqual(
+      kept().map(({ outcome }) => outcome),
+      ['cancelled', 'ended'],
+      'hanging up again adds nothing',
+    );
+    assert.ok(kept()[1]!.durationMs! >= 0);
+    assert.notEqual(kept()[0]!.id, kept()[1]!.id);
+  });
+
+  it('never shows the person as muted while the microphone comes on', async () => {
+    const { voice, value } = await opened();
+    const muted: boolean[] = [];
+    voice.state.subscribeWithSelector(
+      ({ isMuted }) => ({ isMuted }),
+      ({ isMuted }) => muted.push(isMuted),
+    );
+    voice.start();
+    await until(() => log.includes('mic.on'), 'the microphone never came on');
+    await until(() => value().isCallJoined, 'never joined the call');
+    assert.deepEqual(muted, [false]);
+    voice.setMuted(true);
+    await until(() => value().isMuted, 'could not be muted');
+  });
+
+  it('never turns the microphone on when muted while it connects', async () => {
+    const { voice, value } = await opened();
+    voice.start();
+    voice.setMuted(true);
+    assert.equal(value().isMuted, true);
+    await until(
+      () => value().isCallJoined,
+      'this device never joined the call',
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(value().isMuted, true);
+    assert.ok(!log.includes('mic.on'), 'the microphone was turned on');
+  });
+
+  it('keeps a call that could not be joined as failed, once', async () => {
+    router.serve('POST', VOICE, {
+      status: 409,
+      body: { error: { message: 'busy', type: 'conflict', code: 'conflict' } },
+    });
+    const { state, voice, value } = await opened();
+    voice.start();
+    await until(
+      () => value().phase.kind === 'failed',
+      'the failure never showed',
+    );
+    voice.hangUp();
+    const { calls: kept } = state.voiceCalls.getLatestValue();
+    assert.deepEqual(
+      kept.map(({ durationMs, outcome }) => [outcome, durationMs]),
+      [['failed', undefined]],
+    );
+  });
+
+  it('leaves a call at the end of the conversation until something is asked after it', async () => {
+    const { state, voice } = await opened();
+    const last = () => state.voiceCalls.getLatestValue().calls.at(-1)!;
+    voice.start();
+    voice.hangUp();
+    assert.equal(last().after, undefined);
+    state.createResponse('Send me that as text');
+    assert.deepEqual(last().after, { questionId: undefined });
+  });
+
+  it('starts another conversation with no calls', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    await state.reset();
+    assert.equal(voice.state.getLatestValue().isActive, false);
+    assert.deepEqual(state.voiceCalls.getLatestValue().calls, []);
+  });
+
   it('hangs up when voice is stopped elsewhere, without stopping it again', async () => {
     const { voice, value, connection } = await opened();
     await onCall(voice, value, connection);

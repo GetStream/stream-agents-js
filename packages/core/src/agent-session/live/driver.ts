@@ -261,6 +261,8 @@ class LiveConversation {
   private generation = 0;
   /** The replies the person stopped, which no longer count as being written. */
   private stopped = new Set<string>();
+  /** The latest reply written during a call. */
+  private replyOnCall: string | undefined;
   private error: Failure | undefined;
   private stopping: Promise<void> | undefined;
   private replyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1378,13 +1380,14 @@ class LiveConversation {
       exchange?.state === 'waiting'
         ? exchange.hiddenIn(this.received)
         : undefined;
+    const said = this.saidReply();
     const shown = this.received
       .filter(
         (message) =>
           !hidden?.has(message.id) &&
           !(this.stopped.has(message.id) && hasEmptyContent(message)),
       )
-      .map((message) => this.overlay(message));
+      .map((message) => this.overlay(message, message === said));
     const status = this.currentStatus(shown);
     const pending = this.pendingMessage();
     if (pending) {
@@ -1416,6 +1419,26 @@ class LiveConversation {
       isSwitchingBranch: this.switching !== undefined,
       ratings: current.ratings,
     });
+  }
+
+  /**
+   * The latest reply once an agent on a call has written all of it, during the call and after. The
+   * router keeps it open until the next one begins, as it does every reply the agent speaks.
+   */
+  private saidReply(): AIMessage | undefined {
+    const session = this.chat.state.getLatestValue().session;
+    const now = session?.state.getLatestValue();
+    const last = this.received.at(-1);
+    if (!last?.isGenerating || hasEmptyContent(last)) {
+      return undefined;
+    }
+    if (now?.isOnCall) {
+      this.replyOnCall = last.id;
+    }
+    return last.id === this.replyOnCall &&
+      (now?.activity.kind ?? 'idle') === 'idle'
+      ? last
+      : undefined;
   }
 
   /** What the agent is doing about the latest question, as the kit's controller reads it. */
@@ -1488,9 +1511,13 @@ class LiveConversation {
     return message;
   }
 
-  /** `message` with each answer on its way, or failed, on its call's card, and stopped once the person stopped it. */
-  private overlay(message: AIMessage): AIMessage {
-    const halted = message.isGenerating && this.stopped.has(message.id);
+  /**
+   * `message` with each answer on its way, or failed, on its call's card, and no longer being
+   * written once the person stopped it or all of it `isSaid`.
+   */
+  private overlay(message: AIMessage, isSaid: boolean): AIMessage {
+    const halted =
+      message.isGenerating && (isSaid || this.stopped.has(message.id));
     let key = halted ? 'stopped' : '';
     for (const part of message.parts) {
       const decision =
