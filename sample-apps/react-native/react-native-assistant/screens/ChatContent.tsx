@@ -73,7 +73,9 @@ const Composer = (props: MessageComposerProps) => {
 };
 
 const EmptyState = () => (
-  <Text style={styles.emptyText}>What can I help with ?</Text>
+  <View pointerEvents="none">
+    <Text style={styles.emptyText}>What can I help with ?</Text>
+  </View>
 );
 
 // Any reply can be written again and any question edited: the router keeps the earlier versions,
@@ -174,7 +176,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emptyText: { fontSize: 24, fontWeight: 'bold', pointerEvents: 'none' },
+  emptyText: { fontSize: 24, fontWeight: 'bold' },
   failureText: {
     color: '#B00020',
     fontSize: 15,
