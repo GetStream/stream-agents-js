@@ -1635,7 +1635,7 @@ describe('Agent', () => {
             '  memory_gb: 4',
             '  network: true',
             '  allowed_domains: [api.example.com]',
-            '  network_allow_list: [10.0.0.0/8]',
+            '  network_allow_list: [203.0.113.0/24]',
             '',
           ].join('\n'),
         );
@@ -1646,7 +1646,7 @@ describe('Agent', () => {
           memory_gb: 4,
           network: true,
           allowed_domains: ['api.example.com'],
-          network_allow_list: ['10.0.0.0/8'],
+          network_allow_list: ['203.0.113.0/24'],
         });
       });
 

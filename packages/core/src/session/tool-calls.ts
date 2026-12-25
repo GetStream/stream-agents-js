@@ -49,7 +49,13 @@ export function toolCallStateOf(frame: Frame): ToolCallState | undefined {
     return undefined;
   }
   const optional = (
-    key: 'display_title' | 'progress' | 'approved_at' | 'rejected_at' | 'error',
+    key:
+      | 'parent_tool_call_id'
+      | 'display_title'
+      | 'progress'
+      | 'approved_at'
+      | 'rejected_at'
+      | 'error',
   ) => (text(frame, key) === '' ? {} : { [key]: text(frame, key) });
   const custom = nested(frame, 'custom');
   return Object.freeze({
@@ -60,6 +66,7 @@ export function toolCallStateOf(frame: Frame): ToolCallState | undefined {
     status: text(frame, 'status') as ToolCallStatus,
     started_at: text(frame, 'started_at'),
     duration_ms: number(frame, 'duration_ms'),
+    ...optional('parent_tool_call_id'),
     ...optional('display_title'),
     ...optional('progress'),
     ...optional('approved_at'),

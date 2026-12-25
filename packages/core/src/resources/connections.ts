@@ -169,6 +169,24 @@ export class Connections {
     });
   }
 
+  /**
+   * Sets whether a connection of a custom connector takes the edits its MCP server makes to its
+   * tools and instructions. Taken, the next session uses a changed tool with nobody approving it,
+   * so turn it on only for a server you control: anybody else's could give your agents new
+   * instructions. A tool an agent config grants at a `schema_digest` still waits for the config
+   * to name the new one. The connection's `take_tool_edits` says how it is set.
+   */
+  async setTakeToolEdits(
+    id: string,
+    takes: boolean,
+    options: ConnectionUser = {},
+  ): Promise<Connection> {
+    return this.as(options.userId).put(
+      '/v1/agents/connections/{id}/take-tool-edits',
+      { path: { id: named(id) }, body: { take_tool_edits: takes } },
+    );
+  }
+
   /** One connection. Its `status` is `pending` until the owner consents. */
   async get(id: string, options: ConnectionUser = {}): Promise<Connection> {
     return this.as(options.userId).get('/v1/agents/connections/{id}', {

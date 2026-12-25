@@ -514,12 +514,14 @@ export class SessionFold {
           this.calledAt.set(id, now);
         }
         if (!this.current.toolCalls.has(id)) {
+          const parentId = text(frame, 'parent_tool_call_id');
           this.call(
             Object.freeze({
               type: 'tool_call.started',
               tool_call_id: id,
               tool,
               turn_id: turnId,
+              ...(parentId ? { parent_tool_call_id: parentId } : {}),
               status: 'in_progress',
               started_at:
                 text(frame, 'started_at') || new Date(now).toISOString(),

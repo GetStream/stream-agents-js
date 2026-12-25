@@ -206,7 +206,7 @@ describe(
       assert.equal(session.state.getLatestValue().session.text, true);
       assert.equal(session.state.getLatestValue().session.state, 'live');
       assert.equal(session.state.getLatestValue().session.title, title);
-      assert.match(session.conversationId, /^agent:support-[0-9a-f-]{36}$/);
+      assert.equal(session.conversationId, `agent:${session.id}`);
 
       const found = await agentOf(page).sessions.search(title, { limit: 50 });
       assert.ok(
@@ -238,7 +238,7 @@ describe(
 
       // And the one thing it cannot do, said plainly rather than as a property read on
       // undefined: this is the first wall a caller writing a page hits.
-      assert.throws(() => session.say('anything'), /not being watched/);
+      assert.throws(() => session.say('anything'), /server side only/);
     });
 
     it(

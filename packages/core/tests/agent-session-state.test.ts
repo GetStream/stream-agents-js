@@ -34,7 +34,8 @@ const OFFLINE = "You're offline. Check your internet connection and try again.";
 const KEPT = {
   id: 'sess_1',
   conversation_id: 'agent:support-1',
-  user_id: 'john',
+  user_id: 'vision-agent',
+  owner_user_id: 'john',
   agent_id: 'support',
   state: 'live',
   created_at: '2026-01-01T00:00:00Z',
@@ -420,7 +421,7 @@ describe('AgentSessionState', () => {
     });
     router.serve('POST', SESSIONS, {
       status: 201,
-      body: { ...KEPT, user_id: 'vision-agent' },
+      body: KEPT,
     });
     const ui = {
       ai_generated: true,
@@ -463,6 +464,38 @@ describe('AgentSessionState', () => {
       uiParts('m1')?.length,
       0,
       "a channel member's message runs none of the app's UI",
+    );
+  });
+
+  it('knows a reply the agent spoke in a session nobody owns, with nobody signed in', async () => {
+    const { owner_user_id: _owner, ...unowned } = KEPT;
+    router.serve('POST', SESSIONS, { status: 201, body: unowned });
+    const { value } = await opened([
+      question('q0', 1),
+      {
+        ...chatMessage(
+          'v1',
+          2,
+          {
+            ai_generated: true,
+            ai_ui: {
+              format: 'openui',
+              content: '<Card />',
+              status: 'completed',
+            },
+            source: 'agent',
+          },
+          'vision-agent',
+        ),
+        text: 'Here',
+      },
+    ]);
+
+    assert.equal(
+      value()
+        .messages.find((message) => message.id === 'v1')
+        ?.parts.filter((part) => part.type === 'ui').length,
+      1,
     );
   });
 

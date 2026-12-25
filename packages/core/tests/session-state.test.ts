@@ -689,6 +689,20 @@ describe('SessionFold', () => {
       });
     });
 
+    it("keeps the subagent's call a call was made inside from its first frame", () => {
+      const state = after({ type: 'responding', turn_id: 't1' }, started, {
+        ...started,
+        tool_call_id: 'c1-a',
+        tool: 'search_flights',
+        parent_tool_call_id: 'c1',
+      });
+      assert.equal(state.toolCalls.get('c1-a')?.parent_tool_call_id, 'c1');
+      assert.deepEqual(state.turns[0]?.steps, [
+        { kind: 'tool_call', id: 'c1' },
+        { kind: 'tool_call', id: 'c1-a' },
+      ]);
+    });
+
     it("takes the router's own account of a call over its own, and keeps what was said of it", () => {
       const state = after(
         { type: 'responding', turn_id: 't1' },

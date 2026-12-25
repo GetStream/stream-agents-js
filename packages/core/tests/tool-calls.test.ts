@@ -167,6 +167,17 @@ describe("a session's tool calls", () => {
     assert.equal(titled({ ...update, progress: '' }), 'Booking your flight');
   });
 
+  it('keeps which call to a subagent a call was made inside, and none for a call of the agent itself', () => {
+    const calls = callsAfter(started, {
+      ...started,
+      tool_call_id: 'call-1-a',
+      parent_tool_call_id: 'call-1',
+    });
+
+    assert.equal(calls.get('call-1-a')?.parent_tool_call_id, 'call-1');
+    assert.equal('parent_tool_call_id' in calls.get('call-1')!, false);
+  });
+
   it("keeps a call's custom data, and none for a frame without it", () => {
     const calls = callsAfter(
       {

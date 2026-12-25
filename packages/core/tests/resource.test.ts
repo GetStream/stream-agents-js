@@ -1809,6 +1809,48 @@ describe('responses', () => {
       assert.deepEqual(seen, kinds);
     });
 
+    it('says why the model stopped before it finished a reply, and nothing for a whole one', async () => {
+      const cut = await held.responses.create('Tell me everything');
+      connection.send({
+        type: 'responded',
+        text: 'It began',
+        incomplete_reason: 'max_output_tokens',
+      });
+      const result = await cut.wait();
+      assert.equal(result.text, 'It began');
+      assert.equal(result.incompleteReason, 'max_output_tokens');
+      const reasons: (string | undefined)[] = [];
+      for await (const event of cut.events()) {
+        reasons.push(event.incompleteReason);
+      }
+      assert.deepEqual(reasons, ['max_output_tokens']);
+
+      const cutEarly = await held.responses.create('And then?');
+      connection.send({
+        type: 'responded',
+        text: 'Checking',
+        incomplete_reason: 'max_output_tokens',
+        pending_work: true,
+      });
+      connection.send({ type: 'responded', text: 'It ended.' });
+      const joined = await cutEarly.wait();
+      assert.equal(joined.text, 'Checking\nIt ended.');
+      assert.equal(
+        joined.incompleteReason,
+        'max_output_tokens',
+        'the text holds a step that was cut off',
+      );
+
+      const whole = await held.responses.create('And briefly?');
+      connection.send({
+        type: 'responded',
+        text: 'Checking',
+        pending_work: true,
+      });
+      connection.send({ type: 'responded', text: 'It ended.' });
+      assert.equal('incompleteReason' in (await whole.wait()), false);
+    });
+
     it('keeps the latest partial text on interruption, then watches the next reply separately', async () => {
       const first = await held.responses.create('Tell me more');
       connection.send({ type: 'response_delta', text: 'Draft' });
