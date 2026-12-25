@@ -39,10 +39,6 @@
       "types": "./dist/chat.d.ts",
       "default": "./dist/chat.js"
     },
-    "./video": {
-      "types": "./dist/video.d.ts",
-      "default": "./dist/video.js"
-    },
     "./voice": {
       "types": "./dist/voice.d.ts",
       "default": "./dist/voice.js"
@@ -67,7 +63,6 @@
   ],
   "sideEffects": [
     "./dist/chat.js",
-    "./dist/video.js",
     "./dist/voice.js"
   ],
   "scripts": {
@@ -79,7 +74,7 @@
     "sfu:sync": "node scripts/sync-sfu-protocol.mts",
     "dev": "yarn build && (vite build --watch --emptyOutDir false & tsc -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput)",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\" \"build/tests/call/*.test.js\" \"build/tests/call-client/*.test.js\" \"build/tests/voice-call/*.test.js\"",
+    "test": "tsc -p tsconfig.json && node --import ./build/tests/logs.js --test --test-timeout 20000 \"build/tests/*.test.js\" \"build/tests/call/*.test.js\" \"build/tests/call-client/*.test.js\" \"build/tests/voice-call/*.test.js\" \"build/tests/camera/*.test.js\" \"build/tests/playback/*.test.js\"",
     "test:local": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/local.test.js\"",
     "test:qa": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/hosted.test.js\"",
     "test:integration": "tsc -p tsconfig.json && node --env-file-if-exists=../../.env --import ./build/tests/logs.js --test --test-timeout 180000 \"build/tests/live/integration.test.js\"",
@@ -102,7 +97,6 @@
     "@a2ui/web_core": "~0.18.0",
     "@sinonjs/fake-timers": "^15.4.0",
     "@stream-io/node-sdk": "^0.9.9",
-    "@stream-io/video-client": "^1.68.1",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -121,15 +115,11 @@
   },
   "peerDependencies": {
     "@a2ui/web_core": "~0.18.0",
-    "@stream-io/video-client": "^1.0.0",
     "react": "^18.0.0 || ^19.0.0",
     "stream-chat": "^9.0.0 || ^10.0.2"
   },
   "peerDependenciesMeta": {
     "@a2ui/web_core": {
-      "optional": true
-    },
-    "@stream-io/video-client": {
       "optional": true
     },
     "react": {

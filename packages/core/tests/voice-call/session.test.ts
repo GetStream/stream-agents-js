@@ -233,7 +233,7 @@ describe('VoiceSession on the audio-only call', () => {
     const noPlatform = plugVoiceCalls({ platform: undefined });
     try {
       const [voice] = await started();
-      await assert.rejects(voice.join(), /media platform/);
+      await assert.rejects(voice.join(), /run in a browser with WebRTC/);
       await voice.end();
     } finally {
       noPlatform();

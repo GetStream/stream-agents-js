@@ -7,7 +7,6 @@ import { StreamClient } from '@stream-io/node-sdk';
 import { StreamChat } from 'stream-chat';
 
 import '../../src/chat.js';
-import '../../src/video.js';
 import {
   type ChatClient,
   Dispatch,
@@ -28,8 +27,8 @@ import { signToken } from '../../src/backend/tokens.js';
  *
  * Two promises a client SDK makes that no unit test can keep for it. A device holds a token
  * naming one person, so nothing it can send mints a token or reaches an operation that is
- * the app's backend's to make. And an app already running Stream Chat and Video beside this
- * SDK still has one connection to each as its user, however many conversations are open:
+ * the app's backend's to make. And an app already running Stream Chat beside this SDK still
+ * has one connection to it as its user, however many conversations are open:
  * a second one is a second online presence, and a second device registration is a second
  * copy of every push notification.
  *
@@ -54,14 +53,13 @@ const CHAT_SOCKET = [
   'chat.stream-io-api.com/connect',
   'chat.stream-io-api.com/api/v2/connect',
 ];
-const VIDEO_SOCKET = 'video.stream-io-api.com/video/connect';
 
 /**
  * Every WebSocket this process opened, as host and path.
  *
  * Read off Node's own diagnostics channels rather than off the clients, so what is counted
  * is the connections that actually left the process: `stream-chat` 9 opens its socket with
- * `ws` over `http`, and `stream-chat` 10 and the video client with the global WebSocket.
+ * `ws` over `http`, and `stream-chat` 10 with the global WebSocket.
  */
 const sockets: string[] = [];
 subscribe('http.client.request.start', (message) => {
@@ -292,25 +290,6 @@ describe(
         false,
         'the user is still online after the client disconnected',
       );
-    });
-
-    it('connects to Stream Video once, however many times it is asked', async () => {
-      const { api } = await asUser();
-      const since = sockets.length;
-
-      const clients = await Promise.all([
-        api.peers.video(),
-        api.peers.video(),
-        api.peers.video(),
-      ]);
-      await eventually(
-        async () => openedSince(since, VIDEO_SOCKET),
-        (count) => count > 0,
-      );
-
-      assert.equal(openedSince(since, VIDEO_SOCKET), 1);
-      assert.ok(clients.every((each) => each === clients[0]));
-      await api.disconnect();
     });
 
     it('opens no connection of its own when the app hands over its StreamChat', async (t) => {

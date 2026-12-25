@@ -1,6 +1,8 @@
 {
   "extends": "@stream-io/js-config/tsconfig/app-web.json",
   "compilerOptions": {
+    // Array.prototype.findLast and friends, which packages/core's source uses.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "noUncheckedIndexedAccess": true,
     "types": ["vite/client"],
     // @stream-io/stream-agents is the workspace's packages/core, whose types import these from
@@ -20,5 +22,5 @@
       ]
     }
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "vitest.config.ts"]
 }

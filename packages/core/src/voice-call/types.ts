@@ -1,8 +1,5 @@
-// The shapes `@stream-io/stream-agents/voice` hands out. They follow `./video`'s, with the slim
-// `VoiceCall` in place of Stream Video's `Call`. They are written out here rather
-// than derived from `../voice/*`, whose declarations import `@stream-io/video-client`, which an
-// app on `./voice` does not have. The transport-free parts (`VoicePhase`, `VoiceCaption`) are
-// shared.
+// The shapes `@stream-io/stream-agents/voice` hands out, over this package's own audio-only call
+// client. The transport-free parts (`VoicePhase`, `VoiceCaption`) are shared with `../voice/*`.
 
 import type { AIToolCall } from '../agent-session/types.js';
 import type { StreamAgentsError } from '../errors/index.js';
@@ -12,11 +9,11 @@ import type { VoiceCaption } from '../voice/captions.js';
 import type { VoicePhase } from '../voice/presence.js';
 import type { VoiceCall } from '../call/types.js';
 
-/** What the agent is doing, as a voice visualization shows it. Same as `./video`'s. */
+/** What the agent is doing, as a voice visualization shows it. */
 export type VoiceStatus =
   'connecting' | 'idle' | 'listening' | 'thinking' | 'speaking';
 
-/** A call with an agent, as one value: `voice.state`. `./video`'s, less the client. */
+/** A call with an agent, as one value: `voice.state`. */
 export type VoiceSessionState = {
   /** The call this device is on, once it has joined. */
   readonly call: VoiceCall | undefined;
@@ -28,24 +25,35 @@ export type VoiceSessionState = {
   /** Whether the camera is coming on, such as while the person answers the permission prompt. */
   readonly isCameraStarting: boolean;
   /**
+   * Whether the browser's autoplay policy keeps the agent from being heard: `resumeAudio()`
+   * from a tap plays it, and so does any click, tap or key press on the page. Always false on
+   * React Native.
+   */
+  readonly isAudioBlocked: boolean;
+  /**
+   * The output device the call plays on, as `setAudioOutput` picked it; undefined for the
+   * default. Kept from one call to the next.
+   */
+  readonly audioOutput: string | undefined;
+  /**
    * Why joining, the microphone or the camera failed, or why the session ended under the call.
    */
   readonly failure: StreamAgentsError | undefined;
 };
 
-/** What went wrong on a call, for a screen to say. Same as `./video`'s. */
+/** What went wrong on a call, for a screen to say. */
 export type VoiceTrouble =
   | { readonly kind: 'call'; readonly failure: StreamAgentsError }
   | { readonly kind: 'agent'; readonly failure: AgentFailure };
 
-/** A tool's question waiting for the person, and how their answer is getting on. Same as `./video`'s. */
+/** A tool's question waiting for the person, and how their answer is getting on. */
 export type VoiceToolApproval = {
   readonly request: ToolApprovalRequest;
   readonly isSending: boolean;
   readonly failed: boolean;
 };
 
-/** A call with an agent as a screen shows it, as one value. `./video`'s, less the client. */
+/** A call with an agent as a screen shows it, as one value. */
 export type VoiceStateValue = {
   readonly phase: VoicePhase;
   readonly isActive: boolean;
@@ -56,7 +64,17 @@ export type VoiceStateValue = {
   readonly isCameraEnabled: boolean;
   /** Whether the camera is coming on, such as while the person answers the permission prompt. */
   readonly isCameraStarting: boolean;
-  /** The call this device is on. Nothing to bind for playback: WebRTC plays it natively. */
+  /**
+   * Whether the browser's autoplay policy keeps the agent from being heard: show a "Tap to hear
+   * the agent" button that calls `resumeAudio()`. Always false on React Native.
+   */
+  readonly isAudioBlocked: boolean;
+  /** The output device the call plays on, as `setAudioOutput` picked it; undefined for the default. */
+  readonly audioOutput: string | undefined;
+  /**
+   * The call this device is on. Nothing to bind for playback: the call plays itself, through
+   * WebRTC on React Native and through `<audio>` elements of its own in a browser.
+   */
   readonly call: VoiceCall | undefined;
   readonly caption: VoiceCaption | undefined;
   readonly pendingApproval: VoiceToolApproval | undefined;

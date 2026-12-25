@@ -1,6 +1,7 @@
 import { StateStore } from '@stream-io/state-store';
 
-import type { MediaCamera, MediaPlatform } from '../call/media-platform.js';
+import type { MediaPlatform } from '../call/media-platform.js';
+import { BrowserAudioPlayback } from '../call/playback/audio-playback.js';
 import type {
   VoiceCall,
   VoiceCallingState,
@@ -13,13 +14,12 @@ import {
   type StreamAgentsError,
 } from '../errors/index.js';
 import { publishChanged } from '../internal/state.js';
-import { agentsLoggerSystem } from '../logger.js';
 import type { AgentHandle } from '../resources/handle.js';
 import type { CreateSessionOptions } from '../resources/sessions/types.js';
 import { isLive } from '../session/fold/is-live.js';
 import { Session } from '../session/session.js';
 import type { SessionState } from '../session/state-types.js';
-import { CameraFrames } from '../voice/camera-frames.js';
+import { agentsLoggerSystem } from '../logger.js';
 import { dial } from './calls.js';
 import type { VoiceSessionState, VoiceStatus } from './types.js';
 
@@ -47,10 +47,11 @@ const logger = agentsLoggerSystem.getLogger('agents:session');
  * opens its transcript.
  *
  * Playing the agent needs nothing of the app: WebRTC plays every remote audio track by itself
- * on React Native. It is `@stream-io/stream-agents/video`'s `VoiceSession` with the audio only,
- * and no Stream Video client. The camera, when it is on, stays on this device: the agent asks
- * for what it showed with `get_video_frames`, and `session` answers from frames the platform
- * keeps, as on Android.
+ * on React Native, and in a browser the call plays it through `<audio>` elements of its own.
+ * Where the browser's autoplay policy blocks it, `isAudioBlocked` says so and `resumeAudio()`
+ * from a tap plays it. The camera is the session's own, `session.camera`, and stays on
+ * this device when it is on: the agent asks for what it showed with `get_video_frames`, and
+ * `session` answers from frames kept here, as on Android.
  *
  * `state` is the call as one value, to follow with `subscribeWithSelector`, or in React:
  *
@@ -81,6 +82,8 @@ export class VoiceSession {
       isMuted: false,
       isCameraEnabled: false,
       isCameraStarting: false,
+      isAudioBlocked: false,
+      audioOutput: undefined,
       failure: undefined,
     }),
   );
@@ -119,22 +122,22 @@ export class VoiceSession {
    * join hangs up whatever it lands on.
    */
   private dialling: Promise<void> | undefined;
-  /** The platform the call this device is on runs on, for the microphone's level and the camera. */
+  /** The platform the call this device is on runs on, for the microphone's level. */
   private platform: MediaPlatform | undefined;
-  /** What the camera showed lately, while it is on, for the agent to look at. */
-  private readonly frames = new CameraFrames();
-  /** The camera while it is on, or being turned on. */
-  private looking: Looking | undefined;
   /**
-   * The camera turned on last, on or off since: the next one turned on waits for it to settle,
-   * so a camera turned off while it was starting is stopped before another starts.
+   * Whether this voice session turned `session.camera` on, rather than finding it on: leaving
+   * the call turns off only a camera it turned on, so one a text chat turned on stays on.
    */
-  private lastLooked: Looking | undefined;
+  private cameraOwned = false;
+  /** Set while this voice session waits for the camera it turns on. */
+  private turningCameraOn = false;
   private remoteSpeaking = false;
   private localSpeaking = false;
   /** Set while an utterance has started and the call has not heard it yet. */
   private starting: ReturnType<typeof setTimeout> | undefined;
   private readonly stops: (() => void)[] = [];
+  /** Stops following `session.camera`, while this voice session follows it. */
+  private followingCamera: (() => void) | undefined;
 
   private constructor(
     session: Session,
@@ -142,6 +145,26 @@ export class VoiceSession {
   ) {
     this.session = session;
     this.holding = holding;
+    this.followCamera();
+  }
+
+  /**
+   * Follows the session's camera, whoever turns it on: a text chat's, or this call's. From
+   * here until this device leaves the call; joining again follows it again.
+   */
+  private followCamera(): void {
+    this.followingCamera ??= this.session.camera.state.subscribeWithSelector(
+      ({ isCameraEnabled, isCameraStarting }) => ({
+        isCameraEnabled,
+        isCameraStarting,
+      }),
+      ({ isCameraEnabled, isCameraStarting }) => {
+        if (!isCameraEnabled && !this.turningCameraOn) {
+          this.cameraOwned = false;
+        }
+        this.change({ isCameraEnabled, isCameraStarting });
+      },
+    );
   }
 
   /**
@@ -329,96 +352,51 @@ export class VoiceSession {
 
   /**
    * Turns this device's camera on or off, while the call is joined: before, and while leaving,
-   * turning it on does nothing. The platform picks the lens: the back one, or the front one on
-   * a device with no back camera. Turning it on asks for the camera permission first where it
-   * was not given yet, and rejects when it can't be had, keeping why in `failure`.
+   * turning it on does nothing. It is the session's camera, `session.camera`: the back lens, or
+   * the front one on a device with no back camera. Turning it on asks for the camera permission
+   * first where it was not given yet, and rejects when it can't be had, keeping why in `failure`.
    *
    * While it is on, the agent can look through it: its vision skill asks for what the camera
    * showed when a question was put, and `session` answers with those frames, sampled twice a
    * second. They are kept on this device until asked for, and never sent on the call. Turned
-   * off, what it showed is forgotten. It goes off by itself when this device leaves the call,
-   * when the call ends, when the app goes to the background, and when the camera fails or
-   * another app takes it, which is logged; it stays off until turned on again.
+   * off, what it showed is forgotten. It goes off by itself when the session ends, when the app
+   * or the page goes to the background, and when the camera fails or another app takes it,
+   * which is logged; it stays off until turned on again. Leaving the call, or the call ending,
+   * turns it off only if this voice session turned it on: one turned on before stays on.
    */
   async setCameraEnabled(enabled: boolean): Promise<void> {
+    const camera = this.session.camera;
     if (!enabled) {
-      this.stopLooking();
+      this.cameraOwned = false;
+      await camera.setCameraEnabled(false);
       return;
     }
     if (!this.state.getLatestValue().call || this.phase.kind === 'leaving') {
       return;
     }
-    if (this.looking) {
-      return this.looking.started;
+    // One the text chat has on, or is turning on, stays the chat's.
+    const { isCameraEnabled, isCameraStarting } = camera.state.getLatestValue();
+    if (!isCameraEnabled && !isCameraStarting) {
+      this.cameraOwned = true;
     }
-    const camera = this.platform?.camera;
-    if (!camera) {
-      const cause = new ConfigurationError(
-        'this device offers no camera to look through: with ' +
-          '@stream-io/stream-agents-react-native, set camera: true in its config plugin, or ' +
-          'opt in as its README says, and build the app again',
-      );
-      this.failed(cause);
+    const generation = this.generation;
+    this.turningCameraOn = true;
+    try {
+      await camera.setCameraEnabled(true);
+    } catch (cause) {
+      if (generation === this.generation) {
+        this.failed(cause);
+      }
       throw cause;
+    } finally {
+      this.turningCameraOn = false;
     }
-    const before = this.lastLooked?.started.catch(() => undefined);
-    const looking: Looking = {
-      camera,
-      started: Promise.resolve(),
-      unprovide: undefined,
-    };
-    this.looking = looking;
-    this.lastLooked = looking;
-    const current = () => this.looking === looking;
-    looking.started = (async () => {
-      await before;
-      if (!current()) {
-        return;
-      }
-      try {
-        await camera.start(
-          ({ id, capturedAt }) => {
-            if (current()) {
-              this.frames.record(() => camera.jpeg(id), capturedAt);
-            }
-          },
-          (failure) => {
-            if (!current()) {
-              return;
-            }
-            this.stopLooking();
-            // As on Android, it only goes off: nothing asked for it to fail. Gone to the
-            // background is not a failure at all.
-            if (failure !== undefined) {
-              logger.warn('The camera went off', failure);
-            }
-          },
-        );
-      } catch (cause) {
-        if (current()) {
-          this.looking = undefined;
-          camera.stop();
-          this.change({
-            isCameraStarting: false,
-            failure: callFailure(cause),
-          });
-        }
-        throw cause;
-      }
-      if (!current()) {
-        // Turned off, or the call left, while it started: not left looking for nobody.
-        camera.stop();
-        return;
-      }
-      looking.unprovide = this.session.provideCameraFrames(this.frames);
-      this.change({
-        isCameraEnabled: true,
-        isCameraStarting: false,
-        failure: undefined,
-      });
-    })();
-    this.change({ isCameraStarting: true });
-    return looking.started;
+    if (
+      generation === this.generation &&
+      camera.state.getLatestValue().isCameraEnabled
+    ) {
+      this.change({ failure: undefined });
+    }
   }
 
   /**
@@ -443,6 +421,39 @@ export class VoiceSession {
   }
 
   /**
+   * Plays the agent where the browser's autoplay policy blocked it: `isAudioBlocked` says when.
+   * Call it from a tap, such as a "Tap to hear the agent" button; any click, tap or key press on
+   * the page does it too. Nothing to do off the call, or on React Native.
+   */
+  async resumeAudio(): Promise<void> {
+    await this.state.getLatestValue().call?.resumeAudio();
+  }
+
+  /**
+   * Plays the call on the output device `deviceId`, one of
+   * `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices, or the default one with
+   * `undefined`. Picked before the call, it is used once the call is joined; it is kept from one
+   * call to the next. Rejects with a `ConfigurationError` where the device can't be picked: on
+   * React Native, which follows the audio route, and in a browser without `setSinkId`, such as
+   * iOS Safari.
+   */
+  async setAudioOutput(deviceId: string | undefined): Promise<void> {
+    const call = this.state.getLatestValue().call;
+    if (!call) {
+      if (!BrowserAudioPlayback.isOutputSelectionSupported()) {
+        throw new ConfigurationError(
+          'this device plays the call on the output it picks itself: React Native follows ' +
+            'the audio route, and this browser has no setSinkId',
+        );
+      }
+      this.change({ audioOutput: deviceId });
+      return;
+    }
+    await call.setAudioOutput(deviceId);
+    this.change({ audioOutput: deviceId });
+  }
+
+  /**
    * @internal How loud this device's microphone is now, from 0 to 1, where the platform the
    * call runs on can tell; null otherwise, and off the call.
    */
@@ -456,6 +467,7 @@ export class VoiceSession {
    */
   private async connect(generation: number): Promise<void> {
     const stale = () => generation !== this.generation;
+    this.followCamera();
     // Joining again after leaving, or after a join failed, is connecting again.
     this.change({});
     // One call is one join: after a failed join or a leave, the next one is a fresh instance.
@@ -488,6 +500,13 @@ export class VoiceSession {
     this.change({ call, isMuted: true, failure: undefined });
     // From here the microphone is as the call says it is.
     this.follow(call);
+    // The output picked before the call, or on the call before this one.
+    const { audioOutput } = this.state.getLatestValue();
+    if (audioOutput !== undefined) {
+      await call.setAudioOutput(audioOutput).catch((cause: unknown) => {
+        logger.warn('Failed to play the call on the output picked', cause);
+      });
+    }
     // The session may have ended while this dialled, before anything here was following it.
     this.sessionChanged();
     if (
@@ -503,17 +522,13 @@ export class VoiceSession {
     }
   }
 
-  /** Turns the camera off, if it is on or being turned on, and forgets what it showed. */
+  /** Turns off the camera this voice session turned on, as it leaves the call (D7). */
   private stopLooking(): void {
-    const looking = this.looking;
-    if (!looking) {
+    if (!this.cameraOwned) {
       return;
     }
-    this.looking = undefined;
-    looking.unprovide?.();
-    looking.camera.stop();
-    this.frames.clear();
-    this.change({ isCameraEnabled: false, isCameraStarting: false });
+    this.cameraOwned = false;
+    void this.session.camera.setCameraEnabled(false);
   }
 
   /** Keeps what went wrong for the snapshot, as one of this package's errors whatever was thrown. */
@@ -537,6 +552,10 @@ export class VoiceSession {
         this.change({ isMuted });
       },
     );
+    const playing = call.state.subscribeWithSelector(
+      ({ isAudioBlocked }) => ({ isAudioBlocked }),
+      ({ isAudioBlocked }) => this.change({ isAudioBlocked }),
+    );
     const calling = call.state.subscribeWithSelector(
       ({ callingState }) => ({ callingState }),
       ({ callingState }) => this.callingChanged(call, callingState),
@@ -558,7 +577,9 @@ export class VoiceSession {
         this.change({});
       },
     );
-    this.stops.push(speakers, calling, session, () => this.heardOnCall());
+    this.stops.push(speakers, playing, calling, session, () =>
+      this.heardOnCall(),
+    );
   }
 
   /**
@@ -679,16 +700,22 @@ export class VoiceSession {
     for (const stop of this.stops.splice(0)) {
       stop();
     }
+    // A voice session left behind, as a chat's voice leaves one per call, follows nothing.
+    this.followingCamera?.();
+    this.followingCamera = undefined;
     this.remoteSpeaking = false;
     this.localSpeaking = false;
     this.platform = undefined;
+    const camera = this.session.camera.state.getLatestValue();
     this.state.next(
       Object.freeze({
         call: undefined,
         status: 'idle',
         isMuted: false,
-        isCameraEnabled: false,
-        isCameraStarting: false,
+        isCameraEnabled: camera.isCameraEnabled,
+        isCameraStarting: camera.isCameraStarting,
+        isAudioBlocked: false,
+        audioOutput: this.state.getLatestValue().audioOutput,
         failure,
       }),
     );
@@ -753,14 +780,6 @@ export class VoiceSession {
     });
   }
 }
-
-/** The camera turned on for the call: started once `started` settles, until it is stopped. */
-type Looking = {
-  readonly camera: MediaCamera;
-  started: Promise<void>;
-  /** Stops `session` answering the agent from this camera's frames. */
-  unprovide: (() => void) | undefined;
-};
 
 /** What a voice session reads of its call: who speaks, and whether this device is muted. */
 const heard = ({

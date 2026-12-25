@@ -13,9 +13,10 @@ import {
   type UserQuestions,
   type UserQuestionsValue,
 } from '@stream-io/stream-agents';
-import type { VoiceState } from '@stream-io/stream-agents/video';
+import type { VoiceState } from '@stream-io/stream-agents/voice';
 import { type ComponentType, useMemo } from 'react';
 
+import { IconSpeaker } from '../icons.js';
 import { cx } from '../internal/utils.js';
 import { useAgentTranslation } from '../i18n/index.js';
 import {
@@ -26,7 +27,7 @@ import {
   ToolCallsPanel,
   type ToolCallsPanelProps,
 } from '../tools/ToolCallsPanel.js';
-import { CallAudio } from './CallAudio.js';
+import { VoiceCameraPreview } from './VoiceCameraPreview.js';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions.js';
 import { VoiceControls, type VoiceControlsProps } from './VoiceControls.js';
 import { VoiceIndicator, type VoiceIndicatorProps } from './VoiceIndicator.js';
@@ -86,6 +87,11 @@ export type VoiceViewProps = {
    * a card over the call, as it does in the chat's reply.
    */
   readonly questions?: UserQuestions | undefined;
+  /**
+   * Shows a camera button beside mute, and what the camera shows while it is on, for the agent
+   * to look through. Off by default.
+   */
+  readonly camera?: boolean | undefined;
   /** The views to change. The rest are `DefaultVoiceViewFactory`'s. */
   readonly viewFactory?: Partial<VoiceViewFactory> | undefined;
   /**
@@ -98,8 +104,10 @@ export type VoiceViewProps = {
 
 /**
  * A spoken conversation with an agent: its glow or wave, moving with whoever talks, what it is
- * doing, the tools it calls, the captions, a tool's question, a question the agent asks, and the buttons to start, mute and
- * hang up. It plays the agent too. The counterpart of iOS's `VoiceView`.
+ * doing, the tools it calls, the captions, a tool's question, a question the agent asks, and the
+ * buttons to start, mute, turn the camera on with `camera`, and hang up. The call plays the
+ * agent by itself; where the browser's autoplay policy blocks it, a "Tap to hear the agent"
+ * button plays it. The counterpart of iOS's `VoiceView`.
  *
  * ```tsx
  * <VoiceView voice={VoiceState.forSession(state)} onHangUp={() => setVoiceShown(false)} />
@@ -107,6 +115,7 @@ export type VoiceViewProps = {
  */
 export const VoiceView = ({
   autoStart = false,
+  camera = false,
   className,
   indicatorColors,
   listeningColors,
@@ -119,7 +128,6 @@ export const VoiceView = ({
   const { t, language } = useAgentTranslation();
   const factory = useVoiceViewFactory(DefaultVoiceViewFactory, viewFactory);
   const {
-    call,
     canStart,
     caption,
     error,
@@ -130,6 +138,10 @@ export const VoiceView = ({
     phase,
     toolCalls,
   } = useStateStore(voice.state, shownOf);
+  const { isAudioBlocked, isCameraWanted } = useStateStore(
+    voice.state,
+    devicesShown,
+  );
   const audioLevel = useMemo(() => () => voice.audioLevel(), [voice]);
 
   useAutoStartOnce(voice, autoStart);
@@ -140,6 +152,12 @@ export const VoiceView = ({
     <div className={cx('str-agents', 'str-agents__voice', className)}>
       <factory.TopBar />
       <div className="str-agents__voice__stage">
+        {camera && (
+          <VoiceCameraPreview
+            className="str-agents__voice__camera"
+            voice={voice}
+          />
+        )}
         <factory.Indicator
           audioLevel={audioLevel}
           colors={indicatorColors}
@@ -149,6 +167,16 @@ export const VoiceView = ({
           visual={visual}
         />
       </div>
+      {isCallJoined && isAudioBlocked && (
+        <button
+          className="str-agents__button str-agents__voice__resume-audio"
+          onClick={() => void voice.resumeAudio()}
+          type="button"
+        >
+          <IconSpeaker />
+          {t('voice.resumeAudio.accessibilityLabel', 'Tap to hear the agent')}
+        </button>
+      )}
       {reason && (
         <p className="str-agents__voice__failure" role="alert">
           {reason}
@@ -181,18 +209,38 @@ export const VoiceView = ({
         canStart={canStart}
         failed={phase.kind === 'failed'}
         isActive={isActive}
+        isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
         onHangUp={() => {
           voice.hangUp();
           onHangUp?.();
         }}
         onStart={() => voice.start()}
+        onToggleCamera={
+          camera ? () => voice.setCameraEnabled(!isCameraWanted) : undefined
+        }
         onToggleMute={() => voice.toggleMute()}
       />
-      {call && <CallAudio call={call} />}
     </div>
   );
 };
+
+/**
+ * Whether the agent is blocked by autoplay, and whether the camera is on or coming on, for their
+ * buttons: a click while the camera comes on takes it back.
+ */
+const devicesShown = ({
+  isAudioBlocked,
+  isCameraEnabled,
+  isCameraStarting,
+}: {
+  readonly isAudioBlocked: boolean;
+  readonly isCameraEnabled: boolean;
+  readonly isCameraStarting: boolean;
+}) => ({
+  isAudioBlocked,
+  isCameraWanted: isCameraEnabled || isCameraStarting,
+});
 
 const openSelector = ({ asked }: UserQuestionsValue) => ({
   open: openQuestion(asked),

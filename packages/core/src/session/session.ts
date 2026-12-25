@@ -8,6 +8,7 @@ import {
   SocketClosedError,
   ToolCallNotYoursError,
 } from '../errors/index.js';
+import { SessionCamera } from '../camera/session-camera.js';
 import { CameraFrames } from '../voice/camera-frames.js';
 import { LiveResponse } from './live-response.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from '../logger.js';
@@ -60,7 +61,6 @@ import type {
   SessionChat,
   SessionEvent,
   SessionOptions,
-  SessionVideo,
   ToolApprovalRequest,
   ToolDecision,
 } from './types.js';
@@ -174,6 +174,8 @@ export class Session {
   private readonly fold: SessionFold;
   /** What this device's camera showed lately, while something provides it: see `provideCameraFrames`. */
   private cameraFrames: CameraFrames | undefined;
+  /** `camera`, made the first time it is read. */
+  private sessionCamera: SessionCamera | undefined;
   /** The clock `speech.heard` reads, fed every frame. What it says of the voice goes into `fold`. */
   private readonly speechClock: Speech;
   /** Above zero while several things are folded in that are to be published as one value. */
@@ -339,11 +341,9 @@ export class Session {
     this.client = client;
     this.peers = new SessionPeers({
       client,
-      id: () => this.id,
       conversationId: () => this.conversationId,
       closed: () => this.letGo === 'closed',
       ended: () => this.ended,
-      onCall: () => this.fold.state.isOnCall,
       interrupt: () => this.interrupt(),
     });
     this.socket = socket;
@@ -837,9 +837,19 @@ export class Session {
   }
 
   /**
+   * This device's camera, for the agent to look through on a voice call: while it is on, the
+   * agent's vision skill can ask what it showed. In a text chat it asks for nothing. The same one
+   * for the life of the session; a `VoiceSession` turns this one on and off too. See
+   * `SessionCamera`.
+   */
+  get camera(): SessionCamera {
+    return (this.sessionCamera ??= new SessionCamera(this));
+  }
+
+  /**
    * Answers the router's `get_video_frames` from `frames`, what this device's camera showed
-   * lately, until the returned function is called. A `VoiceSession` does this while its camera
-   * is on; it is here for a page that films some other way. The last to provide is the one
+   * lately, until the returned function is called. `camera` does this while it is on; it is here
+   * for a page that films some other way. The last to provide is the one
    * asked, and letting go of an earlier one changes nothing.
    */
   provideCameraFrames(frames: CameraFrames): () => void {
@@ -1196,21 +1206,6 @@ export class Session {
       return Promise.reject(this.noLongerTheirs());
     }
     return this.peers.chat();
-  }
-
-  /**
-   * The Stream video call the agent is on, `agent:<session id>`.
-   *
-   * The same arrangement as chat: `@stream-io/video-client` is an optional peer dependency,
-   * opted into by importing `@stream-io/stream-agents/video` once, and the client handed over
-   * with `client.use` is used when there is one. A session held in writing has no call, and
-   * asking for one says so.
-   */
-  video(): Promise<SessionVideo> {
-    if (this.notTheirs()) {
-      return Promise.reject(this.noLongerTheirs());
-    }
-    return this.peers.video();
   }
 
   /**

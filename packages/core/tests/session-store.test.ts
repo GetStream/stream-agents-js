@@ -730,10 +730,6 @@ describe('session.state', () => {
         session.chat(),
         /opened as john, who has since signed out/,
       );
-      await assert.rejects(
-        session.video(),
-        /opened as john, who has since signed out/,
-      );
     });
 
     it('keeps a session when the same person hands over a new token', async () => {

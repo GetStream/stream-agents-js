@@ -26,7 +26,6 @@
       "@stream-io/stream-agents/react/a2ui-engine": [
         "./src/react/a2ui-engine.ts"
       ],
-      "@stream-io/stream-agents/video": ["./src/video.ts"],
       "@stream-io/stream-agents/voice": ["./src/voice.ts"]
     }
   },

@@ -6,6 +6,7 @@ import {
   TrackType,
 } from '../../generated/sfu/video/sfu/models/models.js';
 import { NegotiationError } from '../errors.js';
+import { isReactNative } from '../internal/browsers.js';
 import { withoutConcurrency } from '../internal/concurrency.js';
 import { promiseWithResolvers } from '../internal/promise.js';
 import { computeAudioLayers } from './layers.js';
@@ -23,10 +24,10 @@ import type {
 /**
  * Publishes the microphone to the SFU.
  *
- * Deviations (audio-only, React Native): only the `isReactNative()` branches are kept, there's no
- * E2EE, no Firefox workarounds, no video layers or `changePublishQuality` (it carries video
- * senders only), and no `clientPublishOptions` (`dangerouslyForceCodec`,
- * `dangerouslySetStartBitrateFactor`), which the voice contract doesn't offer.
+ * Deviations (audio-only): there's no E2EE, no Firefox workarounds, no video layers or
+ * `changePublishQuality` (it carries video senders only), and no `clientPublishOptions`
+ * (`dangerouslyForceCodec`, `dangerouslySetStartBitrateFactor`), which the voice contract
+ * doesn't offer.
  */
 export class Publisher extends BasePeerConnection {
   private readonly transceiverCache = new TransceiverCache();
@@ -86,12 +87,25 @@ export class Publisher extends BasePeerConnection {
         const trackToPublish = this.cloneTrack(track);
 
         const bundle = this.transceiverCache.get(publishOption);
-        // On React Native a clone shares its native source with the caller's track, so a
-        // replaced or failed one is left to the caller (and dispose()).
-        if (!bundle) {
-          await this.addTransceiver(trackToPublish, publishOption, options);
-        } else {
-          await this.updateTransceiver(bundle, trackToPublish, options);
+        const previousTrack = bundle?.transceiver.sender.track;
+        try {
+          if (!bundle) {
+            await this.addTransceiver(trackToPublish, publishOption, options);
+          } else {
+            await this.updateTransceiver(bundle, trackToPublish, options);
+          }
+        } catch (err) {
+          // A live clone keeps the capture running, even off the sender. On React Native it
+          // shares its native source with the caller's track, so it is left to the caller
+          // (and dispose()).
+          if (!isReactNative()) this.stopTrack(trackToPublish);
+          throw err;
+        } finally {
+          // replaced, whether or not what came after failed: no sender sends it any more
+          const sent = bundle?.transceiver.sender.track;
+          if (!isReactNative() && sent !== previousTrack) {
+            this.stopTrack(previousTrack);
+          }
         }
       }
     });
@@ -250,6 +264,33 @@ export class Publisher extends BasePeerConnection {
       if (track.readyState === 'live' && track.enabled) return true;
     }
     return false;
+  };
+
+  /**
+   * Re-arms the encoder of the given track type: takes the published track off each matching
+   * sender and puts it back. In WebKit, after a system audio session interruption (Siri, a phone
+   * call), the encoder can stop producing packets though the track is live and unmuted; this
+   * resets it without renegotiating. A no-op when nothing is published.
+   *
+   * Deviation: under the transceiver lock, as a publish at the same time would see no track.
+   */
+  refreshTrack = async (trackType: TrackType) => {
+    const refreshing = withoutConcurrency(this.transceiverLockKey, async () => {
+      for (const item of this.transceiverCache.items()) {
+        if (item.publishOption.trackType !== trackType) continue;
+        const { sender } = item.transceiver;
+        const { track } = sender;
+        if (!track || track.readyState !== 'live') continue;
+        try {
+          await sender.replaceTrack(null);
+          await sender.replaceTrack(track);
+          this.logger.debug(`Refreshed ${TrackType[trackType]} sender`);
+        } catch (err) {
+          this.logger.warn(`Failed to refresh ${TrackType[trackType]}`, err);
+        }
+      }
+    });
+    return Promise.race([refreshing, this.disposed.promise]);
   };
 
   /**

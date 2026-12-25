@@ -1,5 +1,10 @@
-// A spoken conversation with an agent, over `VoiceState` from `@stream-io/stream-agents/video`:
-// the counterpart of iOS's StreamAgentsVoice views. Needs `@stream-io/video-client`.
+// A spoken conversation with an agent, over `VoiceState` from `@stream-io/stream-agents/voice`:
+// the counterpart of iOS's StreamAgentsVoice views, on the core's own audio-only call client.
+
+import { setSdkInfo } from '@stream-io/stream-agents/voice';
+
+// Calls made from here say they come from the React SDK, and which version.
+setSdkInfo({ type: 'REACT', version: __STREAM_AGENTS_REACT_VERSION__ });
 
 export {
   DefaultVoiceViewFactory,
@@ -30,7 +35,10 @@ export type {
   VoiceVisualizationProps,
 } from './voice/types.js';
 export { useAudioLevel } from './voice/useAudioLevel.js';
-export { CallAudio } from './voice/CallAudio.js';
+export {
+  VoiceCameraPreview,
+  type VoiceCameraPreviewProps,
+} from './voice/VoiceCameraPreview.js';
 
 // What this package hands on from the views' shared core.
 export * from './shared/voice.js';

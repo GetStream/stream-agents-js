@@ -11,7 +11,7 @@ import type {
   DispatchState,
   SessionState,
 } from '../src/session/state-types.js';
-import type { VoiceSessionState } from '../src/voice/session.js';
+import type { VoiceSessionState } from '../src/voice-call/types.js';
 
 describe('the state each object is to hold', () => {
   it('is what a StateStore takes', () => {
@@ -26,10 +26,12 @@ describe('the state each object is to hold', () => {
       }),
       new StateStore<VoiceSessionState>({
         call: undefined,
-        client: undefined,
         status: 'idle',
         isMuted: false,
         isCameraEnabled: false,
+        isCameraStarting: false,
+        isAudioBlocked: false,
+        audioOutput: undefined,
         failure: undefined,
       }),
       new StateStore<AgentChatState>({

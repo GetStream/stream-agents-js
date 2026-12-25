@@ -115,17 +115,17 @@ Your own components are made with `defineAIUIComponent`. React Native renders A2
 
 ## Packages
 
-Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs Stream Video or a chart library.
+Install only what your app uses. Voice, charts, highlighted code and generative UI are separate entry points whose libraries are optional peer dependencies, so an app that only chats never installs a chart library.
 
 | Package                                                                 | What it provides                                                                                                                                                                                       | Needs                                                                         |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `@stream-io/stream-agents`                                              | The client (`StreamAgents`), agents, sessions, tools (`Tools`), past conversations (`AgentHistoryState`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/video`. No UI. | `@stream-io/video-client`, only for `/video`                                  |
+| `@stream-io/stream-agents`                                              | The client (`StreamAgents`), agents, sessions, tools (`Tools`), past conversations (`AgentHistoryState`), and the conversation state: `AgentSessionState` in `/chat`, `VoiceState` in `/voice`. No UI. |                                                                               |
 | `@stream-io/stream-agents-react`                                        | Drop-in React views: `AgentSessionView`, `AgentHistoryView`, `MessageList`, `MessageComposer`, reasoning, tool call and approval cards, connector sign-in, and `styles.css`.                           | `@stream-io/stream-agents`                                                    |
-| `@stream-io/stream-agents-react/voice`                                  | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`.                                                                                                                                    | `@stream-io/video-client`                                                     |
+| `@stream-io/stream-agents-react/voice`                                  | A voice call with the agent: `VoiceView`, `VoiceGlow`, `VoiceWave`, `VoiceCameraPreview`.                                                                                                              |                                                                               |
 | `@stream-io/stream-agents-react/openui`, `/a2ui`                        | Render the interactive UI an agent writes in OpenUI or A2UI.                                                                                                                                           | The OpenUI or A2UI packages                                                   |
 | `@stream-io/stream-agents-react/plugins/charts`, `/plugins/code`        | Charts and highlighted code in replies, opted into with `AIMarkdownPluginsProvider`.                                                                                                                   | `chart.js`, and `prism-react-renderer` with `prismjs`                         |
 | `@stream-io/stream-agents-react-native`                                 | Drop-in React Native views: `AgentSessionView`, `MessageList`, `MessageComposer` with dictation, reasoning, tool call and approval cards, and connector sign-in in the system browser.                 | `@stream-io/stream-agents`                                                    |
-| `@stream-io/stream-agents-react-native/voice`                           | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`.                                                                                                                | `@shopify/react-native-skia`, `@stream-io/video-react-native-sdk`             |
+| `@stream-io/stream-agents-react-native/voice`                           | A voice call with the agent, `VoiceView`, and its visuals, `VoiceGlow` and `VoiceWave`.                                                                                                                | `@shopify/react-native-skia`, `@stream-io/react-native-webrtc-audio-only`     |
 | `@stream-io/stream-agents-react-native/a2ui`                            | Renders the interactive UI an agent writes in A2UI.                                                                                                                                                    | `@a2ui/web_core`                                                              |
 | `@stream-io/stream-agents-react-native/plugins/charts`, `/plugins/code` | Charts and highlighted code in replies.                                                                                                                                                                | `@shopify/react-native-skia` and `victory-native`, `react-syntax-highlighter` |
 
@@ -135,9 +135,9 @@ For React:
 
 ```bash
 npm install @stream-io/stream-agents @stream-io/stream-agents-react
-# Only for real-time voice
-npm install @stream-io/video-client
 ```
+
+Voice needs nothing more: it runs on the SDK's own audio-only call client, on the page's WebRTC, with no Stream Video SDK.
 
 Reading a conversation needs no Stream Chat SDK: `@stream-io/stream-agents` reads Stream Chat through a client of its own. An app that shows Stream Chat itself can hand its `StreamChat` (stream-chat 9 or 10) to `client.use({ chat })`, so there is one socket.
 
@@ -205,7 +205,7 @@ Render it once `signIn()` has resolved. To carry on an earlier conversation, pas
 
 ```tsx
 import { useState } from 'react';
-import { VoiceState } from '@stream-io/stream-agents/video';
+import { VoiceState } from '@stream-io/stream-agents/voice';
 import {
   AgentSessionView,
   useAgentSessionState,

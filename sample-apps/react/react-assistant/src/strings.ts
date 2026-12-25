@@ -232,6 +232,9 @@ export const JUNO_ITALIAN = {
   'voice.mute.accessibilityLabel': 'Disattiva il microfono',
   'voice.unmute.accessibilityLabel': 'Attiva il microfono',
   'voice.hangUp.accessibilityLabel': 'Riaggancia',
+  'voice.cameraOn.accessibilityLabel': 'Attiva la fotocamera',
+  'voice.cameraOff.accessibilityLabel': 'Disattiva la fotocamera',
+  'voice.resumeAudio.accessibilityLabel': "Tocca per sentire l'agente",
   'voice.muted.text': 'Il tuo microfono è disattivato',
   'voice.trouble.cantHear.text':
     'Juno non riesce a sentirti: il riconoscimento vocale non funziona.',

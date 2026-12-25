@@ -14,6 +14,7 @@
 }
 
 .str-agents__voice__stage {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -167,4 +168,31 @@
   background-color: var(--str-agents__background-utility-disabled);
   color: var(--str-agents__text-disabled);
   cursor: default;
+}
+
+/* What the camera shows while it is on, for the agent to look through: a corner of the stage. */
+.str-agents__voice__camera {
+  position: absolute;
+  right: var(--str-agents__spacing-md);
+  bottom: var(--str-agents__spacing-md);
+  width: 120px;
+  height: 160px;
+  border-radius: var(--str-agents__radius-lg);
+}
+
+.str-agents__camera-preview {
+  display: block;
+  object-fit: cover;
+  background: var(--str-agents__background-core-elevation-1);
+}
+
+.str-agents__camera-preview--mirrored {
+  transform: scaleX(-1);
+}
+
+/* The browser blocked the agent's audio until a tap: the button that plays it. */
+.str-agents__voice__resume-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
 }

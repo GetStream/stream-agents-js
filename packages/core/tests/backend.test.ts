@@ -6,7 +6,7 @@ import { inspect } from 'node:util';
 import * as chat from '../src/chat.js';
 import * as node from '../src/node.js';
 import * as react from '../src/react.js';
-import * as video from '../src/video.js';
+import * as voice from '../src/voice.js';
 
 import {
   Backend,
@@ -268,7 +268,7 @@ describe('Backend', () => {
     assert.equal('speakingFor' in root, false);
     assert.equal('speakingFor' in node, false);
     assert.equal('speakingFor' in chat, false);
-    assert.equal('speakingFor' in video, false);
+    assert.equal('speakingFor' in voice, false);
     assert.equal('speakingFor' in react, false);
     assert.equal(
       Object.getOwnPropertyNames(Backend).includes('speakingFor'),

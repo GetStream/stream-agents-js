@@ -199,7 +199,7 @@ describe('the React Native media platform', () => {
       iceServers: [],
     });
     expect(pc).toMatchObject({ configuration: { iceServers: [] } });
-    expect(platform.attachRemoteAudio).toBeUndefined();
+    expect(platform.createAudioPlayback).toBeUndefined();
 
     void platform.audioSession!.start();
     const microphone = platform.getMicrophone({ echoCancellation: true });
