@@ -17,7 +17,11 @@ const dispatch = new Dispatch({ capacity: 4 });
 const john = new Agent({
   name: 'John',
   instructions: 'You answer the phone for a bike shop. Be brief and be warm.',
-  pipeline: { llm: 'llm-fast', stt: 'en-low-latency', tts: 'sonic_36' },
+  pipeline: {
+    llm: 'llm-fast',
+    stt: 'en-low-latency',
+    tts: 'cartesia/sonic-3.6',
+  },
 });
 await john.sync();
 

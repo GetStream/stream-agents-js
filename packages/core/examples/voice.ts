@@ -17,7 +17,7 @@ const agent = new Agent({
   pipeline: {
     llm: 'llm-fast',
     stt: 'en-low-latency',
-    tts: 'sonic_36',
+    tts: 'cartesia/sonic-3.6',
     greeting: 'Hey, what can I help you with?',
   },
 });
@@ -34,6 +34,10 @@ agent.tools.register<{ city: string }>({
 });
 
 await agent.sync();
+// The agent may call only the tools its config names in a tool group.
+await agent.client.agent(agent.name).updateConfig({
+  tools: [{ name: 'weather', tools: ['get_weather'] }],
+});
 const session = await agent.join();
 console.log(
   `open this to talk to the agent:\n${await agent.monitorURL(session)}\n`,
