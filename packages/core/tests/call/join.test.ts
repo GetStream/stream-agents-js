@@ -8,15 +8,15 @@ import {
   WebsocketReconnectStrategy,
 } from '../helpers/fake-sfu.js';
 import {
-  useRunningClock,
   CALL_ID,
   CALL_TYPE,
   CID,
   scenario,
   SVJS,
+  useFakeClock,
   USER_ID,
   USER_TOKEN,
-  useFakeClock,
+  useRunningClock,
 } from './harness.js';
 import { PLATFORM_DETAILS } from './platform.js';
 

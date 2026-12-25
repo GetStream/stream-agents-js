@@ -9,8 +9,8 @@ import type {
 } from '../call/types.js';
 import type { StreamAgents } from '../client/client.js';
 import {
-  ConfigurationError,
   callFailure,
+  ConfigurationError,
   type StreamAgentsError,
 } from '../errors/index.js';
 import { publishChanged } from '../internal/state.js';

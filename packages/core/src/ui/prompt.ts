@@ -5,10 +5,10 @@ import { compileA2UIPrompt } from './a2ui/prompt.js';
 import {
   checkBlueprint,
   extractFence,
+  UI_BLUEPRINTS_HEADING,
   uiOpening,
   uiPascalName,
   uiRules,
-  UI_BLUEPRINTS_HEADING,
 } from './prompt-parts.js';
 import { type BuiltinComponent, BUILTINS } from './builtins.js';
 import { validateOpenUIProgram } from './openui-validate.js';

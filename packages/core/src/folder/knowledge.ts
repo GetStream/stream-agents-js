@@ -1,4 +1,4 @@
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { extname, join, posix, relative, sep } from 'node:path';
 import { ConfigurationError } from '../errors/index.js';
 import { KNOWLEDGE_URLS_FILE } from './constants.js';

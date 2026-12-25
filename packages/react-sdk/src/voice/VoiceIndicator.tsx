@@ -1,7 +1,7 @@
 import {
   type VoiceAgentState,
-  type VoiceVisual,
   voiceIndicatorColors,
+  type VoiceVisual,
 } from '@stream-io/stream-agents/react';
 
 import { cx } from '../internal/utils.js';

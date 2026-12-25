@@ -4,7 +4,8 @@ import type {
 } from '@stream-io/stream-agents';
 import { useStableCallback } from '@stream-io/stream-agents/react';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Alert, Dimensions, Modal, View } from 'react-native';
+import type { View } from 'react-native';
+import { Alert, Dimensions, Modal } from 'react-native';
 
 import { useAIIcons } from '../icons';
 import { useAgentTranslation } from '../i18n';

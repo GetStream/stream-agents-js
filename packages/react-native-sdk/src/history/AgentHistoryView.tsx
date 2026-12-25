@@ -4,8 +4,8 @@ import type {
   AgentHistoryState,
 } from '@stream-io/stream-agents';
 import {
-  historyGroups,
   type HistoryGroupKey,
+  historyGroups,
   useStableCallback,
 } from '@stream-io/stream-agents/react';
 import {
@@ -17,12 +17,12 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { TextInput } from 'react-native';
 import {
   FlatList,
   type StyleProp,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ViewStyle,
 } from 'react-native';

@@ -2,8 +2,8 @@ import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   AIThinkingClock,
   isAnswering,
-  messageListShown,
   type MessageListActions,
+  messageListShown,
   NO_MESSAGE_LIST_ACTIONS,
   useAIUIHostRefresh,
   useMessageListRows,
@@ -14,8 +14,8 @@ import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import type { MessageComposerState } from '../../composer/MessageComposerState';
 import type { AIUIHost } from '../../generative-ui/AIUIHost';
 import {
-  ReplyMarkdownProvider,
   type ReplyMarkdownOptions,
+  ReplyMarkdownProvider,
 } from '../../message/ReplyMarkdown';
 import { type AgentSessionComponentFactory } from '../component-factory/types';
 import {

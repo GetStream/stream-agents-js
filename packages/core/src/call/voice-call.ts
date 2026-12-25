@@ -10,7 +10,7 @@ import {
   TrackType,
   WebsocketReconnectStrategy,
 } from '../generated/sfu/video/sfu/models/models.js';
-import { type CallParticipant, CallingState, CallState } from './call-state.js';
+import { CallingState, type CallParticipant, CallState } from './call-state.js';
 import { getClientDetails } from './client-details.js';
 import {
   CoordinatorClient,
@@ -34,8 +34,8 @@ import { makeSafePromise } from './internal/promise.js';
 import {
   pushToIfMissing,
   retryInterval,
-  SlidingWindowRateLimiter,
   sleep,
+  SlidingWindowRateLimiter,
 } from './internal/utils.js';
 import { LocationHint } from './location.js';
 import { ConfigurationError } from '../errors/configuration-error.js';
@@ -136,7 +136,6 @@ export class VoiceCallClient implements VoiceCall {
   private reconnectAttempts = 0;
   private reconnectStrategy = WebsocketReconnectStrategy.UNSPECIFIED;
   private reconnectReason = '';
-  private fastReconnectDeadlineSeconds: number = 0;
   private disconnectionTimeoutSeconds: number = 0;
 
   // 10 attempts per rolling 120 s window
@@ -884,20 +883,19 @@ export class VoiceCallClient implements VoiceCall {
 
       const unifiedSessionId = this.unifiedSessionId;
       try {
-        const { callState, fastReconnectDeadlineSeconds, publishOptions } =
-          await sfuClient.join({
-            unifiedSessionId,
-            subscriberSdp,
-            publisherSdp,
-            clientDetails,
-            // FAST is handled as REJOIN
-            fastReconnect: false,
-            ...(reconnectDetails && { reconnectDetails }),
-            preferredPublishOptions,
-            preferredSubscribeOptions: [],
-            capabilities: [],
-            source: ParticipantSource.WEBRTC_UNSPECIFIED,
-          });
+        const { callState, publishOptions } = await sfuClient.join({
+          unifiedSessionId,
+          subscriberSdp,
+          publisherSdp,
+          clientDetails,
+          // FAST is handled as REJOIN
+          fastReconnect: false,
+          ...(reconnectDetails && { reconnectDetails }),
+          preferredPublishOptions,
+          preferredSubscribeOptions: [],
+          capabilities: [],
+          source: ParticipantSource.WEBRTC_UNSPECIFIED,
+        });
         if (supersededByLeave()) {
           this.logger.debug(
             'Join superseded by leave; not applying SFU response',
@@ -906,7 +904,6 @@ export class VoiceCallClient implements VoiceCall {
         }
 
         this.currentPublishOptions = publishOptions;
-        this.fastReconnectDeadlineSeconds = fastReconnectDeadlineSeconds;
         if (callState) {
           this.callState.updateFromSfuCallState(
             callState,

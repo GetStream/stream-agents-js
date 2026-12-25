@@ -9,9 +9,9 @@ import {
 } from '../../errors/index.js';
 import {
   callOf,
-  messageOf,
   type InboundCall,
   type InboundMessage,
+  messageOf,
 } from '../inbound.js';
 import { agentsLoggerSystem } from '../../logger.js';
 import {
@@ -24,7 +24,7 @@ import { createResponse } from '../../session/responses/create.js';
 import { type AgentResponse } from '../../session/responses/agent-response.js';
 import type { Session } from '../../session/session.js';
 import { isLive } from '../../session/fold/is-live.js';
-import { Socket, type Frame } from '../../socket/socket.js';
+import { type Frame, Socket } from '../../socket/socket.js';
 import { number as numberOf, text } from '../../socket/fields.js';
 import type { DispatchState } from '../../session/state-types.js';
 import { Holds, socketLine, toolCallContextOf } from '../../tools/tool-line.js';

@@ -1,7 +1,7 @@
 import {
+  Text as NativeText,
   Pressable,
   StyleSheet,
-  Text as NativeText,
   TextInput,
   View,
 } from 'react-native';

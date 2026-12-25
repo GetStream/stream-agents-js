@@ -1,4 +1,3 @@
-import React from 'react';
 import type { AICodeHighlighterProps } from '../../index';
 import { registerLanguages } from './languages';
 import { SyntaxHighlighter } from './SyntaxHighlighter';

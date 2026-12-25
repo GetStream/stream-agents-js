@@ -4,22 +4,22 @@ import type {
 } from '@stream-io/stream-agents/chat';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import {
+  type AgentSessionComponentFactory,
   AgentSessionView,
   AIReplyActionsView,
-  AIUIHost,
   aiUIActionJSON,
+  AIUIHost,
   AssistantMessageItem,
+  type AssistantMessageParams,
   DefaultSessionEmptyState,
   isAnswering,
   MessageComposer,
+  type MessageComposerProps,
+  type MessageListActions,
   taskPlanViews,
   thinkHarderChatOption,
   useAgentTranslation,
   userQuestionViews,
-  type AgentSessionComponentFactory,
-  type AssistantMessageParams,
-  type MessageComposerProps,
-  type MessageListActions,
 } from '@stream-io/stream-agents-react';
 import type { Suggestion } from '@stream-io/stream-agents/react';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';

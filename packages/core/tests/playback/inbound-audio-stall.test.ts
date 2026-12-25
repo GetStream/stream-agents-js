@@ -2,8 +2,8 @@
 // packages/client/src/helpers/__tests__/inboundAudioStallDetector.test.ts. The detector reads the
 // call through `remoteAudioSenders` and `getStats` here, which the call client passes in.
 import {
-  type CallParticipant,
   CallingState,
+  type CallParticipant,
   CallState,
 } from '../../src/call/call-state.js';
 import { TrackType } from '../../src/generated/sfu/video/sfu/models/models.js';

@@ -1,7 +1,7 @@
 import { createContext, useMemo } from 'react';
 import {
-  StyleSheet,
   Text as NativeText,
+  StyleSheet,
   type TextStyle,
   View,
 } from 'react-native';

@@ -1,9 +1,9 @@
 import {
   Modal as NativeModal,
+  Text as NativeText,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text as NativeText,
   View,
 } from 'react-native';
 import { useReplyState } from '@stream-io/stream-agents/react/a2ui';

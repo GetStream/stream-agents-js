@@ -9,7 +9,7 @@ import {
   type VoiceVisual,
 } from '@stream-io/stream-agents/react';
 import type { VoiceState } from '@stream-io/stream-agents/voice';
-import React, {
+import {
   type ComponentType,
   useCallback,
   useEffect,

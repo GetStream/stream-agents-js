@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { ConfigurationError, NoFrames, StreamAgents } from '../../src/index.js';
 import { VoiceSession, VoiceState } from '../../src/voice.js';
-import { TestRouter, type Connection } from '../router.js';
+import { type Connection, TestRouter } from '../router.js';
 import { until } from '../stream-chat.js';
 import {
+  fakeCalls,
   FakeCamera,
+  fakePlatform,
   type FakeVoiceCall,
   type Script,
-  fakeCalls,
-  fakePlatform,
 } from './fake-call.js';
 
 const AGENT = 'john';

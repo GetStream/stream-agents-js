@@ -24,9 +24,9 @@ import { Responses } from './responses/responses.js';
 import { createResponse } from './responses/create.js';
 import { type CreateResponseOptions } from './responses/types.js';
 import { randomUUID } from '../internal/ids.js';
+import type { RouterSocket } from '../socket/router-socket.js';
 import {
   RouterConnection,
-  RouterSocket,
   type RouterSocketOwner,
   type RouterWaiting,
 } from '../socket/router-socket.js';
@@ -38,10 +38,10 @@ import { type SessionInput } from './fold/inputs.js';
 import { Speech } from '../voice/speech/speech.js';
 import type { SessionState } from './state-types.js';
 import {
-  Consents,
-  isConsentOf,
   type ConsentConfirmation,
+  Consents,
   type ConsentStatus,
+  isConsentOf,
 } from './consent.js';
 import { Holds, socketLine, toolCallContextOf } from '../tools/tool-line.js';
 import { anySignal } from '../internal/abort.js';

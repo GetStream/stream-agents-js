@@ -8,7 +8,7 @@ import {
   StreamAgents,
 } from '../../src/index.js';
 import { plugVoiceCalls } from '../../src/voice-call/calls.js';
-import { TestRouter, type Connection } from '../router.js';
+import { type Connection, TestRouter } from '../router.js';
 import { until } from '../stream-chat.js';
 import { FakeCamera, fakePlatform } from '../voice-call/fake-call.js';
 

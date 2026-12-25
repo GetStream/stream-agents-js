@@ -1,7 +1,7 @@
 // Ported from stream-video-js@beec92140
 // packages/client/src/helpers/__tests__/MediaPlaybackWatchdog.test.ts. Its mock of `isWebKit`
 // is the page's user agent here: happy-dom's own reads as WebKit, as the mock's default.
-import { USER_AGENTS, setUserAgent } from './dom.js';
+import { setUserAgent, USER_AGENTS } from './dom.js';
 
 import {
   MediaPlaybackWatchdog,

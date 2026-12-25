@@ -15,7 +15,7 @@ import {
 import { MessageComposerState } from '../src/composer/MessageComposerState';
 import { photoReadFailure } from '../src/composer/photoLoading';
 import { englishT } from './fixtures';
-import { givePhotoFiles, type PhotoFile, pendingPhotoFile } from './photoFiles';
+import { givePhotoFiles, pendingPhotoFile, type PhotoFile } from './photoFiles';
 
 type FakeAsset = { fileName: string; mimeType: string; uri: string };
 

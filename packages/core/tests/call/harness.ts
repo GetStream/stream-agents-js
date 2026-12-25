@@ -6,7 +6,7 @@ import type {
   VoiceCallState,
 } from '../../src/call/types.js';
 import { useFakeClock as useSharedFakeClock } from '../clock.js';
-import { FakeStreamBackend, type FakeOptions } from '../helpers/fake-sfu.js';
+import { type FakeOptions, FakeStreamBackend } from '../helpers/fake-sfu.js';
 import { createVoiceCall } from './adapter.js';
 import { FakePlatform } from './platform.js';
 

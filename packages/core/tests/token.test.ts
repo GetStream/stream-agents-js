@@ -4,16 +4,16 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   Backend,
-  StreamAgents,
   ConfigurationError,
-  RouterError,
-  Socket,
-  SocketClosedError,
   forgetGuest,
   type Guest,
   type GuestStore,
+  RouterError,
+  Socket,
+  SocketClosedError,
+  StreamAgents,
 } from '../src/index.js';
-import { TestRouter, claimsOf, wsTokenOf } from './router.js';
+import { claimsOf, TestRouter, wsTokenOf } from './router.js';
 import { until } from './stream-chat.js';
 import { signToken } from '../src/backend/tokens.js';
 

@@ -1,4 +1,4 @@
-import { ConfigurationError, clipped } from '../errors/index.js';
+import { clipped, ConfigurationError } from '../errors/index.js';
 import type { Schemas } from '../client/client.js';
 import { anySignal } from '../internal/abort.js';
 import { ToolCallContext } from './context.js';

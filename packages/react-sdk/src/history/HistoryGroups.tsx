@@ -1,7 +1,7 @@
 import type { AgentHistoryItem } from '@stream-io/stream-agents';
 import {
-  historyGroups,
   type HistoryGroupKey,
+  historyGroups,
 } from '@stream-io/stream-agents/react';
 import { useId } from 'react';
 

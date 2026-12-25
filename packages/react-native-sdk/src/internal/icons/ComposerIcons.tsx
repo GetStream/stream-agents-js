@@ -1,4 +1,3 @@
-import React from 'react';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 // The composer's icons, on a 20 × 20 grid. Decorative: each button's label says what it does.

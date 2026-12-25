@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 
 import {
   type BrowserCameraEnvironment,
-  SPARE_FRAMES,
   createBrowserCamera,
+  SPARE_FRAMES,
 } from '../../src/camera/browser-camera.js';
 import { cameraError } from '../../src/camera/camera-error.js';
 import { CallFailedError, CameraFrames } from '../../src/index.js';

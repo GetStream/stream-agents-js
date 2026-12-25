@@ -1,6 +1,6 @@
 import {
-  isConsentOf,
   type ConsentConfirmation,
+  isConsentOf,
 } from '../../session/consent.js';
 
 /** How long the router holds a sign-in for its confirmation at most, in milliseconds. */

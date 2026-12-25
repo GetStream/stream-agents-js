@@ -1,7 +1,7 @@
 import {
+  cameraError,
   CameraFrames,
   ConfigurationError,
-  cameraError,
 } from '@stream-io/stream-agents';
 import type {
   MediaCamera,

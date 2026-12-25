@@ -1,4 +1,4 @@
-import { Pressable, Text as NativeText, View } from 'react-native';
+import { Text as NativeText, Pressable, View } from 'react-native';
 import { errorsOf, textOf } from '@stream-io/stream-agents/react/a2ui';
 
 import type { A2UIComponentProps } from './types';

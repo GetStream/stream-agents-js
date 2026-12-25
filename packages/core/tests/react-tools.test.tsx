@@ -8,11 +8,11 @@ import type {
 } from '../src/agent-session/types.js';
 import {
   approvalLines,
-  isLongToolArguments,
-  toolArgumentsText,
   ConnectorSignInError,
   isConnectorSignInStatus,
+  isLongToolArguments,
   readConnectorSignInResult,
+  toolArgumentsText,
   toolAuthorizationOutcome,
   toolCallDetail,
   useToolCallElapsed,

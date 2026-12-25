@@ -2,8 +2,8 @@ import type { MessageAttachment } from '@stream-io/stream-agents/chat';
 import { formatMediaDuration } from '@stream-io/stream-agents/react';
 import { useMemo, useState } from 'react';
 import {
-  AccessibilityInfo,
   type AccessibilityActionEvent,
+  AccessibilityInfo,
   I18nManager,
   Platform,
   Pressable,

@@ -13,11 +13,11 @@ import Animated, {
   measure,
   runOnJS,
   runOnUI,
+  type SharedValue,
   useAnimatedRef,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  type SharedValue,
   withTiming,
 } from 'react-native-reanimated';
 

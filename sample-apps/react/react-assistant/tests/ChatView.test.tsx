@@ -3,16 +3,16 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useChatScreen, type ChatScreenDeps } from '../src/chatScreen';
+import { type ChatScreenDeps, useChatScreen } from '../src/chatScreen';
 import { ChatView } from '../src/ChatView';
 import { ChatScreenContext } from '../src/tripComponents';
 import {
   EARLIER,
   FakeChannel,
+  type Message,
   router,
   settle,
   until,
-  type Message,
 } from './fakes';
 
 (

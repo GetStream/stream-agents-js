@@ -1,9 +1,8 @@
 import {
   type VoiceAgentState,
-  type VoiceVisual,
   voiceIndicatorColors,
+  type VoiceVisual,
 } from '@stream-io/stream-agents/react';
-import React from 'react';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import type { SharedValue } from 'react-native-reanimated';

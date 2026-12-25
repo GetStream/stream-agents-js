@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { createElement } from 'react';
 
-import { StreamAgents, Session, Tools, type Tool } from '../src/index.js';
+import { Session, StreamAgents, type Tool, Tools } from '../src/index.js';
 import { offerTool, useTool } from '../src/react.js';
 import { mounted } from './mounted.js';
-import { TestRouter, type Connection, type Received } from './router.js';
+import { type Connection, type Received, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 
 const TOOLS = '/v1/agents/sessions/sess_1/tools';

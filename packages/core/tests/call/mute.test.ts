@@ -8,11 +8,11 @@ import {
   WebsocketReconnectStrategy,
 } from '../helpers/fake-sfu.js';
 import {
-  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
   useFakeClock,
+  useRunningClock,
   type World,
 } from './harness.js';
 

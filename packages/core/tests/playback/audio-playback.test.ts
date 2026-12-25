@@ -13,8 +13,8 @@
 import {
   FakeMediaStream,
   FakeMediaStreamTrack,
-  USER_AGENTS,
   setUserAgent,
+  USER_AGENTS,
 } from './dom.js';
 
 import { BrowserAudioPlayback } from '../../src/call/playback/audio-playback.js';

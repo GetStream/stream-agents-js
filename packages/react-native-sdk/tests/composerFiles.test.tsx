@@ -12,7 +12,7 @@ import {
   type MessageComposerProps,
 } from '../src/composer/MessageComposer';
 import { MessageComposerState } from '../src/composer/MessageComposerState';
-import { givePhotoFiles, type PhotoFile, pendingPhotoFile } from './photoFiles';
+import { givePhotoFiles, pendingPhotoFile, type PhotoFile } from './photoFiles';
 
 type FakeFile = {
   mimeType?: string;

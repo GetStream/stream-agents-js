@@ -15,16 +15,16 @@ import { inspect } from 'node:util';
 
 import {
   Agent,
-  StreamAgents,
   ConfigurationError,
-  Edge,
-  SocketClosedError,
-  daytona,
-  userIdOf,
   type ConnectorDeclaration,
+  daytona,
   type Declaration,
+  Edge,
   type Folder,
   type Schemas,
+  SocketClosedError,
+  StreamAgents,
+  userIdOf,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
 import { inPage } from './device.js';

@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 // The call's icons, drawn in strokes on a 24 × 24 grid, as on the web. Decorative: their

@@ -1,10 +1,10 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from 'react';
 
 import type { AgentHistoryItem, Tools } from '@stream-io/stream-agents';
@@ -25,9 +25,9 @@ import { aiCodePlugin } from '@stream-io/stream-agents-react/plugins/code';
 import { Account } from './Account';
 import { agents, Assistant, signIn } from './assistant';
 import {
-  useChatScreen,
   type ChatScreen,
   type ChatScreenDeps,
+  useChatScreen,
 } from './chatScreen';
 import { ChatView } from './ChatView';
 import { messageOf } from './errors';
@@ -363,7 +363,7 @@ function OpenConversation({
 }) {
   const { session, isVoiceShown } = useStore(screen);
   useEffect(() => {
-    if (isVoiceShown) return onCallOver;
+    return isVoiceShown ? onCallOver : undefined;
   }, [isVoiceShown, onCallOver]);
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.

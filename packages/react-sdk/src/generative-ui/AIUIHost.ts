@@ -1,8 +1,8 @@
 import {
-  aiUILinkScheme,
-  AIUIHost as SharedAIUIHost,
   type AIUIHostOptions,
+  aiUILinkScheme,
   isWebOrEmailLink,
+  AIUIHost as SharedAIUIHost,
 } from '@stream-io/stream-agents/react';
 
 // The same as React Native's: each link is given as its text.

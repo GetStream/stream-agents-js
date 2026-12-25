@@ -2,8 +2,8 @@ import type { Schemas } from '../client/client.js';
 import type { StreamAgents } from '../client/client.js';
 import { ConfigurationError } from '../errors/index.js';
 import {
-  credentialValues,
   type ConnectionCredentialValues,
+  credentialValues,
 } from './connection-credentials.js';
 
 /** One account the app or one of its users holds at a connector, such as a user's Linear. */

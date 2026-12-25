@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { Turn } from '../src/index.js';
 import {
   AudioLevel,
-  VoiceCaptionTracker,
-  VoiceMeter,
-  VoicePresence,
   levelFromRms,
   rootMeanSquare,
   sentenceIn,
+  VoiceCaptionTracker,
+  VoiceMeter,
+  VoicePresence,
 } from '../src/voice.js';
 import { useFakeClock } from './clock.js';
 

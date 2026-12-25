@@ -1,8 +1,8 @@
 import { Linking } from 'react-native';
 
 import {
-  AIUIHost as SharedAIUIHost,
   type AIUIHostOptions,
+  AIUIHost as SharedAIUIHost,
 } from '@stream-io/stream-agents/react';
 
 const byName = (a: { readonly name: string }, b: { readonly name: string }) =>

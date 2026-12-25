@@ -10,9 +10,9 @@ import {
 import { ANONYMOUS_GUEST_REFUSED } from '../resources/guests/guests.js';
 import { ON_ARRIVAL, ON_RETRY } from '../internal/request-hooks.js';
 import {
-  throwIfAborted,
   anySignal,
   pause,
+  throwIfAborted,
   whileActive,
 } from '../internal/abort.js';
 import type { Method } from './client.js';

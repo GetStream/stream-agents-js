@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  AgentHistoryState,
-  StreamAgents,
   type AgentHistoryItem,
   type AgentHistoryList,
+  AgentHistoryState,
   type AgentHistoryStateOptions,
   type Schemas,
+  StreamAgents,
 } from '../src/index.js';
 import { settle, useFakeClock } from './clock.js';
-import { TestRouter, type Reply } from './router.js';
+import { type Reply, TestRouter } from './router.js';
 
 const QUERY = '/v1/agents/sessions/query';
 

@@ -2,8 +2,8 @@ import { StateStore } from '@stream-io/state-store';
 
 import type { MediaCamera } from '../call/media-platform.js';
 import {
-  ConfigurationError,
   callFailure,
+  ConfigurationError,
   type StreamAgentsError,
 } from '../errors/index.js';
 import { publishChanged } from '../internal/state.js';

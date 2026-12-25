@@ -37,8 +37,8 @@ import { type StreamClients } from '../stream/types.js';
 import { Teams } from '../resources/teams.js';
 import { Tools } from '../tools/tools.js';
 import {
-  agentsLoggerSystem,
   type AgentsLoggerScope,
+  agentsLoggerSystem,
   type ConfigureLoggersOptions,
 } from '../logger.js';
 import { isGuest, type UserFollower, userOf } from './user.js';

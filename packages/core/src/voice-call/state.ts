@@ -6,8 +6,8 @@ import { activeToolCalls } from '../chat/messages/active-calls.js';
 import type { AgentSessionState } from '../agent-session/state.js';
 import type { AIToolCall } from '../agent-session/types.js';
 import {
-  ConfigurationError,
   callFailure,
+  ConfigurationError,
   type StreamAgentsError,
 } from '../errors/index.js';
 import { publishChanged, sameItems } from '../internal/state.js';
@@ -22,9 +22,9 @@ import { VoiceCaptionTracker } from '../voice/captions.js';
 import { VoiceMeter } from '../voice/meter.js';
 import {
   type OnCallPhase,
+  samePhase,
   type VoicePhase,
   VoicePresence,
-  samePhase,
 } from '../voice/presence.js';
 import type { VoiceStatePreviewOptions } from './preview.js';
 import { VoiceSession } from './session.js';

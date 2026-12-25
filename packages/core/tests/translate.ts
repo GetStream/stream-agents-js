@@ -2,8 +2,8 @@ import { Streami18n } from '@stream-io/i18n';
 
 import {
   asCoreT,
-  createDefaultTranslatorFunction,
   type CoreTFunction,
+  createDefaultTranslatorFunction,
 } from '../src/react.js';
 
 /** The `t` the views have before any language is set up: each call's own English. */

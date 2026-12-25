@@ -1,20 +1,15 @@
 {
+  "extends": [
+    "@stream-io/js-config/tsconfig/library-rn.json",
+    "@stream-io/js-config/tsconfig/strictest.json"
+  ],
   "compilerOptions": {
+    // Array.prototype.findLast and friends; DOM for the core's source, checked through `paths`.
     "target": "ES2023",
     "lib": ["ES2023", "DOM"],
     "types": ["react-native", "jest"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "customConditions": ["react-native"],
-    "jsx": "react-jsx",
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
+    // Stricter than the shared strictest preset: an optional property never takes `undefined`.
     "exactOptionalPropertyTypes": true,
-    "verbatimModuleSyntax": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
-    "declaration": true,
     // Checked against the core's source, as its own examples are, rather than a build that may
     // not be there.
     "paths": {

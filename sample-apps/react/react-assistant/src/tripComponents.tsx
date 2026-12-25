@@ -2,11 +2,11 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
-  defineAIUIComponent,
-  parseAIUIComponentDefinition,
   type AIUIComponent,
   type AIUIComponentDefinition,
   type AIUIComponentProps,
+  defineAIUIComponent,
+  parseAIUIComponentDefinition,
 } from '@stream-io/stream-agents-react';
 
 // A copy of the description the iOS and Android apps share, from GetStream/Agents'
@@ -16,12 +16,12 @@ import { Assistant } from './assistant';
 import type { ChatScreen, ChatScreenSnapshot } from './chatScreen';
 import { calendarDays } from './reminders';
 import {
+  type DiningTable,
   isReservationOf,
   offerOf,
+  type Reservation,
   RESERVE_TABLE,
   reserveTable,
-  type DiningTable,
-  type Reservation,
 } from './reserveTable';
 import { useSelected } from './store';
 

@@ -7,7 +7,7 @@ import type {
   AgentTransport,
   AgentTransportActivity,
 } from '../../chat/transport/types.js';
-import { PENDING_MESSAGE_ID, aiMessageOf } from '../../chat/messages/read.js';
+import { aiMessageOf, PENDING_MESSAGE_ID } from '../../chat/messages/read.js';
 import { activeToolCalls } from '../../chat/messages/active-calls.js';
 import {
   isAnswering,
@@ -16,16 +16,16 @@ import {
 } from '../../chat/messages/status.js';
 import { signInPageOf } from '../../chat/messages/sign-in.js';
 import {
-  isConsentOf,
   type ConsentConfirmation,
+  isConsentOf,
 } from '../../session/consent.js';
 import type {
+  AgentSessionResponseOptions,
+  AgentSessionStateOptions,
+  AgentSessionStateValue,
   AIMessage,
   AIToolCall,
   AIToolCallStatus,
-  AgentSessionStateOptions,
-  AgentSessionStateValue,
-  AgentSessionResponseOptions,
   Driver,
   MessagePart,
   SessionConnectionState,

@@ -1,9 +1,7 @@
-import globals from 'globals';
-import pluginJs from '@eslint/js';
-import tsEsLint from 'typescript-eslint';
-import pluginReact from 'eslint-plugin-react';
-import reactHooksPlugin from 'eslint-plugin-react-hooks';
-import importPlugin from 'eslint-plugin-import';
+import { defineConfig } from 'eslint/config';
+import { base, react } from '@stream-io/js-config/eslint';
+import { jest } from '@stream-io/js-config/eslint/jest';
+import { reactNative } from '@stream-io/js-config/eslint/react-native';
 
 // The React views' plugins (`src/plugins/<plugin>/`) are opt-in entries over optional peers:
 // the SDK never reaches into one, and one reaches the SDK only through its public entry.
@@ -14,81 +12,35 @@ const pluginPeers = ['chart.js', 'prism-react-renderer', 'prismjs'];
 const REACT_NATIVE_PLUGINS = 'packages/react-native-sdk/src/plugins/**';
 const reactNativePluginPeers = ['react-syntax-highlighter', 'victory-native'];
 
-/** @type {import('eslint').Linter.Config[]} */
-export default [
-  { files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'] },
+// The React Native views and sample apps (Metro, `__DEV__`, asset `require`).
+const REACT_NATIVE_FILES = [
+  'packages/react-native-sdk/**',
+  'sample-apps/react-native/**',
+];
+
+export default defineConfig(
+  base,
   {
-    ignores: [
-      '**/node_modules/**',
-      '**/build/**',
-      '**/dist/**',
-      '**/coverage/**',
-      '**/.next/**',
-      '**/.expo/**',
-      '**/__testfixtures__/**',
-      '**/ios/**',
-      '**/android/**',
-      '.yarn/**',
-      '.changeset/**',
-      // Copied from stream-video-js by packages/core/scripts/sync-sfu-protocol.mts
-      'packages/core/src/generated/sfu/**',
+    // Copied from stream-video-js by packages/core/scripts/sync-sfu-protocol.mts
+    ignores: ['packages/core/src/generated/sfu/**'],
+  },
+  react,
+  reactNative.map((config) => ({ ...config, files: REACT_NATIVE_FILES })),
+  jest({
+    files: [
+      // Jest's setup files are plain JavaScript run with Jest's globals.
+      '**/tests/setup.js',
+      '**/jest.setup.js',
+      // The React Native views and sample apps test with Jest (the core uses node:test, the
+      // React views and sample app Vitest).
+      'packages/react-native-sdk/tests/**',
+      'sample-apps/react-native/*/tests/**',
     ],
-  },
-  { languageOptions: { globals: globals.node } },
-  { languageOptions: { globals: globals.browser } },
-  pluginJs.configs.recommended,
-  ...tsEsLint.configs.recommended,
-  pluginReact.configs.flat.recommended,
+  }),
   {
-    // Jest's setup files are plain JavaScript run with Jest's globals.
-    files: ['**/tests/setup.js', '**/jest.setup.js'],
-    languageOptions: { globals: globals.jest },
-  },
-  {
-    plugins: {
-      import: importPlugin,
-      'react-hooks': reactHooksPlugin,
-    },
-    settings: {
-      react: {
-        version: 'detect',
-      },
-    },
-  },
-  {
-    rules: {
-      'no-async-promise-executor': 'off',
-      'no-empty-pattern': 'off',
-      'no-empty': 'off',
-      'prefer-const': 'warn',
-      '@typescript-eslint/ban-ts-comment': 'error',
-      '@typescript-eslint/no-empty-object-type': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-require-imports': 'off',
-      '@typescript-eslint/no-shadow': 'error',
-      '@typescript-eslint/no-unsafe-function-type': 'off',
-      '@typescript-eslint/no-unused-vars': [
-        'warn',
-        {
-          // A leading underscore marks a name that is unused on purpose, and a
-          // rest sibling is how the SDKs drop a key from an object.
-          argsIgnorePattern: '^_',
-          caughtErrorsIgnorePattern: '^_',
-          destructuredArrayIgnorePattern: '^_',
-          ignoreRestSiblings: true,
-          varsIgnorePattern: '^_',
-        },
-      ],
-      'import/no-extraneous-dependencies': 'error',
-      'react/no-children-prop': 'off',
-      'react/no-unescaped-entities': 'off',
-      // TypeScript checks props; the rule can't read types from other modules.
-      'react/prop-types': 'off',
-      'react/react-in-jsx-scope': 'off',
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/purity': 'error',
-      'react-hooks/exhaustive-deps': 'error',
-    },
+    // The Markdown and attachment tests feed `javascript:` links to check they are dropped.
+    files: ['packages/*/tests/**'],
+    rules: { 'no-script-url': 'off' },
   },
   {
     files: ['packages/react-sdk/src/**/*.{ts,tsx}'],
@@ -132,12 +84,10 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            ...reactNativePluginPeers.map((name) => ({
-              name,
-              message: 'Only a plugin under src/plugins/ may use its peer.',
-            })),
-          ],
+          paths: reactNativePluginPeers.map((name) => ({
+            name,
+            message: 'Only a plugin under src/plugins/ may use its peer.',
+          })),
           patterns: [
             {
               group: ['**/plugins/**'],
@@ -174,4 +124,4 @@ export default [
       ],
     },
   },
-];
+);

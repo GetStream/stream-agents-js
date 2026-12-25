@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Pressable,
-  StyleSheet,
   type StyleProp,
+  StyleSheet,
   View,
   type ViewStyle,
 } from 'react-native';

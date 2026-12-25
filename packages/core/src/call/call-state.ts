@@ -3,8 +3,8 @@ import { StateStore } from '@stream-io/state-store';
 import { Timestamp } from '../generated/sfu/google/protobuf/timestamp.js';
 import type {
   CallGrants,
-  CallState as SfuCallState,
   Participant,
+  CallState as SfuCallState,
   TrackType,
 } from '../generated/sfu/video/sfu/models/models.js';
 import type { ReconnectDetails } from '../generated/sfu/video/sfu/event/events.js';

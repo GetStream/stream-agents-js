@@ -3,39 +3,39 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
+  branchErrorOf,
   CallNotHeldError,
-  StreamAgents,
   ConfigurationError,
+  connectorScopeRequiredOf,
   EventsOverrunError,
+  isLive,
   RouterError,
   Session,
+  type SessionEvent,
+  type SessionOptions,
   Socket,
   SocketClosedError,
+  StreamAgents,
+  type Tool,
+  type ToolCallContext,
   ToolCallNotYoursError,
   ToolOutput,
   Tools,
-  branchErrorOf,
-  connectorScopeRequiredOf,
-  type SessionEvent,
-  type SessionOptions,
-  type Tool,
-  type ToolCallContext,
-  isLive,
 } from '../src/index.js';
 import { Responses } from '../src/session/responses/responses.js';
 import { Folded } from './folded.js';
 import { captureLogs, messages, quiet } from './logs.js';
-import { TestRouter, claimsOf, wsTokenOf, type Connection } from './router.js';
+import { claimsOf, type Connection, TestRouter, wsTokenOf } from './router.js';
 import { ChatChannel } from '../src/chat/connection/channel.js';
 import { ChatSockets } from './chat-socket.js';
 import {
-  EVENT_PATH,
-  QUERY_PATH,
   arrive,
   channelPage,
   chatClient,
   chatMessage,
+  EVENT_PATH,
   heldIds,
+  QUERY_PATH,
   rewind,
   until,
   watch,

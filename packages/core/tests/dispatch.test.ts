@@ -3,16 +3,16 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
   Agent,
-  StreamAgents,
   ConfigurationError,
   Dispatch,
   HostingRefusedError,
-  SocketClosedError,
   type InboundCall,
   type InboundMessage,
+  SocketClosedError,
+  StreamAgents,
 } from '../src/index.js';
 import { captureLogs, messages, quiet } from './logs.js';
-import { TestRouter, claimsOf, wsTokenOf } from './router.js';
+import { claimsOf, TestRouter, wsTokenOf } from './router.js';
 import { useFakeClock } from './clock.js';
 import { until } from './stream-chat.js';
 

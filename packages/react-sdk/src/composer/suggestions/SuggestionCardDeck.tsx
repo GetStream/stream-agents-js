@@ -1,6 +1,6 @@
 import {
-  suggestionCard,
   type SuggestionsViewProps as CoreSuggestionsViewProps,
+  suggestionCard,
   useStableCallback,
 } from '@stream-io/stream-agents/react';
 import {

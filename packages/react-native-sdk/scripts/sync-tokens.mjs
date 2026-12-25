@@ -8,7 +8,7 @@
 // Without a path, the build of a design-system-tokens checkout beside this repository is read.
 // To read another token, add its name to COLORS or PRIMITIVES and run it again.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';

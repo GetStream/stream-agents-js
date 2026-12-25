@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type BranchSwitch, UserMessageItem } from '../src/index.js';
 import {
-  byLabel,
   buttonsNamed,
+  byLabel,
   click,
   keyDown,
   queryByLabel,

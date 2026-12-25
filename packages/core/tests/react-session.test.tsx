@@ -18,10 +18,10 @@ import type { AgentHandle } from '../src/resources/handle.js';
 import {
   branchSwitchOf,
   type ChatOption,
-  MessageComposerState,
   type LoadOlderSchedulerOptions,
-  type MessageListRow,
+  MessageComposerState,
   type MessageListOffers,
+  type MessageListRow,
   replyActionsOf,
   sendSuggestion,
   sessionFailureText,

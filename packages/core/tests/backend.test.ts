@@ -10,15 +10,15 @@ import * as voice from '../src/voice.js';
 
 import {
   Backend,
-  StreamAgents,
+  type BackendOptions,
   ConfigurationError,
   DEFAULT_URL,
   Socket,
+  StreamAgents,
   VERSION,
-  type BackendOptions,
 } from '../src/index.js';
 import * as root from '../src/index.js';
-import { TestRouter, bearerClaimsOf, claimsOf, wsTokenOf } from './router.js';
+import { bearerClaimsOf, claimsOf, TestRouter, wsTokenOf } from './router.js';
 import { regionUrl } from '../src/backend/region.js';
 import { signToken } from '../src/backend/tokens.js';
 

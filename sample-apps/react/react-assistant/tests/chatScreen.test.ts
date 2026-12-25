@@ -5,16 +5,16 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  latestCallUITurn,
-  useChatScreen,
   type ChatScreen,
   type ChatScreenDeps,
+  latestCallUITurn,
+  useChatScreen,
 } from '../src/chatScreen';
 import {
+  type DiningTable,
   offerOf,
   RESERVE_TABLE,
   reserveTable,
-  type DiningTable,
 } from '../src/reserveTable';
 import {
   AGENT_ON_CALL,

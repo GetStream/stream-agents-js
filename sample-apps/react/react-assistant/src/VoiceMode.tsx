@@ -3,9 +3,9 @@ import { previewMessage, type UIPart } from '@stream-io/stream-agents/chat';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import type { VoiceStateValue } from '@stream-io/stream-agents/voice';
 import {
-  AIUIHost,
   aiUIActionJSON,
   aiUIDocumentOf,
+  AIUIHost,
   AIUIView,
 } from '@stream-io/stream-agents-react';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
@@ -13,13 +13,13 @@ import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
 import {
   VoiceCameraPreview,
   VoiceControls,
-  VoiceView,
   type VoiceControlsProps,
+  VoiceView,
   type VoiceViewFactory,
 } from '@stream-io/stream-agents-react/voice';
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 
-import { latestCallUITurn, type ChatScreen } from './chatScreen';
+import { type ChatScreen, latestCallUITurn } from './chatScreen';
 import { questions } from './deviceTools';
 import { CameraIcon, CameraOffIcon, CloseIcon } from './icons';
 import { useStore } from './store';

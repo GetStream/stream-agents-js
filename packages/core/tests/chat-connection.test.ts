@@ -9,7 +9,7 @@ import { ChatRequestError } from '../src/chat/connection/errors.js';
 import { type ChatChannel } from '../src/chat/connection/channel.js';
 import { type ChatConnectionOptions } from '../src/chat/connection/types.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 import { useFakeClock } from './clock.js';
 

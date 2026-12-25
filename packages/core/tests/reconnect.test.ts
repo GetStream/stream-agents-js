@@ -5,18 +5,18 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createElement } from 'react';
 import { AgentChat } from '../src/chat.js';
 import {
-  StreamAgents,
   ConfigurationError,
+  type ConnectionState,
+  network as deviceStatus,
   Dispatch,
+  isLive,
+  type ReconnectOptions,
   Session,
+  type SessionOptions,
   SocketClosedError,
   SocketSilentError,
+  StreamAgents,
   Tools,
-  type ConnectionState,
-  type ReconnectOptions,
-  type SessionOptions,
-  isLive,
-  network as deviceStatus,
 } from '../src/index.js';
 import { deviceNetwork, type Network } from '../src/socket/network.js';
 import { HEALTHCHECK_INTERVAL_MS } from '../src/socket/healthcheck.js';
@@ -28,7 +28,7 @@ import { useAgentChatSessionState, useStateStore } from '../src/react.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
 import { captureLogs, messages, quiet } from './logs.js';
 import { mounted } from './mounted.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { until } from './stream-chat.js';
 import { useFakeClock } from './clock.js';
 

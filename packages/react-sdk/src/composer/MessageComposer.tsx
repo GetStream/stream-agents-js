@@ -2,8 +2,8 @@ import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   type ChatOption,
   isAnswering,
-  statusShown,
   type SpeechToTextError,
+  statusShown,
   useComposerSend,
   useDictationFlow,
   useIsomorphicLayoutEffect,

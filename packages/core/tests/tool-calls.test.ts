@@ -7,19 +7,19 @@ import { activeToolCalls } from '../src/chat/messages/active-calls.js';
 import type { AIToolCall } from '../src/agent-session/types.js';
 import type { Turn } from '../src/session/conversation.js';
 import {
-  StreamAgents,
-  Session,
-  toolCallTitle,
-  turnToolCalls,
   type Schemas,
+  Session,
   type SessionEvent,
   type SessionState,
+  StreamAgents,
+  toolCallTitle,
+  turnToolCalls,
 } from '../src/index.js';
 import { useStateStore, useToolCall, useTurnToolCalls } from '../src/react.js';
 import { SessionFold } from '../src/session/fold/fold.js';
 import type { ToolCall } from '../src/session/state-types.js';
 import { mounted } from './mounted.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 
 const started = {
   type: 'tool_call.started',

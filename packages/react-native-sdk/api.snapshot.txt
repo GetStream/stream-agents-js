@@ -248,7 +248,7 @@ type AIMarkdownCodeBlocks<Record<string, ComponentType<AIMarkdownCodeBlockProps>
 type AIMarkdownPlugin = {…}
     codeBlocks?: Readonly<Record<string, ComponentType<AIMarkdownCodeBlockProps>>> | undefined
     highlighter?: ComponentType<AICodeHighlighterProps> | undefined
-const AIMarkdownPluginsProvider: ({ children, plugins, }: AIMarkdownPluginsProviderProps) => React.JSX.Element
+const AIMarkdownPluginsProvider: ({ children, plugins, }: AIMarkdownPluginsProviderProps) => JSX.Element
 type AIMarkdownPluginsProviderProps = {…}
     children?: ReactNode
     plugins: ReadonlyArray<AIMarkdownPlugin>
@@ -348,10 +348,10 @@ type AIUIEngine = {…}
     receive?: (document: AIUIDocument, messageId: string) => void
     remove?: (messageId: string) => void
     view: (document: AIUIDocument, messageId: string) => ReactNode | null
-const AIUIEntrance: ({ children, style, }: { children: ReactNode; style?: StyleProp<ViewStyle>; }) => React.JSX.Element
-const AIUIEntranceStage: ({ children, isStreaming, resetKey, style, }: { children: ReactNode; isStreaming: boolean; resetKey?: unknown; style?: StyleProp<ViewStyle>; }) => React.JSX.Element
+const AIUIEntrance: ({ children, style, }: { children: ReactNode; style?: StyleProp<ViewStyle>; }) => JSX.Element
+const AIUIEntranceStage: ({ children, isStreaming, resetKey, style, }: { children: ReactNode; isStreaming: boolean; resetKey?: unknown; style?: StyleProp<ViewStyle>; }) => JSX.Element
 type AIUIFormat = 'a2ui' | 'openui' | (string & {})
-const AIUIGenerated: ({ children, isStreaming, messageId, onError, }: { children: ReactNode; isStreaming: boolean; messageId?: string; onError: (error: unknown) => void; }) => React.JSX.Element
+const AIUIGenerated: ({ children, isStreaming, messageId, onError, }: { children: ReactNode; isStreaming: boolean; messageId?: string; onError: (error: unknown) => void; }) => JSX.Element
 class AIUIHost: typeof AIUIHost
     new(options: AIUIHostOptions): AIUIHost
     canShow: (document: AIUIDocument) => boolean
@@ -425,7 +425,7 @@ class AIUIToolError: typeof AIUIToolError
     name: string
     stack?: string
     toolName: string
-const AIUIView: ({ document, host, messageId }: AIUIViewProps) => React.JSX.Element | null
+const AIUIView: ({ document, host, messageId }: AIUIViewProps) => JSX.Element | null
 type AIUIViewProps = {…}
     document: AIUIDocument
     host: AIUIHost
@@ -2019,7 +2019,7 @@ function useAgentSessionState: (agent: AgentHandle | undefined, options?: AgentS
 const useAgentTheme: () => AgentTheme
 const useAgentTranslation: () => AgentTranslationContextValue
 const useAIIcons: () => AIIcons
-const useAIUIEntrance: () => { scope: (children: ReactNode) => React.JSX.Element; style: ({ transformOrigin: string; } | AnimatedStyleHandle<{ opacity: number; } | { filter?: { blur: number; }[]; opacity: number; transform: ({ translateY: number; scale?: never; } | { scale: number; translateY?: never; })[]; }>)[]; }
+const useAIUIEntrance: () => { scope: (children: ReactNode) => JSX.Element; style: ({ transformOrigin: string; } | AnimatedStyleHandle<{ opacity: number; } | { filter?: { blur: number; }[]; opacity: number; transform: ({ translateY: number; scale?: never; } | { scale: number; translateY?: never; })[]; }>)[]; }
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 const useComponentFactory: () => AgentSessionComponentFactory
 const useComposerDictation: <A extends { id: string; }>(flow: DictationFlow<A>, { enabled, lang }: { enabled: boolean; lang?: string | undefined; }) => ComposerDictation | undefined
@@ -2068,15 +2068,15 @@ function phaseLabel: (phase: VoicePhase, t: CoreTFunction, language?: string) =>
 function troubleText: (context: string, t: CoreTFunction) => string
 function visualizationState: (phase: VoicePhase) => VoiceAgentState
 type VoiceAgentState = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
-const VoiceCameraPreview: ({ style, voice, }: VoiceCameraPreviewProps) => React.JSX.Element | null
+const VoiceCameraPreview: ({ style, voice, }: VoiceCameraPreviewProps) => JSX.Element | null
 type VoiceCameraPreviewProps = {…}
     style?: StyleProp<ViewStyle> | undefined
     voice: VoiceState | VoiceSession
-const VoiceCaptions: ({ caption, style }: VoiceCaptionsProps) => React.JSX.Element
+const VoiceCaptions: ({ caption, style }: VoiceCaptionsProps) => JSX.Element
 type VoiceCaptionsProps = {…}
     caption: VoiceCaption | undefined
     style?: ViewStyle | undefined
-const VoiceControls: ({ canMute, canStart, failed, isActive, isCameraEnabled, isMuted, onHangUp, onStart, onToggleCamera, onToggleMute, style, }: VoiceControlsProps) => React.JSX.Element
+const VoiceControls: ({ canMute, canStart, failed, isActive, isCameraEnabled, isMuted, onHangUp, onStart, onToggleCamera, onToggleMute, style, }: VoiceControlsProps) => JSX.Element
 type VoiceControlsProps = {…}
     canMute: boolean
     canStart?: boolean | undefined
@@ -2089,9 +2089,9 @@ type VoiceControlsProps = {…}
     onToggleCamera?: (() => void) | undefined
     onToggleMute: () => void
     style?: ViewStyle | undefined
-const VoiceGlow: (props: VoiceGlowProps) => React.JSX.Element
+const VoiceGlow: (props: VoiceGlowProps) => JSX.Element
 type VoiceGlowProps = Omit<ViewProps, 'children'> & { state: VoiceAgentState; audioLevel?: SharedValue<number | null> | undefined; colors?: string[] | undefined; expressivity?: number | undefined; stateLabels?: Partial<Record<VoiceAgentState, string>> | undefined; }
-const VoiceIndicator: ({ audioLevel, colors, label, listeningColors, showStatusLabel, state, style, visual, }: VoiceIndicatorProps) => React.JSX.Element
+const VoiceIndicator: ({ audioLevel, colors, label, listeningColors, showStatusLabel, state, style, visual, }: VoiceIndicatorProps) => JSX.Element
 type VoiceIndicatorProps = {…}
     audioLevel?: SharedValue<number | null> | undefined
     colors?: ReadonlyArray<string> | undefined
@@ -2101,11 +2101,11 @@ type VoiceIndicatorProps = {…}
     state: VoiceAgentState
     style?: ViewStyle | undefined
     visual?: VoiceVisual | undefined
-const VoiceToolApprovalCard: ({ approval, onDecide, }: VoiceToolApprovalCardProps) => React.JSX.Element
+const VoiceToolApprovalCard: ({ approval, onDecide, }: VoiceToolApprovalCardProps) => JSX.Element
 type VoiceToolApprovalCardProps = {…}
     approval: VoiceToolApproval
     onDecide: (allowed: boolean) => void
-const VoiceView: ({ autoStart, camera, indicatorColors, listeningColors, onHangUp, style, viewFactory, visual, voice, }: VoiceViewProps) => React.JSX.Element
+const VoiceView: ({ autoStart, camera, indicatorColors, listeningColors, onHangUp, style, viewFactory, visual, voice, }: VoiceViewProps) => JSX.Element
 type VoiceViewFactory = {…}
     Captions: ComponentType<VoiceCaptionsProps>
     Controls: ComponentType<VoiceControlsProps>
@@ -2125,7 +2125,7 @@ type VoiceViewProps = {…}
     voice: VoiceState
 type VoiceVisual = 'glow' | 'wave'
 type VoiceVisualizationProps = Omit<ViewProps, 'children'> & { state: VoiceAgentState; audioLevel?: SharedValue<number | null> | undefined; colors?: string[] | undefined; expressivity?: number | undefined; stateLabels?: Partial<Record<VoiceAgentState, string>> | undefined; }
-const VoiceWave: (props: VoiceWaveProps) => React.JSX.Element
+const VoiceWave: (props: VoiceWaveProps) => JSX.Element
 type VoiceWaveProps = Omit<ViewProps, 'children'> & { state: VoiceAgentState; audioLevel?: SharedValue<number | null> | undefined; colors?: string[] | undefined; expressivity?: number | undefined; stateLabels?: Partial<Record<VoiceAgentState, string>> | undefined; }
 
 ## @stream-io/stream-agents-react-native/a2ui
@@ -2181,7 +2181,7 @@ type A2UIRendererOptions = {…}
 const createA2UIRenderer: (options?: A2UIRendererOptions) => AIUIRenderer
 
 ## @stream-io/stream-agents-react-native/plugins/charts
-const AIChart: ({ data, fallback, height, language, width, }: AIChartProps) => React.JSX.Element
+const AIChart: ({ data, fallback, height, language, width, }: AIChartProps) => JSX.Element
 type AIChartProps = {…}
     data: string
     fallback?: ReactNode
@@ -2191,7 +2191,7 @@ type AIChartProps = {…}
 const aiChartsPlugin: () => AIMarkdownPlugin
 
 ## @stream-io/stream-agents-react-native/plugins/code
-const AICodeHighlighter: ({ code, language, }: AICodeHighlighterProps) => React.JSX.Element
+const AICodeHighlighter: ({ code, language, }: AICodeHighlighterProps) => JSX.Element
 type AICodeHighlighterOptions = {…}
     languages?: ReadonlyArray<unknown> | undefined
 const aiCodePlugin: (options?: AICodeHighlighterOptions) => AIMarkdownPlugin

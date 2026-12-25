@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  StreamAgents,
-  ConfigurationError,
-  RouterError,
-  VERSION,
   type BackendOptions,
+  ConfigurationError,
   type Connection,
+  RouterError,
   type Schemas,
+  StreamAgents,
+  VERSION,
 } from '../src/index.js';
-import { TestRouter, claimsOf, type Received, type Reply } from './router.js';
+import { claimsOf, type Received, type Reply, TestRouter } from './router.js';
 
 /** The client every request from Node names itself as. */
 const NODE_CLIENT = `stream-agents-js-v${VERSION}-node`;

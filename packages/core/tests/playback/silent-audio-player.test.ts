@@ -1,7 +1,7 @@
 // Ported from stream-video-js@beec92140
 // packages/client/src/helpers/__tests__/SilentAudioPlayer.test.ts. Its mock of `isIOS` is an
 // iPhone's user agent here.
-import { USER_AGENTS, setUserAgent } from './dom.js';
+import { setUserAgent, USER_AGENTS } from './dom.js';
 
 import { SilentAudioPlayer } from '../../src/call/playback/silent-audio-player.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from './vitest.js';

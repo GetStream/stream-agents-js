@@ -10,11 +10,11 @@ import {
   TrackType,
 } from '../helpers/fake-sfu.js';
 import {
-  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
   useFakeClock,
+  useRunningClock,
 } from './harness.js';
 
 /*

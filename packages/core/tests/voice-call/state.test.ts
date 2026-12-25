@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { AgentSessionState } from '../../src/chat.js';
 import { StreamAgents, Tools } from '../../src/index.js';
 import { VoiceState, type VoiceStateValue } from '../../src/voice.js';
-import { TestRouter, type Connection } from '../router.js';
-import { QUERY_PATH, channelPage, chatClient, until } from '../stream-chat.js';
+import { type Connection, TestRouter } from '../router.js';
+import { channelPage, chatClient, QUERY_PATH, until } from '../stream-chat.js';
 import {
-  type FakeVoiceCall,
   fakeCalls,
   fakePlatform,
+  type FakeVoiceCall,
   participant,
 } from './fake-call.js';
 import { useFakeClock } from '../clock.js';

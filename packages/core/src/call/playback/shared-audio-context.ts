@@ -1,5 +1,5 @@
 // Ported from stream-video-js@beec92140 packages/client/src/helpers/SharedAudioContext.ts
-import { USER_GESTURE_EVENTS, isWebKit } from '../internal/browsers.js';
+import { isWebKit, USER_GESTURE_EVENTS } from '../internal/browsers.js';
 import type { PlaybackTracer as Tracer } from './tracer.js';
 import type { RTCStatsDataType } from '../stats/types.js';
 

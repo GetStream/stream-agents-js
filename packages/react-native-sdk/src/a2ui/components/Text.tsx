@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { StyleSheet, Text as NativeText, type TextStyle } from 'react-native';
+import { Text as NativeText, StyleSheet, type TextStyle } from 'react-native';
 import { textOf } from '@stream-io/stream-agents/react/a2ui';
 
 import type { A2UIComponentProps } from './types';

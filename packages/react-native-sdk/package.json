@@ -99,7 +99,7 @@
     "react-native-worklets": "0.13.0",
     "react-syntax-highlighter": "^16.1.2",
     "react-test-renderer": "19.3.1",
-    "typescript": "~6.0.3",
+    "typescript": "^6.0.3",
     "victory-native": "^42.0.1"
   },
   "peerDependencies": {

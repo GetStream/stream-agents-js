@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  type BrowserPlatformEnvironment,
   browserMediaPlatform,
+  type BrowserPlatformEnvironment,
   createBrowserPlatform,
   isBrowser,
 } from '../../src/call/browser-platform.js';

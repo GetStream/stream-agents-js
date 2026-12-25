@@ -5,23 +5,23 @@ import type { AudioPlaybackContext } from '../../src/call/media-platform.js';
 import { VoiceCallClient } from '../../src/call/voice-call.js';
 import type { SfuRequest } from '../../src/generated/sfu/video/sfu/event/events.js';
 import {
-  CallState as SfuCallState,
   ErrorCode,
   Participant,
   PublishOption,
   SdkType,
+  CallState as SfuCallState,
   TrackType,
   WebsocketReconnectStrategy,
 } from '../../src/generated/sfu/video/sfu/models/models.js';
 import {
   AUDIO_OFFER_SDP,
-  type FetchCall,
+  fakeAudioPlayback,
   FakePeerConnection,
+  fakePlatform,
   FakeStream,
   FakeTrack,
   FakeWebSocket,
-  fakeAudioPlayback,
-  fakePlatform,
+  type FetchCall,
   installFakeFetch,
   installFakeWebSocket,
   waitFor,

@@ -4,23 +4,23 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import {
   AgentSessionState,
-  type AIMessage,
-  type AIToolCall,
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
+  type AIMessage,
+  type AIToolCall,
 } from '../src/chat.js';
 import { RouterError, StreamAgents, Tools } from '../src/index.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
-import { TestRouter, type Answer, type Connection } from './router.js';
+import { type Answer, type Connection, TestRouter } from './router.js';
 import {
-  QUERY_PATH,
   arrive,
   channelPage,
   chatClient,
   chatMessage,
+  QUERY_PATH,
+  type TestChat,
   until,
   update,
-  type TestChat,
 } from './stream-chat.js';
 import { useFakeClock } from './clock.js';
 

@@ -7,11 +7,11 @@ import {
   subscriberOfferSdp,
 } from '../helpers/fake-sfu.js';
 import {
-  useRunningClock,
   CID,
   joinAndPublish,
   scenario,
   SVJS,
+  useRunningClock,
   type World,
 } from './harness.js';
 

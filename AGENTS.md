@@ -36,7 +36,7 @@ Fix lint and formatting with `yarn lint:all`. Run one workspace's script with `y
 - Node version comes from `.nvmrc` only; don't add `engines` fields.
 - Never edit `dist/`, `build/` or generated files by hand.
 - Don't add dependencies with install scripts without allowing them in `dependenciesMeta`; don't weaken `.yarnrc.yml` (`enableScripts`, `npmMinimalAgeGate`).
-- Shared TypeScript settings live in `packages/typescript-config`; packages `extends` them instead of copying compiler options.
+- Shared TypeScript, ESLint and Prettier settings come from `@stream-io/js-config`: tsconfigs `extends` its presets and `eslint.config.mjs` composes its layers; keep only repository-specific overrides here.
 - No new warnings: `lint:ci:all` runs with `--max-warnings=0`.
 - No new runtime import cycles: `yarn check:cycles` (part of `lint:ci:all`) fails on one, and on an entry of its `ALLOWED` list that a change untied; delete that entry in the same change.
 - Never commit to `main` directly; open a PR.

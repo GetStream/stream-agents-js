@@ -8,10 +8,10 @@ import { StreamChat } from 'stream-chat';
 
 import '../../src/chat.js';
 import {
-  StreamAgents,
+  type ChatClient,
   Dispatch,
   Session,
-  type ChatClient,
+  StreamAgents,
 } from '../../src/index.js';
 import {
   close,

@@ -1,8 +1,8 @@
 import {
   type AIThinkingClock,
   AIThinkingTurnContext,
-  type MessageListTurnRows,
   type MessageListOffers,
+  type MessageListTurnRows,
 } from '@stream-io/stream-agents/react';
 import { useCallback, useMemo } from 'react';
 

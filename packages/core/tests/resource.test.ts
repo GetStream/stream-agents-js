@@ -2,31 +2,31 @@ import { tokenFor } from './tokens.js';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
+import type { Session } from '../src/index.js';
 import {
-  StreamAgents,
   ConfigurationError,
+  type CreateSessionOptions,
   EventsOverrunError,
+  type GuestStore,
   NoCallError,
   RouterError,
-  Session,
-  SocketClosedError,
-  type CreateSessionOptions,
-  type GuestStore,
   type Schemas,
   type SessionFilter,
+  type Sessions,
   type SessionSearch,
   type SessionSort,
-  type Sessions,
+  SocketClosedError,
+  StreamAgents,
   Tools,
   UnnamedTurnError,
 } from '../src/index.js';
 import {
-  GUEST_STORAGE_KEY,
   browserStore,
+  GUEST_STORAGE_KEY,
   guestStorageKey,
 } from '../src/resources/guests/stores.js';
 import { inPage, offPage } from './device.js';
-import { TestRouter, type Connection } from './router.js';
+import { type Connection, TestRouter } from './router.js';
 import { useFakeClock } from './clock.js';
 import { until } from './stream-chat.js';
 

@@ -2,11 +2,11 @@ import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   AIThinkingClock,
   isAnswering,
-  messageListShown,
   type MessageListActions,
+  type MessageListOffers,
+  messageListShown,
   type MessageListTurnRows,
   NO_MESSAGE_LIST_ACTIONS,
-  type MessageListOffers,
   useAIUIHostRefresh,
   useIsomorphicLayoutEffect,
   useLoadOlderScheduler,

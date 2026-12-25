@@ -4,17 +4,17 @@ import { describe } from 'node:test';
 import {
   CallEndedReason,
   ErrorCode,
+  type FakeSfuSocket,
   sfuEvents,
   TrackType,
   WebsocketReconnectStrategy,
-  type FakeSfuSocket,
 } from '../helpers/fake-sfu.js';
 import {
-  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
   useFakeClock,
+  useRunningClock,
   type World,
 } from './harness.js';
 

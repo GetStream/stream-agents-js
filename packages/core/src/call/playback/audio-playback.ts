@@ -20,7 +20,7 @@ import type {
   AudioPlaybackContext,
   AudioPlaybackState,
 } from '../media-platform.js';
-import { USER_GESTURE_EVENTS, isIOS, isWebKit } from '../internal/browsers.js';
+import { isIOS, isWebKit, USER_GESTURE_EVENTS } from '../internal/browsers.js';
 import { callLogger } from '../internal/logger.js';
 import { BlockedAudioTracker } from './blocked-audio.js';
 import { getAudioExtraOpts } from './extra-opts.js';
