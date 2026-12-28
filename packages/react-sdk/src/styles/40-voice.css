@@ -549,3 +549,11 @@
   outline: 2px solid var(--str-agents__border-utility-focused);
   outline-offset: 0;
 }
+
+/* The icon over the microphone's dialog: useVoicePermission. The rest is as the history's dialog. */
+.str-agents__voice-permission > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--str-agents__spacing-md);
+  color: var(--str-agents__text-tertiary);
+}

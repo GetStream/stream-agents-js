@@ -96,10 +96,6 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'toolCall.status.declined.label',
   'toolCall.status.running.label',
   'voice.microphoneNeeded.error',
-  'voice.permission.continue.label',
-  'voice.permission.description',
-  'voice.permission.notNow.label',
-  'voice.permission.title',
   'voice.visualization.accessibilityLabel',
 ];
 

@@ -10,6 +10,7 @@ React: voice calls follow the new design.
 - `VoiceCallBar` is the call over the chat, with its time, mute and hang up. Show it as `AgentSessionView`'s `TopBar`.
 - A call leaves a line in the conversation: how long it lasted, or that it failed or was cancelled. The router keeps no record of calls, so the lines go once the conversation closes. `VoiceCallStatus` is their slot, and `state.voiceCalls` has them.
 - `AgentSessionView` and `MessageList` take a `revealTurnId`, to open the conversation at one of the agent's turns, such as what a call has waiting in the chat. A message has its turns as `turnIds`.
+- `useVoicePermission` says what the microphone is for before the browser asks for it, in a dialog over the page.
 - The composer's voice and dictation buttons are disabled while a call is up. Dictation under way as a call starts stops, and its words are kept. `state.voiceCalls` says whether one is up, as `isLive`.
 - `hangUpCall`, `callTimeOf` and `useCallTime` in `@stream-io/stream-agents/react` are for a call's views of your own, on the web and React Native.
 

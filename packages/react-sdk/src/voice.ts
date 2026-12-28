@@ -48,3 +48,8 @@ export {
 
 // What this package hands on from the views' shared core.
 export * from './shared/voice.js';
+export {
+  useVoicePermission,
+  type VoicePermission,
+  type VoicePermissionOptions,
+} from './voice/useVoicePermission.js';
