@@ -366,7 +366,10 @@ function OpenConversation({
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.
     <ChatScreenContext value={screen}>
-      <ChatView screen={screen} />
+      {/* Behind the call's screen, out of the keyboard's and a screen reader's way. */}
+      <div className="chat-behind" inert={isVoiceShown}>
+        <ChatView screen={screen} />
+      </div>
       {/* Over the conversation in this pane on a wide window, over everything on a narrow one.
           Picking another conversation in the sidebar hangs up, as leaving this one does. */}
       {isVoiceShown && <VoiceMode screen={screen} />}

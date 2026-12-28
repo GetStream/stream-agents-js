@@ -237,6 +237,24 @@ describe('voice mode on a narrow window', () => {
   });
 });
 
+describe('the call over the conversation', () => {
+  it('has the focus, and nothing of the chat behind it is reachable', async () => {
+    await show();
+    await press('Dinner ideas');
+    await press('Start voice mode');
+    const call = await found(() =>
+      document.querySelector('[aria-label="Talking to Juno"]'),
+    );
+    const chat = document.querySelector('.str-agents__session, .chat')!;
+    expect(chat.closest('[inert]')).not.toBeNull();
+    expect(call.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(call);
+
+    await press('Open chat');
+    expect(chat.closest('[inert]')).toBeNull();
+  });
+});
+
 describe('the open conversation', () => {
   it('is a page of its own that Back returns from', async () => {
     await show();

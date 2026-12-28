@@ -308,7 +308,12 @@ button {
 
 /* Voice mode: over everything on a narrow window, over the conversation's pane on a wide one,
    with the sidebar and the title still beside and above it. */
+.chat-behind {
+  display: contents;
+}
+
 .voice-mode {
+  outline: none;
   position: fixed;
   inset: 0;
   z-index: 30;

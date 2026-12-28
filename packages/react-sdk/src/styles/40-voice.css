@@ -72,6 +72,13 @@
   margin-block-end: auto;
 }
 
+/* What waits for an answer stays in sight in a short window, over the visual. */
+.str-agents__voice__stage > .str-agents__tool-approval-card,
+.str-agents__voice__stage > .str-agents__voice-question {
+  position: sticky;
+  bottom: 0;
+}
+
 .str-agents__voice__words {
   box-sizing: border-box;
   display: flex;

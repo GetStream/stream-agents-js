@@ -26,6 +26,9 @@ export function VoiceMode({ screen }: { screen: ChatScreen }) {
   const { voice } = useStore(screen);
   const root = useRef<HTMLDivElement>(null);
 
+  // The button that opened it is behind it now.
+  useEffect(() => root.current?.focus(), []);
+
   useEffect(() => {
     // Escape is voice mode's own only while nothing else has the focus or has acted on it: beside
     // the sidebar it would otherwise close on somebody clearing the search, and under it, on a
@@ -49,6 +52,7 @@ export function VoiceMode({ screen }: { screen: ChatScreen }) {
       className="voice-mode"
       ref={root}
       role="dialog"
+      tabIndex={-1}
     >
       {voice && (
         <VoiceView
