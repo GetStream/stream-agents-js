@@ -230,14 +230,22 @@ import {
 import { VoiceCallBar, VoiceView } from '@stream-io/stream-agents-react/voice';
 import { api } from './api';
 
-const CallContext = createContext<{ voice: VoiceState; openCall(): void }>(
-  null!,
-);
+const CallContext = createContext<{
+  isCallShown: boolean;
+  openCall(): void;
+  voice: VoiceState;
+}>(null!);
 
 // Outside of `Assistant`, so the bar stays the same one and can close smoothly.
 const TopBar = () => {
-  const { openCall, voice } = useContext(CallContext);
-  return <VoiceCallBar onOpenCall={openCall} voice={voice} />;
+  const { isCallShown, openCall, voice } = useContext(CallContext);
+  return (
+    <VoiceCallBar
+      isVisible={!isCallShown}
+      onOpenCall={openCall}
+      voice={voice}
+    />
+  );
 };
 const Composer = (props: MessageComposerProps) => (
   <MessageComposer {...props} onStartVoice={useContext(CallContext).openCall} />
@@ -254,24 +262,35 @@ export function Assistant() {
     setCallShown(true);
   };
 
-  if (isCallShown)
-    return (
-      <VoiceView
-        onClose={() => setCallShown(false)}
-        onOpenChat={(waiting) => {
-          setWaitingTurnId(waiting?.turnId);
-          setCallShown(false);
-        }}
-        voice={voice}
-      />
-    );
   return (
-    <CallContext.Provider value={{ openCall, voice }}>
-      <AgentSessionView
-        componentFactory={{ MessageComposer: Composer, TopBar }}
-        revealTurnId={waitingTurnId}
-        state={state}
-      />
+    <CallContext.Provider value={{ isCallShown, openCall, voice }}>
+      <div style={{ height: '100%', position: 'relative' }}>
+        {/* Only hidden: what the person was writing, and their place, are there as they come back. */}
+        <div
+          style={{
+            height: '100%',
+            visibility: isCallShown ? 'hidden' : 'visible',
+          }}
+        >
+          <AgentSessionView
+            componentFactory={{ MessageComposer: Composer, TopBar }}
+            revealTurnId={waitingTurnId}
+            state={state}
+          />
+        </div>
+        {isCallShown && (
+          <div style={{ inset: 0, position: 'absolute' }}>
+            <VoiceView
+              onClose={() => setCallShown(false)}
+              onOpenChat={(waiting) => {
+                setWaitingTurnId(waiting?.turnId);
+                setCallShown(false);
+              }}
+              voice={voice}
+            />
+          </div>
+        )}
+      </div>
     </CallContext.Provider>
   );
 }

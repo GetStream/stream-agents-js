@@ -864,7 +864,8 @@ export class VoiceState {
     const active = isActive(merged.phase);
     publishChanged(this.state, { ...merged, isActive: active, error });
     if (this.mode.kind === 'live' && active !== before.isActive) {
-      this.mode.onActive?.(active);
+      // As it is by now: a listener may have started or hung up a call meanwhile.
+      this.mode.onActive?.(this.state.getLatestValue().isActive);
     }
   }
 }

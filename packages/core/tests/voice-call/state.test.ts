@@ -278,6 +278,38 @@ describe('VoiceState on the audio-only call', () => {
     assert.equal(kept.length, 1);
   });
 
+  it('has the call up that a listener starts as the last one ends', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    let isAgain = false;
+    const stop = voice.state.subscribeWithSelector(
+      ({ isActive }) => ({ isActive }),
+      ({ isActive }) => {
+        if (isActive || isAgain) return;
+        isAgain = true;
+        voice.start();
+      },
+    );
+    voice.hangUp();
+    stop();
+    assert.equal(voice.state.getLatestValue().isActive, true);
+    assert.equal(state.voiceCalls.getLatestValue().isLive, true);
+  });
+
+  it('has no call up that a listener hangs up as it starts', async () => {
+    const { state, voice } = await opened();
+    const stop = voice.state.subscribeWithSelector(
+      ({ isActive }) => ({ isActive }),
+      ({ isActive }) => {
+        if (isActive) voice.hangUp();
+      },
+    );
+    voice.start();
+    stop();
+    assert.equal(voice.state.getLatestValue().isActive, false);
+    assert.equal(state.voiceCalls.getLatestValue().isLive, false);
+  });
+
   it('has no call up once the conversation is another one', async () => {
     const { state, voice } = await opened();
     voice.start();

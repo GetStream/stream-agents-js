@@ -72,11 +72,17 @@
   margin-block-end: auto;
 }
 
-/* What waits for an answer stays in sight in a short window, over the visual. */
+/* The visual alone has nothing to scroll to: only its halo reaches out of a short window. */
+.str-agents__voice__stage:has(> :only-child) {
+  overflow: hidden;
+}
+
+/* What waits for an answer stays in sight in a short window, over the visual and the camera. */
 .str-agents__voice__stage > .str-agents__tool-approval-card,
 .str-agents__voice__stage > .str-agents__voice-question {
   position: sticky;
   bottom: 0;
+  z-index: 1;
 }
 
 .str-agents__voice__words {
@@ -370,11 +376,12 @@
   cursor: default;
 }
 
-/* What the camera shows while it is on, for the agent to look through: a corner of the stage. */
+/* What the camera shows while it is on, for the agent to look through: the corner of the stage
+   that a question under the visual leaves free. */
 .str-agents__voice__camera {
   position: absolute;
+  top: var(--str-agents__spacing-md);
   right: var(--str-agents__spacing-md);
-  bottom: var(--str-agents__spacing-md);
   width: 120px;
   height: 160px;
   border-radius: var(--str-agents__radius-lg);
