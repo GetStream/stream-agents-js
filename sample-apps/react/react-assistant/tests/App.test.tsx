@@ -222,10 +222,18 @@ describe('voice mode on a narrow window', () => {
     expect(isSidebarOpen()).toBe(false);
     expect(isTalking()).toBe(true);
 
-    // The next one is voice mode's own.
+    // The next one is voice mode's own: the chat shows, with the call going on over it.
+    const bar = () => document.querySelector('.str-agents__voice-call-bar');
+    expect(bar()).toBeNull();
     act(() => (document.activeElement as HTMLElement).blur());
     act(() => void document.body.dispatchEvent(escape()));
     expect(isTalking()).toBe(false);
+    expect(bar()).not.toBeNull();
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+
+    const back = bar()!.querySelector<HTMLButtonElement>('button')!;
+    act(() => back.click());
+    expect(isTalking()).toBe(true);
   });
 });
 
@@ -264,7 +272,7 @@ describe('the open conversation', () => {
     listed = [LISBON, row('dinner', 'Recipes')];
     // The page reads the list again as a call is over.
     await press('Start voice mode');
-    await press('Back to chat');
+    await press('Hang up');
     await found(() => heading() === 'Recipes');
     await found(() => !button('Dinner ideas'));
     expect(button('Recipes')).toBeUndefined();
@@ -380,7 +388,7 @@ describe('the open conversation', () => {
     await found(() => button('New conversation'));
 
     listed = [row('new-1', 'Reminder to call mum'), ...listed.slice(1)];
-    await press('Back to chat');
+    await press('Hang up');
     await found(() => button('Reminder to call mum'));
   });
 });

@@ -333,7 +333,7 @@ function ConversationPane({
   onStarted: (sessionId: string) => void;
   /** Hears the conversation's state once it is made, and undefined as it is left. */
   onConversation: (state: AgentSessionState | undefined) => void;
-  /** Hears voice mode close, or the conversation left during a call. */
+  /** Hears a call end, or the conversation left during one. */
   onCallOver: () => void;
 }) {
   const screen = useChatScreen({ sessionId, deps, onStarted });
@@ -361,17 +361,15 @@ function OpenConversation({
   screen: ChatScreen;
   onCallOver: () => void;
 }) {
-  const { session, isVoiceShown } = useStore(screen);
-  useEffect(() => {
-    return isVoiceShown ? onCallOver : undefined;
-  }, [isVoiceShown, onCallOver]);
+  const { isVoiceShown, voice } = useStore(screen);
+  useEffect(() => (voice ? onCallOver : undefined), [voice, onCallOver]);
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.
     <ChatScreenContext value={screen}>
       <ChatView screen={screen} />
       {/* Over the conversation in this pane on a wide window, over everything on a narrow one.
           Picking another conversation in the sidebar hangs up, as leaving this one does. */}
-      {isVoiceShown && <VoiceMode session={session} screen={screen} />}
+      {isVoiceShown && <VoiceMode screen={screen} />}
     </ChatScreenContext>
   );
 }
@@ -388,10 +386,12 @@ function screenDeps(tools: Tools, incognito: boolean): ChatScreenDeps {
     open: (sessionId) =>
       sessionId
         ? // Handed back before its socket opens, so its channel shows while the router carries it on.
-          sessions.attach(sessionId, { tools, start: false })
+          sessions.attach(sessionId, { tools, interim: true, start: false })
         : sessions.create({
             returnUrl: Assistant.returnUrl,
             tools,
+            // The person's words show on the call as they say them.
+            interim: true,
             ...(incognito ? { incognito } : {}),
             // Off leaves the UI instructions the backend chose out of this conversation.
             ...(cardsInNewConversations() ? {} : { ui: false }),

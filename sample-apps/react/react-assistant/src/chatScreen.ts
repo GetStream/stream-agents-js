@@ -2,13 +2,13 @@ import type {
   ConsentConfirmation,
   Session,
   Tools,
-  Turn,
 } from '@stream-io/stream-agents';
 import {
   AgentSessionState,
   type AgentSessionStateValue,
 } from '@stream-io/stream-agents/chat';
 import {
+  type VoiceChatPrompt,
   VoiceState,
   type VoiceStateValue,
 } from '@stream-io/stream-agents/voice';
@@ -41,15 +41,12 @@ export interface ChatScreenDeps {
 export interface ChatScreenSnapshot {
   /** Why giving the session a card's tool, or taking it back, failed, or undefined. */
   readonly failure: string | undefined;
-  /** Whether voice mode is up, over the chat. */
+  /** Whether voice mode shows, over the chat. The call goes on without it. */
   readonly isVoiceShown: boolean;
-  /** The conversation carried on over its call, while voice mode is up. Why it failed, `VoiceView` says. */
+  /** The conversation carried on over its call, while there is one. */
   readonly voice: VoiceState | undefined;
-  /**
-   * The conversation's turns when this device joined the call, whose UI the chat showed already,
-   * or undefined until it has. The call shows only the UI of what is said on it.
-   */
-  readonly turnsBeforeCall: ReadonlySet<string> | undefined;
+  /** The agent's turn the chat opens at, back from the call: what the agent put there to answer. */
+  readonly revealTurnId: string | undefined;
   /** The conversation's session, once it is open. */
   readonly session: Session | undefined;
   /** The tables the seat selectors' tool reserved in this conversation, in the order they were. */
@@ -131,7 +128,7 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
       failure: undefined,
       isVoiceShown: false,
       voice: undefined,
-      turnsBeforeCall: undefined,
+      revealTurnId: undefined,
       session: undefined,
       reservations: [],
     });
@@ -256,62 +253,55 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
 
   /**
    * Switches to voice mode on this conversation, starting a session for a new one, and resolves
-   * once this device is on the call or it failed. Call it from a click: it asks for the
-   * microphone at once.
+   * once this device is on the call or it is over. With a call up already, it shows that one.
    *
    * The conversation's own `VoiceState` puts the agent on the session's call with everything said
    * so far, and what is said on the call is written into the same channel. The session's one
-   * socket stays open the whole time and runs this page's tools, on the call too. The call
-   * hanging up by itself, as when voice stops on another device or the agent leaves it, or going
-   * once it was joined, closes voice mode; a call that could not be joined stays, saying why.
+   * socket stays open the whole time and runs this page's tools, on the call too. However the call
+   * ends, voice mode closes and the chat says so in a line: hung up here or on another device,
+   * left by the agent, or not joined.
    */
   async talk(): Promise<void> {
-    if (this.get().isVoiceShown || this.left) return;
+    if (this.left) return;
+    if (this.get().voice) {
+      this.openCall();
+      return;
+    }
     const voice = VoiceState.forSession(this.state);
     voice.start();
-    this.update({ isVoiceShown: true, voice, turnsBeforeCall: undefined });
+    this.update({ isVoiceShown: true, voice, revealTurnId: undefined });
     // Talked to is used, as asked is: counted once the session is open, which is before the agent
     // is put on its call, so a hang-up however early does not leave it to be deleted as unused.
     void this.use().catch(() => undefined);
-    let joined = false;
-    let stop: () => void = () => undefined;
-    let done: () => void = () => undefined;
-    const settled = new Promise<void>((resolve) => {
-      done = resolve;
-      stop = voice.state.subscribeWithSelector(
+    await new Promise<void>((resolve) => {
+      const stop = voice.state.subscribeWithSelector(
         voiceShown,
-        ({ isActive, isCallJoined, phase }) => {
-          if (isCallJoined && !joined) {
-            joined = true;
-            // By id, not by time: a turn's time is when this page first saw it, so a reopened
-            // conversation's earlier turns would pass for the call's.
-            const { session } = this.state.state.getLatestValue();
-            this.update({
-              turnsBeforeCall: new Set(
-                session?.state.getLatestValue().turns.map((turn) => turn.id),
-              ),
+        ({ isActive, isCallJoined }) => {
+          if (isCallJoined || !isActive) resolve();
+          // Over: let go of once this update is, unless it was left meanwhile.
+          if (!isActive)
+            queueMicrotask(() => {
+              if (this.get().voice === voice) this.close();
             });
-            resolve();
-          }
-          if (isActive) return;
-          if (phase.kind === 'failed' && !joined) {
-            resolve();
-            return;
-          }
-          // Over by itself: let go of once this update is, unless voice mode was left meanwhile.
-          queueMicrotask(() => {
-            if (this.get().voice === voice) this.close();
-          });
-          resolve();
         },
       );
+      // A call left before it was joined settles too.
+      this.stopVoice = () => {
+        stop();
+        resolve();
+      };
     });
-    // Voice mode closed before the call settled, as by an early hang-up, is over too.
-    this.stopVoice = () => {
-      stop();
-      done();
-    };
-    await settled;
+  }
+
+  /** Shows the chat while the call goes on, at what the agent has `waiting` there, if anything. */
+  openChat(waiting: VoiceChatPrompt | undefined): void {
+    this.update({ isVoiceShown: false, revealTurnId: waiting?.turnId });
+  }
+
+  /** Goes back to the call from the chat. */
+  openCall(): void {
+    if (this.get().voice)
+      this.update({ isVoiceShown: true, revealTurnId: undefined });
   }
 
   /**
@@ -324,16 +314,12 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
     voice?.hangUp();
   }
 
-  /** Goes back to the chat. */
+  /** Goes back to the chat, the call over. */
   private close(): void {
     this.stopVoice?.();
     this.stopVoice = undefined;
-    if (this.get().isVoiceShown)
-      this.update({
-        isVoiceShown: false,
-        voice: undefined,
-        turnsBeforeCall: undefined,
-      });
+    if (this.get().voice)
+      this.update({ isVoiceShown: false, voice: undefined });
   }
 
   /**
@@ -388,24 +374,6 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
   }
 }
 
-/**
- * The newest of the agent's turns said on the call that has UI: none from `before`, the turns
- * there were when voice started, and none at all before it has (`before` undefined).
- */
-export function latestCallUITurn(
-  turns: readonly Turn[],
-  before: ReadonlySet<string> | undefined,
-): (Turn & { readonly ui: NonNullable<Turn['ui']> }) | undefined {
-  if (!before) return undefined;
-  for (let i = turns.length - 1; i >= 0; i--) {
-    const turn = turns[i]!;
-    if (before.has(turn.id)) return undefined;
-    if (turn.speaker === 'agent' && turn.ui)
-      return turn as Turn & { readonly ui: NonNullable<Turn['ui']> };
-  }
-  return undefined;
-}
-
 /** The session and what was asked in it, for a selector. */
 const asked = ({ session, messages }: AgentSessionStateValue) => ({
   session,
@@ -419,8 +387,7 @@ const connected = ({ connection, session }: AgentSessionStateValue) => ({
 });
 
 /** Where voice mode's call is, for a selector. */
-const voiceShown = ({ isActive, isCallJoined, phase }: VoiceStateValue) => ({
+const voiceShown = ({ isActive, isCallJoined }: VoiceStateValue) => ({
   isActive,
   isCallJoined,
-  phase,
 });

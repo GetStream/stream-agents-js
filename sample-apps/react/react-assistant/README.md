@@ -167,21 +167,24 @@ yarn build        # types, then the bundle
   inline as JPEG data URIs by `MessageComposer`, turned the way the camera held them. The question shows
   them at once; the router uploads them to the conversation's channel and writes them on the
   person's message, and the model sees them with that question's reply.
-- **Voice mode** is the waveform beside the composer. It starts voice on the open conversation,
-  so the agent joins its call with the chat so far, and everything said on the call lands back in
-  the chat. The session's one socket stays open and runs the tools, and a tool that asks first
-  asks on a card over the call. It is Stream's `VoiceView` from `@stream-io/stream-agents-react/voice`,
-  on the core's own audio-only call client (no Stream Video SDK): the call plays the agent by
-  itself, and where the browser blocks its audio until a tap, a "Tap to hear the agent" button
-  plays it. Its glow moves with the agent's voice in the brand's color and with yours in red, with a
-  word for what it is doing, captions, and a line under it when the agent fails on the call
-  (speech recognition, model or voice), as on Android. The microphone is asked for as voice mode
-  opens. Hang up, the
-  close button or Escape take the agent off the call and go back to the chat.
+- **Voice mode** is the waveform beside the composer. The first time, a dialog says what the
+  microphone is for before the browser asks for it (`useVoicePermission`). It starts voice on the
+  open conversation, so the agent joins its call with the chat so far, and everything said on the
+  call lands back in the chat, with a line for how long the call lasted. The session's one socket
+  stays open and runs the tools, and a tool that asks first asks on a card over the call. It is
+  Stream's `VoiceView` from `@stream-io/stream-agents-react/voice`, on the core's own audio-only
+  call client (no Stream Video SDK): the call plays the agent by itself, and where the browser
+  blocks its audio until a tap, a "Tap to hear the agent" button plays it. Its glow moves with the
+  agent's voice and with yours, with captions, and a line under it when the agent fails on the call
+  (speech recognition, model or voice).
+- **The chat beside the call**: the chat button, or Escape, goes back to the chat with the call
+  going on. `VoiceCallBar` over the conversation has its time, mute and hang up, and goes back to
+  the call. When Juno shows something to answer, such as a seat selector, the call says so, and the
+  chat opens there (`revealTurnId`).
 - **The camera** button in voice mode shows Juno what the camera is pointing at, with a preview of
-  it (`VoiceCameraPreview`). The camera stays in the page: no video goes on the call. Ask "what's this?" and the agent's `vision` skill asks for what the camera showed at that
-  moment, which the session answers with the last few frames. The camera is asked for the first
-  time it is turned on.
+  it. The camera stays in the page: no video goes on the call. Ask "what's this?" and the agent's
+  `vision` skill asks for what the camera showed at that moment, which the session answers with the
+  last few frames. The camera is asked for the first time it is turned on.
 - **Tools in the page**, in `deviceTools.ts`, by the same names as on the phones:
   `get_local_context` (date, time, timezone, language), `get_location` (asks first; the
   browser's geolocation, and OpenStreetMap's Nominatim for the address, since a browser has no
