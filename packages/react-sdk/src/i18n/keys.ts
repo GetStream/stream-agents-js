@@ -142,6 +142,9 @@ export type TranslationCatalog = {
   'toolCall.failureDetails.label': 'Details';
   'toolCall.status.failed.label': "Didn't complete";
   'voice.agent.accessibilityLabel': 'Voice agent: {{ state }}';
+  'voice.bar.muted.label': 'Muted · {{ duration }}';
+  'voice.bar.open.accessibilityHint': 'Opens the call';
+  'voice.bar.title': 'In voice call';
   'voice.call.assistant.title': 'Assistant';
   'voice.call.connecting.label': 'Connecting...';
   'voice.call.duration.label': 'Voice chat · {{ duration }}';

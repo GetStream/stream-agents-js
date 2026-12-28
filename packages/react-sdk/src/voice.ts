@@ -20,6 +20,7 @@ export {
   VoiceCaptions,
   type VoiceCaptionsProps,
 } from './voice/VoiceCaptions.js';
+export { VoiceCallBar, type VoiceCallBarProps } from './voice/VoiceCallBar.js';
 export {
   VoiceChatPromptView,
   type VoiceChatPromptViewProps,

@@ -389,3 +389,163 @@
   align-items: center;
   gap: var(--str-agents__spacing-xs);
 }
+
+/* The call over the chat: VoiceCallBar. It folds open and shut, and what is under it moves along. */
+.str-agents__voice-call-bar {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.25, 0.1, 0.25, 1),
+    opacity 0.24s cubic-bezier(0.25, 0.1, 0.25, 1);
+  animation: str-agents__voice-call-bar-in 0.24s
+    cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.str-agents__voice-call-bar[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@keyframes str-agents__voice-call-bar-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__voice-call-bar {
+    transition: opacity 0.15s ease-out;
+    animation: str-agents__voice-caption-in 0.15s ease-out;
+  }
+
+  .str-agents__voice-call-bar[inert] {
+    grid-template-rows: 1fr;
+  }
+}
+
+.str-agents__voice-call-bar__fold {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.str-agents__voice-call-bar__content {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  max-width: 928px;
+  margin: var(--str-agents__spacing-xs) auto 0;
+  width: calc(100% - 2 * var(--str-agents__spacing-md));
+  padding: var(--str-agents__spacing-xxs);
+  padding-inline-start: var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-xl);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  color: var(--str-agents__text-primary);
+}
+
+.str-agents__voice-call-bar__open {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--str-agents__spacing-sm);
+  min-width: 0;
+  min-height: 48px;
+  border-radius: var(--str-agents__radius-lg);
+  cursor: pointer;
+}
+
+.str-agents__voice-call-bar__open:hover {
+  opacity: 0.8;
+}
+
+.str-agents__voice-call-bar__open:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+/* The whole of the button opens the call, the globe too. */
+.str-agents__voice-call-bar__glow {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.str-agents__voice-call-bar__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.str-agents__voice-call-bar__title,
+.str-agents__voice-call-bar__status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.str-agents__voice-call-bar__title {
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+
+.str-agents__voice-call-bar__status {
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--str-agents__typography-line-height-tight);
+}
+
+/* The room to press around each round button. */
+.str-agents__voice-call-bar__button {
+  all: unset;
+  flex-shrink: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.str-agents__voice-call-bar__button > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--str-agents__radius-full);
+  background-color: var(--str-agents__button-secondary-bg);
+}
+
+.str-agents__voice-call-bar__button svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+
+.str-agents__voice-call-bar__button[aria-pressed='true'] > span {
+  background-color: var(--str-agents__background-core-inverse);
+  color: var(--str-agents__text-on-inverse);
+}
+
+.str-agents__voice-call-bar__button--hang-up > span {
+  background-color: var(--str-agents__button-destructive-bg);
+  color: var(--str-agents__button-destructive-text-on-accent);
+}
+
+.str-agents__voice-call-bar__button:hover > span {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-hover),
+    var(--str-agents__background-utility-hover)
+  );
+}
+
+.str-agents__voice-call-bar__button:active > span {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-pressed),
+    var(--str-agents__background-utility-pressed)
+  );
+}
+
+.str-agents__voice-call-bar__button:focus-visible > span {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}

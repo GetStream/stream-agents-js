@@ -214,6 +214,55 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 
 `onClose` is called once the call is over, however it ended. Without it the screen stays, and a call that failed can be retried there. The captions show what the agent says; to show the person's words as they say them too, open the session with `interim: true`.
 
+#### Back to the chat during a call
+
+The call goes on while its screen is closed. Give `VoiceView` an `onOpenChat`, which adds a chat button, and show `VoiceCallBar` over the conversation: it has the call's time, mute and hang up, and goes back to the call.
+
+```tsx
+import { createContext, useContext, useState } from 'react';
+import { VoiceState } from '@stream-io/stream-agents/voice';
+import {
+  AgentSessionView,
+  useAgentSessionState,
+} from '@stream-io/stream-agents-react';
+import { VoiceCallBar, VoiceView } from '@stream-io/stream-agents-react/voice';
+import { api } from './api';
+
+const CallContext = createContext<{ voice: VoiceState; openCall(): void }>(
+  null!,
+);
+
+// Outside of `Assistant`, so the bar stays the same one and can close smoothly.
+const TopBar = () => {
+  const { openCall, voice } = useContext(CallContext);
+  return <VoiceCallBar onOpenCall={openCall} voice={voice} />;
+};
+
+export function Assistant() {
+  const state = useAgentSessionState(api.agent('my-agent'));
+  const [isCallShown, setCallShown] = useState(false);
+  if (!state) return null;
+  const voice = VoiceState.forSession(state);
+  const showChat = () => setCallShown(false);
+  const openCall = () => {
+    voice.start(); // A call that is up already is left as it is.
+    setCallShown(true);
+  };
+
+  if (isCallShown)
+    return <VoiceView onClose={showChat} onOpenChat={showChat} voice={voice} />;
+  return (
+    <CallContext.Provider value={{ openCall, voice }}>
+      <AgentSessionView
+        componentFactory={{ TopBar }}
+        onStartVoice={openCall}
+        state={state}
+      />
+    </CallContext.Provider>
+  );
+}
+```
+
 To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. A call screen of your own can use `VoiceCameraPreview`, or `useSessionCamera(session)` and `SessionCameraPreview` where it holds the session. The camera works on calls only: in a text chat the agent doesn't ask for frames.
 
 Moving from `@stream-io/stream-agents/video`: import `VoiceState` from `/voice`, uninstall `@stream-io/video-client`, and remove `CallAudio`, which is gone: the call plays the agent. The [core's README](https://github.com/GetStream/stream-agents-js/tree/main/packages/core#moving-from-video) lists the rest.
