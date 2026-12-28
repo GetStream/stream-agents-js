@@ -123,6 +123,22 @@ describe('VoiceGlow', () => {
   });
 });
 
+describe("the indicator's size", () => {
+  const sizeOf = (container: HTMLElement) =>
+    (container.firstElementChild as HTMLElement).style.getPropertyValue(
+      '--str-agents__voice-indicator-size',
+    );
+
+  it("is the stylesheet's, or the one given", () => {
+    const { container, rerender } = render(
+      <VoiceIndicator label="Ready" state="idle" />,
+    );
+    expect(sizeOf(container)).toBe('');
+    rerender(<VoiceIndicator label="Ready" size={40} state="idle" />);
+    expect(sizeOf(container)).toBe('40px');
+  });
+});
+
 describe('VoiceControls', () => {
   const Call = ({ failed = false }: { failed?: boolean }) => {
     const [isActive, setActive] = useState(false);
@@ -414,6 +430,19 @@ describe('VoiceToolApprovalCard', () => {
 
     click(buttonsNamed(container, 'Not now')[0]!);
     expect(container.textContent).toBe('declined');
+  });
+
+  it('asks on a call with a hand, and the refusal first', () => {
+    const { container } = render(<Asking />);
+
+    expect(
+      [...container.querySelectorAll('button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Not now', 'Share']);
+    expect(
+      container.querySelector('.str-agents__icon--hand-raised-fill'),
+    ).not.toBeNull();
   });
 
   it('says an answer was not sent and lets the person answer again', () => {

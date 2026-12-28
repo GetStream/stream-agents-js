@@ -107,7 +107,6 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'voice.chatPrompt.options.label_other',
   'voice.chatPrompt.something.label',
   'voice.microphoneNeeded.error',
-  'voice.openChat.accessibilityLabel',
   'voice.permission.continue.label',
   'voice.permission.description',
   'voice.permission.notNow.label',

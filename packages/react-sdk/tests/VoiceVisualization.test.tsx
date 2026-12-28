@@ -2,7 +2,12 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VoiceGlow, VoiceWave } from '../src/voice.js';
+import {
+  VoiceGlow,
+  VoiceIndicator,
+  type VoiceIndicatorProps,
+  VoiceWave,
+} from '../src/voice.js';
 import { click, render } from './render.js';
 
 // The test DOM has no WebGL: a fake renderer stands in, recording the bounce it draws each frame,
@@ -214,6 +219,35 @@ describe('VoiceWave and VoiceGlow', () => {
     expect(
       stops().some((color) => String(color).startsWith('rgba(0, 255, 0,')),
     ).toBe(true);
+  });
+
+  it('keeps its colors while the person talks, unless it is given others for that', () => {
+    /** The colors it settles on, without how strong each is drawn. */
+    const drawn = (props: Partial<VoiceIndicatorProps>) => {
+      const { unmount } = render(
+        <VoiceIndicator label="" state="speaking" visual="wave" {...props} />,
+      );
+      step(240);
+      calls.length = 0;
+      step();
+      unmount();
+      return new Set(
+        calls
+          .filter((call) => call.name === 'addColorStop')
+          .map((call) => String(call.args[1]).replace(/,[^,]*\)$/, '')),
+      );
+    };
+
+    expect(drawn({ state: 'listening' })).toEqual(drawn({}));
+    const colors = ['#00ff00'];
+    expect(drawn({ colors, state: 'listening' })).toEqual(drawn({ colors }));
+    expect(
+      drawn({
+        colors,
+        listeningColors: ['#0000ff'],
+        state: 'listening',
+      }),
+    ).toEqual(drawn({ colors: ['#0000ff'] }));
   });
 
   it('bounces on a tap inside the globe and still lets a parent handle the click', () => {

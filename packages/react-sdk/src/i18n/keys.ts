@@ -147,6 +147,7 @@ export type TranslationCatalog = {
   'voice.hangUp.accessibilityLabel': 'Hang up';
   'voice.mute.accessibilityLabel': 'Mute microphone';
   'voice.muted.text': "You're muted";
+  'voice.openChat.accessibilityLabel': 'Open chat';
   'voice.resumeAudio.accessibilityLabel': 'Tap to hear the agent';
   'voice.retryCall.accessibilityLabel': 'Retry voice call';
   'voice.startCall.accessibilityLabel': 'Start voice call';
