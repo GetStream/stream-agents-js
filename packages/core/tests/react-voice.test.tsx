@@ -4,20 +4,24 @@ import { StrictMode } from 'react';
 
 import type { AIToolCall } from '../src/agent-session/types.js';
 import {
+  callTimeOf,
   DEFAULT_LISTENING_COLORS,
   FALLBACK_COLOR,
+  hangUpCall,
   MAXIMUM_COLORS,
   phaseLabel,
   shownOf,
   troubleOf,
   troubleText,
   useAutoStartOnce,
+  useCallTime,
   useVoiceViewFactory,
   visualizationState,
   voiceIndicatorColors,
   voiceStateLabel,
   voiceToolApprovalOf,
 } from '../src/react.js';
+import { VoiceState } from '../src/voice.js';
 import type { VoicePhase } from '../src/voice/presence.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
@@ -326,6 +330,59 @@ describe('useVoiceViewFactory', () => {
     assert.equal(first.TopBar, defaults.TopBar);
     view.rerender({ viewFactory: overrides });
     assert.equal(view.current, first);
+    await view.unmount();
+  });
+});
+
+describe('hangUpCall', () => {
+  const hungUpWhile = (isSending: boolean) => {
+    const did: unknown[] = [];
+    const voice = VoiceState.preview({
+      pendingApproval: {
+        request: {
+          id: 'c1',
+          name: 'refund',
+          arguments: '{}',
+          approval: { title: 'Refund it?' },
+          reason: '',
+        },
+        isSending,
+        failed: false,
+      },
+      onDecideTool: (id, allowed) => did.push([id, allowed]),
+      onHangUp: () => did.push('hangUp'),
+    });
+    hangUpCall(voice);
+    return did;
+  };
+
+  it('declines a tool that still asks, so nothing runs that nobody allowed', () => {
+    assert.deepEqual(hungUpWhile(false), [['c1', false], 'hangUp']);
+  });
+
+  it('leaves an answer on its way alone', () => {
+    assert.deepEqual(hungUpWhile(true), ['hangUp']);
+  });
+});
+
+describe("a call's time", () => {
+  it('is in minutes, and in hours from one', () => {
+    assert.equal(callTimeOf(-5), '00:00');
+    assert.equal(callTimeOf(0), '00:00');
+    assert.equal(callTimeOf(272_900), '04:32');
+    assert.equal(callTimeOf(3_599_999), '59:59');
+    assert.equal(callTimeOf(3_872_000), '01:04:32');
+  });
+
+  it('counts from when the call was joined, and shows none before', async () => {
+    const view = hooked(
+      ({ joinedAt }: { joinedAt: number | undefined }) => useCallTime(joinedAt),
+      { joinedAt: undefined as number | undefined },
+    );
+    assert.equal(view.current, '00:00');
+    view.rerender({ joinedAt: Date.now() - 41_800 });
+    assert.equal(view.current, '00:41');
+    await view.settle((time) => time === '00:42');
     await view.unmount();
   });
 });

@@ -2,13 +2,12 @@ import type {
   AgentSessionState,
   VoiceCallRecord,
 } from '@stream-io/stream-agents/chat';
-import { useStateStore } from '@stream-io/stream-agents/react';
+import { callTimeOf, useStateStore } from '@stream-io/stream-agents/react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { useEmptyStage } from '../composer/suggestions/emptyStage';
 import { useAgentTranslation } from '../i18n';
-import { callTimeOf } from '../internal/callTime';
 import {
   CallFailedIcon,
   PhoneDownSmallIcon,

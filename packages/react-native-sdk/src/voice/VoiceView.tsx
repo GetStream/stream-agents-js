@@ -1,4 +1,5 @@
 import {
+  hangUpCall,
   phaseLabel,
   shownOf,
   troubleOf,
@@ -36,7 +37,6 @@ import {
   type ToolCallsPanelProps,
 } from '../tools/ToolCallsPanel';
 import { requestMicrophone } from './callAudio';
-import { hangUpCall } from './hangUp';
 import { useVoiceAudioLevel } from './useVoiceAudioLevel';
 import { VoiceCameraPreview } from './VoiceCameraPreview';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions';

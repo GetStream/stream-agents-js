@@ -21,7 +21,6 @@ import {
   VoiceTopBar,
   VoiceView,
 } from '../src/voice';
-import { callTimeOf } from '../src/internal/callTime';
 
 const mockPermissions = { query: jest.fn(), request: jest.fn() };
 jest.mock('../src/voice/webrtc', () => ({
@@ -58,13 +57,6 @@ const ASKS = {
 } as never;
 
 describe('how long a call lasts', () => {
-  it('shows minutes and seconds, and hours from one hour', () => {
-    expect(callTimeOf(0)).toBe('00:00');
-    expect(callTimeOf(272_900)).toBe('04:32');
-    expect(callTimeOf(3_599_999)).toBe('59:59');
-    expect(callTimeOf(3_872_000)).toBe('01:04:32');
-  });
-
   it('counts each second from when the call was joined', () => {
     jest.useFakeTimers();
     render(
