@@ -231,6 +231,11 @@ export type AIMessage = {
   readonly responseId: string | undefined;
   /** Which of its versions it is, when it has several. */
   readonly branch: MessageBranch | undefined;
+  /**
+   * The agent's turns a reply was written in, such as the one a voice call's `waitingInChat`
+   * names. Undefined for what the person wrote, and for a reply that names none.
+   */
+  readonly turnIds?: readonly string[] | undefined;
   /** The id of the message it copies, when the router sent it again bringing a version back. */
   readonly resentFrom: string | undefined;
   readonly createdAt: Date | undefined;

@@ -24,3 +24,19 @@ function own(holder: object, key: string): unknown {
     ? (holder as Record<string, unknown>)[key]
     : undefined;
 }
+
+/** The agent's turn that a message was written in, wherever the router wrote it. */
+export function turnIdOfMessage(message: object): string | undefined {
+  const direct = messageField(message, 'turn_id');
+  if (typeof direct === 'string' && direct) {
+    return direct;
+  }
+  const runtime = messageField(message, 'support_runtime');
+  if (typeof runtime === 'object' && runtime !== null) {
+    const turnId = (runtime as Record<string, unknown>)['turn_id'];
+    if (typeof turnId === 'string' && turnId) {
+      return turnId;
+    }
+  }
+  return undefined;
+}

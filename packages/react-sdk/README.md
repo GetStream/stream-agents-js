@@ -216,7 +216,7 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 
 #### Back to the chat during a call
 
-The call goes on while its screen is closed. Give `VoiceView` an `onOpenChat`, which adds a chat button, and show `VoiceCallBar` over the conversation: it has the call's time, mute and hang up, and goes back to the call.
+The call goes on while its screen is closed. Give `VoiceView` an `onOpenChat`, which adds a chat button, and show `VoiceCallBar` over the conversation: it has the call's time, mute and hang up, and goes back to the call. When the agent put something in the chat for the person, such as choices to pick from, `onOpenChat` gets it, and `revealTurnId` opens the conversation there.
 
 ```tsx
 import { createContext, useContext, useState } from 'react';
@@ -246,20 +246,30 @@ const Composer = (props: MessageComposerProps) => (
 export function Assistant() {
   const state = useAgentSessionState(api.agent('my-agent'));
   const [isCallShown, setCallShown] = useState(false);
+  const [waitingTurnId, setWaitingTurnId] = useState<string>();
   if (!state) return null;
   const voice = VoiceState.forSession(state);
-  const showChat = () => setCallShown(false);
   const openCall = () => {
     voice.start(); // A call that is up already is left as it is.
     setCallShown(true);
   };
 
   if (isCallShown)
-    return <VoiceView onClose={showChat} onOpenChat={showChat} voice={voice} />;
+    return (
+      <VoiceView
+        onClose={() => setCallShown(false)}
+        onOpenChat={(waiting) => {
+          setWaitingTurnId(waiting?.turnId);
+          setCallShown(false);
+        }}
+        voice={voice}
+      />
+    );
   return (
     <CallContext.Provider value={{ openCall, voice }}>
       <AgentSessionView
         componentFactory={{ MessageComposer: Composer, TopBar }}
+        revealTurnId={waitingTurnId}
         state={state}
       />
     </CallContext.Provider>
