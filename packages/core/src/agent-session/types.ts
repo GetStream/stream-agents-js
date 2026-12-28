@@ -309,6 +309,8 @@ export type VoiceCallRecord = {
 export type VoiceCallsValue = {
   /** Oldest first. Kept on this device, while the conversation is open. */
   readonly calls: readonly VoiceCallRecord[];
+  /** Whether a call is up on this device: from when it is started until it is over. */
+  readonly isLive: boolean;
 };
 
 /** What an `AgentSessionState` shows: `state.state`. */

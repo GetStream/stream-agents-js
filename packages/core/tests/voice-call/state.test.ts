@@ -244,12 +244,45 @@ describe('VoiceState on the audio-only call', () => {
       () => value().phase.kind === 'failed',
       'the failure never showed',
     );
+    assert.equal(state.voiceCalls.getLatestValue().isLive, false);
     voice.hangUp();
     const { calls: kept } = state.voiceCalls.getLatestValue();
     assert.deepEqual(
       kept.map(({ durationMs, outcome }) => [outcome, durationMs]),
       [['failed', undefined]],
     );
+  });
+
+  it('says whether a call is up, from its start until it is over', async () => {
+    const { state, voice, value } = await opened();
+    const isLive = () => state.voiceCalls.getLatestValue().isLive;
+    assert.equal(isLive(), false);
+    voice.start();
+    assert.equal(isLive(), true);
+    await until(() => value().isCallJoined, 'never joined the call');
+    assert.equal(isLive(), true);
+    state.createResponse('What did you find?');
+    assert.equal(isLive(), true);
+    voice.hangUp();
+    assert.equal(isLive(), false);
+    assert.equal(state.voiceCalls.getLatestValue().calls.length, 1);
+  });
+
+  it('still has a call up as a second one follows the first', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    voice.hangUp();
+    voice.start();
+    const { calls: kept, isLive } = state.voiceCalls.getLatestValue();
+    assert.equal(isLive, true);
+    assert.equal(kept.length, 1);
+  });
+
+  it('has no call up once the conversation is another one', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    await state.reset();
+    assert.equal(state.voiceCalls.getLatestValue().isLive, false);
   });
 
   it('leaves a call at the end of the conversation until something is asked after it', async () => {

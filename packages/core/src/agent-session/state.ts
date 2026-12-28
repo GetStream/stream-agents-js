@@ -25,6 +25,7 @@ import type {
 
 const NO_VOICE_CALLS: VoiceCallsValue = Object.freeze({
   calls: Object.freeze([]),
+  isLive: false,
 });
 
 /**
@@ -302,7 +303,7 @@ export class AgentSessionState {
     durationMs: number | undefined,
   ): void {
     this.placeVoiceCalls();
-    const { calls } = this.voiceCalls.getLatestValue();
+    const { calls, isLive } = this.voiceCalls.getLatestValue();
     const endedAt = new Date();
     this.voiceCalls.next({
       calls: Object.freeze([
@@ -315,7 +316,16 @@ export class AgentSessionState {
           after: undefined,
         }),
       ]),
+      isLive,
     });
+  }
+
+  /** @internal A voice call started here is up, or no longer is: `voiceCalls` says so. */
+  voiceCallActive(isLive: boolean): void {
+    const { calls, isLive: wasLive } = this.voiceCalls.getLatestValue();
+    if (isLive !== wasLive) {
+      this.voiceCalls.next({ calls, isLive });
+    }
   }
 
   /**
@@ -323,7 +333,7 @@ export class AgentSessionState {
    * another call, whose agent can speak first.
    */
   private placeVoiceCalls(isCalling = false): void {
-    const { calls } = this.voiceCalls.getLatestValue();
+    const { calls, isLive } = this.voiceCalls.getLatestValue();
     if (calls.every((call) => call.after)) {
       return;
     }
@@ -341,6 +351,7 @@ export class AgentSessionState {
           call.after ? call : Object.freeze({ ...call, after }),
         ),
       ),
+      isLive,
     });
   }
 
