@@ -962,6 +962,45 @@ describe('MessageComposer main button and layout', () => {
     expect(byLabel(container, 'Send')).toHaveProperty('disabled', false);
   });
 
+  it('offers neither voice mode nor dictation while a call is up, and still sends', () => {
+    installFakeSpeechRecognition();
+    try {
+      const voice: string[] = [];
+      const state = AgentSessionState.preview({ messages: [], reply: null });
+      const { container } = render(
+        <MessageComposer
+          enableVoiceDictation
+          onStartVoice={() => voice.push('voice')}
+          state={state}
+        />,
+      );
+      act(() => state.voiceCallActive(true));
+      expect(byLabel(container, 'Start voice mode')).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(byLabel(container, 'Start dictation')).toHaveProperty(
+        'disabled',
+        true,
+      );
+
+      const input = container.querySelector('textarea')!;
+      typeInto(input, 'Hi');
+      expect(byLabel(container, 'Send')).toHaveProperty('disabled', false);
+      typeInto(input, '');
+
+      act(() => state.voiceCallActive(false));
+      click(byLabel(container, 'Start voice mode'));
+      expect(voice).toEqual(['voice']);
+      expect(byLabel(container, 'Start dictation')).toHaveProperty(
+        'disabled',
+        false,
+      );
+    } finally {
+      uninstallFakeSpeechRecognition();
+    }
+  });
+
   it('keeps a send button that cannot be pressed while empty without voice mode', () => {
     const { container } = setUp();
     expect(queryByLabel(container, 'Start voice mode')).toBeUndefined();
@@ -1177,6 +1216,21 @@ describe('MessageComposer dictation', () => {
 
     expect(text(container)).toBe('Book a flight to Ohrid');
     expect(latestRecognition().stops).toBe(1);
+  });
+
+  it('stops as a call starts, and keeps the words', () => {
+    const { container, state } = setUp();
+    click(byLabel(container, 'Start dictation'));
+    act(() => latestRecognition().hear(['Book a table', true]));
+
+    act(() => state.voiceCallActive(true));
+
+    expect(latestRecognition().stops).toBe(1);
+    expect(text(container)).toBe('Book a table');
+    expect(byLabel(container, 'Start dictation')).toHaveProperty(
+      'disabled',
+      true,
+    );
   });
 
   it('says it is writing out what was said until the last of it is in', () => {
