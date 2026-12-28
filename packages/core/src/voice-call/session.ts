@@ -131,6 +131,8 @@ export class VoiceSession {
   private cameraOwned = false;
   /** Set while this voice session waits for the camera it turns on. */
   private turningCameraOn = false;
+  /** Whether the join under way turns the microphone on: not once the person has set it. */
+  private isMicrophoneDue = false;
   private remoteSpeaking = false;
   private localSpeaking = false;
   /** Set while an utterance has started and the call has not heard it yet. */
@@ -331,6 +333,7 @@ export class VoiceSession {
       this.change({ isMuted: muted });
       return;
     }
+    this.isMicrophoneDue = false;
     const generation = this.generation;
     try {
       await call.setMuted(muted);
@@ -495,7 +498,7 @@ export class VoiceSession {
 
     // Muted before joining, or while dialling, stays muted. Read now rather than as dialling
     // began: unmuted while the call was made is unmuted too.
-    const muted = this.state.getLatestValue().isMuted;
+    this.isMicrophoneDue = !this.state.getLatestValue().isMuted;
     this.platform = platform;
     this.change({ call, isMuted: true, failure: undefined });
     // From here the microphone is as the call says it is.
@@ -510,7 +513,7 @@ export class VoiceSession {
     // The session may have ended while this dialled, before anything here was following it.
     this.sessionChanged();
     if (
-      !muted &&
+      this.isMicrophoneDue &&
       !stale() &&
       this.phase.kind === 'joining' &&
       this.state.getLatestValue().call === call

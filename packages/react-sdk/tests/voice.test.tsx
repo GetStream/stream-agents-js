@@ -867,6 +867,49 @@ describe('the call screen', () => {
     expect(byLabel(container, 'Hang up')).toBeTruthy();
     expect(closed).toEqual([]);
   });
+
+  it('stays with the reason when the call could not be joined, and leads back to the chat', () => {
+    const told: string[] = [];
+    const show = (onOpenChat?: () => void) => {
+      const voice = VoiceState.preview({
+        isCallJoined: false,
+        phase: { kind: 'connecting' },
+      });
+      const { container } = render(
+        <VoiceView
+          onClose={() => told.push('close')}
+          onOpenChat={onOpenChat}
+          voice={voice}
+        />,
+      );
+      act(() =>
+        voice.state.partialNext({
+          error: {
+            kind: 'agent',
+            failure: { message: '', code: '', context: 'stt', at: 0 },
+          },
+          isActive: false,
+          phase: { kind: 'failed' },
+        }),
+      );
+      return container;
+    };
+    const container = show();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(byLabel(container, 'Retry voice call')).toBeTruthy();
+    expect(told).toEqual([]);
+    // With no chat button of its own, there would be no way out.
+    click(byLabel(container, 'Open chat'));
+    expect(told).toEqual(['close']);
+
+    click(
+      byLabel(
+        show(() => told.push('chat')),
+        'Open chat',
+      ),
+    );
+    expect(told).toEqual(['close', 'chat']);
+  });
 });
 
 describe('VoiceCameraPreview', () => {

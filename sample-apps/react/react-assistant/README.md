@@ -176,7 +176,8 @@ yarn build        # types, then the bundle
   call client (no Stream Video SDK): the call plays the agent by itself, and where the browser
   blocks its audio until a tap, a "Tap to hear the agent" button plays it. Its glow moves with the
   agent's voice and with yours, with captions, and a line under it when the agent fails on the call
-  (speech recognition, model or voice).
+  (speech recognition, model or voice). A call that could not be joined stays, with the reason and a
+  Retry button.
 - **The chat beside the call**: the chat button, or Escape, goes back to the chat with the call
   going on. `VoiceCallBar` over the conversation has its time, mute and hang up, and goes back to
   the call. When Juno shows something to answer, such as a seat selector, the call says so, and the

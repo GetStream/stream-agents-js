@@ -2979,6 +2979,34 @@ describe('AgentSessionState', () => {
       );
     });
 
+    it('leaves a call on the branch it was made on when an earlier question or reply is asked again', async () => {
+      const { conversation, value } = await opened([q0, r0, q1, r2]);
+      const placed = () =>
+        conversation.voiceCalls
+          .getLatestValue()
+          .calls.map(({ after }) => after);
+      conversation.voiceCallOver('ended', 1000);
+
+      // Nothing to ask, and a message that can't be asked again: the call stays the last thing.
+      conversation.edit(value().messages[0]!, '  ');
+      conversation.edit(value().messages[1]!, 'Not a question');
+      conversation.regenerate(value().messages[0]!);
+      assert.deepEqual(placed(), [undefined]);
+
+      conversation.edit(value().messages[0]!, 'What about Porto?');
+      assert.deepEqual(placed(), [{ questionId: 'q1' }]);
+    });
+
+    it('leaves a call after the question whose reply is written again', async () => {
+      const { conversation, value } = await opened([q0, r0, q1, r2]);
+      conversation.voiceCallOver('ended', 1000);
+      conversation.regenerate(value().messages[1]!);
+      assert.deepEqual(
+        conversation.voiceCalls.getLatestValue().calls[0]?.after,
+        { questionId: 'q1' },
+      );
+    });
+
     it('shows another version of a reply, and a switch that failed in the status, which retry switches again', async () => {
       router.serve('GET', `${RESPONSES}/resp_2/siblings`, (_request, calls) =>
         calls === 0

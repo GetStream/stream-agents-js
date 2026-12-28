@@ -23,6 +23,8 @@ class Observed<T extends Record<string, unknown>> extends StateStore<T> {
 export type Script = {
   join?: unknown;
   held?: Promise<void> | undefined;
+  /** Holds picking an output until the test lets it go. */
+  output?: Promise<void> | undefined;
   /** What turning the microphone on rejects with, such as a refused permission. */
   microphone?: unknown;
 };
@@ -122,6 +124,7 @@ export class FakeVoiceCall implements VoiceCall {
 
   async setAudioOutput(deviceId: string | undefined): Promise<void> {
     this.log.push(`audio.output ${deviceId ?? 'default'}`);
+    await this.script.output;
     this.state.partialNext({ audioOutput: deviceId });
   }
 

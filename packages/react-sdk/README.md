@@ -212,7 +212,7 @@ For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.a
 
 `VoiceView` plays the agent through the call itself; where the browser's autoplay policy blocks it, it shows a "Tap to hear the agent" button (`voice.resumeAudio()`). To pick the speaker, call `voice.setAudioOutput(deviceId)` with one of `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices, where the browser supports it (not iOS Safari).
 
-`onClose` is called once the call is over, however it ended. Without it the screen stays, and a call that failed can be retried there. The captions show what the agent says; to show the person's words as they say them too, open the session with `interim: true`.
+`onClose` is called once the call is over: hung up, left by the agent, or lost. A call that could not be joined stays on the screen, with the reason and a Retry button; its chat button goes back, through `onOpenChat`, or `onClose` where there is none. The captions show what the agent says; to show the person's words as they say them too, open the session with `interim: true`.
 
 #### Back to the chat during a call
 

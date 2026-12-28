@@ -8,6 +8,7 @@ import {
   useVoiceViewFactory,
   visualizationState,
   type VoiceVisual,
+  whenCallEnds,
 } from '@stream-io/stream-agents/react';
 import type {
   VoiceState,
@@ -114,8 +115,9 @@ export type VoiceViewProps = {
    */
   readonly onOpenChat?: (() => void) | undefined;
   /**
-   * Called once the call is over, however it ended: hung up, left by the agent, or not joined. The
-   * chat says how, so a screen can close.
+   * Called once the call is over: hung up, left by the agent, or lost. The chat says how, so a
+   * screen can close. One that could not be joined stays on the screen, with the reason and a
+   * button to retry: its chat button calls this where there is no `onOpenChat`.
    */
   readonly onClose?: (() => void) | undefined;
   readonly style?: ViewStyle | undefined;
@@ -207,14 +209,7 @@ export const VoiceView = ({
   useEffect(() => {
     // The chat was in front of the person until this screen showed.
     voice.markChatSeen();
-    let wasActive = false;
-    return voice.state.subscribeWithSelector(
-      activeOf,
-      ({ isActive: active }) => {
-        if (wasActive && !active) close.current?.();
-        wasActive = active;
-      },
-    );
+    return whenCallEnds(voice, () => close.current?.());
   }, [voice]);
 
   const openChat =
@@ -232,6 +227,7 @@ export const VoiceView = ({
         )
       : troubleOf(error, t);
 
+  const hasFailed = phase.kind === 'failed';
   const isConnecting = phase.kind === 'connecting';
   const isListening = phase.kind === 'listening';
   // What the person said gives way once they stop: to "Thinking...", which stays until the
@@ -260,6 +256,10 @@ export const VoiceView = ({
         title={title ?? t('voice.call.assistant.title', 'Assistant')}
       />
       <View style={styles.body}>
+        {/* Under the rest, for a tool's question to stay in reach. */}
+        {camera ? (
+          <VoiceCameraPreview style={styles.camera} voice={voice} />
+        ) : null}
         <ScrollView
           alwaysBounceVertical={false}
           contentContainerStyle={styles.stage}
@@ -298,9 +298,6 @@ export const VoiceView = ({
             </View>
           ) : null}
         </ScrollView>
-        {camera ? (
-          <VoiceCameraPreview style={styles.camera} voice={voice} />
-        ) : null}
       </View>
       <View style={styles.captions}>
         <factory.Captions
@@ -317,7 +314,7 @@ export const VoiceView = ({
         canStart={canStart}
         canUseCamera={isCallJoined}
         chatBadge={waitingInChat?.count}
-        failed={phase.kind === 'failed'}
+        failed={hasFailed}
         isActive={isActive}
         isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
@@ -326,7 +323,10 @@ export const VoiceView = ({
           hangUpCall(voice);
           onHangUp?.();
         }}
-        onOpenChat={openChat}
+        onOpenChat={
+          // A call that could not be joined doesn't close by itself.
+          openChat ?? (hasFailed && onClose ? () => onClose() : undefined)
+        }
         onStart={() => void start()}
         onToggleCamera={
           camera ? () => voice.setCameraEnabled(!isCameraWanted) : undefined
@@ -350,17 +350,15 @@ const callShown = ({
   waitingInChat,
 });
 
-const activeOf = ({ isActive }: VoiceStateValue) => ({ isActive });
-
 const styles = StyleSheet.create({
   body: { flex: 1 },
   camera: {
     borderRadius: primitives.radiusLg,
-    bottom: primitives.spacingMd,
     end: primitives.spacingMd,
     height: 160,
     overflow: 'hidden',
     position: 'absolute',
+    top: primitives.spacingMd,
     width: 120,
   },
   captions: {

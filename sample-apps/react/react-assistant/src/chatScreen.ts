@@ -7,6 +7,7 @@ import {
   AgentSessionState,
   type AgentSessionStateValue,
 } from '@stream-io/stream-agents/chat';
+import { whenCallEnds } from '@stream-io/stream-agents/react';
 import {
   type VoiceChatPrompt,
   VoiceState,
@@ -257,9 +258,9 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
    *
    * The conversation's own `VoiceState` puts the agent on the session's call with everything said
    * so far, and what is said on the call is written into the same channel. The session's one
-   * socket stays open the whole time and runs this page's tools, on the call too. However the call
-   * ends, voice mode closes and the chat says so in a line: hung up here or on another device,
-   * left by the agent, or not joined.
+   * socket stays open the whole time and runs this page's tools, on the call too. Once the call is
+   * over, hung up here or on another device, left by the agent or lost, voice mode closes and the
+   * chat says so in a line. One that could not be joined stays, saying why, to try again.
    */
   async talk(): Promise<void> {
     if (this.left) return;
@@ -278,23 +279,32 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
         voiceShown,
         ({ isActive, isCallJoined }) => {
           if (isCallJoined || !isActive) resolve();
-          // Over: let go of once this update is, unless it was left meanwhile.
-          if (!isActive)
-            queueMicrotask(() => {
-              if (this.get().voice === voice) this.close();
-            });
         },
+      );
+      const stopEnds = whenCallEnds(voice, () =>
+        // Let go of once this update is, unless it was left meanwhile.
+        queueMicrotask(() => {
+          if (this.get().voice === voice) this.close();
+        }),
       );
       // A call left before it was joined settles too.
       this.stopVoice = () => {
         stop();
+        stopEnds();
         resolve();
       };
     });
   }
 
-  /** Shows the chat while the call goes on, at what the agent has `waiting` there, if anything. */
+  /**
+   * Shows the chat while the call goes on, at what the agent has `waiting` there, if anything. One
+   * that could not be joined is let go of.
+   */
   openChat(waiting: VoiceChatPrompt | undefined): void {
+    if (!this.get().voice?.state.getLatestValue().isActive) {
+      this.close();
+      return;
+    }
     this.update({ isVoiceShown: false, revealTurnId: waiting?.turnId });
   }
 

@@ -20,6 +20,7 @@ import {
   voiceIndicatorColors,
   voiceStateLabel,
   voiceToolApprovalOf,
+  whenCallEnds,
 } from '../src/react.js';
 import { VoiceState } from '../src/voice.js';
 import type { VoicePhase } from '../src/voice/presence.js';
@@ -362,6 +363,65 @@ describe('hangUpCall', () => {
 
   it('leaves an answer on its way alone', () => {
     assert.deepEqual(hungUpWhile(true), ['hangUp']);
+  });
+});
+
+describe('whenCallEnds', () => {
+  const heard = (voice: VoiceState) => {
+    let ends = 0;
+    const stop = whenCallEnds(voice, () => (ends += 1));
+    return { ends: () => ends, stop };
+  };
+  const connecting = () =>
+    VoiceState.preview({ phase: { kind: 'connecting' }, isCallJoined: false });
+  const joined = { isActive: true, isCallJoined: true } as const;
+  const failed = {
+    isActive: false,
+    isCallJoined: false,
+    phase: { kind: 'failed' },
+  } as const;
+
+  it('tells of a call that is over, once, and of none that was not up', () => {
+    const idle = heard(VoiceState.preview({ phase: { kind: 'idle' } }));
+    assert.equal(idle.ends(), 0);
+
+    const voice = VoiceState.preview();
+    const { ends, stop } = heard(voice);
+    voice.hangUp();
+    voice.state.partialNext({ isMuted: true });
+    assert.equal(ends(), 1);
+
+    voice.start();
+    stop();
+    voice.hangUp();
+    assert.equal(ends(), 1);
+  });
+
+  it('tells of a call hung up while it was being joined, and of one that was lost', () => {
+    const cancelled = connecting();
+    const { ends } = heard(cancelled);
+    cancelled.hangUp();
+    assert.equal(ends(), 1);
+
+    const lost = VoiceState.preview();
+    const dropped = heard(lost);
+    lost.state.partialNext(failed);
+    assert.equal(dropped.ends(), 1);
+  });
+
+  it('tells nothing of a call that could not be joined, until one started again is over', () => {
+    const voice = connecting();
+    const { ends } = heard(voice);
+    voice.state.partialNext(failed);
+    assert.equal(ends(), 0);
+
+    voice.state.partialNext({ isActive: true, phase: { kind: 'connecting' } });
+    voice.state.partialNext(failed);
+    assert.equal(ends(), 0);
+
+    voice.state.partialNext({ ...joined, phase: { kind: 'ready' } });
+    voice.state.partialNext(failed);
+    assert.equal(ends(), 1);
   });
 });
 

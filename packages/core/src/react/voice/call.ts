@@ -11,6 +11,30 @@ export function hangUpCall(voice: VoiceState): void {
   voice.hangUp();
 }
 
+/**
+ * Calls `onEnd` each time a call is over: hung up, left by the agent, or lost. Not for one that
+ * could not be joined, whose screen says why and can try again. Returns what stops it.
+ */
+export function whenCallEnds(voice: VoiceState, onEnd: () => void): () => void {
+  let wasActive = false;
+  let wasJoined = false;
+  return voice.state.subscribeWithSelector(
+    ({ isActive, isCallJoined, phase }) => ({
+      isActive,
+      isCallJoined,
+      isFailed: phase.kind === 'failed',
+    }),
+    ({ isActive, isCallJoined, isFailed }) => {
+      const isOver = wasActive && !isActive && (wasJoined || !isFailed);
+      wasActive = isActive;
+      wasJoined = isActive && (isCallJoined || wasJoined);
+      if (isOver) {
+        onEnd();
+      }
+    },
+  );
+}
+
 const two = (value: number) => String(value).padStart(2, '0');
 
 /** How long a call lasted, as `04:32`, or `01:04:32` from one hour. */

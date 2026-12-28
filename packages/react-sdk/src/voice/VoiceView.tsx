@@ -8,6 +8,7 @@ import {
   useVoiceViewFactory,
   visualizationState,
   type VoiceVisual,
+  whenCallEnds,
 } from '@stream-io/stream-agents/react';
 import {
   openQuestion,
@@ -127,8 +128,9 @@ export type VoiceViewProps = {
   readonly onOpenChat?:
     ((waiting: VoiceChatPrompt | undefined) => void) | undefined;
   /**
-   * Called once the call is over, however it ended: hung up, left by the agent, or not joined.
-   * Without it, the screen stays, to retry a call that failed.
+   * Called once the call is over: hung up, left by the agent, or lost. One that could not be
+   * joined stays on the screen, with the reason and a button to retry: its chat button calls this
+   * where there is no `onOpenChat`.
    */
   readonly onClose?: (() => void) | undefined;
   readonly className?: string | undefined;
@@ -187,13 +189,7 @@ export const VoiceView = ({
   useEffect(() => {
     // The chat was in front of the person until this screen showed.
     voice.markChatSeen();
-    let wasActive = false;
-    return voice.state.subscribeWithSelector(activeOf, (now) => {
-      if (wasActive && !now.isActive) {
-        close.current?.();
-      }
-      wasActive = now.isActive;
-    });
+    return whenCallEnds(voice, () => close.current?.());
   }, [voice]);
 
   const openChat =
@@ -204,6 +200,7 @@ export const VoiceView = ({
     });
 
   const reason = troubleOf(error, t);
+  const hasFailed = phase.kind === 'failed';
   const isConnecting = phase.kind === 'connecting';
   // What the person said gives way once they stop: to "Thinking...", which stays until the
   // agent's own words show.
@@ -305,7 +302,7 @@ export const VoiceView = ({
         canStart={canStart}
         canUseCamera={isCallJoined}
         chatBadge={waitingInChat?.count}
-        failed={phase.kind === 'failed'}
+        failed={hasFailed}
         isActive={isActive}
         isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
@@ -313,7 +310,10 @@ export const VoiceView = ({
           hangUpCall(voice);
           onHangUp?.();
         }}
-        onOpenChat={openChat}
+        onOpenChat={
+          // A call that could not be joined doesn't close by itself.
+          openChat ?? (hasFailed && onClose ? () => onClose() : undefined)
+        }
         onStart={() => voice.start()}
         onToggleCamera={
           camera ? () => voice.setCameraEnabled(!isCameraWanted) : undefined
@@ -323,8 +323,6 @@ export const VoiceView = ({
     </div>
   );
 };
-
-const activeOf = ({ isActive }: VoiceStateValue) => ({ isActive });
 
 /**
  * What else of the call shows. A click on the camera button while the camera comes on takes it

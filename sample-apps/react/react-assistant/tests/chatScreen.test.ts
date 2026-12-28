@@ -301,7 +301,7 @@ describe('ChatScreen', () => {
     expect(sessions[0]?.deleted).toBe(0);
   });
 
-  it('goes back to the chat when the call could not be joined, with a line there', async () => {
+  it('says why the call could not be joined, and goes back to the chat from there', async () => {
     const { deps, open } = router();
     const failing: ChatScreenDeps = {
       ...deps,
@@ -311,10 +311,48 @@ describe('ChatScreen', () => {
     open();
 
     await screen.talk();
-    await until(() => !screen.get().isVoiceShown);
+    await settle();
 
-    expect(screen.get().voice).toBeUndefined();
+    expect(screen.get().isVoiceShown).toBe(true);
+    const voice = screen.get().voice!.state.getLatestValue();
+    expect(voice.phase.kind).toBe('failed');
+    expect(voice.error?.failure.message).toContain('the router is down');
     expect(outcomesOf(screen)).toEqual(['failed']);
+
+    // No call goes on beside the chat: the voice button starts another one.
+    screen.openChat(undefined);
+    expect(screen.get()).toMatchObject({
+      isVoiceShown: false,
+      voice: undefined,
+    });
+  });
+
+  it('closes voice mode at the end of a call that was joined only once retried', async () => {
+    const { deps, open } = router();
+    let isDown = true;
+    const screen = screenOf(
+      undefined,
+      {
+        ...deps,
+        open: async (sessionId) => {
+          if (isDown) throw new Error('the router is down');
+          return deps.open(sessionId);
+        },
+      },
+      () => undefined,
+    );
+    open();
+    await screen.talk();
+    const { voice } = screen.get();
+
+    isDown = false;
+    voice!.start();
+    await until(() => voice!.state.getLatestValue().isCallJoined);
+    expect(screen.get().isVoiceShown).toBe(true);
+
+    voice!.hangUp();
+    await until(() => !screen.get().isVoiceShown);
+    expect(outcomesOf(screen)).toEqual(['failed', 'ended']);
   });
 
   it('keeps the call up while the chat is in front, and goes back to it', async () => {
@@ -400,7 +438,7 @@ describe('ChatScreen', () => {
     expect(sessions[0]!.state.getLatestValue().isOnCall).toBe(false);
   });
 
-  it('goes back to the chat when the conversation ended as voice started', async () => {
+  it('says why, with a retry, when the conversation ended as voice started', async () => {
     const { deps, sessions, open } = router();
     const screen = screenOf(undefined, deps, () => undefined);
     open();
@@ -415,8 +453,12 @@ describe('ChatScreen', () => {
     };
 
     await screen.talk();
-    await until(() => !screen.get().isVoiceShown);
+    await settle();
 
+    expect(screen.get().isVoiceShown).toBe(true);
+    expect(screen.get().voice!.state.getLatestValue().phase.kind).toBe(
+      'failed',
+    );
     expect(outcomesOf(screen)).toEqual(['failed']);
     expect(voiceCall.joins).toBe(0);
   });

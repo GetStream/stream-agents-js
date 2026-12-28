@@ -3093,6 +3093,7 @@ class VoiceSession: typeof VoiceSession
     hangUp: any
     heardOnCall: any
     holding: any
+    isMicrophoneDue: any
     join: (options?: { readonly camera?: boolean; }) => Promise<void>
     leave: () => Promise<void>
     leaveCall: any
@@ -5800,6 +5801,7 @@ function voiceIndicatorColors: (state: VoiceAgentState, colors: readonly string[
 function voiceStateLabel: (state: VoiceAgentState, t: CoreTFunction) => string
 function voiceToolApprovalOf: (approval: { readonly request: { readonly id: string; readonly reason: string; readonly arguments?: string | undefined; readonly approval: { readonly title: string; readonly message?: string | undefined; readonly allowTitle?: string | undefined; readonly declineTitle?: string | undefined; }; }; readonly isSending: boolean; readonly failed: boolean; }) => AIToolApproval
 type VoiceVisual = 'glow' | 'wave'
+function whenCallEnds: (voice: VoiceState, onEnd: () => void) => () => void
 const withoutSecretValues: <T>(value: T, secrets: readonly string[]) => T
 
 ## @stream-io/stream-agents/react/a2ui

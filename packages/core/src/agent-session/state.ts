@@ -281,6 +281,9 @@ export class AgentSessionState {
     reply: AIMessage,
     options: Pick<AgentSessionResponseOptions, 'reasoningEffort'> = {},
   ): void {
+    if (this.canRegenerate(reply)) {
+      this.placeVoiceCalls();
+    }
     this.driver.regenerate(reply, options);
   }
 
@@ -293,6 +296,9 @@ export class AgentSessionState {
     const trimmed = text.trim();
     if (!trimmed) {
       return;
+    }
+    if (this.canEdit(message)) {
+      this.placeVoiceCalls();
     }
     this.driver.edit(message, trimmed, options);
   }
