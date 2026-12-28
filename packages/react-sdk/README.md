@@ -223,6 +223,8 @@ import { createContext, useContext, useState } from 'react';
 import { VoiceState } from '@stream-io/stream-agents/voice';
 import {
   AgentSessionView,
+  MessageComposer,
+  type MessageComposerProps,
   useAgentSessionState,
 } from '@stream-io/stream-agents-react';
 import { VoiceCallBar, VoiceView } from '@stream-io/stream-agents-react/voice';
@@ -237,6 +239,9 @@ const TopBar = () => {
   const { openCall, voice } = useContext(CallContext);
   return <VoiceCallBar onOpenCall={openCall} voice={voice} />;
 };
+const Composer = (props: MessageComposerProps) => (
+  <MessageComposer {...props} onStartVoice={useContext(CallContext).openCall} />
+);
 
 export function Assistant() {
   const state = useAgentSessionState(api.agent('my-agent'));
@@ -254,8 +259,7 @@ export function Assistant() {
   return (
     <CallContext.Provider value={{ openCall, voice }}>
       <AgentSessionView
-        componentFactory={{ TopBar }}
-        onStartVoice={openCall}
+        componentFactory={{ MessageComposer: Composer, TopBar }}
         state={state}
       />
     </CallContext.Provider>

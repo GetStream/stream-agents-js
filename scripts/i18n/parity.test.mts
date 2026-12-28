@@ -95,8 +95,6 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'toolCall.status.completed.label',
   'toolCall.status.declined.label',
   'toolCall.status.running.label',
-  'voice.call.cancelled.label',
-  'voice.call.failed.label',
   'voice.microphoneNeeded.error',
   'voice.permission.continue.label',
   'voice.permission.description',

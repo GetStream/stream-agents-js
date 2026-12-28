@@ -35,8 +35,10 @@ import {
   DefaultSessionEmptyState,
   DefaultSessionFooter,
 } from '../SessionStates.js';
+import { VoiceCallStatusView } from '../VoiceCallStatusView.js';
 import { END_SLACK, scrollScroller } from './scroll.js';
 import { TurnView } from './TurnView.js';
+import { voiceCallsByTurn, voiceCallsOf } from './voiceCalls.js';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -98,6 +100,7 @@ const MessageListContent = ({
   const {
     EmptyView = DefaultSessionEmptyState,
     Footer = DefaultSessionFooter,
+    VoiceCallStatus = VoiceCallStatusView,
   } = useComponentOverrides();
   const {
     hasOlderMessages,
@@ -121,6 +124,11 @@ const MessageListContent = ({
     status,
   });
   const latest = turns[turns.length - 1];
+  const { calls } = useStateStore(state.voiceCalls, voiceCallsOf);
+  const { byTurn, leading } = useMemo(
+    () => voiceCallsByTurn(turns, calls),
+    [calls, turns],
+  );
   // The agent thinks under the latest turn until its reply shows something.
   const thinking = !!latest?.tail?.isThinking;
   const busy = isAnswering(status) || isSwitchingBranch;
@@ -348,6 +356,7 @@ const MessageListContent = ({
     const isLatest = turn.id === lastTurnId;
     return (
       <TurnView
+        calls={byTurn.get(turn.id)}
         clock={clock}
         isLatest={isLatest}
         key={turn.id}
@@ -386,6 +395,13 @@ const MessageListContent = ({
               </div>
             )}
             <Footer showToolCalls={showToolCalls} state={state} />
+            {calls.length > 0 && (
+              <div className="str-agents__message-list__empty-calls">
+                {calls.map((call) => (
+                  <VoiceCallStatus call={call} key={call.id} />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -406,6 +422,9 @@ const MessageListContent = ({
                 <IconLoading />
               </div>
             )}
+            {leading.map((call) => (
+              <VoiceCallStatus call={call} key={call.id} />
+            ))}
             {turns.map(renderTurn)}
           </div>
         )}
