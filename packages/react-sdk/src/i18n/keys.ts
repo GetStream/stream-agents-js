@@ -142,8 +142,14 @@ export type TranslationCatalog = {
   'toolCall.failureDetails.label': 'Details';
   'toolCall.status.failed.label': "Didn't complete";
   'voice.agent.accessibilityLabel': 'Voice agent: {{ state }}';
+  'voice.call.assistant.title': 'Assistant';
+  'voice.call.connecting.label': 'Connecting...';
+  'voice.call.duration.label': 'Voice chat · {{ duration }}';
   'voice.cameraOff.accessibilityLabel': 'Turn camera off';
   'voice.cameraOn.accessibilityLabel': 'Turn camera on';
+  'voice.chatPrompt.options.label_one': "I've put {{ count }} option in the chat";
+  'voice.chatPrompt.options.label_other': "I've put {{ count }} options in the chat";
+  'voice.chatPrompt.something.label': "I've put something in the chat";
   'voice.hangUp.accessibilityLabel': 'Hang up';
   'voice.mute.accessibilityLabel': 'Mute microphone';
   'voice.muted.text': "You're muted";
@@ -152,5 +158,6 @@ export type TranslationCatalog = {
   'voice.retryCall.accessibilityLabel': 'Retry voice call';
   'voice.startCall.accessibilityLabel': 'Start voice call';
   'voice.talk.label': 'Talk';
+  'voice.thinking.text': 'Thinking...';
   'voice.unmute.accessibilityLabel': 'Unmute microphone';
 };

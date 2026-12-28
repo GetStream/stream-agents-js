@@ -4,8 +4,8 @@ import {
 } from '@stream-io/stream-agents';
 import { browserCamera } from '@stream-io/stream-agents';
 import { VoiceState } from '@stream-io/stream-agents/voice';
-import { act, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, StrictMode, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   useAudioLevel,
@@ -495,10 +495,9 @@ describe('VoiceView', () => {
     expect(queryByLabel(container, 'Hang up')).toBeUndefined();
 
     click(byLabel(container, 'Start voice call'));
-    expect(
-      container.querySelector('.str-agents__voice-indicator__label')
-        ?.textContent,
-    ).toBe('Listening');
+    expect(visualOf(container).getAttribute('aria-label')).toContain(
+      'Listening',
+    );
 
     click(byLabel(container, 'Hang up'));
     expect(byLabel(container, 'Start voice call')).toBeTruthy();
@@ -514,9 +513,9 @@ describe('VoiceView', () => {
       onDecideTool: (id, allowed) => told.push(`${id} ${allowed}`),
     });
     const shown = render(<VoiceView voice={asking} />).container;
-    expect(
-      shown.querySelector('.str-agents__voice-indicator__label')?.textContent,
-    ).toBe('Working on trip planning');
+    expect(shown.querySelector('[role="status"]')?.textContent).toBe(
+      'Working on trip planning',
+    );
     expect(
       shown.querySelector('.str-agents__voice__failure')?.textContent,
     ).toContain("can't hear you");
@@ -675,6 +674,198 @@ describe('VoiceView', () => {
     const { container } = render(<VoiceView voice={voice} />);
 
     expect(byLabel(container, 'Retry voice call').textContent).toBe('Retry');
+  });
+});
+
+describe('the call screen', () => {
+  const waiting = { turnId: 't1', count: 1, options: 3 };
+  const statusOf = (container: HTMLElement) =>
+    container.querySelector('[role="status"]')?.textContent;
+
+  it('says who is on the call and for how long, and Connecting... before', () => {
+    const on = VoiceState.preview({ joinedAt: Date.now() - 42_000 });
+    const top = (container: HTMLElement) =>
+      container.querySelector('.str-agents__voice__top-bar');
+    expect(top(render(<VoiceView voice={on} />).container)?.textContent).toBe(
+      'AssistantVoice chat · 00:42',
+    );
+
+    const joining = VoiceState.preview({
+      phase: { kind: 'connecting' },
+      isCallJoined: false,
+    });
+    const { container } = render(
+      <VoiceView onOpenChat={() => undefined} title="Juno" voice={joining} />,
+    );
+    expect(top(container)?.textContent).toBe('JunoConnecting...');
+    expect(statusOf(container)).toBe('Connecting...');
+    expect(byLabel(container, 'Mute microphone')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    expect(byLabel(container, 'Open chat')).toHaveProperty('disabled', true);
+  });
+
+  it('has no header when its slot shows none', () => {
+    const { container } = render(
+      <VoiceView
+        viewFactory={{ TopBar: () => null }}
+        voice={VoiceState.preview()}
+      />,
+    );
+    expect(container.querySelector('.str-agents__voice__top-bar')).toBeNull();
+  });
+
+  it("says what the call is doing in place of the person's words, once they stopped", () => {
+    const voice = VoiceState.preview({ phase: { kind: 'listening' } });
+    const { container } = render(<VoiceView voice={voice} />);
+    expect(statusOf(container)).toBe('');
+
+    act(() => voice.setMuted(true));
+    expect(statusOf(container)).toBe("You're muted");
+    act(() => voice.setMuted(false));
+
+    act(() => voice.state.partialNext({ phase: { kind: 'thinking' } }));
+    expect(statusOf(container)).toBe('Thinking...');
+
+    const said = { text: 'A table for two', isVisible: true };
+    act(() =>
+      voice.state.partialNext({
+        caption: { ...said, isPerson: true },
+        phase: { kind: 'speaking' },
+      }),
+    );
+    expect(statusOf(container)).toBe('Thinking...');
+    expect(container.textContent).not.toContain('A table for two');
+
+    act(() =>
+      voice.state.partialNext({ caption: { ...said, isPerson: false } }),
+    );
+    expect(statusOf(container)).toBe('');
+    expect(container.textContent).toContain('A table for two');
+  });
+
+  it('opens the chat at what waits there, and counts it as seen', () => {
+    const opened: unknown[] = [];
+    const voice = VoiceState.preview();
+    const seen = vi.spyOn(voice, 'markChatSeen');
+    const { container } = render(
+      <VoiceView onOpenChat={(at) => opened.push(at)} voice={voice} />,
+    );
+    // The chat was in front of the person until now.
+    expect(seen).toHaveBeenCalledTimes(1);
+    act(() => voice.state.partialNext({ waitingInChat: waiting }));
+    expect(
+      container.querySelector('.str-agents__voice-controls__badge')
+        ?.textContent,
+    ).toBe('1');
+
+    seen.mockClear();
+    click(buttonsNamed(container, "I've put 3 options in the chat")[0]!);
+    expect(opened).toEqual([waiting]);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(
+      buttonsNamed(container, "I've put 3 options in the chat"),
+    ).toHaveLength(0);
+
+    click(byLabel(container, 'Open chat'));
+    expect(opened).toEqual([waiting, undefined]);
+  });
+
+  it('says that something waits when it cannot say how many options', () => {
+    const voice = VoiceState.preview();
+    const { container } = render(
+      <VoiceView onOpenChat={() => undefined} voice={voice} />,
+    );
+    act(() =>
+      voice.state.partialNext({
+        waitingInChat: { turnId: 't1', count: 2, options: undefined },
+      }),
+    );
+    expect(
+      buttonsNamed(container, "I've put something in the chat"),
+    ).toHaveLength(1);
+    expect(
+      container.querySelector('.str-agents__voice-controls__badge')
+        ?.textContent,
+    ).toBe('2');
+  });
+
+  it('has no way to the chat without `onOpenChat`', () => {
+    const voice = VoiceState.preview();
+    const { container } = render(<VoiceView voice={voice} />);
+    act(() => voice.state.partialNext({ waitingInChat: waiting }));
+    expect(queryByLabel(container, 'Open chat')).toBeUndefined();
+    expect(container.textContent).not.toContain('in the chat');
+  });
+
+  it('declines what a tool still asks as the person hangs up', () => {
+    const told: string[] = [];
+    const voice = VoiceState.preview({
+      pendingApproval: {
+        request: {
+          id: 'call-1',
+          name: 'share_location',
+          arguments: '{}',
+          approval: { title: 'Share your location?' },
+          reason: '',
+        },
+        isSending: false,
+        failed: false,
+      },
+      onDecideTool: (id, allowed) => told.push(`${id} ${allowed}`),
+      onHangUp: () => told.push('hang up'),
+    });
+    const { container } = render(
+      <VoiceView onHangUp={() => told.push('told')} voice={voice} />,
+    );
+    click(byLabel(container, 'Hang up'));
+    expect(told).toEqual(['call-1 false', 'hang up', 'told']);
+  });
+
+  it('closes once as the call is over, and never for one that was not up', () => {
+    const closed: string[] = [];
+    const voice = VoiceState.preview();
+    render(
+      <StrictMode>
+        <VoiceView onClose={() => closed.push('close')} voice={voice} />
+      </StrictMode>,
+    );
+    act(() => voice.hangUp());
+    act(() => voice.state.partialNext({ isMuted: true }));
+    expect(closed).toEqual(['close']);
+
+    render(
+      <VoiceView
+        onClose={() => closed.push('idle')}
+        voice={VoiceState.preview({ phase: { kind: 'idle' } })}
+      />,
+    );
+    expect(closed).toEqual(['close']);
+  });
+
+  it('stays open with the reason: to retry once it failed, and to go on without a microphone', () => {
+    const error = {
+      kind: 'agent',
+      failure: { message: '', code: '', context: 'stt', at: 0 },
+    } as const;
+    const failed = render(
+      <VoiceView
+        voice={VoiceState.preview({ error, phase: { kind: 'failed' } })}
+      />,
+    ).container;
+    expect(failed.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(byLabel(failed, 'Retry voice call')).toBeTruthy();
+
+    const closed: string[] = [];
+    const voice = VoiceState.preview();
+    const { container } = render(
+      <VoiceView onClose={() => closed.push('close')} voice={voice} />,
+    );
+    act(() => voice.state.partialNext({ error }));
+    expect(container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(byLabel(container, 'Hang up')).toBeTruthy();
+    expect(closed).toEqual([]);
   });
 });
 

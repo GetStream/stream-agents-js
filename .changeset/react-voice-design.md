@@ -1,0 +1,16 @@
+---
+'@stream-io/stream-agents': patch
+'@stream-io/stream-agents-react': patch
+'@stream-io/stream-agents-react-native': patch
+---
+
+React: voice calls follow the new design.
+
+- `VoiceView` shows who the person talks to (`title`, "Assistant" by default) and how long the call has lasted, captions that also say when it is connecting, thinking or muted, and a tool's question under the glow. Pass `onOpenChat` for a chat button: when the agent puts something in the chat that needs an answer, the call says so and the button counts it. `onClose` is called once the call is over, however it ended. Muting works while the call connects, and hanging up declines what a tool still asks.
+- `hangUpCall`, `callTimeOf` and `useCallTime` in `@stream-io/stream-agents/react` are for a call's views of your own, on the web and React Native.
+
+What changes for an app that has `VoiceView` already:
+
+- It has a header by default. `viewFactory={{ TopBar: () => null }}` removes it. The `TopBar` slot now gets `title`, `isConnecting` and `joinedAt`.
+- What the call is doing is in the captions, no longer under the glow, which keeps its color while the person talks. `listeningColors={DEFAULT_LISTENING_COLORS}` brings the red back.
+- `VoiceCaptions` takes `status`, the words to show while nobody is captioned, in place of `isMuted`.

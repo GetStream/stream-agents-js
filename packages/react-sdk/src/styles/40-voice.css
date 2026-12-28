@@ -5,22 +5,139 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--str-agents__spacing-md);
   height: 100%;
-  padding: var(--str-agents__spacing-md);
   background: var(--str-agents__background-core-app);
   color: var(--str-agents__text-primary);
 }
 
-.str-agents__voice__stage {
+.str-agents__voice__top-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  justify-content: center;
+  gap: var(--str-agents__spacing-xxs);
+  min-height: 72px;
+  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
+  border-bottom: 1px solid var(--str-agents__border-core-subtle);
+  background: var(--str-agents__background-core-elevation-1);
+}
+
+.str-agents__voice__title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The line keeps its height, so the visual does not move once the call is started. */
+.str-agents__voice__status {
+  min-height: 1lh;
+  margin: 0;
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+
+.str-agents__voice__body {
   position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* It scrolls when what is asked does not fit. Centered by its children's margins, so its top can
+   still be scrolled to then. */
+.str-agents__voice__stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--str-agents__spacing-xl);
+  min-height: 0;
+  padding: var(--str-agents__spacing-md);
+  overflow: hidden auto;
+}
+
+.str-agents__voice__stage > :first-child {
+  margin-block-start: auto;
+}
+
+.str-agents__voice__stage > :last-child {
+  margin-block-end: auto;
+}
+
+.str-agents__voice__words {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-self: center;
+  gap: var(--str-agents__spacing-xs);
+  width: 100%;
+  max-width: calc(640px + 2 * var(--str-agents__spacing-md));
+  padding-inline: var(--str-agents__spacing-md);
+}
+
+.str-agents__voice-chat-prompt {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--str-agents__spacing-xs);
   width: 100%;
-  min-height: 0;
+  min-height: 48px;
+  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
+  border: 0;
+  border-radius: var(--str-agents__radius-xl);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+  text-align: start;
+  animation: str-agents__voice-caption-in 0.2s ease-out;
+}
+
+.str-agents__voice-chat-prompt:hover {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-hover),
+    var(--str-agents__background-utility-hover)
+  );
+}
+
+.str-agents__voice-chat-prompt:active {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-pressed),
+    var(--str-agents__background-utility-pressed)
+  );
+}
+
+.str-agents__voice-chat-prompt:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+.str-agents__voice-chat-prompt > svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+  color: var(--str-agents__text-secondary);
+}
+
+.str-agents__voice-chat-prompt > .str-agents__icon--chat-fill {
+  color: var(--str-agents__accent-primary);
+}
+
+.str-agents__voice-chat-prompt__text {
+  flex: 1;
+  min-width: 0;
 }
 
 .str-agents__voice-indicator {
@@ -96,6 +213,7 @@
   flex-shrink: 0;
   width: var(--str-agents__icon-size-md);
   height: var(--str-agents__icon-size-md);
+  color: var(--str-agents__accent-primary);
 }
 
 .str-agents__tool-approval-card--call .str-agents__tool-approval-card__actions {

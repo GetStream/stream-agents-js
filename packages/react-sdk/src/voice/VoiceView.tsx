@@ -1,4 +1,5 @@
 import {
+  hangUpCall,
   phaseLabel,
   shownOf,
   troubleOf,
@@ -13,8 +14,12 @@ import {
   type UserQuestions,
   type UserQuestionsValue,
 } from '@stream-io/stream-agents';
-import type { VoiceState } from '@stream-io/stream-agents/voice';
-import { type ComponentType, useMemo } from 'react';
+import type {
+  VoiceChatPrompt,
+  VoiceState,
+  VoiceStateValue,
+} from '@stream-io/stream-agents/voice';
+import { type ComponentType, useEffect, useMemo, useRef } from 'react';
 
 import { IconSpeaker } from '../icons.js';
 import { cx } from '../internal/utils.js';
@@ -29,19 +34,25 @@ import {
 } from '../tools/ToolCallsPanel.js';
 import { VoiceCameraPreview } from './VoiceCameraPreview.js';
 import { VoiceCaptions, type VoiceCaptionsProps } from './VoiceCaptions.js';
+import {
+  VoiceChatPromptView,
+  type VoiceChatPromptViewProps,
+} from './VoiceChatPromptView.js';
 import { VoiceControls, type VoiceControlsProps } from './VoiceControls.js';
 import { VoiceIndicator, type VoiceIndicatorProps } from './VoiceIndicator.js';
 import {
   VoiceToolApprovalCard,
   type VoiceToolApprovalCardProps,
 } from './VoiceToolApprovalCard.js';
+import { VoiceTopBar, type VoiceTopBarProps } from './VoiceTopBar.js';
 
 /**
  * The views of a `VoiceView`, one per slot: the counterpart of iOS's `VoiceViewFactory`. Pass the
  * slots to change as `viewFactory`; the rest are `DefaultVoiceViewFactory`'s.
  */
 export type VoiceViewFactory = {
-  readonly TopBar: ComponentType;
+  /** Over the call: who the person talks to, and how long the call has lasted. */
+  readonly TopBar: ComponentType<VoiceTopBarProps>;
   readonly Indicator: ComponentType<VoiceIndicatorProps>;
   /** The tools the agent calls in its latest answer, as the chat shows them. */
   readonly ToolCalls: ComponentType<ToolCallsPanelProps>;
@@ -49,12 +60,14 @@ export type VoiceViewFactory = {
   /** A question the agent asks over the call, answered on a card: `NeedsInputCard`. */
   readonly Question: ComponentType<NeedsInputCardProps>;
   readonly Captions: ComponentType<VoiceCaptionsProps>;
+  /** What says that something waits in the chat. It needs `onOpenChat`. */
+  readonly ChatPrompt: ComponentType<VoiceChatPromptViewProps>;
   readonly Controls: ComponentType<VoiceControlsProps>;
 };
 
 /** The views a `VoiceView` shows unless told otherwise. */
 export const DefaultVoiceViewFactory: VoiceViewFactory = Object.freeze({
-  TopBar: () => null,
+  TopBar: (props: VoiceTopBarProps) => <VoiceTopBar {...props} />,
   Indicator: (props: VoiceIndicatorProps) => <VoiceIndicator {...props} />,
   ToolCalls: (props: ToolCallsPanelProps) => <ToolCallsPanel {...props} />,
   ToolApproval: (props: VoiceToolApprovalCardProps) => (
@@ -62,6 +75,9 @@ export const DefaultVoiceViewFactory: VoiceViewFactory = Object.freeze({
   ),
   Question: (props: NeedsInputCardProps) => <NeedsInputCard {...props} />,
   Captions: (props: VoiceCaptionsProps) => <VoiceCaptions {...props} />,
+  ChatPrompt: (props: VoiceChatPromptViewProps) => (
+    <VoiceChatPromptView {...props} />
+  ),
   Controls: (props: VoiceControlsProps) => <VoiceControls {...props} />,
 });
 
@@ -71,6 +87,8 @@ export type VoiceViewProps = {
    * call, or `VoiceState.create` over a `VoiceSession` of your own.
    */
   readonly voice: VoiceState;
+  /** Who the person talks to, over the call. "Assistant" by default. */
+  readonly title?: string | undefined;
   /** How the agent is drawn. `glow` by default. */
   readonly visual?: VoiceVisual | undefined;
   /**
@@ -80,7 +98,10 @@ export type VoiceViewProps = {
   readonly autoStart?: boolean | undefined;
   /** The visual's colors while the agent talks or works. The theme's accent color by default. */
   readonly indicatorColors?: readonly string[] | undefined;
-  /** The visual's colors while the person talks. */
+  /**
+   * The visual's colors while the person talks, such as `DEFAULT_LISTENING_COLORS`.
+   * `indicatorColors` by default.
+   */
   readonly listeningColors?: readonly string[] | undefined;
   /**
    * The questions the agent asks with `questions.tool()`: the one waiting for an answer shows on
@@ -99,18 +120,30 @@ export type VoiceViewProps = {
    * `AgentSessionState` takes the agent back to writing.
    */
   readonly onHangUp?: (() => void) | undefined;
+  /**
+   * Shows the chat, such as by closing this screen: the call goes on. With it, the call has a chat
+   * button, and says when something waits in the chat, which is what this is called with.
+   */
+  readonly onOpenChat?:
+    ((waiting: VoiceChatPrompt | undefined) => void) | undefined;
+  /**
+   * Called once the call is over, however it ended: hung up, left by the agent, or not joined.
+   * Without it, the screen stays, to retry a call that failed.
+   */
+  readonly onClose?: (() => void) | undefined;
   readonly className?: string | undefined;
 };
 
 /**
- * A spoken conversation with an agent: its glow or wave, moving with whoever talks, what it is
- * doing, the tools it calls, the captions, a tool's question, a question the agent asks, and the
- * buttons to start, mute, turn the camera on with `camera`, and hang up. The call plays the
- * agent by itself; where the browser's autoplay policy blocks it, a "Tap to hear the agent"
- * button plays it. The counterpart of iOS's `VoiceView`.
+ * A spoken conversation with an agent: who it is and how long the call has lasted, its glow or
+ * wave, moving with whoever talks, the tools it calls, a tool's question, a question the agent
+ * asks, the captions, what waits in the chat, and the buttons to start, mute, turn the camera on
+ * with `camera`, open the chat with `onOpenChat`, and hang up. The call plays the agent by itself;
+ * where the browser's autoplay policy blocks it, a "Tap to hear the agent" button plays it. The
+ * counterpart of iOS's `VoiceView`.
  *
  * ```tsx
- * <VoiceView voice={VoiceState.forSession(state)} onHangUp={() => setVoiceShown(false)} />
+ * <VoiceView voice={VoiceState.forSession(state)} onClose={hide} onOpenChat={hide} />
  * ```
  */
 export const VoiceView = ({
@@ -119,8 +152,11 @@ export const VoiceView = ({
   className,
   indicatorColors,
   listeningColors,
+  onClose,
   onHangUp,
+  onOpenChat,
   questions,
+  title,
   viewFactory,
   visual = 'glow',
   voice,
@@ -138,87 +174,146 @@ export const VoiceView = ({
     phase,
     toolCalls,
   } = useStateStore(voice.state, shownOf);
-  const { isAudioBlocked, isCameraWanted } = useStateStore(
-    voice.state,
-    devicesShown,
-  );
+  const { isAudioBlocked, isCameraWanted, joinedAt, waitingInChat } =
+    useStateStore(voice.state, callShown);
   const audioLevel = useMemo(() => () => voice.audioLevel(), [voice]);
 
   useAutoStartOnce(voice, autoStart);
 
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    // The chat was in front of the person until this screen showed.
+    voice.markChatSeen();
+    let wasActive = false;
+    return voice.state.subscribeWithSelector(activeOf, (now) => {
+      if (wasActive && !now.isActive) {
+        close.current?.();
+      }
+      wasActive = now.isActive;
+    });
+  }, [voice]);
+
+  const openChat =
+    onOpenChat &&
+    (() => {
+      voice.markChatSeen();
+      onOpenChat(waitingInChat);
+    });
+
   const reason = troubleOf(error, t);
+  const isConnecting = phase.kind === 'connecting';
+  // What the person said gives way once they stop: to "Thinking...", which stays until the
+  // agent's own words show.
+  const isAnswered =
+    phase.kind === 'thinking' ||
+    phase.kind === 'working' ||
+    phase.kind === 'speaking';
+  const said = isAnswered && caption?.isPerson ? undefined : caption;
+  const doing = isConnecting
+    ? t('voice.call.connecting.label', 'Connecting...')
+    : isCallJoined && isMuted
+      ? t('voice.muted.text', "You're muted")
+      : phase.kind === 'thinking' ||
+          (phase.kind === 'speaking' && caption?.isPerson)
+        ? t('voice.thinking.text', 'Thinking...')
+        : phase.kind === 'working'
+          ? phaseLabel(phase, t, language)
+          : undefined;
 
   return (
     <div className={cx('str-agents', 'str-agents__voice', className)}>
-      <factory.TopBar />
-      <div className="str-agents__voice__stage">
+      <factory.TopBar
+        isConnecting={isConnecting}
+        joinedAt={joinedAt}
+        title={title ?? t('voice.call.assistant.title', 'Assistant')}
+      />
+      <div className="str-agents__voice__body">
+        <div className="str-agents__voice__stage">
+          <factory.Indicator
+            audioLevel={audioLevel}
+            colors={indicatorColors}
+            label={phaseLabel(phase, t, language)}
+            listeningColors={listeningColors}
+            showStatusLabel={false}
+            state={visualizationState(phase)}
+            visual={visual}
+          />
+          {isCallJoined && isAudioBlocked && (
+            <button
+              className="str-agents__button str-agents__voice__resume-audio"
+              onClick={() => void voice.resumeAudio()}
+              type="button"
+            >
+              <IconSpeaker />
+              {t(
+                'voice.resumeAudio.accessibilityLabel',
+                'Tap to hear the agent',
+              )}
+            </button>
+          )}
+          {reason && (
+            <p className="str-agents__voice__failure" role="alert">
+              {reason}
+            </p>
+          )}
+          {toolCalls.length > 0 && (
+            <factory.ToolCalls
+              className="str-agents__voice__tool-calls"
+              toolCalls={toolCalls}
+            />
+          )}
+          {pendingApproval && (
+            <factory.ToolApproval
+              approval={pendingApproval}
+              key={pendingApproval.request.id}
+              onDecide={(allowed) =>
+                voice.decideTool(pendingApproval.request.id, allowed)
+              }
+            />
+          )}
+          {questions && (
+            <OpenQuestion questions={questions} View={factory.Question} />
+          )}
+        </div>
         {camera && (
           <VoiceCameraPreview
             className="str-agents__voice__camera"
             voice={voice}
           />
         )}
-        <factory.Indicator
-          audioLevel={audioLevel}
-          colors={indicatorColors}
-          label={phaseLabel(phase, t, language)}
-          listeningColors={listeningColors}
-          state={visualizationState(phase)}
-          visual={visual}
-        />
       </div>
-      {isCallJoined && isAudioBlocked && (
-        <button
-          className="str-agents__button str-agents__voice__resume-audio"
-          onClick={() => void voice.resumeAudio()}
-          type="button"
-        >
-          <IconSpeaker />
-          {t('voice.resumeAudio.accessibilityLabel', 'Tap to hear the agent')}
-        </button>
-      )}
-      {reason && (
-        <p className="str-agents__voice__failure" role="alert">
-          {reason}
-        </p>
-      )}
-      {toolCalls.length > 0 && (
-        <factory.ToolCalls
-          className="str-agents__voice__tool-calls"
-          toolCalls={toolCalls}
+      <div className="str-agents__voice__words">
+        <factory.Captions
+          caption={isCallJoined ? said : undefined}
+          status={doing}
         />
-      )}
-      {pendingApproval && (
-        <factory.ToolApproval
-          approval={pendingApproval}
-          key={pendingApproval.request.id}
-          onDecide={(allowed) =>
-            voice.decideTool(pendingApproval.request.id, allowed)
-          }
-        />
-      )}
-      {questions && (
-        <OpenQuestion questions={questions} View={factory.Question} />
-      )}
-      <factory.Captions
-        caption={isCallJoined ? caption : undefined}
-        status={
-          isCallJoined && isMuted
-            ? t('voice.muted.text', "You're muted")
-            : undefined
-        }
-      />
+        {openChat && (
+          // Always there, for the prompt to be announced as it comes.
+          <div aria-live="polite" className="str-agents__voice__chat-prompt">
+            {waitingInChat && (
+              <factory.ChatPrompt onPress={openChat} prompt={waitingInChat} />
+            )}
+          </div>
+        )}
+      </div>
       <factory.Controls
-        canMute={isCallJoined}
+        canMute={isActive}
+        canOpenChat={isCallJoined}
         canStart={canStart}
+        canUseCamera={isCallJoined}
+        chatBadge={waitingInChat?.count}
         failed={phase.kind === 'failed'}
         isActive={isActive}
         isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
         onHangUp={() => {
-          voice.hangUp();
+          hangUpCall(voice);
           onHangUp?.();
         }}
+        onOpenChat={openChat}
         onStart={() => voice.start()}
         onToggleCamera={
           camera ? () => voice.setCameraEnabled(!isCameraWanted) : undefined
@@ -229,21 +324,23 @@ export const VoiceView = ({
   );
 };
 
+const activeOf = ({ isActive }: VoiceStateValue) => ({ isActive });
+
 /**
- * Whether the agent is blocked by autoplay, and whether the camera is on or coming on, for their
- * buttons: a click while the camera comes on takes it back.
+ * What else of the call shows. A click on the camera button while the camera comes on takes it
+ * back.
  */
-const devicesShown = ({
+const callShown = ({
   isAudioBlocked,
   isCameraEnabled,
   isCameraStarting,
-}: {
-  readonly isAudioBlocked: boolean;
-  readonly isCameraEnabled: boolean;
-  readonly isCameraStarting: boolean;
-}) => ({
+  joinedAt,
+  waitingInChat,
+}: VoiceStateValue) => ({
   isAudioBlocked,
   isCameraWanted: isCameraEnabled || isCameraStarting,
+  joinedAt,
+  waitingInChat,
 });
 
 const openSelector = ({ asked }: UserQuestionsValue) => ({

@@ -190,7 +190,7 @@ export function ChatWithVoice() {
   const voice = VoiceState.forSession(state);
 
   if (talking)
-    return <VoiceView voice={voice} onHangUp={() => setTalking(false)} />;
+    return <VoiceView voice={voice} onClose={() => setTalking(false)} />;
   return (
     <>
       <button
@@ -211,6 +211,8 @@ export function ChatWithVoice() {
 For a call without a chat, use `VoiceState.create(() => VoiceSession.start(api.agent("my-agent")))`.
 
 `VoiceView` plays the agent through the call itself; where the browser's autoplay policy blocks it, it shows a "Tap to hear the agent" button (`voice.resumeAudio()`). To pick the speaker, call `voice.setAudioOutput(deviceId)` with one of `navigator.mediaDevices.enumerateDevices()`'s `audiooutput` devices, where the browser supports it (not iOS Safari).
+
+`onClose` is called once the call is over, however it ended. Without it the screen stays, and a call that failed can be retried there. The captions show what the agent says; to show the person's words as they say them too, open the session with `interim: true`.
 
 To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. A call screen of your own can use `VoiceCameraPreview`, or `useSessionCamera(session)` and `SessionCameraPreview` where it holds the session. The camera works on calls only: in a text chat the agent doesn't ask for frames.
 
