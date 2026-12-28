@@ -200,6 +200,26 @@ describe('the sidebar', () => {
 });
 
 describe('voice mode on a narrow window', () => {
+  it('has the top bar under it out of reach, which a wide one shows', async () => {
+    const isTopBarInert = () =>
+      document.querySelector('.top-bar')!.hasAttribute('inert');
+    width = 800;
+    await show();
+    expect(isTopBarInert()).toBe(false);
+    await press('Start voice mode');
+    await found(isTopBarInert);
+    await press('Open chat');
+    expect(isTopBarInert()).toBe(false);
+
+    act(() => mounted!.root.unmount());
+    mounted!.container.remove();
+    width = 1440;
+    await show();
+    await press('Start voice mode');
+    await found(() => document.querySelector('[aria-label="Talking to Juno"]'));
+    expect(isTopBarInert()).toBe(false);
+  });
+
   it('stays up as Escape closes the sidebar over it', async () => {
     width = 800;
     await show();
@@ -252,6 +272,40 @@ describe('the call over the conversation', () => {
 
     await press('Open chat');
     expect(chat.closest('[inert]')).toBeNull();
+  });
+});
+
+describe('the focus as a call ends', () => {
+  const composer = () =>
+    document.querySelector('.str-agents__message-composer__text-input');
+
+  it('goes to the composer from the call, and from its bar', async () => {
+    await show();
+    await press('Dinner ideas');
+    await press('Start voice mode');
+    await press('Hang up');
+    await found(() => document.activeElement === composer());
+
+    await press('Start voice mode');
+    await press('Open chat');
+    const hangUp = button('Hang up')!;
+    act(() => hangUp.focus());
+    act(() => hangUp.click());
+    await found(() => document.activeElement === composer());
+  });
+
+  it('stays where the person moved it', async () => {
+    await show();
+    await press('Dinner ideas');
+    await press('Start voice mode');
+    await press('Open chat');
+    const field = document.querySelector<HTMLInputElement>(
+      '.str-agents__history [type="search"]',
+    )!;
+    act(() => field.focus());
+    await press('Hang up');
+    await act(settle);
+    expect(document.activeElement).toBe(field);
   });
 });
 

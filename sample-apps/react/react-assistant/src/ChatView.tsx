@@ -29,7 +29,14 @@ import {
 import { VoiceState } from '@stream-io/stream-agents/voice';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { ChatScreen } from './chatScreen';
 import { plans, questions } from './deviceTools';
@@ -163,6 +170,20 @@ function Composer(props: MessageComposerProps) {
   useEffect(() => {
     if (isBeside) composerState?.focus();
   }, [composerState, isBeside]);
+
+  // The call is over: its button that had the focus is gone or going. Focus elsewhere stays.
+  const wasOnCall = useRef(false);
+  useEffect(() => {
+    const isOver = wasOnCall.current && !voice;
+    wasOnCall.current = !!voice;
+    const focused = document.activeElement;
+    if (
+      isOver &&
+      (!focused || focused === document.body || focused.closest('[inert]'))
+    ) {
+      composerState?.focus();
+    }
+  }, [composerState, voice]);
 
   const talk = async () => {
     if (await ensure()) await screen.talk();

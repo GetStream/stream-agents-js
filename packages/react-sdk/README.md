@@ -296,6 +296,8 @@ export function Assistant() {
 }
 ```
 
+The button that hangs up goes away with the call: move the focus on to the chat then, for whoever uses the keyboard or a screen reader.
+
 #### Ask for the microphone first
 
 The browser asks for the microphone as a call starts. To say what it is for before that, ask with `useVoicePermission` first: it shows a dialog over the page, only while the person hasn't decided yet.
