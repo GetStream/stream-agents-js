@@ -67,16 +67,20 @@
 
 /* Two lines' room whether or not a caption is up, so the visual never moves. */
 .str-agents__voice-captions {
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  align-items: flex-end;
-  width: min(640px, 100%);
-  height: 64px;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 640px;
+  min-height: calc(
+    2 * var(--str-agents__typography-line-height-normal) + 2 *
+      var(--str-agents__spacing-sm)
+  );
 }
 
 .str-agents__voice-captions__text {
-  box-sizing: border-box;
-  width: 100%;
   margin: 0;
   padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
   border-radius: var(--str-agents__radius-caption-band);
@@ -85,30 +89,44 @@
   font-size: var(--str-agents__typography-font-size-md);
   line-height: var(--str-agents__typography-line-height-normal);
   text-align: center;
+  overflow-wrap: anywhere;
   opacity: 0;
-  transition: opacity 0.35s ease-out;
+  transition: opacity 0.2s ease-out;
 }
 
-.str-agents__voice-captions__text:empty {
-  display: none;
+/* The last three lines of a long caption, where the newest words are. */
+.str-agents__voice-captions__lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: 3lh;
+  overflow: hidden;
 }
 
 .str-agents__voice-captions__text--visible {
   opacity: 1;
+  animation: str-agents__voice-caption-in 0.2s ease-out;
 }
 
-.str-agents__voice-captions__text--person {
-  font-style: italic;
+@keyframes str-agents__voice-caption-in {
+  from {
+    opacity: 0;
+  }
 }
 
-.str-agents__voice-captions__text--muted {
+.str-agents__voice-captions__text--status {
   color: var(--str-agents__text-secondary);
 }
 
 .str-agents__voice-controls {
+  box-sizing: border-box;
   display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
   gap: var(--str-agents__spacing-xl);
-  margin-bottom: var(--str-agents__spacing-md);
+  min-height: 96px;
+  padding: var(--str-agents__spacing-md);
 }
 
 .str-agents__voice-controls__start {
@@ -116,6 +134,7 @@
 }
 
 .str-agents__voice-controls__button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
@@ -133,15 +152,34 @@
   height: 32px;
 }
 
-/* A muted microphone stands out from an ordinary call. */
+/* A muted microphone, or a camera in use, stands out from an ordinary call. */
 .str-agents__voice-controls__button[aria-pressed='true'] {
-  background-color: var(--str-agents__chrome-1000);
-  color: var(--str-agents__chrome-0);
+  background-color: var(--str-agents__background-core-inverse);
+  color: var(--str-agents__text-on-inverse);
 }
 
 .str-agents__voice-controls__button--hang-up {
-  background-color: var(--str-agents__accent-error);
-  color: var(--str-agents__base-white);
+  background-color: var(--str-agents__button-destructive-bg);
+  color: var(--str-agents__button-destructive-text-on-accent);
+}
+
+/* How much waits in the chat, over the top corner of its button. */
+.str-agents__voice-controls__badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 2px;
+  border: 2px solid var(--str-agents__badge-border);
+  border-radius: var(--str-agents__radius-full);
+  background: var(--str-agents__badge-bg-primary);
+  color: var(--str-agents__badge-text-on-accent);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
 }
 
 /* Over the button's own color. */

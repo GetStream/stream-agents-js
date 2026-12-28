@@ -202,7 +202,11 @@ export const VoiceView = ({
       )}
       <factory.Captions
         caption={isCallJoined ? caption : undefined}
-        isMuted={isCallJoined && isMuted}
+        status={
+          isCallJoined && isMuted
+            ? t('voice.muted.text', "You're muted")
+            : undefined
+        }
       />
       <factory.Controls
         canMute={isCallJoined}

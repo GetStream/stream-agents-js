@@ -164,6 +164,15 @@
     --str-agents__text-primary
   );
   --str-agents__button-secondary-border: var(--str-agents__border-core-default);
+  --str-agents__background-core-inverse: var(--str-agents__chrome-1000);
+  --str-agents__text-on-inverse: var(--str-agents__chrome-0);
+  --str-agents__badge-bg-primary: var(--str-agents__accent-primary);
+  --str-agents__badge-border: var(--str-agents__background-core-app);
+  --str-agents__badge-text-on-accent: var(--str-agents__base-white);
+  --str-agents__button-destructive-bg: var(--str-agents__accent-error);
+  --str-agents__button-destructive-text-on-accent: var(
+    --str-agents__base-white
+  );
   --str-agents__chat-border-on-chat-incoming: var(
     --str-agents__border-core-strong
   );
@@ -226,7 +235,7 @@
   --str-agents__radius-user-bubble: 20px;
   --str-agents__radius-card: var(--str-agents__radius-xl);
   --str-agents__radius-banner: 0px;
-  --str-agents__radius-caption-band: 0px;
+  --str-agents__radius-caption-band: var(--str-agents__radius-xl);
   --str-agents__radius-menu: var(--str-agents__radius-lg);
   /* This package's own, until the design system has motion tokens: the curves its animations
      take. The spring overshoots a little, a stand-in for the native springs of iOS and Android. */
@@ -332,6 +341,15 @@
     --str-agents__text-primary
   );
   --str-agents__button-secondary-border: var(--str-agents__border-core-default);
+  --str-agents__background-core-inverse: var(--str-agents__chrome-1000);
+  --str-agents__text-on-inverse: var(--str-agents__chrome-0);
+  --str-agents__badge-bg-primary: var(--str-agents__accent-primary);
+  --str-agents__badge-border: var(--str-agents__background-core-app);
+  --str-agents__badge-text-on-accent: var(--str-agents__base-white);
+  --str-agents__button-destructive-bg: var(--str-agents__accent-error);
+  --str-agents__button-destructive-text-on-accent: var(
+    --str-agents__base-white
+  );
   --str-agents__chat-border-on-chat-incoming: var(
     --str-agents__border-core-strong
   );

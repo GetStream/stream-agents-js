@@ -13,6 +13,7 @@ import {
   VoiceCameraPreview,
   VoiceCaptions,
   VoiceControls,
+  type VoiceControlsProps,
   VoiceGlow,
   VoiceIndicator,
   VoiceToolApprovalCard,
@@ -227,6 +228,63 @@ describe('VoiceControls', () => {
     expect(queryByLabel(without, 'Turn camera on')).toBeUndefined();
   });
 
+  describe('the way to the chat', () => {
+    const opened: string[] = [];
+    const controls = (props: Partial<VoiceControlsProps>) => (
+      <VoiceControls
+        canMute
+        failed={false}
+        isActive
+        isMuted={false}
+        onHangUp={() => undefined}
+        onStart={() => undefined}
+        onToggleCamera={() => undefined}
+        onToggleMute={() => undefined}
+        {...props}
+      />
+    );
+    const onOpenChat = () => opened.push('chat');
+    const badgeOf = (container: HTMLElement) =>
+      container.querySelector('.str-agents__voice-controls__badge')
+        ?.textContent;
+
+    it('is between the camera and hang up, with how many answers wait there', () => {
+      const { container } = render(controls({ chatBadge: 3, onOpenChat }));
+      expect(
+        [...container.querySelectorAll('button')].map((button) =>
+          button.getAttribute('aria-label'),
+        ),
+      ).toEqual(['Mute microphone', 'Turn camera on', 'Open chat', 'Hang up']);
+      expect(badgeOf(container)).toBe('3');
+      click(byLabel(container, 'Open chat'));
+      expect(opened).toEqual(['chat']);
+    });
+
+    it('has no badge while nothing waits', () => {
+      const { container, rerender } = render(controls({ onOpenChat }));
+      expect(badgeOf(container)).toBeUndefined();
+      rerender(controls({ chatBadge: 0, onOpenChat }));
+      expect(badgeOf(container)).toBeUndefined();
+    });
+
+    it('is not there without a chat to open, and waits for the call', () => {
+      const { container, rerender } = render(controls({}));
+      expect(queryByLabel(container, 'Open chat')).toBeUndefined();
+      rerender(
+        controls({ canOpenChat: false, canUseCamera: false, onOpenChat }),
+      );
+      expect(byLabel(container, 'Open chat')).toHaveProperty('disabled', true);
+      expect(byLabel(container, 'Turn camera on')).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(byLabel(container, 'Mute microphone')).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
+  });
+
   it('keeps the microphone button off until the call can be muted', () => {
     const { container } = render(
       <VoiceControls
@@ -279,19 +337,29 @@ describe('VoiceCaptions', () => {
     ).toBe(false);
   });
 
-  it('says the person is muted while nobody is captioned', () => {
+  it('shows what is said in place of the status, and announces only the status', () => {
     const said = { text: 'A heron.', isPerson: false };
+    const announced = (container: HTMLElement) =>
+      container.querySelector('[role="status"]')?.textContent ?? '';
     const { container, rerender } = render(
-      <VoiceCaptions caption={{ ...said, isVisible: true }} isMuted />,
+      <VoiceCaptions
+        caption={{ ...said, isVisible: true }}
+        status="Thinking..."
+      />,
     );
     expect(container.textContent).toBe('A heron.');
+    expect(announced(container)).toBe('');
 
-    rerender(<VoiceCaptions caption={{ ...said, isVisible: false }} isMuted />);
-    expect(container.textContent).toBe("You're muted");
-    rerender(<VoiceCaptions caption={undefined} isMuted />);
-    expect(container.textContent).toBe("You're muted");
+    rerender(
+      <VoiceCaptions
+        caption={{ ...said, isVisible: false }}
+        status="Thinking..."
+      />,
+    );
+    expect(container.textContent).toBe('Thinking...');
+    expect(announced(container)).toBe('Thinking...');
 
-    rerender(<VoiceCaptions caption={undefined} isMuted={false} />);
+    rerender(<VoiceCaptions caption={undefined} />);
     expect(container.textContent).toBe('');
   });
 
