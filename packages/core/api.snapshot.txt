@@ -2803,6 +2803,7 @@ type AIMessage = {…}
     responseId: string | undefined
     role: MessageRole
     text: string
+    turnIds?: ReadonlyArray<string> | undefined
 type AIToolApproval = {…}
     allowTitle: string | undefined
     arguments?: unknown
@@ -2927,6 +2928,7 @@ type VoiceCallRecord = {…}
     outcome: VoiceCallOutcome
 type VoiceCallsValue = {…}
     calls: ReadonlyArray<VoiceCallRecord>
+    isLive: boolean
 
 ## @stream-io/stream-agents/voice
 class AudioLevel: typeof AudioLevel
@@ -3459,6 +3461,7 @@ type BranchSwitch = {…}
     onNext: (() => void) | undefined
     onPrevious: (() => void) | undefined
 const branchSwitchOf: ({ busy, state }: MessageListOffers, message: AIMessage, of: 'reply' | 'question') => BranchSwitch | undefined
+function callTimeOf: (durationMs: number) => string
 type CanShowUI = (part: UIPart) => boolean
 type ChatOption = {…}
     description?: string | undefined
@@ -4554,6 +4557,7 @@ function formatCallDuration: (durationSeconds: number, locale?: string | undefin
 function formatFileSize: (bytes: number) => string
 function formatList: (items: readonly string[], locale?: string | undefined) => string
 function formatMediaDuration: (seconds: number) => string
+function hangUpCall: (voice: VoiceState) => void
 const hasOtherReplyVersions: (message: AIMessage) => boolean
 function headingsAsBold: (paragraph: string) => string
 type HistoryGroup = {…}
@@ -5756,6 +5760,7 @@ function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
 const useAIThinkingTurn: () => AIThinkingTurn | undefined
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 function useAutoStartOnce: (voice: { start(): unknown; }, autoStart: boolean) => void
+function useCallTime: (joinedAt: number | undefined) => string
 function useComposerSend: <A extends { id: string; }>(state: AgentSessionState, composer: MessageComposerState<A>, toImages: (attachments: readonly A[]) => Promise<ImageSource[] | ComposerSources>, disabled?: boolean) => () => void
 function useCopiedFlag: (text: string, ms?: number) => CopiedFlag
 function useDictationDraft: <A extends { id: string; }>(composer: MessageComposerState<A>) => { readonly onStart: () => void; readonly onTranscript: (heard: string) => void; }
