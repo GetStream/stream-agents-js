@@ -62,5 +62,6 @@ export {
 export {
   AgentBranchError,
   ConversationClosedError,
+  ToolApprovalIgnoredError,
   ToolCallNotShownError,
 } from './errors/index.js';

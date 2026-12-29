@@ -167,6 +167,7 @@ export {
   SocketClosedError,
   SocketSilentError,
   StreamAgentsError,
+  ToolApprovalIgnoredError,
   ToolCallNotYoursError,
   UnnamedTurnError,
   type RouterErrorType,

@@ -562,25 +562,37 @@ describe('AgentSessionState', () => {
     );
   });
 
-  it('shows an answer on its way until the call carries on, and offers it again once the router ignored it', async () => {
+  it('shows an answer on its way until the call carries on, and fails so the person can answer again once the router ignored it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const waiting = reply('r1', 2, '', [approvalStep('call_1')]);
-    const { streamChat, conversation, connection, value } = await opened([
-      question('q0', 1),
-      waiting,
-    ]);
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
     const approval = () => callIn(value().messages, 'call_1')?.approval;
 
     conversation.decideTool('call_1', true);
     assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the first answer never went',
+    );
     connection.send({ type: 'tool_approval_ignored', tool_call_id: 'call_1' });
     await until(
       () => approval()?.isSending === false,
       'the ignored answer was never taken back',
     );
-    assert.equal(approval()?.failed, false);
+    assert.equal(approval()?.failed, true);
 
     conversation.decideTool('call_1', false);
     assert.equal(approval()?.isSending, true);
+    assert.equal(approval()?.failed, false);
+    await until(
+      () =>
+        frames.some(
+          (frame) =>
+            frame['type'] === 'tool_approval' && frame['allowed'] === false,
+        ),
+      'the second answer never went',
+    );
     update(
       streamChat,
       reply('r1', 2, '', [
@@ -597,6 +609,117 @@ describe('AgentSessionState', () => {
     assert.deepEqual(
       [approval()?.isSending, approval()?.decision],
       [false, 'declined'],
+    );
+  });
+
+  it("keeps the answer on its way and retries with the call's ids when tool_call arrives after tool_approval_ignored", async () => {
+    const waiting = reply('r1', 2, '', [approvalStep('call_1')], {
+      support_runtime: { command_id: 'm1' },
+    });
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
+    const approval = () => callIn(value().messages, 'call_1')?.approval;
+
+    conversation.decideTool('call_1', true);
+    assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the first answer never went',
+    );
+    connection.send({
+      type: 'tool_approval_ignored',
+      tool_call_id: 'call_1',
+      request_id: 'm1',
+      reason:
+        'the tool_approval for a durable command has request_id and has no turn_id',
+    });
+    connection.send({
+      type: 'tool_call',
+      id: 'call_1',
+      name: 'delete_file',
+      arguments: '{"path":"notes.txt"}',
+      request_id: 'm1',
+      turn_id: 't1',
+      run: false,
+    });
+    await until(
+      () =>
+        frames.some(
+          (frame) =>
+            frame['type'] === 'tool_approval' && frame['turn_id'] === 't1',
+        ),
+      'the answer was never retried with turn_id',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed],
+      [true, false],
+    );
+    connection.send({
+      type: 'tool_call.progress',
+      tool_call_id: 'call_1',
+      tool: 'delete_file',
+      turn_id: 't1',
+      status: 'in_progress',
+      approved_at: new Date().toISOString(),
+    });
+    update(
+      streamChat,
+      reply('r1', 2, '', [
+        approvalStep('call_1', {
+          status: 'running',
+          approval: { title: 'Delete the file?', decision: 'allowed' },
+        }),
+      ]),
+    );
+    await until(
+      () => callIn(value().messages, 'call_1')?.status === 'running',
+      'the call never carried on',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
+    );
+  });
+
+  it('does not overlay failed onto an approval card that already settled before a late refusal rejects', async (t) => {
+    const clock = useFakeClock(t);
+    const waiting = reply('r1', 2, '', [approvalStep('call_1')]);
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
+    const approval = () => callIn(value().messages, 'call_1')?.approval;
+
+    conversation.decideTool('call_1', true);
+    assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the answer never went',
+    );
+
+    // The channel message settles the call before any WS verdict arrives.
+    update(
+      streamChat,
+      reply('r1', 2, '', [
+        approvalStep('call_1', {
+          status: 'running',
+          approval: { title: 'Delete the file?', decision: 'allowed' },
+        }),
+      ]),
+    );
+    await until(
+      () => callIn(value().messages, 'call_1')?.status === 'running',
+      'the call never settled via messages',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
+    );
+
+    // A late refusal rejects the pending decideTaken after receiveMessages cleared this.decisions.
+    connection.send({ type: 'tool_approval_ignored', tool_call_id: 'call_1' });
+    await clock.advance(6_000, 500);
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
     );
   });
 
