@@ -2445,6 +2445,29 @@ describe('Session', () => {
         await session.close();
       });
 
+      it('does not run a local tool when tool_call.progress carries a turn_id our send did not include', async () => {
+        const [session, connection] = await opened(refunds());
+
+        // Channel message had requestId but no turnId; another watcher approved with turn_id 't1'.
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: {
+            name: shown.name,
+            arguments: shown.arguments,
+            requestId: 'm1',
+          },
+        });
+        assert.equal((await connection.next())['turn_id'], undefined);
+        connection.send(approved());
+        await taken;
+        assert.deepEqual(
+          ran,
+          [],
+          'must not run a local tool without matching turn_id',
+        );
+        await session.close();
+      });
+
       it('pauses the quiet window while the socket drops and reconnects, and rejects on refusal after reconnect', async (t) => {
         const clock = useFakeClock(t);
         router.serve('POST', '/v1/agents/sessions', {

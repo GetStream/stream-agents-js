@@ -681,6 +681,48 @@ describe('AgentSessionState', () => {
     );
   });
 
+  it('does not overlay failed onto an approval card that already settled before a late refusal rejects', async (t) => {
+    const clock = useFakeClock(t);
+    const waiting = reply('r1', 2, '', [approvalStep('call_1')]);
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
+    const approval = () => callIn(value().messages, 'call_1')?.approval;
+
+    conversation.decideTool('call_1', true);
+    assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the answer never went',
+    );
+
+    // The channel message settles the call before any WS verdict arrives.
+    update(
+      streamChat,
+      reply('r1', 2, '', [
+        approvalStep('call_1', {
+          status: 'running',
+          approval: { title: 'Delete the file?', decision: 'allowed' },
+        }),
+      ]),
+    );
+    await until(
+      () => callIn(value().messages, 'call_1')?.status === 'running',
+      'the call never settled via messages',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
+    );
+
+    // A late refusal rejects the pending decideTaken after receiveMessages cleared this.decisions.
+    connection.send({ type: 'tool_approval_ignored', tool_call_id: 'call_1' });
+    await clock.advance(6_000, 500);
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
+    );
+  });
+
   it("signs in at the page the agent's own reply names, with its handoff token in the fragment", async () => {
     const page = 'https://router.example/v1/connectors/launch/abc';
     const signedIn: string[] = [];

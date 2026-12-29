@@ -868,6 +868,7 @@ export class Session {
     try {
       this.sendShown(decision);
     } catch (error) {
+      this.answers.delete(id);
       this.settleShown(decision);
       throw error;
     }
@@ -955,16 +956,20 @@ export class Session {
     }
     if (
       frame.type?.startsWith('tool_call.') &&
-      (frame['approved_at'] !== undefined || frame['rejected_at'] !== undefined)
+      (Boolean(frame['approved_at']) || Boolean(frame['rejected_at']))
     ) {
       // The router recorded the person's answer: this one, or another watcher's before it.
-      // When our own answer was already refused (`awaitingCall`) or the call was rejected,
-      // another watcher or rejection settled it, so nothing runs here.
+      // When our own answer was already refused (`awaitingCall`), the call was rejected, or the
+      // frame names a turn id our send did not match, another watcher or rejection settled it,
+      // so nothing runs here.
+      const turnId = text(frame, 'turn_id');
+      const turnMatches = !turnId || turnId === (decision.sent.turn_id ?? '');
       this.shownTaken(
         decision,
         !decision.awaitingCall &&
+          turnMatches &&
           frame.type !== 'tool_call.finished' &&
-          frame['rejected_at'] === undefined,
+          !frame['rejected_at'],
       );
     } else if (
       frame.type === 'tool_call.finished' ||

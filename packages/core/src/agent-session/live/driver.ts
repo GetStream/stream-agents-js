@@ -1347,7 +1347,7 @@ class LiveConversation {
       } catch {
         if (this.answering.get(id) === token) {
           this.answering.delete(id);
-          if (!this.closed) {
+          if (!this.closed && this.decisions.has(id)) {
             this.decisions.set(id, DECISION_FAILED);
             this.refresh();
           }

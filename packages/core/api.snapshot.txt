@@ -2918,6 +2918,15 @@ type TextPart = {…}
     text: string
     type: 'text'
 type ThinkingStatus = { readonly kind: 'idle'; } | { readonly kind: 'thinking'; readonly label: string | undefined; } | { readonly kind: 'streaming'; } | { readonly kind: 'error'; readonly message: string; readonly cause: Error | undefined; readonly canRetry: boolean; }
+class ToolApprovalIgnoredError: typeof ToolApprovalIgnoredError
+    new(toolCallId: string, reason: string): ToolApprovalIgnoredError
+    cause?: unknown
+    message: string
+    name: string
+    reason: string
+    retryable: boolean
+    stack?: string
+    toolCallId: string
 class ToolCallNotShownError: typeof ToolCallNotShownError
     new(toolCallId: string): ToolCallNotShownError
     cause?: unknown
