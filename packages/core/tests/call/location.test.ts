@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
-import { scenario, SVJS, useFakeClock } from './harness.js';
+import { scenario, SVJS, useFakeClock, watchRequests } from './harness.js';
 
 /*
  * The location hint: a HEAD to the hint URL, whose `X-Amz-Cf-Pop` names the CloudFront POP
@@ -53,11 +53,12 @@ describe('location hint', () => {
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
+      const sentAt = watchRequests(t, '/hint');
       fake.hintDelayMs = 60_000; // never answers within the test
       const joined = call.join({ create: true });
       await fake.waitFor(() => fake.hints.length === 1, 'hint #1');
       await clock.advance(1900);
-      assert.equal(fake.hints.length, 1, 'not retried before 2 s');
+      assert.equal(sentAt.length, 1, 'not retried before 2 s');
       await clock.advance(200);
       await fake.waitFor(() => fake.hints.length === 2, 'hint #2');
       await clock.advance(2000);
@@ -71,7 +72,7 @@ describe('location hint', () => {
       await fake.waitForJoin();
       assert.equal(fake.joins[0]?.body.location, LOCATION_FALLBACK);
       assert.deepEqual(
-        fake.hints.map((h) => h.at - (fake.hints[0]?.at ?? 0)),
+        sentAt.map((at) => at - (sentAt[0] ?? 0)),
         [0, 2000, 4000],
       );
       fake.hintDelayMs = 0;
