@@ -363,8 +363,8 @@ export class VoiceSession {
    * showed when a question was put, and `session` answers with those frames, sampled twice a
    * second. They are kept on this device until asked for, and never sent on the call. Turned
    * off, what it showed is forgotten. It goes off by itself when the session ends, when the app
-   * or the page goes to the background, and when the camera fails or another app takes it,
-   * which is logged; it stays off until turned on again. Leaving the call, or the call ending,
+   * goes to the background or the page leaves, and when the camera fails or another app takes
+   * it, which is logged; it stays off until turned on again. Leaving the call, or the call ending,
    * turns it off only if this voice session turned it on: one turned on before stays on.
    */
   async setCameraEnabled(enabled: boolean): Promise<void> {

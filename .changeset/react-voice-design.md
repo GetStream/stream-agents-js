@@ -19,4 +19,5 @@ What changes for an app that has `VoiceView` already:
 - It has a header by default. `viewFactory={{ TopBar: () => null }}` removes it. The `TopBar` slot now gets `title`, `isConnecting` and `joinedAt`.
 - What the call is doing is in the captions, no longer under the glow, which keeps its color while the person talks. `listeningColors={DEFAULT_LISTENING_COLORS}` brings the red back.
 - `VoiceCaptions` takes `status`, the words to show while nobody is captioned, in place of `isMuted`.
-- The camera's preview is in the top corner, where it doesn't cover a tool's question, on React Native too.
+- The camera's preview is in the top corner, where it doesn't cover a tool's question, on React Native too. On the web it is larger, and in the camera's own shape.
+- In a browser, the camera stays on while the page is hidden, such as behind another tab or window. Before, it went off and stayed off.

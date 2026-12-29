@@ -313,7 +313,7 @@ const startVoice = async () => {
 
 Render `dialog` anywhere, and pass `startVoice` as the composer's `onStartVoice`.
 
-To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. A call screen of your own can use `VoiceCameraPreview`, or `useSessionCamera(session)` and `SessionCameraPreview` where it holds the session. The camera works on calls only: in a text chat the agent doesn't ask for frames.
+To let an agent with the `vision` skill see through the camera, pass `camera` to `VoiceView`: a camera button shows beside mute, and the preview while it is on. The frames stay in the page until the agent asks for them; no video goes on the call. The camera stays on while the page is hidden, as behind another tab, until the person turns it off or the call ends. A call screen of your own can use `VoiceCameraPreview`, or `useSessionCamera(session)` and `SessionCameraPreview` where it holds the session. The camera works on calls only: in a text chat the agent doesn't ask for frames.
 
 Moving from `@stream-io/stream-agents/video`: import `VoiceState` from `/voice`, uninstall `@stream-io/video-client`, and remove `CallAudio`, which is gone: the call plays the agent. The [core's README](https://github.com/GetStream/stream-agents-js/tree/main/packages/core#moving-from-video) lists the rest.
 

@@ -13,6 +13,8 @@ import { useFakeClock } from '../clock.js';
 /** A camera track: stops, and ends when the test says. */
 class FakeTrack extends EventTarget {
   stopped = false;
+  /** Whether the browser holds its pictures back, as iOS does for a page behind another. */
+  muted = false;
   constructor(readonly facingMode: string | undefined) {
     super();
   }
@@ -285,27 +287,28 @@ describe('browserCamera', () => {
     assert.equal(camera.preview.getLatestValue().stream, undefined);
   });
 
-  it('goes off without a failure when the page is hidden or leaves', async () => {
-    for (const leave of [
-      (page: FakePage) => page.hide(),
-      (page: FakePage) => page.window.dispatchEvent(new Event('pagehide')),
-    ]) {
-      const page = new FakePage();
-      const camera = createBrowserCamera(page.environment);
-      const ended: unknown[] = [];
-      await camera.start(
-        () => undefined,
-        (failure) => ended.push(failure),
-      );
-      leave(page);
+  it('stays on and keeps frames while the page is hidden', async (t) => {
+    const clock = useFakeClock(t);
+    const page = new FakePage();
+    const camera = createBrowserCamera(page.environment);
+    const frames: number[] = [];
+    const ended: unknown[] = [];
+    await camera.start(
+      ({ id }) => frames.push(id),
+      (failure) => ended.push(failure),
+    );
+    page.hide();
+    clock.tick(CameraFrames.every);
+    await clock.advance(0);
 
-      assert.deepEqual(ended, [undefined]);
-      assert.equal(page.streams[0]!.track.stopped, true);
-      assert.equal(camera.preview.getLatestValue().stream, undefined);
-    }
+    assert.deepEqual(frames, [1]);
+    assert.deepEqual(ended, []);
+    assert.equal(page.streams[0]!.track.stopped, false);
+    assert.notEqual(camera.preview.getLatestValue().stream, undefined);
+    camera.stop();
   });
 
-  it('goes off at once when the page was hidden while it started', async () => {
+  it('comes on when the page was hidden while it started', async () => {
     const page = new FakePage();
     const camera = createBrowserCamera(page.environment);
     const ended: unknown[] = [];
@@ -320,6 +323,44 @@ describe('browserCamera', () => {
     page.hide();
     open();
     await starting;
+
+    assert.deepEqual(ended, []);
+    assert.equal(page.streams[0]!.track.stopped, false);
+    assert.notEqual(camera.preview.getLatestValue().stream, undefined);
+    camera.stop();
+  });
+
+  it('keeps no frame while the browser holds the pictures back', async (t) => {
+    const clock = useFakeClock(t);
+    const page = new FakePage();
+    const camera = createBrowserCamera(page.environment);
+    const frames: number[] = [];
+    await camera.start(
+      ({ id }) => frames.push(id),
+      () => undefined,
+    );
+    const { track } = page.streams[0]!;
+    track.muted = true;
+    clock.tick(CameraFrames.every);
+    await clock.advance(0);
+    assert.deepEqual(frames, []);
+
+    track.muted = false;
+    clock.tick(CameraFrames.every);
+    await clock.advance(0);
+    assert.deepEqual(frames, [1]);
+    camera.stop();
+  });
+
+  it('goes off without a failure when the page leaves', async () => {
+    const page = new FakePage();
+    const camera = createBrowserCamera(page.environment);
+    const ended: unknown[] = [];
+    await camera.start(
+      () => undefined,
+      (failure) => ended.push(failure),
+    );
+    page.window.dispatchEvent(new Event('pagehide'));
 
     assert.deepEqual(ended, [undefined]);
     assert.equal(page.streams[0]!.track.stopped, true);
@@ -339,7 +380,7 @@ describe('browserCamera', () => {
     assert.equal(ended.length, 1);
     assert.match(String((ended[0] as Error).message), /went away/);
     // Once: what it did after it went off is not news.
-    page.hide();
+    page.window.dispatchEvent(new Event('pagehide'));
     assert.equal(ended.length, 1);
   });
 

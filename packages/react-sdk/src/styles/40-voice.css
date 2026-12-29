@@ -377,13 +377,16 @@
 }
 
 /* What the camera shows while it is on, for the agent to look through: the corner of the stage
-   that a question under the visual leaves free. */
+   that a question under the visual leaves free. In the camera's own shape, wide or tall, within a
+   box that is smaller on a phone. */
 .str-agents__voice__camera {
   position: absolute;
   top: var(--str-agents__spacing-md);
   right: var(--str-agents__spacing-md);
-  width: 120px;
-  height: 160px;
+  width: auto;
+  max-width: clamp(200px, 34%, 280px);
+  height: auto;
+  max-height: clamp(96px, 36%, 280px);
   border-radius: var(--str-agents__radius-lg);
 }
 
