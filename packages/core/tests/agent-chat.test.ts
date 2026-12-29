@@ -19,6 +19,7 @@ import {
   Session,
   type SessionState,
   StreamAgents,
+  ToolApprovalIgnoredError,
   type ToolDecision,
   Tools,
 } from '../src/index.js';
@@ -126,8 +127,11 @@ class FakeSession {
   async interrupt() {
     this.interrupts += 1;
   }
-  decide(id: string, answer: ToolDecision) {
+  /** What `decideTaken` settles with: the router's verdict, here set by hand. */
+  verdict: Promise<void> = Promise.resolve();
+  decideTaken(id: string, answer: ToolDecision) {
     this.decided.push({ id, answer });
+    return this.verdict;
   }
   async close() {
     this.closed += 1;
@@ -433,6 +437,34 @@ describe('AgentChat', () => {
 
       await assert.rejects(chat.decide('call_1', { allowed: true }), /call_1/);
       assert.deepEqual(sessions[0]?.decided, []);
+    });
+
+    it('rejects with the router refusing the answer, rather than resolving once it is sent', async () => {
+      const channel = new TestChannel();
+      channel.latest = [
+        {
+          id: 'r1',
+          user: { id: 'agent-1' },
+          attachments: [waitingStep],
+          custom: { support_runtime: { command_id: 'q1' } },
+        } as Message,
+      ];
+      const { open, sessions } = opener(channel);
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await chat.prepare();
+      sessions[0]!.verdict = Promise.reject(
+        new ToolApprovalIgnoredError(
+          'call_1',
+          'no call waits for this tool_approval',
+        ),
+      );
+
+      await assert.rejects(
+        chat.decide('call_1', { allowed: true }),
+        (raised: unknown) =>
+          raised instanceof ToolApprovalIgnoredError &&
+          raised.toolCallId === 'call_1',
+      );
     });
 
     it('tells the session who a shown call waits for', async () => {

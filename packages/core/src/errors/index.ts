@@ -18,6 +18,7 @@ export {
 export { SocketClosedError } from './socket-closed-error.js';
 export { SocketSilentError } from './socket-silent-error.js';
 export { StreamAgentsError } from './stream-agents-error.js';
+export { ToolApprovalIgnoredError } from './tool-approval-ignored-error.js';
 export { ToolCallNotShownError } from './tool-call-not-shown-error.js';
 export { ToolCallNotYoursError } from './tool-call-not-yours-error.js';
 export { UnnamedTurnError } from './unnamed-turn-error.js';

@@ -17,6 +17,7 @@ import {
   SocketClosedError,
   StreamAgents,
   type Tool,
+  ToolApprovalIgnoredError,
   type ToolCallContext,
   ToolCallNotYoursError,
   ToolOutput,
@@ -1968,11 +1969,23 @@ describe('Session', () => {
         requestId: 'm1',
         turnId: 't1',
       };
+      /** The router recording the person's answer to `id`, as it tells every watcher. */
+      const approved = (id = 'call_1') => ({
+        type: 'tool_call.progress',
+        tool_call_id: id,
+        tool: 'issue_refund',
+        turn_id: 't1',
+        status: 'in_progress',
+        approved_at: new Date().toISOString(),
+      });
 
-      it('allowed, answers it on its turn and runs it here', async () => {
+      it('allowed, answers it on its turn and runs it here once the router took the answer', async () => {
         const [session, connection] = await opened(refunds());
 
-        session.decide('call_1', { allowed: true, call: shown });
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: shown,
+        });
 
         assert.deepEqual(await connection.next(), {
           type: 'tool_approval',
@@ -1981,6 +1994,9 @@ describe('Session', () => {
           request_id: 'm1',
           turn_id: 't1',
         });
+        assert.deepEqual(ran, [], 'not before the router took the answer');
+        connection.send(approved());
+        await taken;
         assert.deepEqual(await connection.next(), {
           type: 'tool_result',
           tool_call_id: 'call_1',
@@ -2060,6 +2076,7 @@ describe('Session', () => {
         assert.deepEqual(ran, [], 'nothing to run it with yet');
 
         connection.send(refundCall);
+        connection.send(approved());
 
         assert.deepEqual(await connection.next(), {
           type: 'tool_result',
@@ -2078,6 +2095,7 @@ describe('Session', () => {
 
         session.decide('call_1', { allowed: true, call: shown });
         assert.equal((await connection.next()).type, 'tool_approval');
+        connection.send(approved());
         assert.equal((await connection.next())['output'], 'Refunded A-1042');
 
         connection.send(refundCall);
@@ -2122,6 +2140,7 @@ describe('Session', () => {
         session.decide('call_1', { allowed: false, call: shown });
 
         assert.equal((await connection.next()).type, 'tool_approval');
+        connection.send(approved());
         assert.equal((await connection.next()).type, 'tool_result');
         session.say('still there?');
         assert.deepEqual(await connection.next(), {
@@ -2182,6 +2201,385 @@ describe('Session', () => {
         });
         assert.deepEqual(ran, ['A-1042']);
         await session.close();
+      });
+
+      it('rejects when the router refuses the answer, runs nothing, and asks about the call as any other once the router sends it', async (t) => {
+        useFakeClock(t, { autoAdvance: true });
+        const [session, connection] = await opened(refunds());
+
+        // Early in a reply, the conversation can show the call before the turn that answers it.
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: {
+            name: shown.name,
+            arguments: shown.arguments,
+            requestId: 'm1',
+          },
+        });
+        const refused = assert.rejects(
+          taken,
+          (raised: unknown) =>
+            raised instanceof ToolApprovalIgnoredError &&
+            raised.toolCallId === 'call_1' &&
+            /no turn_id/.test(raised.reason),
+        );
+        assert.deepEqual(await connection.next(), {
+          type: 'tool_approval',
+          tool_call_id: 'call_1',
+          allowed: true,
+          request_id: 'm1',
+        });
+        connection.send({
+          type: 'tool_approval_ignored',
+          tool_call_id: 'call_1',
+          request_id: 'm1',
+          reason:
+            'the tool_approval for a durable command has request_id and has no turn_id',
+        });
+        await refused;
+        assert.deepEqual(ran, [], 'a refused answer runs nothing');
+
+        // Not counted as answered: the router asking about the call asks the person.
+        connection.send(refundCall);
+        await waiting(session);
+        assert.deepEqual(
+          session.state.getLatestValue().approvals.map(({ id }) => id),
+          ['call_1'],
+        );
+        session.decide('call_1', { allowed: true });
+        assert.deepEqual(await connection.next(), {
+          type: 'tool_approval',
+          tool_call_id: 'call_1',
+          allowed: true,
+          request_id: 'm1',
+          turn_id: 't1',
+        });
+        assert.equal((await connection.next())['output'], 'Refunded A-1042');
+        assert.deepEqual(ran, ['A-1042']);
+        await session.close();
+      });
+
+      it('answers again with the ids of the call the router sends after refusing the answer, and settles', async () => {
+        const [session, connection] = await opened(refunds());
+
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: {
+            name: shown.name,
+            arguments: shown.arguments,
+            requestId: 'm1',
+          },
+        });
+        assert.equal((await connection.next())['turn_id'], undefined);
+        connection.send({
+          type: 'tool_approval_ignored',
+          tool_call_id: 'call_1',
+          request_id: 'm1',
+          reason:
+            'the tool_approval for a durable command has request_id and has no turn_id',
+        });
+        connection.send(refundCall);
+
+        assert.deepEqual(await connection.next(), {
+          type: 'tool_approval',
+          tool_call_id: 'call_1',
+          allowed: true,
+          request_id: 'm1',
+          turn_id: 't1',
+        });
+        connection.send(approved());
+        await taken;
+        assert.deepEqual(await connection.next(), {
+          type: 'tool_result',
+          tool_call_id: 'call_1',
+          request_id: 'm1',
+          turn_id: 't1',
+          output: 'Refunded A-1042',
+        });
+        assert.deepEqual(ran, ['A-1042']);
+        assert.deepEqual(session.state.getLatestValue().approvals, []);
+        await session.close();
+      });
+
+      it('answers with the ids of the call the router sent this socket, over the ones the conversation shows', async () => {
+        const [session, connection] = await opened(refunds());
+        // Run by another watcher: sent here all the same, with its request and turn.
+        connection.send({ ...refundCall, run: false, turn_id: 't2' });
+        await readPast(session, connection);
+
+        const taken = session.decideTaken('call_1', {
+          allowed: false,
+          call: shown,
+        });
+        assert.deepEqual(await connection.next(), {
+          type: 'tool_approval',
+          tool_call_id: 'call_1',
+          allowed: false,
+          request_id: 'm1',
+          turn_id: 't2',
+        });
+        assert.equal((await connection.next())['turn_id'], 't2');
+        connection.send({
+          ...approved(),
+          type: 'tool_call.finished',
+          status: 'cancelled',
+          approved_at: undefined,
+          rejected_at: new Date().toISOString(),
+        });
+        await taken;
+        assert.deepEqual(ran, []);
+        await session.close();
+      });
+
+      it("matches a refusal by the ids the router cut short, and is not taken by another watcher's", async () => {
+        const [session, connection] = await opened(refunds());
+        const long = `call_${'x'.repeat(200)}`;
+        connection.send({ ...refundCall, id: long, run: false });
+        await readPast(session, connection);
+
+        const taken = session.decideTaken(long, {
+          allowed: false,
+          call: shown,
+        });
+        const refused = assert.rejects(
+          taken,
+          (raised: unknown) =>
+            raised instanceof ToolApprovalIgnoredError &&
+            raised.toolCallId === long &&
+            raised.reason === 'no call waits for this tool_approval',
+        );
+        assert.equal((await connection.next())['tool_call_id'], long);
+        // Another watcher's answer, under other ids, is not this one's.
+        connection.send({
+          type: 'tool_approval_ignored',
+          tool_call_id: long.slice(0, 128),
+          request_id: 'm9',
+          turn_id: 't9',
+          reason: 'not this one',
+        });
+        connection.send({
+          type: 'tool_approval_ignored',
+          tool_call_id: long.slice(0, 128),
+          request_id: 'm1',
+          turn_id: 't1',
+          reason: 'no call waits for this tool_approval',
+        });
+        await refused;
+        await session.close();
+      });
+
+      it('settles once the router lets a while pass without refusing the answer, as it does for a call it does not track yet', async (t) => {
+        useFakeClock(t, { autoAdvance: true });
+        const [session, connection] = await opened(refunds());
+
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: shown,
+        });
+        assert.equal((await connection.next()).type, 'tool_approval');
+        await taken;
+        assert.equal((await connection.next())['output'], 'Refunded A-1042');
+        assert.deepEqual(ran, ['A-1042']);
+        await session.close();
+      });
+
+      it('rejects with SocketClosedError when the session ends before the router answered', async () => {
+        const [session, connection] = await opened(refunds());
+
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: shown,
+        });
+        const ended = assert.rejects(taken, SocketClosedError);
+        assert.equal((await connection.next()).type, 'tool_approval');
+        await session.close();
+        await ended;
+        assert.deepEqual(ran, []);
+      });
+
+      it('throws ConfigurationError on an unwatched session without leaking a timeout', async (t) => {
+        const clock = useFakeClock(t);
+        const session = await Session.open(
+          api,
+          {},
+          { watch: false, tools: refunds() },
+        );
+
+        assert.throws(
+          () =>
+            session.decideTaken('call_1', {
+              allowed: true,
+              call: shown,
+            }),
+          ConfigurationError,
+        );
+        // Advancing past DECISION_TIMEOUT_MS must not reject an orphaned promise.
+        await clock.advance(35_000, 5_000);
+        assert.deepEqual(ran, []);
+        await session.close();
+      });
+
+      it('does not run a local tool when another watcher approved the call after our answer was refused', async () => {
+        const [session, connection] = await opened(refunds());
+
+        const taken = session.decideTaken('call_1', {
+          allowed: true,
+          call: shown,
+        });
+        assert.equal((await connection.next()).type, 'tool_approval');
+        connection.send({
+          type: 'tool_approval_ignored',
+          tool_call_id: 'call_1',
+          request_id: 'm1',
+          turn_id: 't1',
+          reason: 'no call waits for this tool_approval',
+        });
+        // Another watcher's approval settled the call while we waited for tool_call.
+        connection.send(approved());
+        await taken;
+        assert.deepEqual(
+          ran,
+          [],
+          'another watcher runs the call, not this one',
+        );
+        await session.close();
+      });
+
+      it('pauses the quiet window while the socket drops and reconnects, and rejects on refusal after reconnect', async (t) => {
+        const clock = useFakeClock(t);
+        router.serve('POST', '/v1/agents/sessions', {
+          status: 201,
+          body: {
+            id: 'sess_1',
+            call_id: '',
+            call_type: 'agent',
+            user_id: 'john',
+            agent_id: 'john',
+            state: 'live',
+            created_at: '2026-01-01T00:00:00Z',
+          },
+        });
+        const opening = Session.open(
+          api,
+          {},
+          {
+            tools: refunds(),
+            reconnect: {
+              // First retry wait is in [6s, 12s], guaranteed longer than DECISION_QUIET_MS (4s).
+              baseDelayMs: 12_000,
+              maxDelayMs: 12_000,
+              giveUpAfterMs: 30_000,
+            },
+          },
+        );
+        const first = await router.socket();
+        const session = await opening;
+        try {
+          let settled = false;
+          const taken = session.decideTaken('call_1', {
+            allowed: true,
+            call: shown,
+          });
+          const refused = assert.rejects(
+            taken,
+            (raised: unknown) =>
+              raised instanceof ToolApprovalIgnoredError &&
+              raised.toolCallId === 'call_1' &&
+              raised.reason === 'no call waits for this tool_approval',
+          );
+          void taken.then(
+            () => {
+              settled = true;
+            },
+            () => {
+              settled = true;
+            },
+          );
+
+          assert.equal((await first.next()).type, 'tool_approval');
+          // Drop the socket before the 4s quiet window elapses; silence while away must not settle.
+          first.socket.terminate();
+          await clock.advance(5_000, 500);
+          assert.equal(
+            settled,
+            false,
+            'quiet timer must stay paused while disconnected',
+          );
+          assert.deepEqual(ran, []);
+
+          // Reconnect once the backoff elapses: the answer goes out again with a fresh quiet window.
+          const second = await clock.run(router.socket(), {
+            within: 10_000,
+            stepMs: 250,
+          });
+          assert.equal((await second.next()).type, 'tool_approval');
+
+          // Refused on the new socket, then DECISION_IDS_WAIT_MS expires.
+          second.send({
+            type: 'tool_approval_ignored',
+            tool_call_id: 'call_1',
+            request_id: 'm1',
+            turn_id: 't1',
+            reason: 'no call waits for this tool_approval',
+          });
+          await clock.advance(5_500, 500);
+          await refused;
+          assert.deepEqual(ran, []);
+        } finally {
+          await session.detach();
+        }
+      });
+
+      it('rejects with ToolApprovalIgnoredError when the socket stays away past the decision deadline', async (t) => {
+        const clock = useFakeClock(t);
+        router.serve('POST', '/v1/agents/sessions', {
+          status: 201,
+          body: {
+            id: 'sess_1',
+            call_id: '',
+            call_type: 'agent',
+            user_id: 'john',
+            agent_id: 'john',
+            state: 'live',
+            created_at: '2026-01-01T00:00:00Z',
+          },
+        });
+        const opening = Session.open(
+          api,
+          {},
+          {
+            tools: refunds(),
+            reconnect: {
+              // First retry wait is in [50s, 100s], past DECISION_TIMEOUT_MS (30s).
+              baseDelayMs: 100_000,
+              maxDelayMs: 100_000,
+              giveUpAfterMs: 120_000,
+            },
+          },
+        );
+        const first = await router.socket();
+        const session = await opening;
+        try {
+          const taken = session.decideTaken('call_1', {
+            allowed: true,
+            call: shown,
+          });
+          const timedOut = assert.rejects(
+            taken,
+            (raised: unknown) =>
+              raised instanceof ToolApprovalIgnoredError &&
+              raised.toolCallId === 'call_1' &&
+              /no open socket/.test(raised.reason),
+          );
+          assert.equal((await first.next()).type, 'tool_approval');
+          first.socket.terminate();
+
+          await clock.advance(31_000, 1_000);
+          await timedOut;
+          assert.deepEqual(ran, []);
+        } finally {
+          await session.detach();
+        }
       });
     });
 

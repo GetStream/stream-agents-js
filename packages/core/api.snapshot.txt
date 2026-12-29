@@ -1874,8 +1874,10 @@ class Session: typeof Session
     askedAbout: any
     asking: any
     askingAgain: any
+    awaitRefusal: any
     awaiting: any
     away: any
+    calls: any
     camera: SessionCamera
     cameraFrames: any
     changing: any
@@ -1957,11 +1959,19 @@ class Session: typeof Session
     running: any
     say: (said: string, options?: { interrupt?: boolean; }) => Promise<void>
     sendAnswers: any
+    sendShown: any
     sessionCamera: any
+    settleShown: any
     settled: any
     show: any
     showAway: any
     showingAway: any
+    shownAsked: any
+    shownDecisions: any
+    shownIgnored: any
+    shownRefused: any
+    shownTaken: any
+    shownVerdict: any
     shut: any
     signOut: any
     socket: any
@@ -2403,6 +2413,15 @@ interface ToolApprovalAnswer
     allowed: boolean
     requestId: string
     summary?: string
+    toolCallId: string
+class ToolApprovalIgnoredError: typeof ToolApprovalIgnoredError
+    new(toolCallId: string, reason: string): ToolApprovalIgnoredError
+    cause?: unknown
+    message: string
+    name: string
+    reason: string
+    retryable: boolean
+    stack?: string
     toolCallId: string
 interface ToolApprovalRequest
     approval: ToolApproval

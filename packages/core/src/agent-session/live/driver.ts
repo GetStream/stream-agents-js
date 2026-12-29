@@ -280,6 +280,12 @@ class LiveConversation {
 
   /** The answers to tool calls on their way, or that failed, by the call's id. */
   private decisions = new Map<string, Decision>();
+  /**
+   * The in-flight decision attempt per call: while one is running, `chat.decide` owns the
+   * router's verdict (including retrying with the call's ids), and a stale attempt cannot
+   * overwrite a newer one.
+   */
+  private readonly answering = new Map<string, object>();
   /** The calls whose expired or failed sign-in the person dismissed, kept on this device. */
   private readonly dismissedSignIns = new Set<string>();
 
@@ -420,10 +426,14 @@ class LiveConversation {
         ({ session }) => {
           unheard?.();
           // The router took no answer for the call, as for one it no longer waits on, so its
-          // card offers to answer again.
-          unheard = session?.on('tool_approval_ignored', (event) =>
-            this.forget(text(event.frame, 'tool_call_id')),
-          );
+          // card offers to answer again. While `chat.decide` is still awaiting the router's
+          // verdict (such as retrying once the call arrives), `answer()` owns the outcome.
+          unheard = session?.on('tool_approval_ignored', (event) => {
+            const id = text(event.frame, 'tool_call_id');
+            if (!this.answering.has(id)) {
+              this.forget(id);
+            }
+          });
         },
       ),
       () => unheard?.(),
@@ -1323,15 +1333,24 @@ class LiveConversation {
    * that went shows on its way until the conversation shows the call carried on.
    */
   private answer(id: string, work: () => Promise<boolean>): void {
+    const token = {};
+    this.answering.set(id, token);
     void (async () => {
       try {
-        if (!(await work())) {
-          this.forget(id);
+        const kept = await work();
+        if (this.answering.get(id) === token) {
+          this.answering.delete(id);
+          if (!kept) {
+            this.forget(id);
+          }
         }
       } catch {
-        if (!this.closed) {
-          this.decisions.set(id, DECISION_FAILED);
-          this.refresh();
+        if (this.answering.get(id) === token) {
+          this.answering.delete(id);
+          if (!this.closed) {
+            this.decisions.set(id, DECISION_FAILED);
+            this.refresh();
+          }
         }
       }
     })();
