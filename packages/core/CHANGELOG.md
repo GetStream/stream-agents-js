@@ -1,5 +1,54 @@
 # @stream-io/stream-agents
 
+## 0.9.9 ([compare](https://github.com/GetStream/stream-agents-js/compare/%40stream-io%2Fstream-agents%400.9.8...%40stream-io%2Fstream-agents%400.9.9)) (2026-12-30)
+
+### Features
+
+- Hanging up declines the tool's question the call shows, on a call screen of your own too: `voice.hangUp()` sends the answer before it leaves the call, so nothing runs that nobody allowed. A question the chat asked, before the call or once it was lost, is no longer declined by `VoiceView` and `VoiceCallBar`: it stays in the chat to answer. So does one still asked when the call ends without the person hanging up: when it is lost, when the agent leaves it, and when `voice.close()` leaves it, such as with the screen. ([#104](https://github.com/GetStream/stream-agents-js/pull/104)) ([539034a](https://github.com/GetStream/stream-agents-js/commit/539034ab27c3522f777778a7bd7e0aea16105606))
+- Four more views of the message list can be replaced with `componentFactory`, without replacing the list: ([#105](https://github.com/GetStream/stream-agents-js/pull/105)) ([0aec7bf](https://github.com/GetStream/stream-agents-js/commit/0aec7bfa255c62e53ceeef67c4bbab2574f26b4e))
+
+  - `OlderMessagesLoadingView` shows above the messages while there are older ones to load.
+  - `ScrollToLatestButton` is the button back to the latest message. The list still places it, and shows it only when the end is out of view.
+  - `ThinkingView` is the agent thinking, before its reply shows and between its steps.
+  - `MessageEntry` goes around each message, such as to add an avatar or a time, and renders `children` for the message itself.
+
+  The defaults look as before. On the web, `.str-agents__message-list__to-latest` now places the button and fades it in and out, around `.str-agents__message-list__scroll-to-latest`, which keeps its looks: move CSS of yours that sets its position or reads its `data-shown` there.
+- React: voice calls follow the new design. ([#100](https://github.com/GetStream/stream-agents-js/pull/100)) ([63586d1](https://github.com/GetStream/stream-agents-js/commit/63586d1c310af00a59604a575198f77c86af604c))
+
+  - `VoiceView` shows who the person talks to (`title`, "Assistant" by default) and how long the call has lasted, captions that also say when it is connecting, thinking or muted, and a tool's question under the glow. Pass `onOpenChat` for a chat button: when the agent puts something in the chat that needs an answer, the call says so and the button counts it. `onClose` is called once the call is over: hung up, left by the agent, or lost. A call that could not be joined stays on the screen, with the reason and a button to retry, on React Native too. Muting works while the call connects, and hanging up declines what a tool still asks.
+  - `VoiceCallBar` is the call over the chat, with its time, mute and hang up. Show it as `AgentSessionView`'s `TopBar`.
+  - A call leaves a line in the conversation: how long it lasted, or that it failed or was cancelled. The router keeps no record of calls, so the lines go once the conversation closes. `VoiceCallStatus` is their slot, and `state.voiceCalls` has them.
+  - `AgentSessionView` and `MessageList` take a `revealTurnId`, to open the conversation at one of the agent's turns, such as what a call has waiting in the chat. A message has its turns as `turnIds`.
+  - `useVoicePermission` says what the microphone is for before the browser asks for it, in a dialog over the page.
+  - The composer's voice and dictation buttons are disabled while a call is up. Dictation under way as a call starts stops, and its words are kept. `state.voiceCalls` says whether one is up, as `isLive`.
+  - `whenCallEnds`, `callTimeOf` and `useCallTime` in `@stream-io/stream-agents/react` are for a call's views of your own, on the web and React Native.
+
+  What changes for an app that has `VoiceView` already:
+
+  - It has a header by default. `viewFactory={{ TopBar: () => null }}` removes it. The `TopBar` slot now gets `title`, `isConnecting` and `joinedAt`.
+  - What the call is doing is in the captions, no longer under the glow, which keeps its color while the person talks. `listeningColors={DEFAULT_LISTENING_COLORS}` brings the red back.
+  - `VoiceCaptions` takes `status`, the words to show while nobody is captioned, in place of `isMuted`.
+  - The camera's preview is in the top corner, where it doesn't cover a tool's question, on React Native too. On the web it is larger, and in the camera's own shape.
+  - In a browser, the camera stays on while the page is hidden, such as behind another tab or window. Before, it went off and stayed off.
+- Voice calls follow the new design, and the person can go back to the chat while the call goes on. ([#99](https://github.com/GetStream/stream-agents-js/pull/99)) ([10d8b07](https://github.com/GetStream/stream-agents-js/commit/10d8b0727a9b41d0de92d02d6f969c25ed2c5c52))
+
+  - `VoiceView` shows who the person talks to and how long the call has lasted, captions that also say when it is connecting, thinking or muted, and a tool's question under the glow. Pass `onOpenChat` for a chat button: when the agent puts something in the chat that needs an answer, such as options, the call says so and the button counts it. `onClose` is called once the call is over: hung up, left by the agent, or lost. `title` names the agent.
+  - `VoiceCallBar` is the call over the chat, with its time, mute and hang up. Show it as `AgentSessionView`'s `TopBar`: with `isVisible` false while the call's screen is open, it closes smoothly, and the messages move along.
+  - `useVoicePermission` asks for the microphone over the chat before the first call.
+  - A call leaves a line in the conversation: how long it lasted, or that it failed or was cancelled. The router keeps no record of calls, so the lines go once the conversation closes. `VoiceCallStatus` is their slot, and `state.voiceCalls` has them.
+  - The composer's voice button is disabled while a call is up.
+  - `voice.state` has `joinedAt` and `waitingInChat`, and `voice.markChatSeen()` says that the chat was opened. Muting works while the call connects, and the microphone is then never turned on. Hanging up declines what a tool still asks.
+  - "Listening" shows under the glow only while the person talks, in `DEFAULT_LISTENING_COLORS` as before. What else the call is doing is in the captions, and the styles are in the theme's `voice`.
+  - The captions show the person's words as they say them, for a session opened with `interim: true`, and "Thinking..." as soon as they stop. A reply spoken on a call is finished once it is written, during the call and after: "Thinking..." and Stop no longer stay under it.
+  - Android: hanging up no longer freezes the screen while the phone closes the microphone.
+
+### Other Changes
+
+- Support the optional `moderation` boolean key in `agent.yaml`, `loadFolder`, and `Agent.sync()`. ([#106](https://github.com/GetStream/stream-agents-js/pull/106)) ([4f26926](https://github.com/GetStream/stream-agents-js/commit/4f26926419f89fd30b3cb33eaaa3da0d0500031d))
+- `AgentChat.decide` now settles only once the router has the answer, and rejects with the new `ToolApprovalIgnoredError` when the router refuses it (`tool_approval_ignored`) or it could not be sent in time. Before, it resolved as soon as the answer was queued, so an answer to a call read from the conversation that the router could not match to a waiting call, as can happen early in a reply, was dropped and nothing reported it. ([#101](https://github.com/GetStream/stream-agents-js/pull/101)) ([1e0b143](https://github.com/GetStream/stream-agents-js/commit/1e0b1432211637d66a5a0a4b881b376cee2ea7b7))
+
+  An answer to a call read from the conversation is now sent with the request and turn the router gave the call on the session's socket when the socket has it, and is sent again with them when the router sends the call after refusing it. The call counts as answered, and an allowed call of the session's tools runs, only once the router took the answer: when it records the answer, or a few seconds after it was sent without being refused. A refused answer runs nothing, and the router asking about the call later asks the person as any other call, so answering again can work. `Session.decide` on such a call follows the same rules and still returns nothing.
+
 ## 0.9.8 ([compare](https://github.com/GetStream/stream-agents-js/compare/%40stream-io%2Fstream-agents%400.9.7...%40stream-io%2Fstream-agents%400.9.8)) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
