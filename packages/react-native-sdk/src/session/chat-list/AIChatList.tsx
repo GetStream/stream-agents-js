@@ -1,5 +1,5 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   useAnimatedRef,
   useAnimatedStyle,
@@ -22,13 +22,14 @@ import {
 import { useChatListController } from './useChatListController';
 import { keyboardOverlapOf } from './useKeyboardOverlap';
 
-import { useAIIcons } from '../../icons';
 import { useBottomSafeArea } from '../../internal/hooks/useBottomSafeArea';
 import { useReduceMotion } from '../../internal/hooks/useReduceMotion';
 import { POP_IN, POP_OUT } from '../../internal/motion';
 import { primitives } from '../../internal/tokens';
-import { useAgentTranslation } from '../../i18n';
 import { useAgentTheme } from '../../theme/context';
+import { useComponentOverrides } from '../component-factory/context';
+import { OlderMessagesLoadingView } from '../message-list/OlderMessagesLoadingView';
+import { ScrollToLatestButton } from '../message-list/ScrollToLatestButton';
 
 export type AIChatListProps<T> = {
   /** The key of the row to pin to the top of what is visible, such as the latest question's. */
@@ -54,65 +55,11 @@ export type AIChatListProps<T> = {
   testID?: string | undefined;
 };
 
-const LoadingOlder = () => {
-  const { t } = useAgentTranslation();
-  const { colors, conversation } = useAgentTheme();
-  return (
-    <View
-      accessibilityLabel={t(
-        'session.messageList.loadingOlder.accessibilityLabel',
-        'Loading older messages',
-      )}
-      accessibilityRole="progressbar"
-      accessible
-      style={[styles.loadingOlder, conversation?.loadingOlder]}
-    >
-      <ActivityIndicator
-        color={conversation?.loadingIndicator ?? colors.textTertiary}
-      />
-    </View>
-  );
-};
-
 // How far past what is visible rows are laid out, each way. Replies run from a line to several
 // screens, so a row the list reuses for another is placed by an estimate until it is measured: far
 // enough out, that happens off screen even in a fast fling, rather than as rows briefly showing
 // what they held before or overlapping. LegendList's default is 250.
 const DRAW_DISTANCE = 1000;
-
-const ScrollToLatestButton = ({ onPress }: { onPress: () => void }) => {
-  const { t } = useAgentTranslation();
-  const { colors, conversation } = useAgentTheme();
-  const { ArrowDown } = useAIIcons();
-  return (
-    <Pressable
-      accessibilityLabel={t(
-        'session.messageList.scrollToLatest.accessibilityLabel',
-        'Scroll to bottom',
-      )}
-      accessibilityRole="button"
-      hitSlop={2}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.scrollButton,
-        {
-          backgroundColor:
-            conversation?.scrollButtonBackground ??
-            colors.backgroundCoreElevation1,
-          borderColor:
-            conversation?.scrollButtonBorder ?? colors.borderCoreDefault,
-          opacity: pressed ? 0.7 : 1,
-        },
-        conversation?.scrollButton,
-      ]}
-    >
-      <ArrowDown
-        color={conversation?.scrollButtonIcon ?? colors.textPrimary}
-        size={20}
-      />
-    </Pressable>
-  );
-};
 
 /**
  * The list of a chat with an agent: virtualised on Reanimated LegendList, reusing the views of
@@ -132,6 +79,10 @@ export const AIChatList = <T,>({
   renderItem,
   testID,
 }: AIChatListProps<T>) => {
+  const {
+    OlderMessagesLoadingView: LoadingOlder = OlderMessagesLoadingView,
+    ScrollToLatestButton: ToLatest = ScrollToLatestButton,
+  } = useComponentOverrides();
   const { conversation } = useAgentTheme();
   const listRef = useRef<LegendListRef>(null);
   const isEmpty = data.length === 0;
@@ -240,7 +191,7 @@ export const AIChatList = <T,>({
           ]}
         >
           <Animated.View entering={POP_IN} exiting={POP_OUT}>
-            <ScrollToLatestButton onPress={scrollToEnd} />
+            <ToLatest scrollToLatest={scrollToEnd} />
           </Animated.View>
         </Animated.View>
       ) : null}
@@ -259,20 +210,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: 0,
-  },
-  loadingOlder: { alignItems: 'center', paddingTop: primitives.spacingMd },
-  scrollButton: {
-    alignItems: 'center',
-    borderRadius: 22,
-    borderWidth: 1,
-    elevation: 2,
-    height: 44,
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { height: 2, width: 0 },
-    shadowOpacity: 0.14,
-    shadowRadius: 3,
-    width: 44,
   },
   scrollButtonContainer: {
     alignItems: 'center',

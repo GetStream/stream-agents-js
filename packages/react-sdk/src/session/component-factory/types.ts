@@ -4,9 +4,12 @@ import type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageEntryParams,
   MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
+  ScrollToLatestButtonParams,
+  ThinkingViewParams,
   ToolAuthorizationParams,
   ToolCallActions,
   UserMessageParams,
@@ -30,9 +33,12 @@ export type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageEntryParams,
   MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
+  ScrollToLatestButtonParams,
+  ThinkingViewParams,
   ToolAuthorizationParams,
   UserMessageParams,
 };
@@ -78,6 +84,17 @@ export type AgentSessionComponentFactory = {
   /** The inside of each starter card in `SuggestionsView`: `SuggestionCardContent` by default. */
   readonly SuggestionContent: ComponentType<SuggestionContentProps>;
   readonly MessageList: ComponentType<MessageListProps>;
+  /** Shows above the messages while there are older ones to load, which the list does by itself. */
+  readonly OlderMessagesLoadingView: ComponentType;
+  /** The button back to the latest message. The list places it, and shows it when it is of use. */
+  readonly ScrollToLatestButton: ComponentType<ScrollToLatestButtonParams>;
+  /** The agent thinking before its reply shows, or between its steps: `AIThinkingView` by default. */
+  readonly ThinkingView: ComponentType<ThinkingViewParams>;
+  /**
+   * Goes around each message of the list, the person's and the agent's, such as to add an avatar or
+   * a time: render `children` for the message itself. Only the message by default.
+   */
+  readonly MessageEntry: ComponentType<MessageEntryParams>;
   readonly MessageComposer: ComponentType<MessageComposerProps>;
   readonly UserMessage: ComponentType<UserMessageParams>;
   readonly AssistantMessage: ComponentType<AssistantMessageParams>;

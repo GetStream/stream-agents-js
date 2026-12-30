@@ -54,7 +54,8 @@ const Tail = ({ children }: PropsWithChildren) => {
 
 export const Row = memo(({ row }: { row: MessageListRow }) => {
   const context = useContext(ListContext);
-  const { Footer = DefaultSessionFooter } = useComponentOverrides();
+  const { Footer = DefaultSessionFooter, ThinkingView = AIThinkingView } =
+    useComponentOverrides();
   const { conversation } = useAgentTheme();
   const clock = context?.clock;
   const turn = useMemo(
@@ -113,7 +114,10 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
                 <View />
                 {row.isThinking ? (
                   <Animated.View entering={thinkingIn} style={styles.thinking}>
-                    <AIThinkingView />
+                    <ThinkingView
+                      since={clock?.start(row.turnKey)}
+                      state={context.offers.state}
+                    />
                   </Animated.View>
                 ) : null}
                 <Footer
@@ -125,7 +129,7 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
           </AIUIErrorBoundary>
         </AIThinkingTurnContext.Provider>
       ) : null,
-    [Footer, context, row, thinkingIn, turn],
+    [Footer, ThinkingView, clock, context, row, thinkingIn, turn],
   );
   if (!context) return null;
   const style = [

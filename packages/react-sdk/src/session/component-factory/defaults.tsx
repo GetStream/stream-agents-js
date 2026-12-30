@@ -7,8 +7,11 @@ import { AIMessageAttachmentView } from '../../message/AIMessageAttachmentView.j
 import { AssistantMessageItem } from '../../message/AssistantMessageItem.js';
 import { MessageMediaView } from '../../message/MessageMediaView.js';
 import { UserMessageItem } from '../../message/UserMessageItem.js';
+import { AIThinkingView } from '../../reasoning/StreamingReasoningView.js';
 import { ToolAuthorizationCard } from '../../tools/ToolAuthorizationCard.js';
 import { MessageList } from '../message-list/MessageList.js';
+import { OlderMessagesLoadingView } from '../message-list/OlderMessagesLoadingView.js';
+import { ScrollToLatestButton } from '../message-list/ScrollToLatestButton.js';
 import {
   ConnectionFailedBanner,
   DefaultSessionConnectingState,
@@ -18,7 +21,12 @@ import {
   SessionErrorState,
 } from '../SessionStates.js';
 import { VoiceCallStatusView } from '../VoiceCallStatusView.js';
-import { NO_TOOL_VIEWS, Nothing, useComponentOverrides } from './context.js';
+import {
+  NO_TOOL_VIEWS,
+  Nothing,
+  PlainEntry,
+  useComponentOverrides,
+} from './context.js';
 import type { AgentSessionComponentFactory } from './types.js';
 
 /** The views `AgentSessionView` and `MessageList` show unless told otherwise. */
@@ -34,6 +42,10 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     SuggestionsView: SuggestionCardDeck,
     SuggestionContent: SuggestionCardContent,
     MessageList,
+    OlderMessagesLoadingView,
+    ScrollToLatestButton,
+    ThinkingView: AIThinkingView,
+    MessageEntry: PlainEntry,
     MessageComposer,
     UserMessage: UserMessageItem,
     AssistantMessage: AssistantMessageItem,

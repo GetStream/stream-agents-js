@@ -46,6 +46,7 @@ export const TurnView = ({
 }: TurnViewProps) => {
   const {
     Footer = DefaultSessionFooter,
+    ThinkingView = AIThinkingView,
     VoiceCallStatus = VoiceCallStatusView,
   } = useComponentOverrides();
   const { id } = turn;
@@ -88,7 +89,9 @@ export const TurnView = ({
             )}
           </Fragment>
         ))}
-        {isLatest && thinking && <AIThinkingView />}
+        {isLatest && thinking && (
+          <ThinkingView since={clock.start(id)} state={offers.state} />
+        )}
         {turn.tail !== undefined && (
           <Footer showToolCalls={showToolCalls} state={offers.state} />
         )}

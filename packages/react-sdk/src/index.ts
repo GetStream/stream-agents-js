@@ -20,6 +20,8 @@ export {
   MessageList,
   type MessageListProps,
 } from './session/message-list/MessageList.js';
+export { OlderMessagesLoadingView } from './session/message-list/OlderMessagesLoadingView.js';
+export { ScrollToLatestButton } from './session/message-list/ScrollToLatestButton.js';
 export {
   ConnectionFailedBanner,
   DefaultSessionConnectingState,

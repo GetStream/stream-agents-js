@@ -16,7 +16,11 @@ import { primitives } from '../../internal/tokens';
 import { AIThinkingView } from '../../reasoning/StreamingReasoningView';
 import { AssistantMessageItem } from '../../message/AssistantMessageItem';
 import { UserMessageItem } from '../../message/UserMessageItem';
-import { Nothing, useComponentOverrides } from '../component-factory/context';
+import {
+  Nothing,
+  PlainEntry,
+  useComponentOverrides,
+} from '../component-factory/context';
 import { REPLY_ACTIONS_IN, THINKING_IN } from './rows';
 
 type EntryViewProps = {
@@ -27,7 +31,7 @@ type EntryViewProps = {
   readonly ui: AIUIHost | undefined;
 };
 
-export const EntryView = ({
+const EntryContent = ({
   entry,
   offers,
   showToolCalls,
@@ -37,6 +41,7 @@ export const EntryView = ({
   const {
     AssistantMessage = AssistantMessageItem,
     ReplyActions = Nothing,
+    ThinkingView = AIThinkingView,
     UserMessage = UserMessageItem,
   } = useComponentOverrides();
   const { message, pending } = entry;
@@ -116,7 +121,7 @@ export const EntryView = ({
       />
       {thinkingSince !== undefined ? (
         <Animated.View entering={THINKING_IN} style={styles.thinking}>
-          <AIThinkingView since={thinkingSince} />
+          <ThinkingView since={thinkingSince} state={state} />
         </Animated.View>
       ) : null}
       {showsActions ? (
@@ -130,6 +135,23 @@ export const EntryView = ({
         </Animated.View>
       ) : null}
     </View>
+  );
+};
+
+export const EntryView = (props: EntryViewProps) => {
+  const { MessageEntry = PlainEntry } = useComponentOverrides();
+  const { entry, offers } = props;
+  const message = entry.message ?? entry.pending?.message;
+  if (!message) return null;
+  return (
+    <MessageEntry
+      isFromUser={entry.isFromUser}
+      isLatestReply={entry.isLatestReply}
+      message={message}
+      state={offers.state}
+    >
+      <EntryContent {...props} />
+    </MessageEntry>
   );
 };
 

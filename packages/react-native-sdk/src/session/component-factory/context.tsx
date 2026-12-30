@@ -21,6 +21,9 @@ export const useComponentOverrides =
 /** A slot's view that shows nothing: the default of the slots an app opts into. */
 export const Nothing = () => null;
 
+/** The default of `MessageEntry`: the message with nothing around it. */
+export const PlainEntry = ({ children }: { children: ReactNode }) => children;
+
 /** Hands the views inside it `componentFactory`'s slots, over those of the factory above. */
 export const ComponentFactoryProvider = ({
   children,

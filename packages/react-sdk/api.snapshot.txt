@@ -32,13 +32,17 @@ type AgentSessionComponentFactory = {…}
     EmptyView: ComponentType
     Footer: ComponentType<DefaultSessionFooterProps>
     MessageComposer: ComponentType<MessageComposerProps>
+    MessageEntry: ComponentType<MessageEntryParams>
     MessageList: ComponentType<MessageListProps>
     MessageMedia: ComponentType<MessageMediaParams>
     OfflineBanner: ComponentType<OfflineBannerProps>
+    OlderMessagesLoadingView: ComponentType
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
+    ScrollToLatestButton: ComponentType<ScrollToLatestButtonParams>
     SuggestionContent: ComponentType<SuggestionContentProps>
     SuggestionsView: ComponentType<SuggestionCardDeckProps>
+    ThinkingView: ComponentType<ThinkingViewParams>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
     TopBar: ComponentType<TopBarProps>
@@ -382,13 +386,17 @@ const DefaultAgentSessionComponentFactory: {…}
     EmptyView: ComponentType
     Footer: ComponentType<DefaultSessionFooterProps>
     MessageComposer: ComponentType<MessageComposerProps>
+    MessageEntry: ComponentType<MessageEntryParams>
     MessageList: ComponentType<MessageListProps>
     MessageMedia: ComponentType<MessageMediaParams>
     OfflineBanner: ComponentType<OfflineBannerProps>
+    OlderMessagesLoadingView: ComponentType
     OtherPart: ComponentType<OtherPartParams>
     ReplyActions: ComponentType<ReplyActionsParams>
+    ScrollToLatestButton: ComponentType<ScrollToLatestButtonParams>
     SuggestionContent: ComponentType<SuggestionContentProps>
     SuggestionsView: ComponentType<SuggestionCardDeckProps>
+    ThinkingView: ComponentType<ThinkingViewParams>
     ToolAuthorization: ComponentType<ToolAuthorizationParams>
     ToolViews: Readonly<Record<string, ComponentType<ToolViewParams>>>
     TopBar: ComponentType<TopBarProps>
@@ -1028,6 +1036,12 @@ type MessageComposerStateValue = {…}
     pickerShown: boolean
     selectedChatOption: ChatOption | undefined
     text: string
+type MessageEntryParams = {…}
+    children: ReactNode
+    isFromUser: boolean
+    isLatestReply: boolean
+    message: AIMessage
+    state: AgentSessionState
 const MessageList: (props: MessageListProps) => JSX.Element
 type MessageListAction = 'regenerate' | 'rate' | 'edit'
 type MessageListActions = ReadonlyArray<MessageListAction>
@@ -1056,6 +1070,7 @@ type NeedsInputCardProps = {…}
 const OfflineBanner: ({ onRetry }: OfflineBannerProps) => JSX.Element
 type OfflineBannerProps = {…}
     onRetry: () => void
+const OlderMessagesLoadingView: () => JSX.Element
 const optionalAIUIParameter: (name: string, type: AIUIJSONSchema, description?: string) => AIUIParameter
 type OtherPartParams = {…}
     message: AIMessage
@@ -1077,6 +1092,9 @@ type ReplyActionsParams = {…}
     text: string
 const requiredAIUIParameter: (name: string, type: AIUIJSONSchema, description?: string) => AIUIParameter
 const safeAttachmentUrl: (url: string | undefined) => string | undefined
+const ScrollToLatestButton: ({ scrollToLatest, }: ScrollToLatestButtonParams) => JSX.Element
+type ScrollToLatestButtonParams = {…}
+    scrollToLatest: () => void
 const SelectedAttachmentsRow: ({ attachments, className, onRemove, }: SelectedAttachmentsRowProps) => JSX.Element
 type SelectedAttachmentsRowProps = {…}
     attachments: ReadonlyArray<ComposerAttachment>
@@ -2174,6 +2192,9 @@ type SuggestionItem = string | Suggestion
 const taskPlanViews: (plans: TaskPlans, toolName?: string) => Record<string, ComponentType<ToolViewParams>>
 type TDateTimeParser = (input?: TDateTimeParserInput) => TDateTimeParserOutput
 const thinkHarderChatOption: (t: StreamTFunction, reasoningEffort?: string) => ChatOption
+type ThinkingViewParams = {…}
+    since: number | undefined
+    state: AgentSessionState
 const ToolApprovalCard: (props: ToolApprovalCardProps) => JSX.Element
 type ToolApprovalCardProps = {…}
     approval: AIToolApproval

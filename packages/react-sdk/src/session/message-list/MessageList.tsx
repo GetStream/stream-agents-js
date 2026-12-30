@@ -23,9 +23,7 @@ import {
 } from 'react';
 
 import type { AIUIHost } from '../../generative-ui/AIUIHost.js';
-import { IconArrowDown, IconLoading } from '../../icons.js';
 import { cx } from '../../internal/utils.js';
-import { useAgentTranslation } from '../../i18n/index.js';
 import type { AgentSessionComponentFactory } from '../component-factory/types.js';
 import {
   ComponentFactoryProvider,
@@ -36,7 +34,9 @@ import {
   DefaultSessionFooter,
 } from '../SessionStates.js';
 import { VoiceCallStatusView } from '../VoiceCallStatusView.js';
-import { END_SLACK, scrollScroller } from './scroll.js';
+import { OlderMessagesLoadingView } from './OlderMessagesLoadingView.js';
+import { END_SLACK, scrollScroller, topIn } from './scroll.js';
+import { ScrollToLatestButton } from './ScrollToLatestButton.js';
 import { TurnView } from './TurnView.js';
 import { voiceCallsByTurn, voiceCallsOf } from './voiceCalls.js';
 
@@ -103,10 +103,11 @@ const MessageListContent = ({
   suggestionsView,
   ui,
 }: MessageListProps) => {
-  const { t } = useAgentTranslation();
   const {
     EmptyView = DefaultSessionEmptyState,
     Footer = DefaultSessionFooter,
+    OlderMessagesLoadingView: LoadingOlder = OlderMessagesLoadingView,
+    ScrollToLatestButton: ToLatest = ScrollToLatestButton,
     VoiceCallStatus = VoiceCallStatusView,
   } = useComponentOverrides();
   const {
@@ -249,10 +250,10 @@ const MessageListContent = ({
   };
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current ?? 0), []);
 
-  const scrollToEnd = useCallback((smooth: boolean) => {
+  const scrollToLatest = useCallback(() => {
     const scroller = scrollerRef.current;
     if (scroller) {
-      scrollScroller(scroller, scroller.scrollHeight, smooth);
+      scrollScroller(scroller, scroller.scrollHeight, true);
     }
   }, []);
 
@@ -347,7 +348,7 @@ const MessageListContent = ({
       return;
     }
     revealed.current = { laidOut, turnId: revealTurnId };
-    scrollScroller(scroller, element.offsetTop, laidOut && !before);
+    scrollScroller(scroller, topIn(scroller, element), laidOut && !before);
     noteHeld();
     checkEnd();
   }, [all, checkEnd, height, noteHeld, revealTurnId]);
@@ -449,16 +450,9 @@ const MessageListContent = ({
             style={{ paddingBottom: bottomInset }}
           >
             {loadsOlder && (
-              <div
-                aria-label={t(
-                  'session.messageList.loadingOlder.accessibilityLabel',
-                  'Loading older messages',
-                )}
-                className="str-agents__message-list__loading-older"
-                ref={spinnerRef}
-                role="progressbar"
-              >
-                <IconLoading />
+              // Watched to load older messages, so it is there even around a view showing nothing.
+              <div className="str-agents__message-list__older" ref={spinnerRef}>
+                <LoadingOlder />
               </div>
             )}
             {leading.map((call) => (
@@ -477,23 +471,13 @@ const MessageListContent = ({
       />
       {turns.length > 0 && (
         // It stays, out of reach, while the end is in view, so it can fade in and out.
-        <button
-          aria-label={t(
-            'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to bottom',
-          )}
-          className="str-agents__message-list__scroll-to-latest"
+        <div
+          className="str-agents__message-list__to-latest"
           data-shown={isEndInView ? undefined : ''}
-          onClick={() => scrollToEnd(true)}
           style={{ bottom: bottomInset }}
-          title={t(
-            'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to bottom',
-          )}
-          type="button"
         >
-          <IconArrowDown />
-        </button>
+          <ToLatest scrollToLatest={scrollToLatest} />
+        </div>
       )}
     </div>
   );

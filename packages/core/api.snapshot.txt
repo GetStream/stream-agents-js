@@ -4655,6 +4655,12 @@ type MessageComposerStateValue<A> = {…}
     pickerShown: boolean
     selectedChatOption: ChatOption | undefined
     text: string
+type MessageEntryParams = {…}
+    children: ReactNode
+    isFromUser: boolean
+    isLatestReply: boolean
+    message: AIMessage
+    state: AgentSessionState
 type MessageListAction = 'regenerate' | 'rate' | 'edit'
 type MessageListActions = ReadonlyArray<MessageListAction>
 type MessageListEntry = {…}
@@ -4739,6 +4745,8 @@ type RowPosition = 'turn' | 'message'
 function safeAttachmentUrl: (url: string | undefined, { allow }?: { allow?: readonly AttachmentUrlAllowance[]; }) => string | undefined
 function safeLinkUrl: (url: string | undefined, { allowRelative }?: { allowRelative?: boolean; }) => string | undefined
 const sameMessageAttachments: (a: readonly MessageAttachment[], b: readonly MessageAttachment[]) => boolean
+type ScrollToLatestButtonParams = {…}
+    scrollToLatest: () => void
 const sendSuggestion: (state: AgentSessionState, composerState: MessageComposerState<{ id: string; }>, prompt: string) => void
 type SessionFailure = {…}
     cause: Error | undefined
@@ -5749,6 +5757,9 @@ type TailRow = {…}
     kind: 'tail'
     turnKey: string
 const thinkHarderChatOptionWith: (icon: ReactNode) => (current: CoreTFunction, reasoningEffort?: string) => ChatOption
+type ThinkingViewParams = {…}
+    since: number | undefined
+    state: AgentSessionState
 const toggledChatOption: (selected: ChatOption | undefined, option: ChatOption) => ChatOption | undefined
 function toolArgumentsText: (args: unknown) => string | undefined
 function toolAuthorizationOutcome: (authorization: AIToolAuthorization, t: CoreTFunction) => string | undefined
