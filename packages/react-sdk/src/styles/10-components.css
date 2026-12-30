@@ -1417,6 +1417,10 @@
   flex-direction: column;
   gap: 0.5rem;
 }
+/* Watched to load older messages, so it takes some room even around a view that shows nothing. */
+.str-agents__message-list__older {
+  min-height: 1px;
+}
 .str-agents__message-list__loading-older {
   display: flex;
   justify-content: center;
@@ -1483,13 +1487,18 @@
   outline-offset: 0;
 }
 .str-agents__message-list__scroll-to-latest {
-  position: absolute;
-  inset-inline-start: 50%;
-  margin-bottom: 1rem;
   border: 1px solid var(--str-agents__button-secondary-border);
   background-color: var(--str-agents__background-core-elevation-1);
   box-shadow: var(--str-agents__shadow-elevation-2);
   color: var(--str-agents__text-primary);
+}
+/* Where the button back to the latest message goes, the app's own too, and how it comes and goes. */
+.str-agents__message-list__to-latest {
+  position: absolute;
+  inset-inline-start: 50%;
+  display: flex;
+  width: max-content;
+  margin-bottom: 1rem;
   translate: -50%;
   opacity: 0;
   scale: 0.8;
@@ -1499,14 +1508,14 @@
     scale 200ms var(--str-agents__ease-out),
     visibility 0s 200ms;
 }
-.str-agents__message-list__scroll-to-latest[data-shown] {
+.str-agents__message-list__to-latest[data-shown] {
   opacity: 1;
   scale: 1;
   visibility: visible;
   transition-delay: 0s;
 }
 @media (prefers-reduced-motion: reduce) {
-  .str-agents__message-list__scroll-to-latest {
+  .str-agents__message-list__to-latest {
     scale: 1;
     transition:
       opacity 150ms ease,
@@ -1516,7 +1525,7 @@
 .str-agents__message-list__scroll-to-latest:hover:not(:disabled) {
   background-color: var(--str-agents__background-core-elevation-1);
 }
-[dir='rtl'] .str-agents__message-list__scroll-to-latest {
+[dir='rtl'] .str-agents__message-list__to-latest {
   translate: 50%;
 }
 .str-agents__user-message {

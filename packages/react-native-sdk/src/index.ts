@@ -23,6 +23,8 @@ export {
   MessageList,
   type MessageListProps,
 } from './session/message-list/MessageList';
+export { OlderMessagesLoadingView } from './session/message-list/OlderMessagesLoadingView';
+export { ScrollToLatestButton } from './session/message-list/ScrollToLatestButton';
 export {
   ConnectionFailedBanner,
   DefaultSessionConnectingState,

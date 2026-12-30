@@ -123,3 +123,36 @@ export type OtherPartParams = {
   readonly part: OtherPart;
   readonly message: AIMessage;
 };
+
+/** What the `ScrollToLatestButton` slot renders: the way back to the latest message. */
+export type ScrollToLatestButtonParams = {
+  /** Scrolls the list to its end. */
+  readonly scrollToLatest: () => void;
+};
+
+/**
+ * What the `ThinkingView` slot renders: the agent at work before its reply shows anything, or
+ * between the steps of one. The reasoning a reply shows is part of the reply, not of this.
+ */
+export type ThinkingViewParams = {
+  /** The conversation, whose `status` can name what the agent is doing. */
+  readonly state: AgentSessionState;
+  /**
+   * When the thinking began (`Date.now()`), or undefined as it begins: count from when the view
+   * shows.
+   */
+  readonly since: number | undefined;
+};
+
+/** What the `MessageEntry` slot renders: a whole message of the list, around the list's own view. */
+export type MessageEntryParams = {
+  /** The message. For a question on its way, its `isPending` is true. */
+  readonly message: AIMessage;
+  readonly isFromUser: boolean;
+  /** Whether it is the reply that ends the conversation. */
+  readonly isLatestReply: boolean;
+  /** The conversation the list shows. */
+  readonly state: AgentSessionState;
+  /** The message as the list shows it, with its actions, from the other slots. */
+  readonly children: ReactNode;
+};

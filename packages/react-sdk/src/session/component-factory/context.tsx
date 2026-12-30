@@ -21,6 +21,9 @@ export const useComponentOverrides =
 /** A slot's view that shows nothing: the default of the slots an app opts into. */
 export const Nothing = () => null;
 
+/** The default of `MessageEntry`: the message with nothing around it. */
+export const PlainEntry = ({ children }: { children: ReactNode }) => children;
+
 /** The default of `ToolViews`: no tool has a view of its own. */
 export const NO_TOOL_VIEWS: AgentSessionComponentFactory['ToolViews'] =
   Object.freeze({});

@@ -17,3 +17,14 @@ export const scrollScroller = (
     top,
   });
 };
+
+/** How far down `scroller`'s content `element` is, also inside an app's view with a position of its own. */
+export const topIn = (scroller: HTMLElement, element: HTMLElement) => {
+  let top = 0;
+  let at: HTMLElement | null = element;
+  while (at && at !== scroller) {
+    top += at.offsetTop;
+    at = at.offsetParent as HTMLElement | null;
+  }
+  return top;
+};

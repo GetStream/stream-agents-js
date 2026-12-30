@@ -43,9 +43,12 @@ export type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageEntryParams,
   MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
+  ScrollToLatestButtonParams,
+  ThinkingViewParams,
   ToolAuthorizationParams,
   UserMessageParams,
 } from './slots.js';
