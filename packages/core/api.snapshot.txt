@@ -3159,12 +3159,14 @@ class VoiceState: typeof VoiceState
     static preview: (options?: VoiceStatePreviewOptions) => VoiceState
     agentTrouble: any
     asked: any
+    askedBy: any
     attempt: any
     audioLevel: () => number | undefined
     callTrouble: any
     change: any
     close: () => Promise<void>
     decideTool: (toolCallId: string, allowed: boolean) => void
+    declineShown: any
     end: () => void
     follow: any
     following: any
@@ -3186,6 +3188,7 @@ class VoiceState: typeof VoiceState
     setAudioOutput: (deviceId: string | undefined) => Promise<void>
     setCameraEnabled: (enabled: boolean) => void
     setMuted: (muted: boolean) => void
+    sort: any
     start: () => void
     starting: any
     state: StateStore<VoiceStateValue>
@@ -4586,7 +4589,6 @@ function formatCallDuration: (durationSeconds: number, locale?: string | undefin
 function formatFileSize: (bytes: number) => string
 function formatList: (items: readonly string[], locale?: string | undefined) => string
 function formatMediaDuration: (seconds: number) => string
-function hangUpCall: (voice: VoiceState) => void
 const hasOtherReplyVersions: (message: AIMessage) => boolean
 function headingsAsBold: (paragraph: string) => string
 type HistoryGroup = {…}

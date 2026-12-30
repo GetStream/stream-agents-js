@@ -340,7 +340,10 @@ export class ChatScreen extends Store<ChatScreenSnapshot> {
    */
   leave(): void {
     if (this.left) return;
-    this.hangUp();
+    // Left rather than hung up: a tool's question waits for the person in the conversation.
+    const { voice } = this.get();
+    this.close();
+    void voice?.close();
     this.left = true;
     clearTimeout(this.retry);
     for (const stop of this.stops.splice(0)) stop();

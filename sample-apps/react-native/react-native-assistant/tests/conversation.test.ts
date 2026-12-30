@@ -1,3 +1,5 @@
+import { VoiceState } from '@stream-io/stream-agents/voice';
+
 import { Conversation } from '../agent/conversation';
 import { EARLIER, FakeChannel, router, settle, until } from './fakes';
 
@@ -170,6 +172,24 @@ describe('Conversation', () => {
     expect(asked).toEqual([undefined, 'new-1']);
     // The same conversation, so the drawer is told of it once.
     expect(started).toEqual(['new-1']);
+  });
+
+  it('leaves its call at once when it is left, also while a question is on its way', async () => {
+    const { deps, land, open, sessions } = router(new FakeChannel(), {
+      holdsQuestions: true,
+    });
+    const conversation = conversationWith(undefined, deps, () => undefined);
+    open();
+    conversation.state.createResponse('Plan a weekend in Lisbon');
+    await until(() => sessions.length === 1);
+    const voice = VoiceState.forSession(conversation.state);
+    voice.start();
+    expect(voice.state.getLatestValue().isActive).toBe(true);
+
+    conversation.leave();
+
+    expect(voice.state.getLatestValue().isActive).toBe(false);
+    land();
   });
 
   it('gives each conversation a key of its own, so the screen shows another one afresh', () => {

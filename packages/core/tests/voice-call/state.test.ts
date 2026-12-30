@@ -554,6 +554,227 @@ describe('VoiceState on the audio-only call', () => {
     });
   });
 
+  /** Has the agent ask whether it may make the refund `id`, and waits for it to be asked. */
+  async function askRefund(
+    connection: Connection,
+    isAsked: () => boolean,
+    id = 'call_1',
+  ) {
+    // The router says the agent answers before the answer calls anything.
+    connection.send({ type: 'responding', turn_id: 'turn_1' });
+    connection.send({
+      type: 'tool_call',
+      id,
+      name: 'refund',
+      arguments: '{}',
+      request_id: 'req_1',
+      turn_id: 'turn_1',
+    });
+    await until(isAsked, 'the question never showed');
+  }
+
+  it("declines the tool's question the call shows as the person hangs up", async () => {
+    const { voice, value, connection } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await askRefund(connection, () => value().pendingApproval !== undefined);
+
+    voice.hangUp();
+
+    assert.equal(value().pendingApproval, undefined);
+    assert.deepEqual(await connection.next(), {
+      type: 'tool_approval',
+      tool_call_id: 'call_1',
+      allowed: false,
+      request_id: 'req_1',
+      turn_id: 'turn_1',
+    });
+    assert.deepEqual(await connection.next(), {
+      type: 'tool_result',
+      tool_call_id: 'call_1',
+      request_id: 'req_1',
+      turn_id: 'turn_1',
+      error: 'The person declined this call.',
+    });
+    await until(
+      () => router.requestsTo('DELETE', VOICE).length === 1,
+      'the agent was never taken off the call',
+    );
+  });
+
+  /** Loses the call for good: this device could not reconnect to it. */
+  async function lose(call: FakeVoiceCall, value: () => VoiceStateValue) {
+    call.state.partialNext({ callingState: 'reconnecting-failed' });
+    await until(
+      () => value().phase.kind === 'failed',
+      'the call was never lost',
+    );
+  }
+
+  it("leaves the tool's question to the chat as the voice closes, such as with the page", async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await askRefund(connection, () => value().pendingApproval !== undefined);
+    const session = state.state.getLatestValue().session!;
+
+    await voice.close();
+
+    assert.equal(value().pendingApproval, undefined);
+    assert.equal(session.asks('call_1'), true, 'the chat no longer asks');
+  });
+
+  it('declines on hang-up what the call asked before it was lost and joined again', async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await askRefund(connection, () => value().pendingApproval !== undefined);
+    await lose(calls[0]!, value);
+
+    voice.start();
+    await until(() => value().isCallJoined, 'the call was never joined again');
+    assert.equal(value().pendingApproval?.request.id, 'call_1');
+    voice.hangUp();
+
+    const session = state.state.getLatestValue().session!;
+    assert.equal(session.asks('call_1'), false, 'the refund still waits');
+  });
+
+  it('declines on hang-up what the agent asked while it was being put on the call', async () => {
+    let onIt!: () => void;
+    const held = new Promise<void>((resolve) => (onIt = resolve));
+    router.serve('POST', VOICE, async () => {
+      await held;
+      return { body: ON_CALL };
+    });
+    const { voice, value, connection, state } = await opened(refunds());
+    const session = state.state.getLatestValue().session!;
+    voice.start();
+    await until(
+      () => router.requestsTo('POST', VOICE).length === 1,
+      'voice was never started',
+    );
+    await askRefund(connection, () => session.asks('call_1'));
+    onIt();
+    await until(() => value().isCallJoined, 'the call was never joined');
+
+    voice.hangUp();
+
+    assert.equal(session.asks('call_1'), false, 'the refund still waits');
+  });
+
+  it('leaves a question from before that reaches this device only on the call to the chat', async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    // As the router sends a socket that attaches the calls still waiting: without the turn.
+    connection.send({
+      type: 'tool_call',
+      id: 'call_1',
+      name: 'refund',
+      arguments: '{}',
+      request_id: 'req_0',
+      turn_id: 'turn_0',
+    });
+    await until(
+      () => value().pendingApproval !== undefined,
+      'the question never showed',
+    );
+
+    voice.hangUp();
+
+    const session = state.state.getLatestValue().session!;
+    assert.equal(session.asks('call_1'), true, 'the chat no longer asks');
+  });
+
+  it('leaves what is asked to the chat once the call was lost', async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await askRefund(connection, () => value().pendingApproval !== undefined);
+    await lose(calls[0]!, value);
+
+    voice.hangUp();
+
+    const session = state.state.getLatestValue().session!;
+    assert.equal(session.asks('call_1'), true, 'the chat no longer asks');
+  });
+
+  it('leaves what the chat asked after a call was lost to the chat, on the next call too', async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await lose(calls[0]!, value);
+    const session = state.state.getLatestValue().session!;
+    await askRefund(connection, () => session.asks('call_1'));
+
+    voice.start();
+    await until(() => value().isCallJoined, 'the call was never joined again');
+    voice.hangUp();
+
+    assert.equal(session.asks('call_1'), true, 'the chat no longer asks');
+  });
+
+  it('declines only the question the call shows, never showing the one behind it', async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    const session = state.state.getLatestValue().session!;
+    const waiting = () =>
+      session.state.getLatestValue().approvals.map(({ id }) => id);
+    await askRefund(connection, () => waiting().length === 1);
+    await askRefund(connection, () => waiting().length === 2, 'call_2');
+    const shown: (string | undefined)[] = [];
+    voice.state.subscribeWithSelector(
+      ({ pendingApproval }) => ({ pendingApproval }),
+      ({ pendingApproval }) => shown.push(pendingApproval?.request.id),
+    );
+
+    voice.hangUp();
+
+    assert.deepEqual(waiting(), ['call_2']);
+    assert.deepEqual(shown, ['call_1', undefined]);
+  });
+
+  it('leaves a question the chat asked before the call to the chat on hang-up', async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    const session = state.state.getLatestValue().session!;
+    const isWaiting = () =>
+      session.state.getLatestValue().approvals.length === 1;
+    await askRefund(connection, isWaiting);
+    await onCall(voice, value, connection);
+    assert.equal(value().pendingApproval?.request.id, 'call_1');
+
+    voice.hangUp();
+
+    assert.equal(value().pendingApproval, undefined);
+    assert.ok(isWaiting(), 'the chat no longer asks');
+  });
+
+  it("leaves the tool's question to the chat when voice is stopped elsewhere", async () => {
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await askRefund(connection, () => value().pendingApproval !== undefined);
+
+    connection.send({ type: 'joined', on_call: false });
+    await until(
+      () => value().phase.kind === 'idle',
+      'the call was never hung up',
+    );
+
+    const session = state.state.getLatestValue().session!;
+    assert.equal(session.asks('call_1'), true, 'the chat no longer asks');
+  });
+
+  it("leaves the tool's question to the chat when the agent leaves the call by itself", async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    const { voice, value, connection, state } = await opened(refunds());
+    await onCall(voice, value, connection);
+    await askRefund(connection, () => value().pendingApproval !== undefined);
+
+    calls[0]!.others();
+    await until(
+      () => value().phase.kind === 'idle',
+      'the call was never hung up',
+    );
+
+    const session = state.state.getLatestValue().session!;
+    assert.equal(session.asks('call_1'), true, 'the chat no longer asks');
+  });
+
   it('shows the tools the agent calls on the call until it starts to talk, then only those running or failed', async () => {
     const { voice, value, connection, state } = await opened();
     const call = (id: string, turn: string) => ({
@@ -931,5 +1152,31 @@ describe('VoiceState on the audio-only call', () => {
         .phase.kind,
       'speaking',
     );
+  });
+
+  it('declines the question a preview shows on hang-up, unless its answer is on its way', () => {
+    const hungUpWhile = (isSending: boolean) => {
+      const did: unknown[] = [];
+      const voice = VoiceState.preview({
+        pendingApproval: {
+          request: {
+            id: 'call_1',
+            name: 'refund',
+            arguments: '{}',
+            approval: { title: 'Refund it?' },
+            reason: '',
+          },
+          isSending,
+          failed: false,
+        },
+        onDecideTool: (id, allowed) => did.push([id, allowed]),
+        onHangUp: () => did.push('hangUp'),
+      });
+      voice.hangUp();
+      return did;
+    };
+
+    assert.deepEqual(hungUpWhile(false), [['call_1', false], 'hangUp']);
+    assert.deepEqual(hungUpWhile(true), ['hangUp']);
   });
 });

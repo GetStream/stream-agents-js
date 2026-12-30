@@ -1109,6 +1109,16 @@ export class Session {
   }
 
   /**
+   * @internal Whether the call `id` waits here and belongs to a turn this session has, rather than
+   * to one from before its socket attached, whose waiting calls the router sends on their own.
+   */
+  asksInTurn(id: string): boolean {
+    const waiting = this.asking.get(id);
+    const turnId = waiting && text(waiting.frame, 'turn_id');
+    return !!turnId && this.fold.state.turns.some((turn) => turn.id === turnId);
+  }
+
+  /**
    * Declines the sign-in a call of one of the agent's connectors waits for, whose step in the
    * conversation is `awaiting_authorization`: the person's Not now. The router answers the call
    * itself, so it runs nothing and the agent is told the person did not connect. A call that

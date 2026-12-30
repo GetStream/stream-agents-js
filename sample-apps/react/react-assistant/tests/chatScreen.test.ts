@@ -425,6 +425,33 @@ describe('ChatScreen', () => {
     expect(sessions[0]!.voiceStops).toBe(0);
   });
 
+  it("leaves the tool's question to a conversation left during the call, and declines it on hang-up", async () => {
+    for (const { end, decided } of [
+      { end: (screen: ChatScreen) => screen.leave(), decided: [] },
+      {
+        end: (screen: ChatScreen) => screen.hangUp(),
+        decided: [{ id: 'call_1', allowed: false }],
+      },
+    ]) {
+      const { deps, sessions, open } = router();
+      const screen = screenOf(undefined, deps, () => undefined);
+      open();
+      await screen.talk();
+      const voice = screen.get().voice!;
+      sessions[0]!.ask('call_1');
+      await until(
+        () => voice.state.getLatestValue().pendingApproval !== undefined,
+      );
+
+      end(screen);
+      await until(() => sessions[0]!.voiceStops > 0);
+
+      expect(sessions[0]!.decided).toEqual(decided);
+      expect(screen.get().voice).toBeUndefined();
+      voiceCall.reset();
+    }
+  });
+
   it('still stops voice when the person hangs up', async () => {
     const { deps, sessions, open } = router();
     const screen = screenOf(undefined, deps, () => undefined);

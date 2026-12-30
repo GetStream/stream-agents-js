@@ -163,9 +163,27 @@ export class FakeSession {
     return () => undefined;
   }
   interrupt() {}
-  decide() {}
-  asks() {
-    return false;
+  /** What the person answered the tools that asked. */
+  readonly decided: { id: string; allowed: boolean }[] = [];
+  decide(id: string, { allowed }: { allowed: boolean }) {
+    this.decided.push({ id, allowed });
+    this.state.partialNext({
+      approvals: this.state
+        .getLatestValue()
+        .approvals.filter((asked) => asked.id !== id),
+    });
+  }
+  asks(id: string) {
+    return this.state.getLatestValue().approvals.some((one) => one.id === id);
+  }
+  asksInTurn(id: string) {
+    return this.asks(id);
+  }
+  /** The agent asks before it runs the call `id`. */
+  ask(id: string) {
+    this.state.partialNext({
+      approvals: [{ id, name: 'refund', arguments: {} }],
+    } as unknown as Partial<SessionState>);
   }
   prunes() {
     return () => undefined;

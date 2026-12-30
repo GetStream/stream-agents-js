@@ -1,5 +1,4 @@
 import {
-  hangUpCall,
   useCallTime,
   useIsomorphicLayoutEffect,
   useStateStore,
@@ -163,7 +162,7 @@ export const VoiceCallBar = ({
           <button
             aria-label={hangUpLabel}
             className="str-agents__voice-call-bar__button str-agents__voice-call-bar__button--hang-up"
-            onClick={() => hangUpCall(voice)}
+            onClick={() => voice.hangUp()}
             title={hangUpLabel}
             type="button"
           >
