@@ -344,7 +344,7 @@ export class Phone {
    */
   async release(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}', {
-      path: { e164: e164 },
+      path: { e164 },
     });
   }
 
@@ -360,7 +360,7 @@ export class Phone {
     options: { readonly allowedIps?: readonly string[] } = {},
   ): Promise<Schemas['AttachedNumber']> {
     return this.client.post('/v1/phone/numbers/{e164}/attach', {
-      path: { e164: e164 },
+      path: { e164 },
       body: options.allowedIps ? { allowed_ips: options.allowedIps } : {},
     });
   }
@@ -368,7 +368,7 @@ export class Phone {
   /** Stops calls to the number. You keep the number, and you can still call from it. */
   async detach(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}/attach', {
-      path: { e164: e164 },
+      path: { e164 },
     });
   }
 
@@ -380,7 +380,7 @@ export class Phone {
       );
     }
     return this.client.put('/v1/phone/numbers/{e164}/agent', {
-      path: { e164: e164 },
+      path: { e164 },
       body: { agent },
     });
   }
@@ -388,7 +388,7 @@ export class Phone {
   /** Removes the agent of the number. */
   async removeAgent(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}/agent', {
-      path: { e164: e164 },
+      path: { e164 },
     });
   }
 }
