@@ -3,7 +3,6 @@ import {
   type PropsWithChildren,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -57,6 +56,7 @@ export const VoiceModeBar = () => {
  * Voice is started on the conversation's own session, so the agent joins its call with
  * everything said so far, and what is said on the call is written into the same channel. The
  * call's screen can be closed for the chat and opened again, and the call goes on meanwhile.
+ * Leaving the conversation (`Conversation.leave()`) leaves the call.
  */
 export const VoiceMode = ({
   children,
@@ -74,9 +74,6 @@ export const VoiceMode = ({
       if (goOn) openScreen();
     });
   }, [ensure, openScreen]);
-
-  // Another conversation is opened: the call was on this one.
-  useEffect(() => () => voice.hangUp(), [voice]);
 
   // Android's back button goes to the chat, as its button does, once there is a call to go on.
   const goBack = () => {

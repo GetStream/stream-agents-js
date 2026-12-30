@@ -7,7 +7,6 @@ import {
   callTimeOf,
   DEFAULT_LISTENING_COLORS,
   FALLBACK_COLOR,
-  hangUpCall,
   MAXIMUM_COLORS,
   phaseLabel,
   shownOf,
@@ -332,37 +331,6 @@ describe('useVoiceViewFactory', () => {
     view.rerender({ viewFactory: overrides });
     assert.equal(view.current, first);
     await view.unmount();
-  });
-});
-
-describe('hangUpCall', () => {
-  const hungUpWhile = (isSending: boolean) => {
-    const did: unknown[] = [];
-    const voice = VoiceState.preview({
-      pendingApproval: {
-        request: {
-          id: 'c1',
-          name: 'refund',
-          arguments: '{}',
-          approval: { title: 'Refund it?' },
-          reason: '',
-        },
-        isSending,
-        failed: false,
-      },
-      onDecideTool: (id, allowed) => did.push([id, allowed]),
-      onHangUp: () => did.push('hangUp'),
-    });
-    hangUpCall(voice);
-    return did;
-  };
-
-  it('declines a tool that still asks, so nothing runs that nobody allowed', () => {
-    assert.deepEqual(hungUpWhile(false), [['c1', false], 'hangUp']);
-  });
-
-  it('leaves an answer on its way alone', () => {
-    assert.deepEqual(hungUpWhile(true), ['hangUp']);
   });
 });
 

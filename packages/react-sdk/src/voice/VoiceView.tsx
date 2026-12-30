@@ -1,5 +1,4 @@
 import {
-  hangUpCall,
   phaseLabel,
   shownOf,
   troubleOf,
@@ -307,7 +306,7 @@ export const VoiceView = ({
         isCameraEnabled={isCameraWanted}
         isMuted={isMuted}
         onHangUp={() => {
-          hangUpCall(voice);
+          voice.hangUp();
           onHangUp?.();
         }}
         onOpenChat={

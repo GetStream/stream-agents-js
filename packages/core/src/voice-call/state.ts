@@ -11,6 +11,7 @@ import {
   type StreamAgentsError,
 } from '../errors/index.js';
 import { publishChanged, sameItems } from '../internal/state.js';
+import type { Session } from '../session/session.js';
 import type { ToolApprovalRequest } from '../session/types.js';
 import { isLive } from '../session/fold/is-live.js';
 import type {
@@ -50,6 +51,8 @@ type Mode =
   | {
       readonly kind: 'live';
       readonly create: () => Promise<VoiceSession>;
+      /** The session the call goes on, while it is open already, for what it asks before the call. */
+      readonly session: (() => Session | undefined) | undefined;
       readonly onLeave: (() => Promise<void>) | undefined;
       /** Told once of each call as it is over: how it ended, and how long it lasted once joined. */
       readonly onOver:
@@ -141,6 +144,12 @@ export class VoiceState {
   private isUnderWay = false;
   /** The agent's turn with UI that the chat was last opened at. */
   private seenInChat: string | undefined;
+  /**
+   * Who asked about each tool call waited on since the call started: the call, whose question a
+   * hang-up declines, or the chat, before the call or once it was lost, which keeps its own. A call
+   * joined again after it was lost goes on with it.
+   */
+  private readonly askedBy = new Map<string, 'call' | 'chat'>();
 
   private constructor(mode: Mode) {
     this.mode = mode;
@@ -154,6 +163,7 @@ export class VoiceState {
     return new VoiceState({
       kind: 'live',
       create: createVoiceSession,
+      session: undefined,
       onLeave: undefined,
       onOver: undefined,
       onActive: undefined,
@@ -176,6 +186,7 @@ export class VoiceState {
       : new VoiceState({
           kind: 'live',
           create: async () => VoiceSession.of(await state.sessionOnCall()),
+          session: () => state.state.getLatestValue().session,
           onLeave: () => state.callLeft(),
           onOver: (outcome, durationMs) =>
             state.voiceCallOver(outcome, durationMs),
@@ -258,6 +269,11 @@ export class VoiceState {
     this.agentTrouble = undefined;
     this.isUnderWay = true;
     this.seenInChat = undefined;
+    // Read before the agent is put on the call: what it asks from then on, the call asks.
+    const open = mode.session?.();
+    if (open) {
+      this.sort(open, () => 'chat');
+    }
     this.change({
       phase: CONNECTING,
       joinedAt: undefined,
@@ -386,8 +402,13 @@ export class VoiceState {
   /**
    * Leaves the call. The voice of an `AgentSessionState` takes the agent back to writing, and a
    * voice session made with `VoiceSession.start` is closed.
+   *
+   * The tool's question in `pendingApproval` is declined first when the call asked it, so nothing
+   * runs that nobody allowed. One the chat asked is left for the chat, and so is one still asked
+   * when the call ends any other way: lost, left by the agent, or left with `close()`.
    */
   hangUp(): void {
+    this.declineShown();
     this.leave(false);
   }
 
@@ -455,15 +476,19 @@ export class VoiceState {
   }
 
   /**
-   * @internal Leaves the call, as `hangUp()` does, and resolves once it is left: the state it is
-   * the voice of moving to another conversation. It can start again, on that one.
+   * @internal Leaves the call and resolves once it is left: the state it is the voice of moving to
+   * another conversation. It can start again, on that one. A tool's question stays with the
+   * conversation it was asked in.
    */
   async leaveCall(): Promise<void> {
     this.leave(false);
     await this.leaving;
   }
 
-  /** Leaves the call, as `hangUp()` does, and resolves once it is left. */
+  /**
+   * Leaves the call for good and resolves once it is left, such as when the screen goes. Nobody hung
+   * up, so a tool's question is left for the chat.
+   */
   async close(): Promise<void> {
     if (this.mode.kind === 'preview') {
       return;
@@ -471,6 +496,41 @@ export class VoiceState {
     this.leave(false);
     this.change({ canStart: false });
     await this.leaving;
+  }
+
+  /** Declines the question `pendingApproval` shows, if it waits and the call under way asked it. */
+  private declineShown(): void {
+    const { isActive: active, pendingApproval } = this.state.getLatestValue();
+    if (!pendingApproval) {
+      return;
+    }
+    const { id } = pendingApproval.request;
+    if (this.mode.kind === 'preview') {
+      if (!pendingApproval.isSending) {
+        this.mode.onDecideTool(id, false);
+      }
+      return;
+    }
+    const session = this.voice?.session;
+    if (!active || !session?.asks(id) || this.askedBy.get(id) !== 'call') {
+      return;
+    }
+    // Before it is declined, or the call would show the question behind it as it is left.
+    this.unfollow();
+    try {
+      session.decide(id, { allowed: false });
+    } catch {
+      // Not sent: the call is left all the same.
+    }
+  }
+
+  /** Keeps who asked each question `session` waits on, as `by` says of one not seen before. */
+  private sort(session: Session, by: (id: string) => 'call' | 'chat'): void {
+    for (const { id } of session.state.getLatestValue().approvals) {
+      if (!this.askedBy.has(id)) {
+        this.askedBy.set(id, by(id));
+      }
+    }
   }
 
   private leave(endingSession: boolean): void {
@@ -495,6 +555,7 @@ export class VoiceState {
     this.over('cancelled');
     this.callTrouble = undefined;
     this.agentTrouble = undefined;
+    this.askedBy.clear();
     this.change({
       phase: IDLE,
       ...(endingSession && mode.oneSession ? { canStart: false } : {}),
@@ -537,6 +598,10 @@ export class VoiceState {
     const before = new Set(
       voice.session.state.getLatestValue().turns.map((turn) => turn.id),
     );
+    if (this.mode.kind === 'live' && !this.mode.session) {
+      // Made elsewhere, with nothing seen of it until now: what it asks already is not the call's.
+      this.sort(voice.session, () => 'chat');
+    }
     const startedAt = new Map<string, number>();
     const made = new Map<
       string,
@@ -609,7 +674,7 @@ export class VoiceState {
           });
         } else if (wasJoined) {
           // Left by itself, with nothing wrong: the call is over.
-          this.later(voice, () => this.hangUp());
+          this.later(voice, () => this.leave(false));
         } else {
           this.change({ isMuted });
         }
@@ -619,6 +684,12 @@ export class VoiceState {
     const session = voice.session.state.subscribeWithSelector(
       sessionShown,
       ({ approvals, failure, isOnCall, connection }) => {
+        // Asked on the call when that is up, and the turn asking was seen to start: the router
+        // sends a socket that attaches the calls still waiting from before, without their turns.
+        const { phase } = this.state.getLatestValue();
+        this.sort(voice.session, (id) =>
+          isActive(phase) && voice.session.asksInTurn(id) ? 'call' : 'chat',
+        );
         this.asked(approvals[0]);
         this.agentTrouble =
           failure && failure.at >= since ? failure : undefined;
@@ -627,7 +698,7 @@ export class VoiceState {
         // the failure it leaves with: hanging up here would clear it.
         if (wasOnCall && !isOnCall && isLive({ connection })) {
           // Voice was stopped, here or on another device: the conversation goes on in writing.
-          this.later(voice, () => this.hangUp());
+          this.later(voice, () => this.leave(false));
         }
         wasOnCall = isOnCall;
       },
@@ -742,7 +813,7 @@ export class VoiceState {
           // until it is back, and the agent with them.
           this.later(voice, () => {
             if (!agentHere && joinedNow(call)) {
-              this.hangUp();
+              this.leave(false);
             }
           });
         }

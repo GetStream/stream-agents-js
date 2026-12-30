@@ -1,5 +1,4 @@
 import {
-  hangUpCall,
   useStateStore,
   visualizationState,
 } from '@stream-io/stream-agents/react';
@@ -275,7 +274,7 @@ export const VoiceCallBar = ({
   // The bar starts closing on the tap, before the chat is drawn again without the call.
   const hangUp = () => {
     closing.setActive(true);
-    hangUpCall(props.voice);
+    props.voice.hangUp();
   };
 
   if (!isRendered) return null;

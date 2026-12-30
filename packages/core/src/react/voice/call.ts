@@ -2,15 +2,6 @@ import { useEffect, useState } from 'react';
 
 import type { VoiceState } from '../../voice-call/state.js';
 
-/** Hangs up. A tool still asking is declined first, so nothing runs that nobody allowed. */
-export function hangUpCall(voice: VoiceState): void {
-  const { pendingApproval } = voice.state.getLatestValue();
-  if (pendingApproval && !pendingApproval.isSending) {
-    voice.decideTool(pendingApproval.request.id, false);
-  }
-  voice.hangUp();
-}
-
 /**
  * Calls `onEnd` each time a call is over: hung up, left by the agent, or lost. Not for one that
  * could not be joined, whose screen says why and can try again. Returns what stops it.

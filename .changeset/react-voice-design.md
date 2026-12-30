@@ -12,7 +12,7 @@ React: voice calls follow the new design.
 - `AgentSessionView` and `MessageList` take a `revealTurnId`, to open the conversation at one of the agent's turns, such as what a call has waiting in the chat. A message has its turns as `turnIds`.
 - `useVoicePermission` says what the microphone is for before the browser asks for it, in a dialog over the page.
 - The composer's voice and dictation buttons are disabled while a call is up. Dictation under way as a call starts stops, and its words are kept. `state.voiceCalls` says whether one is up, as `isLive`.
-- `hangUpCall`, `whenCallEnds`, `callTimeOf` and `useCallTime` in `@stream-io/stream-agents/react` are for a call's views of your own, on the web and React Native.
+- `whenCallEnds`, `callTimeOf` and `useCallTime` in `@stream-io/stream-agents/react` are for a call's views of your own, on the web and React Native.
 
 What changes for an app that has `VoiceView` already:
 
