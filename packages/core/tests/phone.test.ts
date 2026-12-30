@@ -196,6 +196,34 @@ describe('client.phone', () => {
     assert.equal(second.to, '+15125550199');
   });
 
+  it('gives the second call of a transfer the number it rang from', async () => {
+    router.serve('POST', '/v1/phone/calls', { status: 202, body: placed });
+    router.serve('POST', '/v1/phone/calls/transfer', {
+      status: 202,
+      body: { status: 'queued', vendor_call_id: 'vc_2' },
+    });
+    const call = await api.phone.calls.create({
+      from: '+15125550100',
+      to: '+15125550123',
+    });
+    const second = await call.transfer({
+      from: '+15125550111',
+      to: '+15125550199',
+    });
+    assert.equal(second.from, '+15125550111');
+  });
+
+  it('rejects the promise for buy and setAgent', async () => {
+    await assert.rejects(
+      api.phone.buy({ vendor: '', e164: '+15125550100' }),
+      ConfigurationError,
+    );
+    await assert.rejects(
+      api.phone.setAgent('+15125550100', ''),
+      ConfigurationError,
+    );
+  });
+
   it('lists, searches, buys, attaches, detaches and releases numbers', async () => {
     router
       .serve('GET', '/v1/phone/numbers', { body: [number] })
@@ -615,6 +643,115 @@ describe('Agent.startCall with call options', () => {
       ConfigurationError,
     );
     assert.equal(router.received.length, 0);
+  });
+
+  it('lets a speech-to-speech agent hang up on a machine', async () => {
+    const agent = new Agent({
+      name: 'John',
+      client: api,
+      pipeline: { sts: 'openai/gpt-realtime' },
+    });
+    const opening = agent.startCall('+15125550100', '+15125550123', {
+      voicemail: { action: 'hang_up' },
+    });
+    const connection = await router.socket();
+    const call = await opening;
+    assert.equal(router.requestsTo('POST', '/v1/phone/calls').length, 1);
+    connection.socket.close();
+    await call.session.wait();
+  });
+
+  it('lets a cascade agent leave a message', async () => {
+    const agent = new Agent({
+      name: 'John',
+      client: api,
+      pipeline: { llm: 'openai/gpt-5', tts: 'x/y' },
+    });
+    const opening = agent.startCall('+15125550100', '+15125550123', {
+      voicemail: { action: 'leave_message', message: 'Hi' },
+    });
+    const connection = await router.socket();
+    const call = await opening;
+    assert.equal(router.requestsTo('POST', '/v1/phone/calls').length, 1);
+    connection.socket.close();
+    await call.session.wait();
+  });
+
+  it('returns the call with the status and numbers of the placed call', async () => {
+    router.serve('POST', '/v1/phone/calls', {
+      status: 202,
+      body: { ...placed, status: 'initiated' },
+    });
+    const agent = new Agent({ name: 'John', client: api });
+    const opening = agent.startCall('+15125550100', '+15125550123');
+    const connection = await router.socket();
+    const call = await opening;
+    assert.equal(call.status, 'initiated');
+    assert.equal(call.from, '+15125550100');
+    assert.equal(call.to, '+15125550123');
+    connection.socket.close();
+    await call.session.wait();
+  });
+
+  it('sends no tags on a transfer when the agent has empty costTracking', async () => {
+    router.serve('POST', '/v1/phone/calls/transfer', {
+      status: 202,
+      body: { status: 'queued', vendor_call_id: 'vc_2' },
+    });
+    const agent = new Agent({ name: 'John', client: api, costTracking: {} });
+    const opening = agent.startCall('+15125550100', '+15125550123');
+    const connection = await router.socket();
+    const call = await opening;
+
+    await call.transfer({ from: '+15125550100', to: '+15125550199' });
+
+    assert.deepEqual(
+      router.requestsTo('POST', '/v1/phone/calls/transfer')[0]?.body,
+      { from: '+15125550100', to: '+15125550199', session_id: 'sess_1' },
+    );
+    connection.socket.close();
+    await call.session.wait();
+  });
+
+  it('places no call when the agent config cannot be found', async () => {
+    router.serve('GET', '/v1/agents/configs', {
+      status: 403,
+      body: {
+        error: { message: 'no', type: 'permission', code: 'forbidden' },
+      },
+    });
+    const agent = new Agent({
+      name: 'John',
+      client: api,
+      pipeline: { config: 'support' },
+    });
+
+    await assert.rejects(() => agent.startCall('+15125550100', '+15125550123'));
+    assert.equal(router.requestsTo('POST', '/v1/phone/calls').length, 0);
+  });
+
+  it('refuses a voicemail message that the router reads as only spaces', async () => {
+    const agent = new Agent({ name: 'John', client: api });
+    await assert.rejects(
+      () =>
+        agent.startCall('+15125550100', '+15125550123', {
+          voicemail: { action: 'leave_message', message: '\u0085' },
+        }),
+      ConfigurationError,
+    );
+    assert.equal(router.received.length, 0);
+  });
+
+  it('places a call with a voicemail message that the router does not read as spaces', async () => {
+    const agent = new Agent({ name: 'John', client: api });
+    const opening = agent.startCall('+15125550100', '+15125550123', {
+      voicemail: { action: 'leave_message', message: '﻿' },
+    });
+    const connection = await router.socket();
+    const call = await opening;
+    assert.equal(router.requestsTo('POST', '/v1/phone/calls').length, 1);
+    connection.socket.close();
+    await call.session.wait();
   });
 
   it('opens no session for a placed call that names none', async () => {

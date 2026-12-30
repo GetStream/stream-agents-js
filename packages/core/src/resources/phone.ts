@@ -42,7 +42,8 @@ export interface PlaceCallOptions {
   readonly custom?: Readonly<Record<string, string>> | undefined;
   /**
    * With `true`, the vendor reports whether an answering machine answers. The agent then does
-   * the `voicemail` action of its session. `agent.startCall` with `voicemail` sets both.
+   * the `voicemail` action of its session. `agent.startCall` sets this option and that action
+   * when you pass `voicemail`.
    */
   readonly detectVoicemail?: boolean | undefined;
   /** Your cost labels for the call, as key-value pairs. */
@@ -117,11 +118,11 @@ export class PhoneCall {
   }
 
   /**
-   * Rings another number and adds the person who answers to the Stream call of this call.
+   * Rings `to`. Whoever answers joins the Stream call of this phone call.
    *
    * The vendor calls `to` from `from`. This returns when the vendor accepts the request,
-   * before `to` rings. The first person stays on the call. If nobody answers at `to`, the
-   * first call continues.
+   * before `to` rings. The person on this phone call stays on it. If nobody at `to` answers,
+   * this phone call continues.
    *
    * @param target.from One of your numbers. The person at `to` sees it as the caller ID.
    * @param target.to The number to transfer to.
@@ -134,7 +135,7 @@ export class PhoneCall {
   }): Promise<PhoneCall> {
     if (!this.sessionId) {
       throw new ConfigurationError(
-        'this call has no session id, so it cannot be transferred: transfer a call that calls.create or agent.startCall returned',
+        'this call has no session id, so it cannot be transferred: pass sessionId to calls.create, or transfer the call that agent.startCall returned',
       );
     }
     if (!target.from || !target.to) {
@@ -174,8 +175,8 @@ export class PhoneCall {
     }
     await this.client.post('/v1/phone/calls/{vendor_call_id}/digits', {
       path: { vendor_call_id: this.vendorCallId },
-      // An empty vendor has the router take it from the call, as for the second call of a
-      // transfer.
+      // With an empty vendor, the router finds the vendor from the call. The second call of a
+      // transfer has no vendor.
       body: { digits, vendor: this.vendor },
     });
     // the log line leaves out the digits, since they can be a PIN
@@ -221,8 +222,8 @@ export class OutboundCall extends PhoneCall {
   }
 
   /**
-   * `PhoneCall.transfer`, with the agent's `costTracking` labels on the second call when
-   * `tags` is not set.
+   * Does what `PhoneCall.transfer` does. When `tags` is not set, it puts the agent's
+   * `costTracking` labels on the second call.
    */
   override transfer(target: {
     readonly from: string;
@@ -230,7 +231,9 @@ export class OutboundCall extends PhoneCall {
     readonly tags?: Readonly<Record<string, string>>;
   }): Promise<PhoneCall> {
     const tags = target.tags ?? this.costTracking;
-    return super.transfer(tags ? { ...target, tags } : target);
+    return super.transfer(
+      tags && Object.keys(tags).length ? { ...target, tags } : target,
+    );
   }
 }
 
@@ -254,7 +257,7 @@ export class PhoneCalls {
   async create(options: PlaceCallOptions): Promise<PhoneCall> {
     if (!options.from || !options.to) {
       throw new ConfigurationError(
-        'calls.create needs from and to: pass both numbers in E.164 format',
+        'a call needs from and to: pass both numbers in E.164 format',
       );
     }
     const placed = await this.client.post('/v1/phone/calls', {
@@ -338,9 +341,9 @@ export class Phone {
   /**
    * Gives a number back to its vendor. Its monthly charge stops.
    *
-   * The client sends a `DELETE` again when the first one got no answer. If the first one
-   * released the number, the second gets a 404, so after a lost connection a 404 can mean that
-   * the number is released.
+   * The client retries a `DELETE` that got no answer. If the first try released the number, the
+   * retry gets a 404. After a lost connection, a 404 can therefore mean that the number is
+   * released.
    */
   async release(e164: string): Promise<void> {
     await this.client.delete('/v1/phone/numbers/{e164}', {
@@ -376,7 +379,7 @@ export class Phone {
   async setAgent(e164: string, agent: string): Promise<Schemas['PhoneNumber']> {
     if (!agent) {
       throw new ConfigurationError(
-        'setAgent needs agent: pass the name or id of an agent',
+        'setAgent needs agent: pass the name of an agent, for example support',
       );
     }
     return this.client.put('/v1/phone/numbers/{e164}/agent', {
@@ -415,9 +418,14 @@ export function placeCallBody(
   };
 }
 
+// The characters Go's strings.TrimSpace removes, which the router uses. JavaScript's trim()
+// also removes U+FEFF and keeps U+0085.
+const ONLY_SPACES =
+  /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/;
+
 /**
- * @internal Refuses a voicemail action that the router refuses only when it opens the session,
- * after the phone rings. How long the call rings is the router's to decide.
+ * @internal Refuses a voicemail action before the call is placed. The router would refuse it
+ * only when it opens the session, after the phone rings. The SDK does not check `ringTimeout`.
  */
 export function checkVoicemail(
   voicemail: Voicemail,
@@ -427,7 +435,7 @@ export function checkVoicemail(
     const { message } = voicemail;
     if (
       typeof message !== 'string' ||
-      !message.trim() ||
+      ONLY_SPACES.test(message) ||
       // The router counts characters, not UTF-16 units: an emoji is one.
       [...message].length > MAX_VOICEMAIL_MESSAGE
     ) {

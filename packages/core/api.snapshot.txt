@@ -24,6 +24,7 @@ class Agent: typeof Agent
     reply: (message: InboundMessage, options?: CallOptions) => Promise<Session>
     resolveConfig: any
     resume: (id: string, options?: AttachOptions) => Promise<Session>
+    sessionRequest: any
     startCall: (from: string, to: string, options?: StartCallOptions) => Promise<OutboundCall>
     sync: () => Promise<Schemas['SyncAgentResult']>
     tools: Tools

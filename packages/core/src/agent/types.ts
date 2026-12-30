@@ -330,7 +330,8 @@ export interface StartCallOptions extends CallOptions {
    * What the agent does when an answering machine answers: `hang_up` or `leave_message`. The
    * vendor reports the machine, or the router decides from the first words when the vendor
    * cannot. A message must have 1 to 1000 characters, not only spaces. `leave_message` does not
-   * work with a speech-to-speech agent. `startCall` refuses these before it places the call.
+   * work with a speech-to-speech agent. `startCall` refuses a blank or too long message, and
+   * `leave_message` with `pipeline.sts`, before it places the call.
    */
   voicemail?: Voicemail | undefined;
   /**

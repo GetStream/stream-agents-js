@@ -11,7 +11,7 @@ import {
 import { agentsLoggerSystem } from '../logger.js';
 import { checkVoicemail, OutboundCall } from '../resources/phone.js';
 import { Session } from '../session/session.js';
-import { type AttachOptions } from '../session/types.js';
+import { type AttachOptions, type SessionOptions } from '../session/types.js';
 import { isLive } from '../session/fold/is-live.js';
 import { Tools } from '../tools/tools.js';
 import type { InboundCall, InboundMessage } from './inbound.js';
@@ -210,9 +210,9 @@ export class Agent {
    * server can press keys or transfer the call.
    *
    * With `voicemail`, the agent hangs up or leaves a message when a machine answers.
-   * `startCall` checks the action before it places the call: the message, and `leave_message`
-   * with a speech-to-speech `pipeline.sts`. The router refuses `leave_message` for an agent whose
-   * own config is speech to speech only when it opens the session, after the phone rings.
+   * `startCall` refuses a blank or too long message before it places the call. It also refuses
+   * `leave_message` with a speech-to-speech `pipeline.sts`. When only the agent's own config is
+   * speech to speech, the router refuses `leave_message` after the phone rings.
    */
   async startCall(
     from: string,
@@ -224,6 +224,13 @@ export class Agent {
     if (voicemail !== undefined) {
       checkVoicemail(voicemail, Boolean(this.options.pipeline?.sts));
     }
+
+    // The session request is built first: resolving the agent config can fail, and then no
+    // phone rings for a session that cannot open.
+    const prepared = await this.sessionRequest(
+      { start_voice: true, navigating: true },
+      holding,
+    );
 
     // Placing the call makes its own routing rule pinned to the call of the session it names,
     // so the answered leg arrives in the call this agent is about to join. Attaching the
@@ -248,11 +255,11 @@ export class Agent {
       );
     }
 
-    const session = await this.open(
+    const session = await Session.open(
+      this.client,
       {
+        ...prepared.request,
         id: placed.sessionId,
-        start_voice: true,
-        navigating: true,
         phone: {
           number: from,
           vendor_call_id: placed.vendorCallId,
@@ -260,7 +267,7 @@ export class Agent {
           ...(voicemail ? { voicemail } : {}),
         },
       },
-      holding,
+      prepared.options,
     );
     return new OutboundCall(
       this.client,
@@ -585,6 +592,17 @@ export class Agent {
     call: Schemas['CreateSessionRequest'],
     options: CallOptions,
   ): Promise<Session> {
+    const prepared = await this.sessionRequest(call, options);
+    return Session.open(this.client, prepared.request, prepared.options);
+  }
+
+  private async sessionRequest(
+    call: Schemas['CreateSessionRequest'],
+    options: CallOptions,
+  ): Promise<{
+    request: Schemas['CreateSessionRequest'];
+    options: SessionOptions;
+  }> {
     const { timezone, ...watching } = options;
     const pipeline = this.options.pipeline ?? {};
     const zone = timezone || this.options.timezone;
@@ -598,11 +616,7 @@ export class Agent {
       ...(zone ? { timezone: zone } : {}),
       ...call,
     };
-
-    return Session.open(this.client, request, {
-      tools: this.tools,
-      ...watching,
-    });
+    return { request, options: { tools: this.tools, ...watching } };
   }
 
   private async pipelineRequest(
