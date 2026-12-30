@@ -9,8 +9,9 @@ import {
   SocketClosedError,
 } from '../errors/index.js';
 import { agentsLoggerSystem } from '../logger.js';
+import { checkVoicemail, OutboundCall } from '../resources/phone.js';
 import { Session } from '../session/session.js';
-import { type AttachOptions } from '../session/types.js';
+import { type AttachOptions, type SessionOptions } from '../session/types.js';
 import { isLive } from '../session/fold/is-live.js';
 import { Tools } from '../tools/tools.js';
 import type { InboundCall, InboundMessage } from './inbound.js';
@@ -29,6 +30,7 @@ import type {
   Folder,
   Harness,
   Pipeline,
+  StartCallOptions,
   WaitForCallOptions,
 } from './types.js';
 import { userIdOf } from './user-id.js';
@@ -203,31 +205,46 @@ export class Agent {
    *
    * The agent placed this call, so it is told it is navigating: recordings are let finish
    * and menus are answered rather than talked over.
+   *
+   * It returns the call, not the session. The session is in `call.session`. With the call, the
+   * server can press keys or transfer the call.
+   *
+   * With `voicemail`, the agent hangs up or leaves a message when a machine answers.
+   * `startCall` refuses a blank or too long message before it places the call. It also refuses
+   * `leave_message` with a speech-to-speech `pipeline.sts`. When only the agent's own config is
+   * speech to speech, the router refuses `leave_message` after the phone rings.
    */
   async startCall(
     from: string,
     to: string,
-    options: CallOptions = {},
-  ): Promise<Session> {
-    if (!from || !to) {
-      throw new ConfigurationError(
-        'a call needs a number to ring from and one to ring',
-      );
+    options: StartCallOptions = {},
+  ): Promise<OutboundCall> {
+    const { voicemail, ringTimeout, initialDigits, custom, ...holding } =
+      options;
+    if (voicemail !== undefined) {
+      checkVoicemail(voicemail, Boolean(this.options.pipeline?.sts));
     }
+
+    // The session request is built first: resolving the agent config can fail, and then no
+    // phone rings for a session that cannot open.
+    const prepared = await this.sessionRequest(
+      { start_voice: true, navigating: true },
+      holding,
+    );
 
     // Placing the call makes its own routing rule pinned to the call of the session it names,
     // so the answered leg arrives in the call this agent is about to join. Attaching the
     // number first would be a second rule for the same number.
-    const placed = await this.client.post('/v1/phone/calls', {
-      body: {
-        from,
-        to,
-        ...(this.options.costTracking
-          ? { tags: this.options.costTracking }
-          : {}),
-      },
+    const placed = await this.client.phone.calls.create({
+      from,
+      to,
+      ringTimeout,
+      initialDigits,
+      custom,
+      detectVoicemail: voicemail !== undefined,
+      tags: this.options.costTracking,
     });
-    if (!placed.session_id) {
+    if (!placed.sessionId) {
       // Answered, and the call placed: not the status 0 of a request that never arrived, which a
       // caller would retry, ringing the person a second time.
       throw new RouterError(
@@ -238,14 +255,25 @@ export class Agent {
       );
     }
 
-    return this.open(
+    const session = await Session.open(
+      this.client,
       {
-        id: placed.session_id,
-        start_voice: true,
-        navigating: true,
-        phone: { number: from, vendor_call_id: placed.vendor_call_id },
+        ...prepared.request,
+        id: placed.sessionId,
+        phone: {
+          number: from,
+          vendor_call_id: placed.vendorCallId,
+          ...(placed.vendor ? { vendor: placed.vendor } : {}),
+          ...(voicemail ? { voicemail } : {}),
+        },
       },
-      options,
+      prepared.options,
+    );
+    return new OutboundCall(
+      this.client,
+      placed,
+      session,
+      this.options.costTracking,
     );
   }
 
@@ -564,6 +592,17 @@ export class Agent {
     call: Schemas['CreateSessionRequest'],
     options: CallOptions,
   ): Promise<Session> {
+    const prepared = await this.sessionRequest(call, options);
+    return Session.open(this.client, prepared.request, prepared.options);
+  }
+
+  private async sessionRequest(
+    call: Schemas['CreateSessionRequest'],
+    options: CallOptions,
+  ): Promise<{
+    request: Schemas['CreateSessionRequest'];
+    options: SessionOptions;
+  }> {
     const { timezone, ...watching } = options;
     const pipeline = this.options.pipeline ?? {};
     const zone = timezone || this.options.timezone;
@@ -577,11 +616,7 @@ export class Agent {
       ...(zone ? { timezone: zone } : {}),
       ...call,
     };
-
-    return Session.open(this.client, request, {
-      tools: this.tools,
-      ...watching,
-    });
+    return { request, options: { tools: this.tools, ...watching } };
   }
 
   private async pipelineRequest(
