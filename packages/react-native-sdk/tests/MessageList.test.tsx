@@ -779,6 +779,31 @@ describe('MessageList', () => {
     expect(given.at(-1)?.since).toEqual(expect.any(Number));
   });
 
+  it('counts the thinking from when a reply is written again, not from its question', async () => {
+    const given: ThinkingViewParams[] = [];
+    const ThinkingView = (params: ThinkingViewParams) => {
+      given.push(params);
+      return <Text>Pondering</Text>;
+    };
+    const question = user('u1', 'Weather?');
+    const state = preview([question], THINKING);
+    await show(state, { componentFactory: { ThinkingView } });
+    await update(() =>
+      state.state.partialNext({
+        messages: [question, reply('a1', 'Sunny.')],
+        status: IDLE,
+      }),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    const regenerated = Date.now();
+    await update(() =>
+      state.state.partialNext({ messages: [question], status: THINKING }),
+    );
+    expect(screen.getAllByText('Pondering')).toHaveLength(1);
+    expect(given.at(-1)?.since).toBeGreaterThanOrEqual(regenerated);
+  });
+
   it("wraps each message in the factory's entry, a question on its way too", async () => {
     const MessageEntry = ({
       children,

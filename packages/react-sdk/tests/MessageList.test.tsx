@@ -433,6 +433,64 @@ describe('MessageList', () => {
       expect(given.at(-1)?.since).toEqual(expect.any(Number));
     });
 
+    /** Asks and answers `q1`, then has its reply written again five minutes later. */
+    const writeAgain = (state: AgentSessionState) => {
+      const asked = question('q1', 'Weather?');
+      act(() =>
+        state.state.partialNext({
+          messages: [asked, reply('a1', 'Sunny.')],
+          status: { kind: 'idle' },
+        }),
+      );
+      act(() => {
+        vi.advanceTimersByTime(300_000);
+      });
+      act(() =>
+        state.state.partialNext({
+          messages: [asked],
+          status: { kind: 'thinking', label: undefined },
+        }),
+      );
+    };
+    const thinkingState = () =>
+      AgentSessionState.preview({
+        messages: [question('q1', 'Weather?')],
+        reply: null,
+        status: { kind: 'thinking', label: undefined },
+      });
+
+    it('counts the thinking from when a reply is written again, not from its question', () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const given: ThinkingViewParams[] = [];
+      const ThinkingView = (params: ThinkingViewParams) => {
+        given.push(params);
+        return <p>Pondering</p>;
+      };
+      const state = thinkingState();
+      render(<MessageList componentFactory={{ ThinkingView }} state={state} />);
+      expect(given.at(-1)?.since).toBe(1_000_000);
+      const before = given.length;
+      writeAgain(state);
+      expect(given.at(-1)?.since).toBe(1_300_000);
+      // A view that keeps the first time it is given would count from the question for good.
+      expect(given.slice(before).map(({ since }) => since)).not.toContain(
+        1_000_000,
+      );
+    });
+
+    it('counts the seconds afresh in the default view when a reply is written again', () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const state = thinkingState();
+      const { container } = render(<MessageList state={state} />);
+      writeAgain(state);
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(
+        container.querySelector('.str-agents__thinking')?.textContent,
+      ).toBe('Thinking… 3s');
+    });
+
     it('wraps each message, and keeps the wrapper as a question on its way arrives', () => {
       const mounts: string[] = [];
       const MessageEntry = ({

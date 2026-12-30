@@ -22,6 +22,8 @@ type TurnViewProps = {
   readonly isLatest: boolean;
   /** Whether the agent thinks under the turn, the latest. */
   readonly thinking: boolean;
+  /** When it began thinking, or undefined as it begins. */
+  readonly thinkingSince: number | undefined;
   readonly minHeight: number | undefined;
   readonly clock: AIThinkingClock;
   readonly offers: MessageListOffers;
@@ -40,6 +42,7 @@ export const TurnView = ({
   register,
   showToolCalls,
   thinking,
+  thinkingSince: turnThinkingSince,
   turn,
   ui,
   uiVersion,
@@ -90,7 +93,7 @@ export const TurnView = ({
           </Fragment>
         ))}
         {isLatest && thinking && (
-          <ThinkingView since={clock.start(id)} state={offers.state} />
+          <ThinkingView since={turnThinkingSince} state={offers.state} />
         )}
         {turn.tail !== undefined && (
           <Footer showToolCalls={showToolCalls} state={offers.state} />

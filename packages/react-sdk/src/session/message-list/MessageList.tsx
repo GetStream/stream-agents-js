@@ -139,6 +139,23 @@ const MessageListContent = ({
   );
   // The agent thinks under the latest turn until its reply shows something.
   const thinking = !!latest?.tail?.isThinking;
+  // When that thinking began. `useMessageListRows` starts the clock in an effect, after this has
+  // rendered, so it is read in the next one: read while rendering, the clock still has the start
+  // of a reply that is being written again.
+  const thinkingTurnId = thinking ? latest?.id : undefined;
+  const [began, setBegan] = useState<{
+    since: number | undefined;
+    turnId: string;
+  }>();
+  useIsomorphicLayoutEffect(() => {
+    setBegan(
+      thinkingTurnId === undefined
+        ? undefined
+        : { since: clock.start(thinkingTurnId), turnId: thinkingTurnId },
+    );
+  }, [clock, thinkingTurnId]);
+  const thinkingSince =
+    began?.turnId === thinkingTurnId ? began?.since : undefined;
   const busy = isAnswering(status) || isSwitchingBranch;
 
   const offers = useMemo<MessageListOffers>(
@@ -407,6 +424,7 @@ const MessageListContent = ({
         register={registerTurn}
         showToolCalls={showToolCalls}
         thinking={isLatest && thinking}
+        thinkingSince={isLatest ? thinkingSince : undefined}
         turn={turn}
         ui={ui}
         uiVersion={uiVersion}
