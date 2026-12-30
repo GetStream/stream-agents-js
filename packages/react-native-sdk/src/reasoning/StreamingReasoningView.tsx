@@ -61,6 +61,11 @@ const ReasoningParagraph = memo(({ text }: { text: string }) => {
 });
 ReasoningParagraph.displayName = 'ReasoningParagraph';
 
+const REASONING_TEXT = {
+  fontSize: primitives.typographyFontSizeSm,
+  lineHeight: primitives.typographyLineHeightNormal,
+};
+
 const ReasoningPanel = ({
   isLive,
   maxHeight,
@@ -239,29 +244,19 @@ export const StreamingReasoningView = ({
     () => ({
       markdown: {
         paragraph: { marginBottom: 4, marginTop: 4 },
+        listItemBullet: REASONING_TEXT,
+        listItemNumber: REASONING_TEXT,
         text: {
-          color: colors.textTertiary,
-          fontSize: primitives.typographyFontSizeSm,
-          lineHeight: primitives.typographyLineHeightNormal,
+          color: colors.textSecondary,
+          ...REASONING_TEXT,
         },
       },
     }),
-    [colors.textTertiary],
+    [colors.textSecondary],
   );
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          borderStartColor: isThinking
-            ? colors.accentPrimary
-            : colors.borderCoreDefault,
-        },
-        reasoningStyle?.container,
-      ]}
-      testID="ai-reasoning"
-    >
+    <View style={reasoningStyle?.container} testID="ai-reasoning">
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -269,11 +264,11 @@ export const StreamingReasoningView = ({
         style={[styles.header, reasoningStyle?.header]}
       >
         <Shimmer active={isThinking} style={styles.lead}>
-          <Reasoning color={colors.textPrimary} />
+          <Reasoning color={colors.textSecondary} />
           <Text
             style={[
               styles.title,
-              { color: colors.textPrimary },
+              { color: colors.textSecondary },
               reasoningStyle?.title,
             ]}
           >
@@ -294,10 +289,10 @@ export const StreamingReasoningView = ({
         ) : null}
         {progress ? (
           <FoldChevron progress={progress}>
-            <Chevron color={colors.textTertiary} size={12} />
+            <Chevron color={colors.textTertiary} />
           </FoldChevron>
         ) : (
-          <Chevron color={colors.textTertiary} size={12} />
+          <Chevron color={colors.textTertiary} />
         )}
       </Pressable>
       {progress && mounted && text !== '' ? (
@@ -308,11 +303,19 @@ export const StreamingReasoningView = ({
           step={step}
         >
           <AgentThemeProvider style={panelStyle}>
-            <ReasoningPanel
-              isLive={isThinking}
-              maxHeight={maxExpandedHeight}
-              text={text}
-            />
+            <View
+              style={[
+                styles.rule,
+                { borderStartColor: colors.borderCoreStrong },
+                reasoningStyle?.rule,
+              ]}
+            >
+              <ReasoningPanel
+                isLive={isThinking}
+                maxHeight={maxExpandedHeight}
+                text={text}
+              />
+            </View>
             {footnote && showsFootnote ? footnote : null}
           </AgentThemeProvider>
         </Fold>
@@ -344,21 +347,32 @@ export const AIThinkingView = ({ since }: AIThinkingViewProps) => {
 };
 
 const styles = StyleSheet.create({
-  container: { borderStartWidth: 2, paddingStart: 12 },
   fold: { overflow: 'hidden' },
   header: {
     alignItems: 'center',
     alignSelf: 'flex-start',
     flexDirection: 'row',
-    gap: 6,
+    gap: primitives.spacingXs,
     maxWidth: '100%',
   },
-  lead: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  panel: { left: 0, paddingTop: 4, position: 'absolute', right: 0, top: 0 },
+  lead: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: primitives.spacingXs,
+  },
+  panel: {
+    left: 0,
+    paddingTop: primitives.spacingXs,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  rule: { borderStartWidth: 2, paddingStart: primitives.spacingSm },
   summary: { flexShrink: 1, fontSize: primitives.typographyFontSizeSm },
   title: {
     fontSize: primitives.typographyFontSizeSm,
     fontVariant: ['tabular-nums'],
-    fontWeight: '500',
+    fontWeight: '600',
+    lineHeight: primitives.typographyLineHeightNormal,
   },
 });

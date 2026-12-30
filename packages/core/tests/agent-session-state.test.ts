@@ -1,24 +1,26 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {
   AgentSessionState,
+  type AgentSessionStateOptions,
+  type AgentSessionStateValue,
   type AIMessage,
   type AIToolCall,
-  type AgentSessionStateOptions,
 } from '../src/chat.js';
-import { StreamAgents, Tools } from '../src/index.js';
+import { RouterError, StreamAgents, Tools } from '../src/index.js';
 import { setNetworkSource, TestNetworkSource } from './device.js';
-import { TestRouter, type Answer, type Connection } from './router.js';
+import { type Answer, type Connection, TestRouter } from './router.js';
 import {
-  QUERY_PATH,
   arrive,
   channelPage,
   chatClient,
   chatMessage,
+  QUERY_PATH,
+  type TestChat,
   until,
   update,
-  type TestChat,
 } from './stream-chat.js';
 import { useFakeClock } from './clock.js';
 
@@ -26,12 +28,14 @@ const SESSIONS = '/v1/agents/sessions';
 const RESPONSES = '/v1/agents/sessions/sess_1/responses';
 const PENDING = '__pending_user_message__';
 const COULD_NOT_ANSWER = "The agent couldn't answer.";
+const OFFLINE = "You're offline. Check your internet connection and try again.";
 
 /** The support agent's session, held in the channel `agent:support-1`, opened for john. */
 const KEPT = {
   id: 'sess_1',
   conversation_id: 'agent:support-1',
-  user_id: 'john',
+  user_id: 'vision-agent',
+  owner_user_id: 'john',
   agent_id: 'support',
   state: 'live',
   created_at: '2026-01-01T00:00:00Z',
@@ -417,7 +421,7 @@ describe('AgentSessionState', () => {
     });
     router.serve('POST', SESSIONS, {
       status: 201,
-      body: { ...KEPT, user_id: 'vision-agent' },
+      body: KEPT,
     });
     const ui = {
       ai_generated: true,
@@ -461,6 +465,85 @@ describe('AgentSessionState', () => {
       0,
       "a channel member's message runs none of the app's UI",
     );
+  });
+
+  it('knows a reply the agent spoke in a session nobody owns, with nobody signed in', async () => {
+    const { owner_user_id: _owner, ...unowned } = KEPT;
+    router.serve('POST', SESSIONS, { status: 201, body: unowned });
+    const { value } = await opened([
+      question('q0', 1),
+      {
+        ...chatMessage(
+          'v1',
+          2,
+          {
+            ai_generated: true,
+            ai_ui: {
+              format: 'openui',
+              content: '<Card />',
+              status: 'completed',
+            },
+            source: 'agent',
+          },
+          'vision-agent',
+        ),
+        text: 'Here',
+      },
+    ]);
+
+    assert.equal(
+      value()
+        .messages.find((message) => message.id === 'v1')
+        ?.parts.filter((part) => part.type === 'ui').length,
+      1,
+    );
+  });
+
+  it('leaves a call where it ended when another one follows with nothing asked', async () => {
+    const { conversation: state } = await opened([
+      question('q0', 1),
+      reply('r0', 2, 'Hi.'),
+    ]);
+    state.voiceCallOver('ended', 1000);
+    void state.sessionOnCall().catch(() => undefined);
+    assert.deepEqual(state.voiceCalls.getLatestValue().calls[0]?.after, {
+      questionId: 'q0',
+      messageId: 'r0',
+    });
+  });
+
+  it('shows a reply spoken on a call as finished once it is written, though the router keeps it open', async () => {
+    const { value, connection } = await opened([
+      question('q0', 1),
+      reply('r0', 2, 'The Tagus.', [], { generating: true }),
+    ]);
+    connection.send({ type: 'joined', on_call: true });
+    connection.send({ type: 'responding', turn_id: 't1' });
+    await until(
+      () => value().session?.state.getLatestValue().isOnCall === true,
+      'the call never started',
+    );
+    assert.equal(value().status.kind, 'streaming');
+
+    connection.send({
+      type: 'responded',
+      turn_id: 't1',
+      text: 'The Tagus.',
+      pending_work: true,
+    });
+    await until(
+      () => value().status.kind === 'idle',
+      'the reply never finished',
+    );
+    assert.equal(value().messages.at(-1)?.isGenerating, false);
+
+    connection.send({ type: 'joined', on_call: false });
+    await until(
+      () => value().session?.state.getLatestValue().isOnCall === false,
+      'the call never ended',
+    );
+    assert.equal(value().status.kind, 'idle', 'it is finished after the call');
+    assert.equal(value().messages.at(-1)?.isGenerating, false);
   });
 
   it('hands back the same message for one that did not change, and a new frozen one for one that did', async () => {
@@ -526,25 +609,37 @@ describe('AgentSessionState', () => {
     );
   });
 
-  it('shows an answer on its way until the call carries on, and offers it again once the router ignored it', async () => {
+  it('shows an answer on its way until the call carries on, and fails so the person can answer again once the router ignored it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
     const waiting = reply('r1', 2, '', [approvalStep('call_1')]);
-    const { streamChat, conversation, connection, value } = await opened([
-      question('q0', 1),
-      waiting,
-    ]);
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
     const approval = () => callIn(value().messages, 'call_1')?.approval;
 
     conversation.decideTool('call_1', true);
     assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the first answer never went',
+    );
     connection.send({ type: 'tool_approval_ignored', tool_call_id: 'call_1' });
     await until(
       () => approval()?.isSending === false,
       'the ignored answer was never taken back',
     );
-    assert.equal(approval()?.failed, false);
+    assert.equal(approval()?.failed, true);
 
     conversation.decideTool('call_1', false);
     assert.equal(approval()?.isSending, true);
+    assert.equal(approval()?.failed, false);
+    await until(
+      () =>
+        frames.some(
+          (frame) =>
+            frame['type'] === 'tool_approval' && frame['allowed'] === false,
+        ),
+      'the second answer never went',
+    );
     update(
       streamChat,
       reply('r1', 2, '', [
@@ -561,6 +656,117 @@ describe('AgentSessionState', () => {
     assert.deepEqual(
       [approval()?.isSending, approval()?.decision],
       [false, 'declined'],
+    );
+  });
+
+  it("keeps the answer on its way and retries with the call's ids when tool_call arrives after tool_approval_ignored", async () => {
+    const waiting = reply('r1', 2, '', [approvalStep('call_1')], {
+      support_runtime: { command_id: 'm1' },
+    });
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
+    const approval = () => callIn(value().messages, 'call_1')?.approval;
+
+    conversation.decideTool('call_1', true);
+    assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the first answer never went',
+    );
+    connection.send({
+      type: 'tool_approval_ignored',
+      tool_call_id: 'call_1',
+      request_id: 'm1',
+      reason:
+        'the tool_approval for a durable command has request_id and has no turn_id',
+    });
+    connection.send({
+      type: 'tool_call',
+      id: 'call_1',
+      name: 'delete_file',
+      arguments: '{"path":"notes.txt"}',
+      request_id: 'm1',
+      turn_id: 't1',
+      run: false,
+    });
+    await until(
+      () =>
+        frames.some(
+          (frame) =>
+            frame['type'] === 'tool_approval' && frame['turn_id'] === 't1',
+        ),
+      'the answer was never retried with turn_id',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed],
+      [true, false],
+    );
+    connection.send({
+      type: 'tool_call.progress',
+      tool_call_id: 'call_1',
+      tool: 'delete_file',
+      turn_id: 't1',
+      status: 'in_progress',
+      approved_at: new Date().toISOString(),
+    });
+    update(
+      streamChat,
+      reply('r1', 2, '', [
+        approvalStep('call_1', {
+          status: 'running',
+          approval: { title: 'Delete the file?', decision: 'allowed' },
+        }),
+      ]),
+    );
+    await until(
+      () => callIn(value().messages, 'call_1')?.status === 'running',
+      'the call never carried on',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
+    );
+  });
+
+  it('does not overlay failed onto an approval card that already settled before a late refusal rejects', async (t) => {
+    const clock = useFakeClock(t);
+    const waiting = reply('r1', 2, '', [approvalStep('call_1')]);
+    const { streamChat, conversation, connection, frames, value } =
+      await opened([question('q0', 1), waiting]);
+    const approval = () => callIn(value().messages, 'call_1')?.approval;
+
+    conversation.decideTool('call_1', true);
+    assert.equal(approval()?.isSending, true);
+    await until(
+      () => frames.some((frame) => frame['type'] === 'tool_approval'),
+      'the answer never went',
+    );
+
+    // The channel message settles the call before any WS verdict arrives.
+    update(
+      streamChat,
+      reply('r1', 2, '', [
+        approvalStep('call_1', {
+          status: 'running',
+          approval: { title: 'Delete the file?', decision: 'allowed' },
+        }),
+      ]),
+    );
+    await until(
+      () => callIn(value().messages, 'call_1')?.status === 'running',
+      'the call never settled via messages',
+    );
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
+    );
+
+    // A late refusal rejects the pending decideTaken after receiveMessages cleared this.decisions.
+    connection.send({ type: 'tool_approval_ignored', tool_call_id: 'call_1' });
+    await clock.advance(6_000, 500);
+    assert.deepEqual(
+      [approval()?.isSending, approval()?.failed, approval()?.decision],
+      [false, false, 'allowed'],
     );
   });
 
@@ -1566,6 +1772,30 @@ describe('AgentSessionState', () => {
     assert.equal(asked()[0]?.['text'], 'Please try connecting GitHub again.');
   });
 
+  it('dismisses a sign-in that expired, with nothing sent to the agent', async () => {
+    const { conversation, frames, value } = await opened([
+      question('q0', 1),
+      reply('r1', 2, '', [
+        {
+          type: 'ai_tool_call',
+          id: 'call_gh',
+          name: 'list_issues',
+          status: 'failed',
+          authorization: { title: 'Connect GitHub', status: 'expired' },
+        },
+      ]),
+    ]);
+    const card = () => callIn(value().messages, 'call_gh')?.authorization;
+    assert.equal(card()?.canRetry, true);
+
+    conversation.declineToolAuthorization('call_gh');
+    assert.deepEqual([card()?.canRetry, card()?.status], [false, 'declined']);
+    assert.equal(
+      frames.some((frame) => frame['type'] === 'tool_approval'),
+      false,
+    );
+  });
+
   describe('its session', () => {
     it('opens the session with the first question when it does not start at once', async () => {
       await channelOf([]);
@@ -1978,6 +2208,126 @@ describe('AgentSessionState', () => {
       } finally {
         restore();
       }
+    });
+
+    describe('once the network is back', () => {
+      let network: TestNetworkSource;
+      let reachable: boolean;
+
+      beforeEach(() => {
+        network = new TestNetworkSource();
+        setNetworkSource(network);
+        reachable = true;
+      });
+
+      afterEach(() => setNetworkSource(undefined));
+
+      const goOffline = () => {
+        reachable = false;
+        network.set(true);
+      };
+      const comeBack = () => {
+        reachable = true;
+        network.set(false);
+      };
+      /** Has the router reached only while the device has its network. */
+      const serveWhileReachable = () =>
+        router.serve('POST', RESPONSES, () =>
+          reachable ? ANSWERING : { drop: true },
+        );
+      const failedOffline = async (value: () => AgentSessionStateValue) => {
+        await until(
+          () => value().status.kind === 'error',
+          'the failure never showed',
+        );
+        const { status } = value();
+        assert.equal(status.kind === 'error' && status.message, OFFLINE);
+      };
+
+      it('sends the question that failed for want of it, under the same id', async () => {
+        serveWhileReachable();
+        const { conversation, value } = await opened();
+        goOffline();
+        conversation.createResponse('Where is my order?');
+        await failedOffline(value);
+        const before = asked();
+
+        comeBack();
+
+        await until(
+          () => asked().length > before.length,
+          'the question was never sent again',
+        );
+        assert.equal(asked().at(-1)?.['request_id'], before[0]?.['request_id']);
+        assert.equal(value().status.kind === 'error', false);
+        assert.equal(value().isOffline, false);
+      });
+
+      it('opens the session that could not open for want of it', async () => {
+        await channelOf([]);
+        let attempts = 0;
+        goOffline();
+        const conversation = AgentSessionState.create(() => {
+          attempts += 1;
+          return reachable
+            ? api.agent('support').sessions.create()
+            : Promise.reject(
+                new RouterError(0, `POST ${SESSIONS}`, 'unreachable'),
+              );
+        });
+        const value = held(conversation);
+        await until(
+          () => value().connection.kind === 'failed',
+          'the failure never showed',
+        );
+
+        comeBack();
+
+        await router.socket();
+        await until(
+          () => value().connection.kind === 'ready',
+          'the session never opened again',
+        );
+        assert.equal(value().isOffline, false);
+        assert.ok(attempts > 1);
+      });
+
+      it('leaves a question the person dismissed unsent', async () => {
+        serveWhileReachable();
+        const { conversation, value } = await opened();
+        goOffline();
+        conversation.createResponse('Where is my order?');
+        await failedOffline(value);
+        conversation.clearError();
+        const before = asked().length;
+
+        comeBack();
+
+        await delay(50);
+        assert.equal(asked().length, before);
+        assert.equal(value().messages.length, 0);
+      });
+
+      it('leaves a question the router refused for the person to retry', async () => {
+        router.serve('POST', RESPONSES, {
+          status: 400,
+          body: { error: { message: 'too long', code: 'validation_failed' } },
+        });
+        const { conversation, value } = await opened();
+        conversation.createResponse('Where is my order?');
+        await until(
+          () => value().status.kind === 'error',
+          'the failure never showed',
+        );
+        const before = asked().length;
+
+        goOffline();
+        comeBack();
+
+        await delay(50);
+        assert.equal(asked().length, before);
+        assert.equal(value().status.kind, 'error');
+      });
     });
 
     it('shows the device offline from the network source the app set, where there is no browser to ask', async () => {
@@ -2749,6 +3099,34 @@ describe('AgentSessionState', () => {
       assert.deepEqual(
         [asked()[0]?.['text'], asked()[0]?.['replaces']],
         ['What about Porto?', 'resp_2'],
+      );
+    });
+
+    it('leaves a call on the branch it was made on when an earlier question or reply is asked again', async () => {
+      const { conversation, value } = await opened([q0, r0, q1, r2]);
+      const placed = () =>
+        conversation.voiceCalls
+          .getLatestValue()
+          .calls.map(({ after }) => after);
+      conversation.voiceCallOver('ended', 1000);
+
+      // Nothing to ask, and a message that can't be asked again: the call stays the last thing.
+      conversation.edit(value().messages[0]!, '  ');
+      conversation.edit(value().messages[1]!, 'Not a question');
+      conversation.regenerate(value().messages[0]!);
+      assert.deepEqual(placed(), [undefined]);
+
+      conversation.edit(value().messages[0]!, 'What about Porto?');
+      assert.deepEqual(placed(), [{ questionId: 'q1' }]);
+    });
+
+    it('leaves a call after the question whose reply is written again', async () => {
+      const { conversation, value } = await opened([q0, r0, q1, r2]);
+      conversation.voiceCallOver('ended', 1000);
+      conversation.regenerate(value().messages[1]!);
+      assert.deepEqual(
+        conversation.voiceCalls.getLatestValue().calls[0]?.after,
+        { questionId: 'q1' },
       );
     });
 

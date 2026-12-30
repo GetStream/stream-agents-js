@@ -165,6 +165,11 @@ export interface Declaration {
    */
   chatChannels?: Schemas['AgentChatChannel'][];
   /**
+   * The app's other text agents this one may hand work to, each offered to its model as a tool
+   * named `tool`. Undefined leaves the stored list; an empty one removes it.
+   */
+  agents?: Schemas['ChildAgent'][];
+  /**
    * What the agent can do on a phone call: end it, press keys, hear the keys the caller presses
    * and transfer them. The router keeps what it stored for a tool left out here, and
    * for `sip_destinations` left out of `transfer`; `loadFolder` fills in the default of each one
@@ -173,6 +178,11 @@ export interface Declaration {
   calls?: Schemas['AgentCalls'];
   /** Whether the agent may schedule tasks for its users, and the bounds on that. */
   scheduling?: Schemas['AgentScheduling'];
+  /**
+   * Whether the router sends user messages and final assistant replies to Stream Moderation
+   * with `force_moderation` enabled. Left out, the stored value stays.
+   */
+  moderation?: boolean;
   /**
    * The model that controls the agent's floor, and how long a caller may wait once they stop:
    * `model` and `max_wait_ms`, as written. Undefined leaves the stored choice; an empty object

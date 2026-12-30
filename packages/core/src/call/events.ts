@@ -7,10 +7,10 @@ import {
   WebsocketReconnectStrategy,
 } from '../generated/sfu/video/sfu/models/models.js';
 import {
+  CallingState,
   type CallParticipant,
   type CallParticipantPatch,
   type CallParticipantPatches,
-  CallingState,
   type CallState,
 } from './call-state.js';
 import type { Dispatcher } from './dispatcher.js';

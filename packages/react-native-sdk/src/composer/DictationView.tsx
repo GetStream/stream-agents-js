@@ -1,24 +1,14 @@
 import type { DictationPhase } from '@stream-io/stream-agents/react';
-import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  type SharedValue,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { type SharedValue } from 'react-native-reanimated';
 
-import { useReduceMotion } from '../internal/hooks/useReduceMotion';
 import {
   ArrowUpIcon,
-  LoadingIcon,
   RecordingStopIcon,
   XmarkIcon,
 } from '../internal/icons/ComposerIcons';
 import { FADE_IN, FADE_OUT, POP_IN, POP_OUT } from '../internal/motion';
+import { Spinner } from '../internal/Spinner';
 import { primitives } from '../internal/tokens';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
@@ -38,32 +28,17 @@ export type DictationViewProps = {
   readonly onSend: () => void;
 };
 
-export const Spinner = ({ size = 20 }: { readonly size?: number }) => {
+export const ComposerSpinner = ({ size }: { readonly size?: number }) => {
   const {
+    colors,
     composer: { border, primaryButtonBackground },
   } = useAgentTheme();
-  const reducedMotion = useReduceMotion();
-  const turn = useSharedValue(0);
-  useEffect(() => {
-    if (!reducedMotion) {
-      turn.value = withRepeat(
-        withTiming(360, { duration: 900, easing: Easing.linear }),
-        -1,
-      );
-    }
-    return () => cancelAnimation(turn);
-  }, [reducedMotion, turn]);
-  const style = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${turn.value}deg` }],
-  }));
   return (
-    <Animated.View style={style}>
-      <LoadingIcon
-        color={primaryButtonBackground ?? '#005FFF'}
-        size={size}
-        track={border ?? '#D5DBE1'}
-      />
-    </Animated.View>
+    <Spinner
+      color={primaryButtonBackground ?? colors.accentPrimary}
+      size={size}
+      track={border ?? colors.borderCoreDefault}
+    />
   );
 };
 
@@ -116,7 +91,7 @@ export const DictationView = ({
           key="transcribing"
           style={[styles.status, styles.transcribingStatus]}
         >
-          <Spinner />
+          <ComposerSpinner />
           <Text
             style={[styles.transcribing, { color: placeholder }, transcribing]}
           >

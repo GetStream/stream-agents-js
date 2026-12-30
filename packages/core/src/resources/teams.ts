@@ -4,7 +4,7 @@ import type { Schemas } from '../client/client.js';
 import { ConfigurationError, RouterError } from '../errors/index.js';
 import type { LimitInterval } from './spend-limits/types.js';
 import type { SpendLimits } from './spend-limits/spend-limits.js';
-import { amountOf, type Amount } from './usd.js';
+import { type Amount, amountOf } from './usd.js';
 
 /** What one team may spend in each window of `interval`: across the organization, or within `appId`. */
 export interface TeamLimit {

@@ -1,27 +1,32 @@
 import type { AIToolCall } from '@stream-io/stream-agents/chat';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { primitives } from '../internal/tokens';
-import { useAgentTranslation } from '../i18n';
-import { useAgentTheme } from '../theme/context';
+import { useComponentOverrides } from '../session/component-factory/context';
 import { AIToolCallView } from './AIToolCallView';
+import { ToolAuthorizationCard } from './ToolAuthorizationCard';
 
 export type ToolCallsPanelProps = {
   readonly toolCalls: readonly AIToolCall[];
   /** Whether the rows show. A sign-in to retry shows either way. True by default. */
   readonly showToolCalls?: boolean | undefined;
-  /** Retries a connector sign-in that expired or failed, offered on its row. */
+  /** Retries a connector sign-in that expired or failed, offered in place of its row. */
   readonly onRetryAuthorization?: ((call: AIToolCall) => void) | undefined;
+  /**
+   * Dismisses a connector sign-in that expired or failed. Without it, the sign-in shows on the
+   * default card with no Not now, as the `ToolAuthorization` slot always has a way to decline.
+   */
+  readonly onDeclineAuthorization?: ((toolCallId: string) => void) | undefined;
 };
 
-/** Tool calls as rows, and a sign-in that expired or failed offers to try again. */
+/** Tool calls as rows, and a sign-in that expired or failed as a card that offers to try again. */
 export const ToolCallsPanel = ({
+  onDeclineAuthorization,
   onRetryAuthorization,
   showToolCalls = true,
   toolCalls,
 }: ToolCallsPanelProps) => {
-  const { t } = useAgentTranslation();
-  const { colors } = useAgentTheme();
+  const { ToolAuthorization = ToolAuthorizationCard } = useComponentOverrides();
   const shown = showToolCalls
     ? toolCalls
     : toolCalls.filter((call) => call.authorization?.canRetry);
@@ -30,44 +35,32 @@ export const ToolCallsPanel = ({
   }
   return (
     <View style={styles.panel}>
-      {shown.map((call) => (
-        <View key={call.id} style={styles.row}>
-          <AIToolCallView part={call} />
-          {call.authorization?.canRetry && onRetryAuthorization ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onRetryAuthorization(call)}
-              style={({ pressed }) => [
-                styles.retry,
-                {
-                  borderColor: colors.borderCoreDefault,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text style={[styles.retryText, { color: colors.textPrimary }]}>
-                {t('common.tryAgain.label', 'Try again')}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ))}
+      {shown.map((call) => {
+        const { authorization, id } = call;
+        if (!authorization?.canRetry || !onRetryAuthorization) {
+          return <AIToolCallView key={id} part={call} />;
+        }
+        const retry = () => onRetryAuthorization(call);
+        return onDeclineAuthorization ? (
+          <ToolAuthorization
+            authorization={authorization}
+            call={call}
+            key={id}
+            onConnect={retry}
+            onDecline={() => onDeclineAuthorization(id)}
+          />
+        ) : (
+          <ToolAuthorizationCard
+            authorization={authorization}
+            key={id}
+            onConnect={retry}
+          />
+        );
+      })}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  panel: { gap: 8 },
-  retry: {
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    borderRadius: 9999,
-    borderWidth: 1,
-    justifyContent: 'center',
-    marginStart: 24,
-    minHeight: 32,
-    paddingHorizontal: 14,
-  },
-  retryText: { fontSize: primitives.typographyFontSizeSm, fontWeight: '600' },
-  row: { gap: 8 },
+  panel: { gap: primitives.spacingXs },
 });

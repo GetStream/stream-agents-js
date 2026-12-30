@@ -12,12 +12,15 @@ import {
   within,
 } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 
 import { MessageComposerState } from '../src/composer/MessageComposerState';
 import { AIReplyActionsView } from '../src/message/AIReplyActionsView';
 import type {
   AssistantMessageParams,
+  MessageEntryParams,
+  ScrollToLatestButtonParams,
+  ThinkingViewParams,
   UserMessageParams,
 } from '../src/session/component-factory/types';
 import {
@@ -26,8 +29,8 @@ import {
 } from '../src/session/message-list/MessageList';
 import { approval, toolCall } from './fixtures';
 import {
-  layoutOf,
   layOut,
+  layoutOf,
   pending,
   renderList,
   reply,
@@ -680,6 +683,155 @@ describe('MessageList', () => {
     expect(
       screen.queryByRole('progressbar', { name: 'Loading older messages' }),
     ).toBeNull();
+  });
+
+  it("shows the factory's view above the turns while there are older messages", async () => {
+    const state = preview([user('u1', 'Hi'), reply('a1', 'Hello')]);
+    await show(state, {
+      componentFactory: {
+        OlderMessagesLoadingView: () => <Text>Fetching…</Text>,
+      },
+    });
+    expect(screen.queryByText('Fetching…')).toBeNull();
+
+    await update(() => state.state.partialNext({ hasOlderMessages: true }));
+    expect(screen.getByText('Fetching…')).toBeTruthy();
+    expect(
+      screen.queryByRole('progressbar', { name: 'Loading older messages' }),
+    ).toBeNull();
+  });
+
+  it("goes to the latest message from the factory's scroll button, there once the end is out of view", async () => {
+    const history = Array.from({ length: 40 }, (_, turn) => [
+      user(`u${turn}`, `Question ${turn}`),
+      reply(`a${turn}`, `Answer ${turn}.`),
+    ]).flat();
+    const pressed: unknown[][] = [];
+    const ScrollToLatestButton = ({
+      scrollToLatest,
+    }: ScrollToLatestButtonParams) => (
+      <Text
+        onPress={() => {
+          pressed.push([]);
+          scrollToLatest();
+        }}
+      >
+        Newest
+      </Text>
+    );
+    await show(preview(history), {
+      componentFactory: { ScrollToLatestButton },
+    });
+    expect(screen.queryByText('Newest')).toBeNull();
+    act(() => {
+      fireEvent.scroll(screen.getByTestId('ai-message-list-list'), {
+        nativeEvent: {
+          contentInset: { bottom: 0, left: 0, right: 0, top: 0 },
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { height: 5000, width: 400 },
+          layoutMeasurement: { height: 800, width: 400 },
+        },
+      });
+    });
+    await layOut();
+    expect(
+      screen.queryByRole('button', { name: 'Scroll to bottom' }),
+    ).toBeNull();
+    fireEvent.press(screen.getByText('Newest'));
+    expect(pressed).toHaveLength(1);
+  });
+
+  it("shows the agent thinking with the factory's view, before its reply and between the steps of it", async () => {
+    const given: ThinkingViewParams[] = [];
+    const ThinkingView = (params: ThinkingViewParams) => {
+      given.push(params);
+      return <Text>Pondering</Text>;
+    };
+    const state = preview([user('u1', 'Weather?')], THINKING);
+    await show(state, { componentFactory: { ThinkingView } });
+    expect(screen.getAllByText('Pondering')).toHaveLength(1);
+    expect(thinking()).toBeNull();
+    expect(given.at(-1)?.state).toBe(state);
+
+    await update(() =>
+      state.state.partialNext({
+        messages: [
+          user('u1', 'Weather?'),
+          reply('a1', '', {
+            isGenerating: true,
+            parts: [
+              {
+                durationMs: 2000,
+                id: 'r1',
+                isStreaming: false,
+                summary: 'Checked the forecast',
+                text: 'Looking.',
+                type: 'reasoning',
+              },
+            ],
+          }),
+        ],
+        status: STREAMING,
+      }),
+    );
+    expect(screen.getAllByText('Pondering')).toHaveLength(1);
+    expect(listRowOf('Pondering')?.kind).toBe('entry');
+    expect(given.at(-1)?.since).toEqual(expect.any(Number));
+  });
+
+  it('counts the thinking from when a reply is written again, not from its question', async () => {
+    const given: ThinkingViewParams[] = [];
+    const ThinkingView = (params: ThinkingViewParams) => {
+      given.push(params);
+      return <Text>Pondering</Text>;
+    };
+    const question = user('u1', 'Weather?');
+    const state = preview([question], THINKING);
+    await show(state, { componentFactory: { ThinkingView } });
+    await update(() =>
+      state.state.partialNext({
+        messages: [question, reply('a1', 'Sunny.')],
+        status: IDLE,
+      }),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    const regenerated = Date.now();
+    await update(() =>
+      state.state.partialNext({ messages: [question], status: THINKING }),
+    );
+    expect(screen.getAllByText('Pondering')).toHaveLength(1);
+    expect(given.at(-1)?.since).toBeGreaterThanOrEqual(regenerated);
+  });
+
+  it("wraps each message in the factory's entry, a question on its way too", async () => {
+    const MessageEntry = ({
+      children,
+      isFromUser,
+      isLatestReply,
+      message,
+    }: MessageEntryParams) => (
+      <View
+        testID={`${message.id}:${isFromUser ? 'person' : 'agent'}:${isLatestReply}`}
+      >
+        {children}
+      </View>
+    );
+    await show(
+      preview([
+        user('u1', 'Hi'),
+        reply('a1', 'Hello'),
+        user('u2', 'And you?'),
+        reply('a2', 'Fine.'),
+        pending('p', 'Good'),
+      ]),
+      { componentFactory: { MessageEntry } },
+    );
+    const wrapped = (id: string, text: string) =>
+      within(screen.getByTestId(id)).getByText(text);
+    expect(wrapped('u1:person:false', 'Hi')).toBeTruthy();
+    expect(wrapped('a1:agent:false', 'Hello')).toBeTruthy();
+    expect(wrapped('p:person:false', 'Good')).toBeTruthy();
   });
 
   it('keeps the actions of rows it reuses for other replies', async () => {

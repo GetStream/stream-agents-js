@@ -1,6 +1,6 @@
 import { checkCategory, checkTeam } from '../../backend/categories.js';
 import { ConfigurationError } from '../../errors/index.js';
-import { amountOf, type Amount } from '../usd.js';
+import { type Amount, amountOf } from '../usd.js';
 import type { LimitSubject, LimitTarget, SubjectIds } from './types.js';
 
 export function limitMicros(amount: Amount): number {

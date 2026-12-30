@@ -404,6 +404,13 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
    * arguments would otherwise reach a tool here. Rejects when neither the session nor a loaded
    * message has the call waiting, so the card can offer to try again, and with
    * `ToolCallNotYoursError` when the call waits for somebody else, whose it is to answer.
+   *
+   * Resolves once the router has the answer: at once for a call the session's socket asks about,
+   * and for one read from the messages once the router took it, or let a few seconds pass after
+   * it was sent without refusing it. Rejects with `ToolApprovalIgnoredError` when the router
+   * refused it (`tool_approval_ignored`), as for an answer whose request or turn matched no
+   * waiting call, or when it could not be sent in time; nothing ran then, and answering again
+   * can work. Rejects with `SocketClosedError` when the session ends first.
    */
   async decide(
     toolCallId: string,
@@ -419,7 +426,7 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
     if (!shown.call && !session.asks(toolCallId)) {
       throw new ToolCallNotShownError(toolCallId);
     }
-    session.decide(toolCallId, { ...answer, ...shown });
+    await session.decideTaken(toolCallId, { ...answer, ...shown });
   }
 
   /** Loads the messages before the oldest one loaded. Rejects when they couldn't load. */
@@ -650,10 +657,10 @@ export class AgentChat<M extends AgentChatMessage = AgentChatMessage> {
         since: state.failure?.at ?? 0,
         unkept: session.conversationId
           ? undefined
-          : // A waiting call is shown to the person signed in, as a kept reply's step is: the
-            // session's own user_id is the name the agent joined the call as.
+          : // A waiting call is shown to the person signed in, as a kept reply's step is, or to
+            // the session's owner: its `user_id` is the name the agent joined the call as.
             new TurnMessages(
-              session.openedAs || state.session.user_id,
+              session.openedAs || state.session.owner_user_id || '',
               (message) => void this.think(message),
             ),
         connection: state.connection,

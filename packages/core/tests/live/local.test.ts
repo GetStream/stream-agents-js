@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import {
-  StreamAgents,
-  RouterError,
-  type AgentHandle,
-} from '../../src/index.js';
+import type { RouterError } from '../../src/index.js';
+import { type AgentHandle, StreamAgents } from '../../src/index.js';
 import {
   close,
   conversationModel,

@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import type React from 'react';
+import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { primitives } from '../../../internal/tokens';

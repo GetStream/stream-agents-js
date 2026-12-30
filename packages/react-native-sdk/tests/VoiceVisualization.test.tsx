@@ -24,8 +24,8 @@ import { AgentThemeProvider } from '../src/theme/context';
 import { type DeepPartial } from '../src/internal/types';
 import {
   VoiceGlow,
-  VoiceWave,
   type VoiceVisualizationProps,
+  VoiceWave,
 } from '../src/voice';
 import { getGlowEffect } from '../src/voice/glowShader';
 import { rgbToHsv } from '../src/voice/palette';

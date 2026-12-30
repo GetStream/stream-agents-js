@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import {
-  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
   useFakeClock,
+  useRunningClock,
 } from './harness.js';
 
 /*

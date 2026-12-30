@@ -8,18 +8,18 @@ import {
   type ThinkingStatus,
 } from '../src/agent-session/types.js';
 import {
-  AgentHistoryState,
-  StreamAgents,
   type AgentHistoryItem,
   type AgentHistoryListOptions,
+  AgentHistoryState,
   type AgentHistoryStateOptions,
+  StreamAgents,
 } from '../src/index.js';
 import {
   historyGroups,
   useAgentHistoryList,
   useAgentHistoryState,
 } from '../src/react.js';
-import { activeClock, settle, useFakeClock as fakeClock } from './clock.js';
+import { activeClock, useFakeClock as fakeClock, settle } from './clock.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 

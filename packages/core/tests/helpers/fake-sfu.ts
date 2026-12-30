@@ -6,26 +6,25 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { IMessageType, PartialMessage } from '@protobuf-ts/runtime';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { type WebSocket, WebSocketServer } from 'ws';
 
 import {
-  SfuEvent,
-  SfuRequest,
   type JoinRequest,
   type JoinResponse,
+  SfuEvent,
+  SfuRequest,
 } from '../../src/generated/sfu/video/sfu/event/events.js';
 import {
   CallEndedReason,
   ErrorCode,
   GoAwayReason,
+  type Participant,
   PeerType,
+  type PublishOption,
   TrackType,
   WebsocketReconnectStrategy,
-  type Participant,
-  type PublishOption,
 } from '../../src/generated/sfu/video/sfu/models/models.js';
 import {
-  SignalServer,
   type ICERestartRequest,
   type ICERestartResponse,
   type ICETrickleResponse,
@@ -35,6 +34,7 @@ import {
   type SendStatsResponse,
   type SetPublisherRequest,
   type SetPublisherResponse,
+  SignalServer,
   type UpdateMuteStatesRequest,
   type UpdateMuteStatesResponse,
   type UpdateSubscriptionsRequest,

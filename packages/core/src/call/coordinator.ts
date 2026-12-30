@@ -52,7 +52,7 @@ export type JoinCallResponse = {
   credentials: Credentials;
   stats_options: StatsOptions;
   own_capabilities: string[];
-  call: { settings?: { audio?: AudioSettings } };
+  call: { settings?: { audio?: AudioSettings; extra_opts?: unknown } };
 };
 
 /** What a coordinator error answers with. */

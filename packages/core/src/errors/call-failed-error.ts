@@ -1,8 +1,8 @@
 import { StreamAgentsError } from './stream-agents-error.js';
 
 /**
- * Joining the call, the microphone or the camera failed for a reason of Stream Video's or the
- * browser's, such as a denied permission or a call that could not be reached. Its message is
+ * Joining the call, the microphone or the camera failed for a reason of the call's or the
+ * platform's, such as a denied permission or a call that could not be reached. Its message is
  * theirs, and `cause` is what they threw, so `voice.state.failure` is one type whatever failed.
  */
 export class CallFailedError extends StreamAgentsError {

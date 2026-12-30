@@ -9,11 +9,22 @@ export const ROW = COMPACT_HEIGHT - 2 * BORDER;
 
 export const STACK_TOP = primitives.spacingSm;
 
+export const STACK_HEIGHT = STACK_TOP + COMPACT_HEIGHT + 20;
+
 export const SIDE = primitives.spacingMd;
 
 export const GAP = primitives.spacingSm;
 
 export const LIST_PADDING = primitives.spacingMd;
+
+/** How far below the top of the conversation the greeting rests over the list. */
+export const GREETING_TOP = 40;
+
+/** The room between the greeting and the starters. */
+export const GREETING_GAP = primitives.spacingMd;
+
+/** The room under the last card, above the composer. */
+export const LIST_END = 56;
 
 export const STACKED = [
   { drop: 0, inset: 0, opacity: 1 },
@@ -25,15 +36,9 @@ export type Box = { x: number; y: number; width: number; height: number };
 
 export type Motion = {
   readonly stack: SharedValue<Box>;
-  readonly held: SharedValue<number>;
-  readonly pickLift: SharedValue<number>;
   readonly cover: SharedValue<Box>;
   readonly heights: SharedValue<readonly number[]>;
+  readonly listTop: SharedValue<number>;
   readonly scrollY: SharedValue<number>;
   readonly progress: SharedValue<number>;
-  readonly pickProgress: SharedValue<number>;
-  readonly pickedIndex: SharedValue<number>;
-  readonly pickedHeight: SharedValue<number>;
-  readonly others: SharedValue<number>;
-  readonly othersStacked: SharedValue<boolean>;
 };

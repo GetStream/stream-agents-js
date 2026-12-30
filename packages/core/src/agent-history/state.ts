@@ -3,7 +3,7 @@ import { StateStore } from '@stream-io/state-store';
 import { RouterError } from '../errors/index.js';
 import type { AgentHandle } from '../resources/handle.js';
 import type { Sessions } from '../resources/sessions/sessions.js';
-import { Conversations, type Change } from './conversations.js';
+import { type Change, Conversations } from './conversations.js';
 import { AgentHistoryList } from './list.js';
 import { ListReader, NOTHING, type Source } from './reader.js';
 import type {

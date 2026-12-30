@@ -82,8 +82,8 @@ and open <http://localhost:5173>. The page is served on `localhost` and nowhere 
 connector's sign-in comes back only to the origin a conversation named, and the router takes an
 `http` one only on a loopback host. `VITE_ROUTER_URL` points it at another router.
 
-The views it uses (`AgentHistoryView` in an `AgentHistoryLayout`, `MessageList`, the reply's
-steps, the approval and sign-in cards, `SuggestionCardDeck`, `AIReplyActionsView` and
+The views it uses (`AgentHistoryView` in an `AgentHistoryLayout`, `AgentSessionView` with a few
+slots of its own, the reply's steps, the approval and sign-in cards, `AIReplyActionsView` and
 `MessageComposer` with its chat options) come from `@stream-io/stream-agents-react`, voice
 mode's `VoiceView` from its `/voice` entry, and the generated UI it shows from its `/a2ui` and
 `/openui` entries. Its stylesheet is imported once, in `main.tsx`; the brand and the dark theme
@@ -121,14 +121,15 @@ yarn build        # types, then the bundle
   conversation is in the URL, as `?conversation=<id>`, so a link or a bookmark opens it again,
   and Back and Forward go between the conversations opened. One deleted while it is open is
   replaced there by the new chat.
-- **Chat** is Stream's views (`@stream-io/stream-agents-react`) over the conversation's
-  `AgentSessionState`. `MessageList` lays it out in turns: a question moves to the top and shows at once,
+- **Chat** is Stream's `AgentSessionView` (`@stream-io/stream-agents-react`) over the conversation's
+  `AgentSessionState`, with Juno's own parts in its slots (`ChatView.tsx`). It lays the conversation out in turns: a question moves to the top and shows at once,
   and its reply writes itself out below it, with the model's reasoning as it thinks
   (reassembled from the live updates by the SDK's `LiveReasoning`), each tool call as it runs,
   and the answer streaming in. Older messages load as you scroll up. Under a finished reply you
   can copy, share and rate it; ratings stay in the page, as the router takes none yet. The
-  composer floats over the bottom of the conversation, which fades away under it, and its
-  options offer Think harder, which asks with a higher `reasoning_effort`.
+  conversation fades away above the composer, whose options offer Think harder, which asks with a
+  higher `reasoning_effort`. When the session can't open, a line over the conversation says why,
+  with Retry, and what was said and written stays.
 - **Incognito chat** is the dashed bubble at the top right of a new chat. Its session is created
   with `incognito: true`, so it has no channel, isn't listed or put in the URL, and Juno learns
   nothing from it; the state shows it from the session's socket, reasoning and tool calls
@@ -166,19 +167,25 @@ yarn build        # types, then the bundle
   inline as JPEG data URIs by `MessageComposer`, turned the way the camera held them. The question shows
   them at once; the router uploads them to the conversation's channel and writes them on the
   person's message, and the model sees them with that question's reply.
-- **Voice mode** is the waveform beside the composer. It starts voice on the open conversation,
-  so the agent joins its call with the chat so far, and everything said on the call lands back in
-  the chat. The session's one socket stays open and runs the tools, and a tool that asks first
-  asks on a card over the call. It is Stream's `VoiceView`, which joins the call and plays the
-  agent: its glow moves with the agent's voice in the brand's color and with yours in red, with a
-  word for what it is doing, captions, and a line under it when the agent fails on the call
-  (speech recognition, model or voice), as on Android. The microphone is asked for as voice mode
-  opens. Hang up, the
-  close button or Escape take the agent off the call and go back to the chat.
+- **Voice mode** is the waveform beside the composer. The first time, a dialog says what the
+  microphone is for before the browser asks for it (`useVoicePermission`). It starts voice on the
+  open conversation, so the agent joins its call with the chat so far, and everything said on the
+  call lands back in the chat, with a line for how long the call lasted. The session's one socket
+  stays open and runs the tools, and a tool that asks first asks on a card over the call. It is
+  Stream's `VoiceView` from `@stream-io/stream-agents-react/voice`, on the core's own audio-only
+  call client (no Stream Video SDK): the call plays the agent by itself, and where the browser
+  blocks its audio until a tap, a "Tap to hear the agent" button plays it. Its glow moves with the
+  agent's voice and with yours, with captions, and a line under it when the agent fails on the call
+  (speech recognition, model or voice). A call that could not be joined stays, with the reason and a
+  Retry button.
+- **The chat beside the call**: the chat button, or Escape, goes back to the chat with the call
+  going on. `VoiceCallBar` over the conversation has its time, mute and hang up, and goes back to
+  the call. When Juno shows something to answer, such as a seat selector, the call says so, and the
+  chat opens there (`revealTurnId`).
 - **The camera** button in voice mode shows Juno what the camera is pointing at, with a preview of
-  it. Ask "what's this?" and the agent's `vision` skill asks for what the camera showed at that
-  moment, which the session answers with the last few frames. The camera is asked for the first
-  time it is turned on.
+  it. The camera stays in the page: no video goes on the call. Ask "what's this?" and the agent's
+  `vision` skill asks for what the camera showed at that moment, which the session answers with the
+  last few frames. The camera is asked for the first time it is turned on.
 - **Tools in the page**, in `deviceTools.ts`, by the same names as on the phones:
   `get_local_context` (date, time, timezone, language), `get_location` (asks first; the
   browser's geolocation, and OpenStreetMap's Nominatim for the address, since a browser has no

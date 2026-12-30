@@ -110,14 +110,14 @@ describe('call client: client details', () => {
     });
   });
 
-  it('names the React Native SDK in X-Stream-Client', () => {
+  it('names the call client and its release in X-Stream-Client, whichever SDK calls', () => {
     const id = getStreamClientId({
       type: SdkType.REACT_NATIVE,
       major: '0',
       minor: '1',
       patch: '2',
     });
-    assert.equal(id, 'stream-video-react-native-v0.1.2');
+    assert.equal(id, 'stream-agents-video-v0.1.2');
   });
 });
 

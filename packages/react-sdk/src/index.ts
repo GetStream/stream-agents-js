@@ -20,7 +20,10 @@ export {
   MessageList,
   type MessageListProps,
 } from './session/message-list/MessageList.js';
+export { OlderMessagesLoadingView } from './session/message-list/OlderMessagesLoadingView.js';
+export { ScrollToLatestButton } from './session/message-list/ScrollToLatestButton.js';
 export {
+  ConnectionFailedBanner,
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
   DefaultSessionFooter,
@@ -30,6 +33,10 @@ export {
   SessionErrorState,
   type SessionErrorStateProps,
 } from './session/SessionStates.js';
+export {
+  VoiceCallStatusView,
+  type VoiceCallStatusViewProps,
+} from './session/VoiceCallStatusView.js';
 
 export {
   AgentHistoryLayout,
@@ -221,3 +228,9 @@ export * from './shared/message.js';
 export * from './shared/tools.js';
 export * from './shared/generative-ui.js';
 export * from './shared/composer.js';
+
+export {
+  SessionCameraPreview,
+  type SessionCameraPreviewProps,
+} from './camera/SessionCameraPreview.js';
+export { useSessionCamera } from './camera/useSessionCamera.js';

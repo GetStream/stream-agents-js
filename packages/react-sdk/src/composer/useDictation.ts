@@ -83,6 +83,8 @@ export const useDictation = ({
   const emitStart = useStableCallback(() => onStart?.());
   const emitEnd = useStableCallback(() => onEnd?.());
   const recognitionRef = useRef<SpeechRecognition | null>(null);
+  // As the browser says it, which `isRecording` follows a render later.
+  const isListening = useRef(false);
   const isSupported = isDictationAvailable();
   const language =
     languageOption ??
@@ -117,10 +119,12 @@ export const useDictation = ({
     };
     recognition.onerror = (event) => emitError(event.error);
     recognition.onend = () => {
+      isListening.current = false;
       setIsRecording(false);
       emitEnd();
     };
     recognition.onstart = () => {
+      isListening.current = true;
       setIsRecording(true);
       emitStart();
     };
@@ -131,13 +135,14 @@ export const useDictation = ({
       recognition.onstart = null;
       recognition.abort();
       recognitionRef.current = null;
+      isListening.current = false;
       // Its `onend` is gone, so the abort can't say it stopped listening.
       setIsRecording(false);
     };
   }, [continuous, emitEnd, emitError, emitStart, emitTranscript, language]);
 
   const start = useStableCallback(() => {
-    if (!recognitionRef.current || isRecording) {
+    if (!recognitionRef.current || isListening.current) {
       return;
     }
     try {
@@ -147,16 +152,18 @@ export const useDictation = ({
     }
   });
   const stop = useStableCallback(() => {
-    if (recognitionRef.current && isRecording) {
+    if (recognitionRef.current && isListening.current) {
       recognitionRef.current.stop();
     }
   });
   // Stops listening and drops what was heard since the last result.
   const cancel = useStableCallback(() => {
-    if (recognitionRef.current && isRecording) {
+    if (recognitionRef.current && isListening.current) {
       recognitionRef.current.abort();
     }
   });
-  const toggle = useStableCallback(() => (isRecording ? stop() : start()));
+  const toggle = useStableCallback(() =>
+    isListening.current ? stop() : start(),
+  );
   return { cancel, isRecording, isSupported, start, stop, toggle } as const;
 };

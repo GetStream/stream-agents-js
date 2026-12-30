@@ -14,7 +14,7 @@ import {
   playInSilentMode,
   rnVideo,
   type RNVideoRef,
-} from './optionalModules';
+} from '../../../internal/mediaPlayers';
 
 type PlaybackProps = { onEnd: () => void; paused: boolean; url: string };
 

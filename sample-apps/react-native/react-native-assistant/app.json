@@ -28,6 +28,14 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "The app saves the photos you download to your library.",
+          "granularPermissions": []
+        }
+      ],
+      [
         "@stream-io/stream-agents-react-native",
         {
           "dictationSpeechRecognitionUsageDescription": "$(PRODUCT_NAME) would like to access speech recognition to transcribe your voice.",

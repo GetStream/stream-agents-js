@@ -104,16 +104,18 @@ const ToolArguments = ({ text }: { readonly text: string }) => {
 
 /**
  * Asks the person a tool call's question, such as "Share your location?", with the agent's reason,
- * what allowing it shares and what the call will send (`arguments`), and an Allow and a Don't Allow
- * button. The buttons wait while the
- * answer is on its way (`isSending`), and one that could not be sent (`failed`) can be given again.
+ * what allowing it shares and what the call will send (`arguments`), and a Don't Allow and an Allow
+ * button. The buttons wait while the answer is on its way (`isSending`), and one that could not be
+ * sent (`failed`) can be given again.
  */
 export const ToolApprovalCard = ({
   approval,
   onDecide,
 }: ToolApprovalCardProps) => {
   const { t } = useAgentTranslation();
-  const card = useAgentTheme().messageParts?.approvalCard;
+  const { colors, messageParts } = useAgentTheme();
+  const { HandRaised } = useAIIcons();
+  const card = messageParts?.approvalCard;
   const busy = approval.isSending;
   const args = toolArgumentsText(approval.arguments);
   const decide = (allowed: boolean) => {
@@ -128,22 +130,22 @@ export const ToolApprovalCard = ({
           <ToolCardButton
             disabled={busy}
             label={
-              approval.allowTitle ?? t('toolCall.approval.allow.label', 'Allow')
-            }
-            onPress={() => decide(true)}
-            primary
-            style={card?.allowButton}
-            textStyle={card?.allowButtonText}
-          />
-          <ToolCardButton
-            disabled={busy}
-            label={
               approval.declineTitle ??
               t('toolCall.approval.dontAllow.label', "Don't Allow")
             }
             onPress={() => decide(false)}
             style={card?.declineButton}
             textStyle={card?.declineButtonText}
+          />
+          <ToolCardButton
+            disabled={busy}
+            label={
+              approval.allowTitle ?? t('toolCall.approval.allow.label', 'Allow')
+            }
+            onPress={() => decide(true)}
+            primary
+            style={card?.allowButton}
+            textStyle={card?.allowButtonText}
           />
         </>
       }
@@ -156,6 +158,7 @@ export const ToolApprovalCard = ({
             )
           : undefined
       }
+      icon={<HandRaised color={colors.accentPrimary} size={20} />}
       lines={approvalLines(approval)}
       style={card}
       testID="ai-tool-approval-card"

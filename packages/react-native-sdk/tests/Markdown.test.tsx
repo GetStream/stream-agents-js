@@ -7,9 +7,9 @@ import {
 import type { ComponentProps } from 'react';
 import {
   Platform,
-  StyleSheet,
   Text as RNText,
   View as RNView,
+  StyleSheet,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 

@@ -6,12 +6,25 @@ import type { AgentTheme } from '../theme/types';
 // The answer's text, from the design tokens: 17 on iOS and 16 on Android.
 const BODY_SIZE = primitives.typographyFontSizeMd;
 
-// A heading, scaled from the body, in semibold.
-const heading = (scale: number) => ({
-  fontSize: Math.round(BODY_SIZE * scale),
-  fontWeight: '600' as const,
-  lineHeight: Math.round(BODY_SIZE * scale * 1.25),
-});
+const LIST_MARKER_WIDTH = 24;
+
+const HEADING_LARGE = {
+  fontSize: primitives.typographyFontSizeLg,
+  fontWeight: '600',
+  lineHeight: primitives.typographyLineHeightRelaxed,
+} as const;
+
+const HEADING_MEDIUM = {
+  fontSize: BODY_SIZE,
+  fontWeight: '600',
+  lineHeight: primitives.typographyLineHeightNormal,
+} as const;
+
+const HEADING_SMALL = {
+  fontSize: primitives.typographyFontSizeSm,
+  fontWeight: '600',
+  lineHeight: primitives.typographyLineHeightNormal,
+} as const;
 
 export const getLocalStyles = (theme: AgentTheme) => {
   const colors = theme.colors;
@@ -57,7 +70,6 @@ export const getLocalStyles = (theme: AgentTheme) => {
     codeBlockWrapper: {
       backgroundColor: colors.backgroundCoreSurfaceDefault,
       borderRadius: 8,
-      marginVertical: 8,
       padding: 12,
     },
     codeBlockContainer: {
@@ -90,13 +102,13 @@ export const getLocalStyles = (theme: AgentTheme) => {
     em: {
       fontStyle: 'italic',
     },
-    heading: heading(1),
-    heading1: heading(2),
-    heading2: heading(1.5),
-    heading3: heading(1.17),
-    heading4: heading(1),
-    heading5: heading(0.83),
-    heading6: heading(0.67),
+    heading: HEADING_SMALL,
+    heading1: HEADING_LARGE,
+    heading2: HEADING_MEDIUM,
+    heading3: HEADING_SMALL,
+    heading4: HEADING_SMALL,
+    heading5: HEADING_SMALL,
+    heading6: HEADING_SMALL,
     hr: {
       backgroundColor: colors.borderCoreDefault,
       height: 1,
@@ -123,21 +135,22 @@ export const getLocalStyles = (theme: AgentTheme) => {
       padding: 3,
       paddingHorizontal: 5,
     },
-    list: {
-      marginBottom: 8,
-      marginTop: 8,
-    },
+    list: {},
     listItem: {
       flexDirection: 'row',
     },
     listItemBullet: {
-      fontSize: 20,
-      lineHeight: primitives.typographyLineHeightRelaxed,
+      color: colors.textPrimary,
+      fontSize: BODY_SIZE,
+      lineHeight: primitives.typographyLineHeightNormal,
+      minWidth: LIST_MARKER_WIDTH,
+      textAlign: 'center',
     },
     listItemNumber: {
+      color: colors.textPrimary,
       fontSize: BODY_SIZE,
-      fontWeight: '500',
-      lineHeight: primitives.typographyLineHeightRelaxed,
+      lineHeight: primitives.typographyLineHeightNormal,
+      minWidth: LIST_MARKER_WIDTH,
     },
     listItemText: {
       flexShrink: 1,
@@ -158,24 +171,11 @@ export const getLocalStyles = (theme: AgentTheme) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'flex-start',
-      marginBottom: 8,
-      marginTop: 8,
-    },
-    paragraphCenter: {
-      alignItems: 'flex-start',
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      marginBottom: 8,
-      marginTop: 8,
-      textAlign: 'center',
     },
     paragraphWithImage: {
       alignItems: 'flex-start',
       flex: 1,
       justifyContent: 'flex-start',
-      marginBottom: 8,
-      marginTop: 8,
     },
     strong: {
       fontWeight: 'bold',
@@ -190,7 +190,6 @@ export const getLocalStyles = (theme: AgentTheme) => {
       borderWidth: 1,
       flex: 1,
       flexDirection: 'row',
-      marginVertical: 8,
     },
     tableHeader: {
       backgroundColor: colors.backgroundCoreSurfaceDefault,
@@ -219,7 +218,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
     text: {
       color: colors.textPrimary,
       fontSize: BODY_SIZE,
-      lineHeight: primitives.typographyLineHeightRelaxed,
+      lineHeight: primitives.typographyLineHeightNormal,
     },
     textRow: {
       flexDirection: 'row',
@@ -233,6 +232,7 @@ export const getLocalStyles = (theme: AgentTheme) => {
     },
     view: {
       alignSelf: 'stretch',
+      gap: primitives.spacingSm,
     },
   });
 };

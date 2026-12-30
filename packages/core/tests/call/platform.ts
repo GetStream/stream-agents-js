@@ -1,4 +1,8 @@
+import { StateStore } from '@stream-io/state-store';
+
 import type {
+  AudioPlayback,
+  AudioPlaybackState,
   DeviceState,
   MediaPlatform,
   PlatformDetails,
@@ -570,8 +574,9 @@ export class FakePeerConnection extends EventTarget {
 export type PlatformOperation =
   | { op: 'createPeerConnection'; pc: FakePeerConnection }
   | { op: 'getMicrophone'; constraints: MediaTrackConstraints }
-  | { op: 'attachRemoteAudio'; sessionId: string }
-  | { op: 'detachRemoteAudio'; sessionId: string }
+  | { op: 'playback.attach'; sessionId: string }
+  | { op: 'playback.detach'; sessionId: string }
+  | { op: 'playback.dispose' }
   | { op: 'audioSession.start' }
   | { op: 'audioSession.stop' }
   | { op: 'clientDetails' };
@@ -628,9 +633,31 @@ export class FakePlatform implements MediaPlatform {
     return stream as unknown as MediaStream;
   }
 
-  attachRemoteAudio(_stream: MediaStream, sessionId: string): () => void {
-    this.operations.push({ op: 'attachRemoteAudio', sessionId });
-    return () => this.operations.push({ op: 'detachRemoteAudio', sessionId });
+  createAudioPlayback(): AudioPlayback {
+    const operations = this.operations;
+    return {
+      state: new StateStore<AudioPlaybackState>({
+        isBlocked: false,
+        isInterrupted: false,
+        outputDeviceId: undefined,
+      }),
+      attach: (_stream, sessionId) => {
+        operations.push({ op: 'playback.attach', sessionId });
+        return () => operations.push({ op: 'playback.detach', sessionId });
+      },
+      republished: () => undefined,
+      remoteLevel: () => null,
+      resume: async () => undefined,
+      setOutputDevice: async () => undefined,
+      keepUnlocked: () => undefined,
+      releaseUnlock: () => undefined,
+      microphoneReleased: () => undefined,
+      recoverStalled: () => undefined,
+      hasPlaying: () => false,
+      dispose: async () => {
+        operations.push({ op: 'playback.dispose' });
+      },
+    };
   }
 
   onNetworkChange(listener: (online: boolean) => void): () => void {

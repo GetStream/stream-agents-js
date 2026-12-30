@@ -7,14 +7,14 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   AgentChat,
   agentChatTransport,
-  LiveUI,
   type AgentTransportFeed,
+  LiveUI,
 } from '../src/chat.js';
 import {
-  StreamAgents,
   ConfigurationError,
-  Session,
   mergeOpenUIStatements,
+  Session,
+  StreamAgents,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
 import { TestChannel } from './chat-channel.js';

@@ -97,6 +97,7 @@ export const MessageComposerInputView = ({
   isAnswering: answering,
   leading,
   onSend,
+  isVoiceDisabled,
   onStartVoice,
   onStop,
   placeholder,
@@ -212,6 +213,7 @@ export const MessageComposerInputView = ({
             canSend={canSend}
             disabled={disabled}
             isAnswering={answering}
+            isVoiceDisabled={isVoiceDisabled}
             onStartVoice={onStartVoice}
             onStop={onStop}
           />

@@ -1,5 +1,5 @@
 import type { Turn, TurnUI } from '../session/conversation.js';
-import { messageField } from './message-field.js';
+import { messageField, turnIdOfMessage } from './message-field.js';
 
 /**
  * Overlays 0ms WebSocket `ui_delta` / `ui_completed` state from the turns of `session.state`
@@ -165,21 +165,6 @@ function showsLiveUI(message: object): boolean {
     messageField(message, 'generating') === true &&
     stored?.['status'] !== 'complete'
   );
-}
-
-function turnIdOfMessage(message: object): string | undefined {
-  const direct = messageField(message, 'turn_id');
-  if (typeof direct === 'string' && direct) {
-    return direct;
-  }
-  const runtime = messageField(message, 'support_runtime');
-  if (typeof runtime === 'object' && runtime !== null) {
-    const turnId = (runtime as Record<string, unknown>)['turn_id'];
-    if (typeof turnId === 'string' && turnId) {
-      return turnId;
-    }
-  }
-  return undefined;
 }
 
 function findLatestGeneratingAssistant(messages: readonly object[]): number {

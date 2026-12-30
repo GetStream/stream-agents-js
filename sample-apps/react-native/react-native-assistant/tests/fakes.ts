@@ -80,8 +80,12 @@ export class FakeSession {
       return {};
     },
   };
-  /** This app never starts voice on a session: voice mode is dictation. */
-  readonly voice = { startedHere: false };
+  /** Its voice, whose agent never gets to the call: no test here joins one. */
+  readonly voice = {
+    start: () => new Promise<void>(() => undefined),
+    startedHere: false,
+    stop: async () => undefined,
+  };
 
   /**
    * @param starting What the socket of a session handed back unstarted waits for to open, as

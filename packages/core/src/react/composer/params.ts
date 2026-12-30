@@ -56,8 +56,8 @@ export type Suggestion = {
   readonly prompt?: string | undefined;
   /**
    * The words on the card's button once the starters open into their list, such as "Check my
-   * calendar": the button asks `prompt` at once, where the view is given a way to. No button
-   * unless given.
+   * calendar": the button picks the starter as its card does, or asks `prompt` at once where the
+   * view is given a way to. No button unless given.
    */
   readonly actionTitle?: string | undefined;
 };

@@ -6,6 +6,14 @@ export interface Decision {
   readonly failed: boolean;
 }
 
+/** A sign-in that expired or failed and the person chose not to start again. */
+export const SIGN_IN_DISMISSED = Object.freeze({
+  status: 'declined',
+  isSending: false,
+  failed: false,
+  canRetry: false,
+});
+
 export const SENDING: Decision = Object.freeze({
   isSending: true,
   failed: false,

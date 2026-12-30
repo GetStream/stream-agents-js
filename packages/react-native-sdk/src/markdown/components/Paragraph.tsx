@@ -12,29 +12,19 @@ const hasNodeOfType = (content: unknown, type: string) =>
 export const Paragraph = ({
   children,
   styles,
-  node,
   state,
   paragraphNumberOfLines,
 }: MarkdownComponentProps) => {
   const paragraphStyle = useMemo(() => {
     let style: TextStyle | (TextStyle | undefined)[] | undefined =
-      (Array.isArray(node.content) ? node.content.length : 0) < 3 &&
-      hasNodeOfType(node.content, 'strong')
-        ? styles.paragraphCenter
-        : styles.paragraph;
+      styles.paragraph;
 
     if (state.withinList) {
       style = [style, styles.noMargin];
     }
 
     return style;
-  }, [
-    node.content,
-    state.withinList,
-    styles.paragraph,
-    styles.paragraphCenter,
-    styles.noMargin,
-  ]);
+  }, [state.withinList, styles.paragraph, styles.noMargin]);
 
   return (
     <Text style={paragraphStyle} numberOfLines={paragraphNumberOfLines}>

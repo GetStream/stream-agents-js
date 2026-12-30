@@ -1,8 +1,8 @@
 import { voiceToolApprovalOf } from '@stream-io/stream-agents/react';
-import type { VoiceToolApproval } from '@stream-io/stream-agents/video';
+import type { VoiceToolApproval } from '@stream-io/stream-agents/voice';
 
 import { cx } from '../internal/utils.js';
-import { ToolApprovalCard } from '../tools/ToolApprovalCard.js';
+import { ApprovalCard } from '../tools/ApprovalCard.js';
 
 export type VoiceToolApprovalCardProps = {
   /** What a tool asks before it runs, and how the answer is getting on: `voice.state`'s `pendingApproval`. */
@@ -21,9 +21,10 @@ export const VoiceToolApprovalCard = ({
   className,
   onDecide,
 }: VoiceToolApprovalCardProps) => (
-  <ToolApprovalCard
+  <ApprovalCard
     approval={voiceToolApprovalOf(approval)}
     className={cx('str-agents__voice-tool-approval', className)}
+    layout="call"
     onDecide={onDecide}
   />
 );

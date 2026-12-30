@@ -24,7 +24,7 @@ view, for an app moving over; "none" means there is no public view of that name.
 | `ToolAuthorizationCard`                                                     | `ToolAuthorizationCard`                          | `ToolAuthorizationCard`                  | `AIToolAuthorizationCard`                          |
 | `SourcesRow`                                                                | `SourcesRow`                                     | none                                     | inside `AIMessageParts`                            |
 | `popupSignIn`, `completeConnectorSignIn`                                    | `AIWebAuthentication.signIn`                     | none                                     | `createPopupAuthorizer`, `completeConnectorSignIn` |
-| `SessionErrorState`, `OfflineBanner`                                        | the same                                         | the same                                 | none                                               |
+| `SessionErrorState`, `ConnectionFailedBanner`, `OfflineBanner`              | the same                                         | the same                                 | none                                               |
 | `AgentHistoryView`                                                          | none                                             | none                                     | none                                               |
 | `AgentHistoryLayout`, `AgentHistoryToggle`, `useAgentHistoryLayout`         | none                                             | none                                     | none                                               |
 | `SuggestionCardDeck`                                                        | `SuggestionCardDeck`                             | `Suggestions`                            | `AISuggestions`                                    |
@@ -75,7 +75,7 @@ own, with no sanitiser dependency. An image in a reply's Markdown loads only whe
 
 Peers: `react` and `react-dom` 18 or newer, `@stream-io/stream-agents` and `stream-chat` 9 or 10
 (the conversation is kept in a Stream Chat channel). Optional peers, each needed only by its
-entry: `chart.js` for `/plugins/charts`; `prism-react-renderer` and `prismjs` for `/plugins/code`; `@stream-io/video-client` for `/voice`; `@openuidev/react-lang`, `@openuidev/react-ui`
+entry: `chart.js` for `/plugins/charts`; `prism-react-renderer` and `prismjs` for `/plugins/code`; `@openuidev/react-lang`, `@openuidev/react-ui`
 and `zod` 4.2 or newer for `/openui`, with `zustand`, a peer of `@openuidev/react-ui`; `@a2ui/web_core` and
 `@a2ui/react` for `/a2ui`.
 
@@ -115,7 +115,7 @@ Releases are cut with [Changesets](https://github.com/changesets/changesets): ev
 that changes this package adds a changeset (`yarn changeset` at the repository root), and the
 **Release** workflow (`release.yml`), run by hand from `main`, versions, publishes and tags the
 packages that have pending changesets. The package is released only as 0.x.y: a breaking change is a
-`minor`, everything else a `patch`. When the core's version leaves this package's peer range,
-Changesets releases this package too. Tags are `@stream-io/stream-agents-react@<version>`. The Release
+`minor`, everything else a `patch`. The peer dependency on the core is an exact version, so
+Changesets releases this package with every core release. Tags are `@stream-io/stream-agents-react@<version>`. The Release
 workflow builds `dist/` after the versions are set (`yarn build:libs`, the core first), then publishes. See
 [CONTRIBUTING.md](../../CONTRIBUTING.md) for the details.

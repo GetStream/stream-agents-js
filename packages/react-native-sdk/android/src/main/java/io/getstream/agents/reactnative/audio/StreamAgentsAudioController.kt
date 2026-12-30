@@ -25,6 +25,7 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.ReadableType
 import com.facebook.react.bridge.WritableMap
 import java.util.concurrent.Executor
+import kotlin.concurrent.thread
 
 /**
  * The audio of a voice call on `@stream-io/stream-agents/voice` (`NativeStreamAgentsAudio.ts`),
@@ -45,7 +46,9 @@ import java.util.concurrent.Executor
  * - **No WebRTC classes:** WebRTC records and plays through the mode and the communication device
  *   set here.
  *
- * Every piece of state is owned by the main thread.
+ * Every piece of state is owned by the main thread, except while [stop] gives the audio back: Android
+ * answers slowly while the microphone closes, so that runs on a thread of its own, and a start or
+ * stop that comes meanwhile waits for it.
  */
 class StreamAgentsAudioController(
   private val reactContext: ReactApplicationContext,
@@ -69,6 +72,8 @@ class StreamAgentsAudioController(
   /** Bumped by [stop], so a start that was cancelled while it waited for the service gives up. */
   private var startGeneration = 0
   private var serviceTimeout: Runnable? = null
+  private var isReleasing = false
+  private val afterRelease = ArrayDeque<() -> Unit>()
 
   // What the call took, so [releaseAudio] gives back exactly that.
   private var focusRequest: Any? = null
@@ -137,13 +142,13 @@ class StreamAgentsAudioController(
 
   fun start(options: ReadableMap?, promise: Promise) {
     val route = if (options?.getStringSafe("route") == "earpiece") DefaultRoute.EARPIECE else DefaultRoute.SPEAKER
-    main.post {
+    onceReleased {
       if (isStarted) {
         promise.resolve(null)
-        return@post
+        return@onceReleased
       }
       pendingStarts += promise
-      if (isStarting) return@post
+      if (isStarting) return@onceReleased
 
       if (!StreamAgentsAudioService.isDeclared(reactContext)) {
         rejectPendingStarts(
@@ -151,7 +156,7 @@ class StreamAgentsAudioController(
           "Voice needs @stream-io/react-native-webrtc-audio-only or @stream-io/react-native-webrtc, which this app was built without.",
           null,
         )
-        return@post
+        return@onceReleased
       }
 
       isStarting = true
@@ -248,7 +253,7 @@ class StreamAgentsAudioController(
 
   /** Hands the audio back. Safe to call when not started. Resolves `promise` when done. */
   fun stop(promise: Promise?) {
-    main.post {
+    onceReleased {
       startGeneration += 1
       val wasTaking = isStarting || isStarted
       isStarting = false
@@ -257,16 +262,32 @@ class StreamAgentsAudioController(
       StreamAgentsAudioService.onStartResult = null
       rejectPendingStarts(ERROR_STOPPED, "The voice call was stopped before its audio started.", null)
 
-      if (wasTaking) {
-        removeObservers()
-        stopService()
-        releaseAudio()
-        setKeepScreenOn(false)
-        log("stopped")
+      if (!wasTaking) {
+        resetCallState()
+        promise?.resolve(null)
+        return@onceReleased
       }
-      resetCallState()
-      promise?.resolve(null)
+      isStarted = false
+      isReleasing = true
+      stopService()
+      setKeepScreenOn(false)
+      thread(name = "StreamAgentsAudioRelease") {
+        removeObservers()
+        releaseAudio()
+        main.post {
+          log("stopped")
+          resetCallState()
+          isReleasing = false
+          promise?.resolve(null)
+          while (!isReleasing) (afterRelease.removeFirstOrNull() ?: break)()
+        }
+      }
     }
+  }
+
+  /** Runs `action` on the main thread, after the audio of the call before is given back. */
+  private fun onceReleased(action: () -> Unit) {
+    main.post { if (isReleasing) afterRelease.addLast(action) else action() }
   }
 
   private fun resetCallState() {
@@ -379,7 +400,7 @@ class StreamAgentsAudioController(
   fun setSpeakerOn(on: Boolean) {
     main.post {
       speakerOn = on
-      if (!isRouteApplied) return@post
+      if (!isRouteApplied || isReleasing) return@post
       applyRoute()
       emitRouteIfChanged()
     }

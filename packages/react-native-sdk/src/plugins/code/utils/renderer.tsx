@@ -1,4 +1,3 @@
-import React from 'react';
 import { Platform, Text } from 'react-native';
 
 import type {
@@ -11,8 +10,8 @@ import { createStyleObject } from 'react-syntax-highlighter/dist/esm/create-elem
 import { cssToRNTextStyle } from './converter';
 
 import {
-  CODE_FONT_SIZE,
   androidCodeLineHeight,
+  CODE_FONT_SIZE,
 } from '../../../internal/codeText';
 import { AndroidNativeRenderer } from '../AndroidNativeRenderer';
 import type { RNSheet, RNStyle, SyntaxHighlighterStylesheet } from '../types';

@@ -7,7 +7,7 @@ import type {
   AgentTransport,
   AgentTransportActivity,
 } from '../../chat/transport/types.js';
-import { PENDING_MESSAGE_ID, aiMessageOf } from '../../chat/messages/read.js';
+import { aiMessageOf, PENDING_MESSAGE_ID } from '../../chat/messages/read.js';
 import { activeToolCalls } from '../../chat/messages/active-calls.js';
 import {
   isAnswering,
@@ -16,16 +16,16 @@ import {
 } from '../../chat/messages/status.js';
 import { signInPageOf } from '../../chat/messages/sign-in.js';
 import {
-  isConsentOf,
   type ConsentConfirmation,
+  isConsentOf,
 } from '../../session/consent.js';
 import type {
+  AgentSessionResponseOptions,
+  AgentSessionStateOptions,
+  AgentSessionStateValue,
   AIMessage,
   AIToolCall,
   AIToolCallStatus,
-  AgentSessionStateOptions,
-  AgentSessionStateValue,
-  AgentSessionResponseOptions,
   Driver,
   MessagePart,
   SessionConnectionState,
@@ -62,6 +62,7 @@ import {
   type Failure,
   failureOf,
   SENDING,
+  SIGN_IN_DISMISSED,
 } from './decisions.js';
 import { Exchange } from './exchange.js';
 import { keptConsents } from './kept-consents.js';
@@ -260,6 +261,8 @@ class LiveConversation {
   private generation = 0;
   /** The replies the person stopped, which no longer count as being written. */
   private stopped = new Set<string>();
+  /** The latest reply written during a call. */
+  private replyOnCall: string | undefined;
   private error: Failure | undefined;
   private stopping: Promise<void> | undefined;
   private replyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -279,6 +282,14 @@ class LiveConversation {
 
   /** The answers to tool calls on their way, or that failed, by the call's id. */
   private decisions = new Map<string, Decision>();
+  /**
+   * The in-flight decision attempt per call: while one is running, `chat.decide` owns the
+   * router's verdict (including retrying with the call's ids), and a stale attempt cannot
+   * overwrite a newer one.
+   */
+  private readonly answering = new Map<string, object>();
+  /** The calls whose expired or failed sign-in the person dismissed, kept on this device. */
+  private readonly dismissedSignIns = new Set<string>();
 
   private connection: SessionConnectionState = Object.freeze({ kind: 'idle' });
   /** The chat's opening that `connecting` follows. */
@@ -370,7 +381,7 @@ class LiveConversation {
         return aiMessageOf(message, {
           agentId: described?.agent_id ?? '',
           voiceAgentId: described?.user_id ?? '',
-          person: session?.openedAs || described?.user_id || '',
+          person: session?.openedAs || described?.owner_user_id || '',
           isTurn: session !== undefined && !session.conversationId,
           reasoningText,
           began: (id, status, durationMs) => this.began(id, status, durationMs),
@@ -417,10 +428,14 @@ class LiveConversation {
         ({ session }) => {
           unheard?.();
           // The router took no answer for the call, as for one it no longer waits on, so its
-          // card offers to answer again.
-          unheard = session?.on('tool_approval_ignored', (event) =>
-            this.forget(text(event.frame, 'tool_call_id')),
-          );
+          // card offers to answer again. While `chat.decide` is still awaiting the router's
+          // verdict (such as retrying once the call arrives), `answer()` owns the outcome.
+          unheard = session?.on('tool_approval_ignored', (event) => {
+            const id = text(event.frame, 'tool_call_id');
+            if (!this.answering.has(id)) {
+              this.forget(id);
+            }
+          });
         },
       ),
       () => unheard?.(),
@@ -428,6 +443,9 @@ class LiveConversation {
     this.stops.push(
       followNetwork((gone) => {
         this.networkGone = gone;
+        if (!gone) {
+          this.resume();
+        }
         this.refresh();
       }),
     );
@@ -690,6 +708,11 @@ class LiveConversation {
   }
 
   declineToolAuthorization(toolCallId: string): void {
+    if (!this.closed && this.offersRetry(toolCallId)) {
+      this.dismissedSignIns.add(toolCallId);
+      this.refresh();
+      return;
+    }
     if (
       this.closed ||
       !this.offered(toolCallId, 'awaiting_authorization') ||
@@ -968,6 +991,19 @@ class LiveConversation {
     return opening;
   }
 
+  /**
+   * Goes on where the network was missing, now that it is back: sends the question that failed for
+   * it, under its id, which the router answers once, or opens the session that could not open.
+   */
+  private resume(): void {
+    const { connection, exchange } = this;
+    if (exchange?.state === 'failed' && exchange.isOffline) {
+      this.start(exchange.retryRequest(this.received));
+    } else if (connection.kind === 'failed' && connection.isOffline) {
+      this.open();
+    }
+  }
+
   /** Asks what `request` asks, as the kit's controller starts an exchange. */
   private start(request: Request): void {
     const id = ++this.generation;
@@ -1105,6 +1141,7 @@ class LiveConversation {
       this.exchange = undefined;
     } else {
       exchange.state = 'failed';
+      exchange.isOffline = this.networkGone || reachedNothing(error);
       this.error = this.failureOf(error);
     }
     this.refresh();
@@ -1263,6 +1300,18 @@ class LiveConversation {
     );
   }
 
+  /** Whether the sign-in of call `id` expired or failed and can be started again. */
+  private offersRetry(id: string): boolean {
+    return this.received.some((message) =>
+      message.parts.some(
+        (part) =>
+          part.type === 'tool' &&
+          part.call.id === id &&
+          part.call.authorization?.canRetry,
+      ),
+    );
+  }
+
   /** Starts sending an answer to call `id`, unless one is on its way already. */
   private deciding(id: string): boolean {
     if (this.decisions.get(id)?.isSending) {
@@ -1286,15 +1335,24 @@ class LiveConversation {
    * that went shows on its way until the conversation shows the call carried on.
    */
   private answer(id: string, work: () => Promise<boolean>): void {
+    const token = {};
+    this.answering.set(id, token);
     void (async () => {
       try {
-        if (!(await work())) {
-          this.forget(id);
+        const kept = await work();
+        if (this.answering.get(id) === token) {
+          this.answering.delete(id);
+          if (!kept) {
+            this.forget(id);
+          }
         }
       } catch {
-        if (!this.closed) {
-          this.decisions.set(id, DECISION_FAILED);
-          this.refresh();
+        if (this.answering.get(id) === token) {
+          this.answering.delete(id);
+          if (!this.closed && this.decisions.has(id)) {
+            this.decisions.set(id, DECISION_FAILED);
+            this.refresh();
+          }
         }
       }
     })();
@@ -1341,13 +1399,14 @@ class LiveConversation {
       exchange?.state === 'waiting'
         ? exchange.hiddenIn(this.received)
         : undefined;
+    const said = this.saidReply();
     const shown = this.received
       .filter(
         (message) =>
           !hidden?.has(message.id) &&
           !(this.stopped.has(message.id) && hasEmptyContent(message)),
       )
-      .map((message) => this.overlay(message));
+      .map((message) => this.overlay(message, message === said));
     const status = this.currentStatus(shown);
     const pending = this.pendingMessage();
     if (pending) {
@@ -1379,6 +1438,26 @@ class LiveConversation {
       isSwitchingBranch: this.switching !== undefined,
       ratings: current.ratings,
     });
+  }
+
+  /**
+   * The latest reply once an agent on a call has written all of it, during the call and after. The
+   * router keeps it open until the next one begins, as it does every reply the agent speaks.
+   */
+  private saidReply(): AIMessage | undefined {
+    const session = this.chat.state.getLatestValue().session;
+    const now = session?.state.getLatestValue();
+    const last = this.received.at(-1);
+    if (!last?.isGenerating || hasEmptyContent(last)) {
+      return undefined;
+    }
+    if (now?.isOnCall) {
+      this.replyOnCall = last.id;
+    }
+    return last.id === this.replyOnCall &&
+      (now?.activity.kind ?? 'idle') === 'idle'
+      ? last
+      : undefined;
   }
 
   /** What the agent is doing about the latest question, as the kit's controller reads it. */
@@ -1451,15 +1530,22 @@ class LiveConversation {
     return message;
   }
 
-  /** `message` with each answer on its way, or failed, on its call's card, and stopped once the person stopped it. */
-  private overlay(message: AIMessage): AIMessage {
-    const halted = message.isGenerating && this.stopped.has(message.id);
+  /**
+   * `message` with each answer on its way, or failed, on its call's card, and no longer being
+   * written once the person stopped it or all of it `isSaid`.
+   */
+  private overlay(message: AIMessage, isSaid: boolean): AIMessage {
+    const halted =
+      message.isGenerating && (isSaid || this.stopped.has(message.id));
     let key = halted ? 'stopped' : '';
     for (const part of message.parts) {
       const decision =
         part.type === 'tool' ? this.decisions.get(part.call.id) : undefined;
       if (decision && part.type === 'tool') {
         key += `|${part.call.id}:${decision.isSending ? 'sending' : ''}${decision.failed ? 'failed' : ''}`;
+      }
+      if (part.type === 'tool' && this.dismissedSignIns.has(part.call.id)) {
+        key += `|${part.call.id}:dismissed`;
       }
     }
     if (!key) {
@@ -1472,10 +1558,25 @@ class LiveConversation {
     const parts = message.parts.map((part): MessagePart => {
       const decision =
         part.type === 'tool' ? this.decisions.get(part.call.id) : undefined;
-      if (!decision || part.type !== 'tool') {
+      if (part.type !== 'tool') {
         return part;
       }
       const { call } = part;
+      if (this.dismissedSignIns.has(call.id) && call.authorization?.canRetry) {
+        return Object.freeze({
+          type: 'tool',
+          call: Object.freeze({
+            ...call,
+            authorization: Object.freeze({
+              ...call.authorization,
+              ...SIGN_IN_DISMISSED,
+            }),
+          }),
+        });
+      }
+      if (!decision) {
+        return part;
+      }
       return Object.freeze({
         type: 'tool',
         call: Object.freeze({

@@ -72,7 +72,7 @@ const Bowl = ({ color }: IconProps) => (
 );
 
 /** The starters of an empty conversation, in the brand's accent. */
-export const useStarters = (): Suggestion[] => {
+export const useSuggestions = (): Suggestion[] => {
   const {
     brand: { accent },
   } = useBrand();
@@ -109,18 +109,3 @@ export const useStarters = (): Suggestion[] => {
     [accent],
   );
 };
-
-/** The header's way to close the starters' list. */
-export const CloseIcon = ({ color }: IconProps) => (
-  <Svg
-    height={24}
-    stroke={color}
-    strokeLinecap="round"
-    strokeWidth={2}
-    viewBox="0 0 24 24"
-    width={24}
-  >
-    <Line x1={6} x2={18} y1={6} y2={18} />
-    <Line x1={18} x2={6} y1={6} y2={18} />
-  </Svg>
-);

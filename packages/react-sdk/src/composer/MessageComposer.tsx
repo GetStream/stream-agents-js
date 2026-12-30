@@ -1,9 +1,12 @@
-import type { AgentSessionState } from '@stream-io/stream-agents/chat';
+import type {
+  AgentSessionState,
+  VoiceCallsValue,
+} from '@stream-io/stream-agents/chat';
 import {
   type ChatOption,
   isAnswering,
-  statusShown,
   type SpeechToTextError,
+  statusShown,
   useComposerSend,
   useDictationFlow,
   useIsomorphicLayoutEffect,
@@ -88,6 +91,8 @@ export type MessageComposerProps = {
   readonly disabled?: boolean | undefined;
   readonly className?: string | undefined;
 };
+
+const liveSelector = ({ isLive }: VoiceCallsValue) => ({ isLive });
 
 const sourcesOf = (attachments: readonly ComposerAttachment[]) =>
   attachmentSources(attachments.map(({ file }) => file));
@@ -202,6 +207,18 @@ export const MessageComposer = ({
   // Support is known only in the browser: wait for mount so server and hydration markup match.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // The microphone is the call's while one is up. What was dictated until then is kept.
+  const { isLive } = useStateStore(state.voiceCalls, liveSelector);
+  const stopDictation = useStableCallback(() => {
+    flow.stop();
+    speech.stop();
+  });
+  const isDictating = dictation.phase === 'dictating';
+  useEffect(() => {
+    if (isLive && isDictating) {
+      stopDictation();
+    }
+  }, [isDictating, isLive, stopDictation]);
   const canDictate =
     enableVoiceDictation && mounted && speech.isSupported && !disabled;
   const denied =
@@ -210,7 +227,7 @@ export const MessageComposer = ({
   // The button pressed goes away as dictation starts, stops or ends: focus moves on to what
   // replaced it (stop while dictating, cancel while transcribing, the text after), unless the
   // person has moved it out of the composer meanwhile.
-  const microphoneLevel = useMicrophoneLevel(dictation.phase === 'dictating');
+  const microphoneLevel = useMicrophoneLevel(isDictating);
   const shownPhase = useRef(dictation.phase);
   useIsomorphicLayoutEffect(() => {
     if (shownPhase.current === dictation.phase) {
@@ -530,10 +547,7 @@ export const MessageComposer = ({
             flow.send();
             speech.stop();
           }}
-          onStop={() => {
-            flow.stop();
-            speech.stop();
-          }}
+          onStop={stopDictation}
           level={microphoneLevel}
           phase={dictation.phase}
         />
@@ -571,6 +585,7 @@ export const MessageComposer = ({
             ) : null
           }
           onSend={send}
+          isVoiceDisabled={isLive}
           onStartVoice={onStartVoice}
           onStop={() => state.interrupt()}
           placeholder={
@@ -580,7 +595,7 @@ export const MessageComposer = ({
             enableVoiceDictation ? (
               <ComposerInputTrailingView
                 composer={composer}
-                disabled={disabled}
+                disabled={disabled || isLive}
                 onStartDictation={canDictate ? () => speech.start() : undefined}
               />
             ) : null

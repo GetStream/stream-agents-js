@@ -71,15 +71,16 @@ export function formatMinutesAndSeconds(
 }
 
 /**
- * A tool call's duration: tenths below a second ("0.4s"), then minutes and seconds, in `locale`'s
- * language, English when it is left out.
+ * A tool call's duration: tenths below ten seconds ("0.4s", "1.2s"), then minutes and seconds, in
+ * `locale`'s language, English when it is left out.
  */
 export function formatCallDuration(
   durationSeconds: number,
   locale: string | undefined = 'en',
 ): string {
-  return durationSeconds < 1
-    ? unit(locale, Math.round(durationSeconds * 10) / 10, 'second')
+  const tenths = Math.round(durationSeconds * 10) / 10;
+  return tenths < 10
+    ? unit(locale, tenths, 'second')
     : formatMinutesAndSeconds(Math.round(durationSeconds), locale);
 }
 

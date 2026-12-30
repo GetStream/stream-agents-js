@@ -20,7 +20,11 @@ export class TurnMessages {
   /** Each message as last made, by its first turn's id, with what it was made of. */
   private made = new Map<string, Made>();
 
-  /** `think` takes each round of a reply's thinking, as a kept reply's live update carries it. */
+  /**
+   * `userId` is the person the session is with, or the empty string when nobody is named: a
+   * call then waits for whoever is looking. `think` takes each round of a reply's thinking, as a kept
+   * reply's live update carries it.
+   */
   constructor(
     userId: string,
     think: (message: { id: string; reasoning: unknown }) => void,
@@ -139,6 +143,7 @@ export class TurnMessages {
       ai_generated: true,
       generating,
       turn_id: first.id,
+      turn_ids: turns.map((turn) => turn.id),
       ...(ui
         ? {
             ai_ui: {
@@ -259,7 +264,7 @@ function toolStep(
     ...(finished ? { duration_ms: call.duration_ms } : {}),
     ...(asking && approval
       ? {
-          target_user_id: userId,
+          ...(userId ? { target_user_id: userId } : {}),
           approval: {
             title: approval.title,
             ...(approval.message ? { message: approval.message } : {}),

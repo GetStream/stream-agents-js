@@ -15,16 +15,16 @@ import { inspect } from 'node:util';
 
 import {
   Agent,
-  StreamAgents,
   ConfigurationError,
-  Edge,
-  SocketClosedError,
-  daytona,
-  userIdOf,
   type ConnectorDeclaration,
+  daytona,
   type Declaration,
+  Edge,
   type Folder,
   type Schemas,
+  SocketClosedError,
+  StreamAgents,
+  userIdOf,
 } from '../src/index.js';
 import { loadFolder } from '../src/node.js';
 import { inPage } from './device.js';
@@ -1535,6 +1535,38 @@ describe('Agent', () => {
         }
       });
 
+      it('sends agents as the router takes them, an empty list included, and none when agent.yaml names none', async () => {
+        const body = await synced(
+          'name: jean\nmode: text\nagents:\n  - config: billing\n    tool: ask_billing\n    description: Answers questions about invoices.\n    timeout_ms: 60000\n    max_tool_rounds: 4\n',
+        );
+        assert.deepEqual(body['agents'], [
+          {
+            config: 'billing',
+            tool: 'ask_billing',
+            description: 'Answers questions about invoices.',
+            timeout_ms: 60000,
+            max_tool_rounds: 4,
+          },
+        ]);
+
+        const emptied = await synced('name: jean\nagents: []\n');
+        assert.deepEqual(emptied['agents'], []);
+
+        const silent = await synced('name: jean\nllm: llm-fast\n');
+        assert.equal('agents' in silent, false);
+      });
+
+      it('sends moderation when set to true or false, and omits it when absent', async () => {
+        const enabled = await synced('name: jean\nmoderation: true\n');
+        assert.equal(enabled['moderation'], true);
+
+        const disabled = await synced('name: jean\nmoderation: false\n');
+        assert.equal(disabled['moderation'], false);
+
+        const silent = await synced('name: jean\nllm: llm-fast\n');
+        assert.equal('moderation' in silent, false);
+      });
+
       it('refuses limits Go would refuse, naming what is wrong', async () => {
         for (const [declared, reason] of [
           ['limits: 5\n', /limits is a mapping/],
@@ -1618,7 +1650,7 @@ describe('Agent', () => {
             '  memory_gb: 4',
             '  network: true',
             '  allowed_domains: [api.example.com]',
-            '  network_allow_list: [10.0.0.0/8]',
+            '  network_allow_list: [203.0.113.0/24]',
             '',
           ].join('\n'),
         );
@@ -1629,7 +1661,7 @@ describe('Agent', () => {
           memory_gb: 4,
           network: true,
           allowed_domains: ['api.example.com'],
-          network_allow_list: ['10.0.0.0/8'],
+          network_allow_list: ['203.0.113.0/24'],
         });
       });
 

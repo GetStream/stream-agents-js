@@ -1,7 +1,6 @@
 import type { StateStore } from '@stream-io/state-store';
 import { useStateStore } from '@stream-io/stream-agents/react';
 import type { VoiceSession, VoiceState } from '@stream-io/stream-agents/voice';
-import React from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import StreamAgentsCameraPreview from '../native-specs/StreamAgentsCameraPreviewNativeComponent';

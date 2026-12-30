@@ -66,7 +66,7 @@ The packages are versioned independently and all stay on `0.x.y`:
 
 Never pick `major`: it would move the package to `1.0.0`. CI (`yarn changeset:check`) and the release workflow both reject it.
 
-When a package's peer dependency on another workspace package moves out of range, Changesets gives the dependent a `patch` bump automatically.
+The React and React Native SDKs depend on an exact version of the core (`workspace:*`), so every core release also releases both of them: Changesets gives each a `patch` bump automatically.
 
 ## Releasing
 

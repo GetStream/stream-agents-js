@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
-import type { RpcCall } from '../helpers/fake-sfu.js';
-import { joinAndPublish, scenario, SVJS, useFakeClock } from './harness.js';
+import type { FakeStreamBackend, RpcCall } from '../helpers/fake-sfu.js';
+import {
+  joinAndPublish,
+  scenario,
+  SVJS,
+  useFakeClock,
+  watchRequests,
+} from './harness.js';
 import { PLATFORM_DETAILS } from './platform.js';
 
 /*
@@ -17,8 +23,32 @@ type TraceRecord = [string, string | null, unknown, number];
 const traces = (call: RpcCall<'SendStats'>): TraceRecord[] =>
   JSON.parse(call.request.rtcStats) as TraceRecord[];
 
-const scheduled = (calls: RpcCall<'SendStats'>[]) =>
-  calls.filter((c) => c.request.telemetry === undefined);
+/** The `call.leaveReason` traces the reports carried. */
+const leaveReasons = (calls: RpcCall<'SendStats'>[]) =>
+  calls
+    .flatMap(traces)
+    .filter(([tag]) => tag === 'call.leaveReason')
+    .map(([, , reason]) => reason);
+
+/**
+ * Moves the clock to each time in `due`, in ms after the join, and waits there for the report
+ * sent then. The client skips a report while the one before is in flight, so the clock must not
+ * run ahead of them.
+ */
+async function advanceThroughReports(
+  fake: FakeStreamBackend,
+  clock: ReturnType<typeof useFakeClock>,
+  due: readonly number[],
+): Promise<void> {
+  // the connection time, sent right after the join
+  await fake.waitForRpc('SendStats');
+  let elapsed = 0;
+  for (const [i, at] of due.entries()) {
+    await clock.advance(at - elapsed);
+    elapsed = at;
+    await fake.waitForRpc('SendStats', i + 2);
+  }
+}
 
 describe('stats', () => {
   scenario(
@@ -29,12 +59,15 @@ describe('stats', () => {
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
+      const sentAt = watchRequests(t, '/SendStats');
       await call.join({ create: true });
       const joinedAt = fake.socket.received[0]?.at ?? 0;
-      await clock.advance(17_000);
+      const due = [1500, 4500, 7500, 12500, 14500, 16500];
+      await advanceThroughReports(fake, clock, due);
+      await clock.advance(500);
       assert.deepEqual(
-        scheduled(fake.calls('SendStats')).map((c) => c.at - joinedAt),
-        [1500, 4500, 7500, 12500, 14500, 16500],
+        sentAt.map((at) => at - joinedAt),
+        [0, ...due], // the connection time first
       );
     },
     { fake: { reportingIntervalMs: 2000 } },
@@ -104,7 +137,7 @@ describe('stats', () => {
       const clock = useFakeClock(t);
       await call.join({ create: true });
       await fake.waitForRpc('SetPublisher');
-      await clock.advance(5000);
+      await advanceThroughReports(fake, clock, [1500, 4500]);
       const tags = fake
         .calls('SendStats')
         .flatMap((c) => traces(c).map((r) => r[0]));
@@ -128,7 +161,7 @@ describe('stats', () => {
       const { fake, call } = world;
       const clock = useFakeClock(t);
       await call.join({ create: true });
-      await clock.advance(5000);
+      await advanceThroughReports(fake, clock, [1500, 4500]);
       const tags = fake
         .calls('SendStats')
         .flatMap((c) => traces(c).map((r) => r[0]));
@@ -163,16 +196,13 @@ describe('stats', () => {
     async (world) => {
       const { fake, call } = world;
       await joinAndPublish(world);
-      const before = fake.calls('SendStats').length;
       await call.leave({ reason: 'done talking' });
-      await fake.waitForRpc('SendStats', before + 1);
-      const last = fake.calls('SendStats').slice(before);
-      const reasons = last.flatMap((c) =>
-        traces(c)
-          .filter((r) => r[0] === 'call.leaveReason')
-          .map((r) => r[2]),
+      // a report from before the leave can still be on its way, so wait for the one that counts
+      await fake.waitFor(
+        () => leaveReasons(fake.calls('SendStats'))[0],
+        'a report with the leave reason',
       );
-      assert.deepEqual(reasons, ['done talking']);
+      assert.deepEqual(leaveReasons(fake.calls('SendStats')), ['done talking']);
     },
   );
 });

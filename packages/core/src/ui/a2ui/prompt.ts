@@ -13,10 +13,10 @@ import type {
 import {
   checkBlueprint,
   extractFence,
+  UI_BLUEPRINTS_HEADING,
   uiOpening,
   uiPascalName,
   uiRules,
-  UI_BLUEPRINTS_HEADING,
 } from '../prompt-parts.js';
 import { checkA2UIProgram } from './check.js';
 import { A2UI_CATALOG_ID, A2UI_FENCE } from './constants.js';

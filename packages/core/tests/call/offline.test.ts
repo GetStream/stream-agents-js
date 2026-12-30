@@ -3,11 +3,11 @@ import { describe } from 'node:test';
 
 import { WebsocketReconnectStrategy } from '../helpers/fake-sfu.js';
 import {
-  useRunningClock,
   joinAndPublish,
   scenario,
   SVJS,
   useFakeClock,
+  useRunningClock,
 } from './harness.js';
 
 /*

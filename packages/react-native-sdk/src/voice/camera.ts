@@ -1,5 +1,5 @@
 import {
-  CallFailedError,
+  cameraError,
   CameraFrames,
   ConfigurationError,
 } from '@stream-io/stream-agents';
@@ -30,31 +30,6 @@ const notOptedIn = (): ConfigurationError =>
       '@stream-io/stream-agents-react-native (or declare NSCameraUsageDescription and CAMERA, as ' +
       'its README says), and build the app again',
   );
-
-/**
- * Why the camera can't be had, or went off, from `StreamAgentsCamera`'s failure code: one of
- * `no-camera`, `no-permission`, `in-use`, `disabled`, `disconnected` or `error`.
- */
-export const cameraError = (code: unknown, cause?: unknown): Error => {
-  const failed = (message: string) =>
-    new CallFailedError(
-      cause === undefined ? new Error(message) : new Error(message, { cause }),
-    );
-  switch (code) {
-    case 'no-camera':
-      return failed('this device has no camera to look through');
-    case 'no-permission':
-      return failed('the camera permission was not given');
-    case 'in-use':
-      return failed('another app has the camera');
-    case 'disabled':
-      return failed('a device policy turned the camera off');
-    case 'disconnected':
-      return failed('the camera went away');
-    default:
-      return cause instanceof Error ? cause : failed('the camera failed');
-  }
-};
 
 /**
  * Asks for the camera where the person has not answered yet: iOS asks natively, Android with

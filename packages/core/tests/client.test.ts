@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  StreamAgents,
   ConfigurationError,
   RouterError,
   SocketClosedError,
+  StreamAgents,
   StreamAgentsError,
 } from '../src/index.js';
-import { TestRouter, bearerClaimsOf } from './router.js';
+import { bearerClaimsOf, TestRouter } from './router.js';
 import { useFakeClock } from './clock.js';
 
 describe('StreamAgents', () => {

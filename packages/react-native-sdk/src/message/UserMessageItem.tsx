@@ -1,4 +1,6 @@
-import { useContext } from 'react';
+import type { MessageAttachment } from '@stream-io/stream-agents/chat';
+import { isMediaAttachment } from '@stream-io/stream-agents/react';
+import { useContext, useMemo } from 'react';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAIIcons } from '../icons';
@@ -10,11 +12,18 @@ import { EditingComposerContext } from '../session/editing';
 import { useAgentTranslation } from '../i18n';
 import { useAgentTheme } from '../theme/context';
 import { AIBranchSwitcher } from './AIBranchSwitcher';
+import { VideoPlayback } from './media/VideoPlayback';
+import { MessageMediaView } from './MessageMediaView';
+
+// A video needs a player in the app; without one it is a file, which opens where the device plays it.
+const isMedia = (attachment: MessageAttachment) =>
+  isMediaAttachment(attachment) &&
+  (attachment.kind !== 'video' || VideoPlayback !== undefined);
 
 export type UserMessageItemProps = UserMessageParams;
 
 /**
- * A message the person sent: its attachments, then its text in a bubble on the trailing side, and
+ * A message the person sent: its photos and videos, its other attachments, then its text in a bubble on the trailing side, and
  * a ‹ i/n › switcher under it when it has several versions. With `onEdit`, its edit button puts
  * the text in the composer of the `MessageList` around it, and sending from there saves the edit.
  */
@@ -26,10 +35,18 @@ export const UserMessageItem = ({
 }: UserMessageItemProps) => {
   const { t } = useAgentTranslation();
   const { colors, message, shapes } = useAgentTheme();
-  const { Attachment = AIMessageAttachmentView } = useComponentOverrides();
+  const {
+    Attachment = AIMessageAttachmentView,
+    MessageMedia = MessageMediaView,
+  } = useComponentOverrides();
   const { Edit } = useAIIcons();
   const composer = useContext(EditingComposerContext);
   const styles = message?.userMessage;
+  const media = useMemo(() => attachments.filter(isMedia), [attachments]);
+  const files = useMemo(
+    () => attachments.filter((attachment) => !isMedia(attachment)),
+    [attachments],
+  );
   const edit =
     onEdit && composer ? () => composer.startEditing(text, onEdit) : undefined;
 
@@ -38,9 +55,22 @@ export const UserMessageItem = ({
       style={[defaultStyles.container, styles?.container]}
       testID="ai-user-message"
     >
-      {attachments.length > 0 ? (
+      {media.length > 0 ? (
+        <View
+          key={media[0]?.url}
+          style={[
+            defaultStyles.media,
+            media.length === 1 && (files.length > 0 || text !== '')
+              ? defaultStyles.single
+              : null,
+          ]}
+        >
+          <MessageMedia attachments={media} role="user" />
+        </View>
+      ) : null}
+      {files.length > 0 ? (
         <View style={[defaultStyles.attachments, styles?.attachments]}>
-          {attachments.map((attachment, index) => (
+          {files.map((attachment, index) => (
             <Attachment
               attachment={attachment}
               key={`${index}-${attachment.url ?? ''}`}
@@ -72,7 +102,8 @@ export const UserMessageItem = ({
               {
                 borderRadius: shapes.userBubble,
                 backgroundColor:
-                  message?.userMessageBackground ?? USER_MESSAGE_BACKGROUND,
+                  message?.userMessageBackground ??
+                  colors.messageBubbleBgOutgoing,
               },
               styles?.bubble,
             ]}
@@ -81,7 +112,11 @@ export const UserMessageItem = ({
               selectable
               style={[
                 defaultStyles.text,
-                { color: message?.userMessageText ?? USER_MESSAGE_TEXT },
+                {
+                  color:
+                    message?.userMessageText ??
+                    colors.messageBubbleTextOutgoing,
+                },
                 styles?.text,
               ]}
             >
@@ -95,17 +130,14 @@ export const UserMessageItem = ({
   );
 };
 
-// The design tokens' default surface and text.
-const USER_MESSAGE_BACKGROUND = '#EBEEF1';
-const USER_MESSAGE_TEXT = '#1A1B25';
-
 const defaultStyles = StyleSheet.create({
   // One under the other.
   attachments: { alignItems: 'flex-end', gap: 8 },
   bubble: {
     flexShrink: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    maxWidth: 264,
+    paddingHorizontal: primitives.spacingSm,
+    paddingVertical: primitives.spacingXs,
   },
   container: {
     alignItems: 'flex-end',
@@ -113,6 +145,9 @@ const defaultStyles = StyleSheet.create({
     paddingStart: 48,
   },
   editButton: { padding: 4 },
+  media: { alignItems: 'flex-end', alignSelf: 'stretch' },
+  // One alone stands further from the text than a stack, which has its label between them.
+  single: { marginBottom: primitives.spacingMd },
   row: {
     alignItems: 'flex-end',
     flexDirection: 'row',
@@ -121,7 +156,7 @@ const defaultStyles = StyleSheet.create({
   },
   text: {
     fontSize: primitives.typographyFontSizeMd,
-    lineHeight: primitives.typographyLineHeightRelaxed,
+    lineHeight: primitives.typographyLineHeightNormal,
     writingDirection: I18nManager.isRTL ? 'rtl' : 'ltr',
   },
 });

@@ -1,10 +1,10 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from 'react';
 
 import type { AgentHistoryItem, Tools } from '@stream-io/stream-agents';
@@ -25,9 +25,9 @@ import { aiCodePlugin } from '@stream-io/stream-agents-react/plugins/code';
 import { Account } from './Account';
 import { agents, Assistant, signIn } from './assistant';
 import {
-  useChatScreen,
   type ChatScreen,
   type ChatScreenDeps,
+  useChatScreen,
 } from './chatScreen';
 import { ChatView } from './ChatView';
 import { messageOf } from './errors';
@@ -123,6 +123,7 @@ function Assistant_() {
   const history = useAgentHistoryState(JUNO, { conversation });
   const [found, setFound] = useState<AgentHistoryItem>();
   const { title, isGone } = useOpenConversation(history, selected, found);
+  const [isCallShown, setCallShown] = useState(false);
 
   const open = (sessionId: string | undefined) => {
     setSelected(sessionId);
@@ -226,6 +227,7 @@ function Assistant_() {
       }
     >
       <Page
+        isCallShown={isCallShown}
         isIncognito={isIncognito}
         // Offered on a new chat, as an incognito one is: a kept conversation can't become one.
         onIncognito={selected === undefined ? toggleIncognito : undefined}
@@ -236,6 +238,7 @@ function Assistant_() {
           deps={isIncognito ? incognitoDeps : deps}
           key={opening.key}
           onCallOver={refresh}
+          onCallShown={setCallShown}
           onConversation={setConversation}
           onStarted={isIncognito ? () => undefined : started}
           sessionId={selected}
@@ -248,12 +251,15 @@ function Assistant_() {
 /** What the sidebar is beside, or over on a narrow window: the top bar and the conversation. */
 function Page({
   title,
+  isCallShown,
   isIncognito,
   onIncognito,
   onNewChat,
   children,
 }: {
   title: string | undefined;
+  /** Whether the call's screen is up, which covers the top bar too on a narrow window. */
+  isCallShown: boolean;
   isIncognito: boolean;
   /** Goes into an incognito chat or out of it, or undefined where that is not offered. */
   onIncognito: (() => void) | undefined;
@@ -264,7 +270,7 @@ function Page({
   useSidebarShortcut();
   return (
     <div className={`main ${layout?.isOverlay ? 'narrow' : 'wide'}`}>
-      <header className="top-bar">
+      <header className="top-bar" inert={isCallShown && !!layout?.isOverlay}>
         <AgentHistoryToggle />
         <h1>{isIncognito ? 'Incognito chat' : (title ?? 'Juno')}</h1>
         {/* The sidebar has its own while it is open. */}
@@ -327,14 +333,17 @@ function ConversationPane({
   onStarted,
   onConversation,
   onCallOver,
+  onCallShown,
 }: {
   sessionId: string | undefined;
   deps: ChatScreenDeps;
   onStarted: (sessionId: string) => void;
   /** Hears the conversation's state once it is made, and undefined as it is left. */
   onConversation: (state: AgentSessionState | undefined) => void;
-  /** Hears voice mode close, or the conversation left during a call. */
+  /** Hears a call end, or the conversation left during one. */
   onCallOver: () => void;
+  /** Hears the call's screen come up and go. */
+  onCallShown: (isShown: boolean) => void;
 }) {
   const screen = useChatScreen({ sessionId, deps, onStarted });
 
@@ -350,28 +359,39 @@ function ConversationPane({
   }, [screen, onConversation]);
 
   return screen ? (
-    <OpenConversation onCallOver={onCallOver} screen={screen} />
+    <OpenConversation
+      onCallOver={onCallOver}
+      onCallShown={onCallShown}
+      screen={screen}
+    />
   ) : null;
 }
 
 function OpenConversation({
   screen,
   onCallOver,
+  onCallShown,
 }: {
   screen: ChatScreen;
   onCallOver: () => void;
+  onCallShown: (isShown: boolean) => void;
 }) {
-  const { session, isVoiceShown } = useStore(screen);
+  const { isVoiceShown, voice } = useStore(screen);
+  useEffect(() => (voice ? onCallOver : undefined), [voice, onCallOver]);
   useEffect(() => {
-    if (isVoiceShown) return onCallOver;
-  }, [isVoiceShown, onCallOver]);
+    onCallShown(isVoiceShown);
+    return () => onCallShown(false);
+  }, [isVoiceShown, onCallShown]);
   return (
     // A card the agent shows, in writing or on the call, can give the conversation's session a tool.
     <ChatScreenContext value={screen}>
-      <ChatView screen={screen} />
+      {/* Behind the call's screen, out of the keyboard's and a screen reader's way. */}
+      <div className="chat-behind" inert={isVoiceShown}>
+        <ChatView screen={screen} />
+      </div>
       {/* Over the conversation in this pane on a wide window, over everything on a narrow one.
           Picking another conversation in the sidebar hangs up, as leaving this one does. */}
-      {isVoiceShown && <VoiceMode session={session} screen={screen} />}
+      {isVoiceShown && <VoiceMode screen={screen} />}
     </ChatScreenContext>
   );
 }
@@ -388,10 +408,12 @@ function screenDeps(tools: Tools, incognito: boolean): ChatScreenDeps {
     open: (sessionId) =>
       sessionId
         ? // Handed back before its socket opens, so its channel shows while the router carries it on.
-          sessions.attach(sessionId, { tools, start: false })
+          sessions.attach(sessionId, { tools, interim: true, start: false })
         : sessions.create({
             returnUrl: Assistant.returnUrl,
             tools,
+            // The person's words show on the call as they say them.
+            interim: true,
             ...(incognito ? { incognito } : {}),
             // Off leaves the UI instructions the backend chose out of this conversation.
             ...(cardsInNewConversations() ? {} : { ui: false }),

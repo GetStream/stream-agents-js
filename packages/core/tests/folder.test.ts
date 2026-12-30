@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
@@ -1556,6 +1556,186 @@ describe('loadFolder', () => {
         async () => loadFolder(await agentDir({ 'agent.yaml': declared })),
         (error: Error) =>
           error instanceof ConfigurationError && reason.test(error.message),
+        declared,
+      );
+    }
+  });
+
+  it('reads agents with the keys the router takes, an empty list included', async () => {
+    for (const [declared, children] of [
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    description: Answers questions about invoices.\n    timeout_ms: 60000\n    max_tool_rounds: -1\n  - {config: returns, tool: ask_returns}\n',
+        [
+          {
+            config: 'billing',
+            tool: 'ask_billing',
+            description: 'Answers questions about invoices.',
+            timeout_ms: 60000,
+            max_tool_rounds: -1,
+          },
+          { config: 'returns', tool: 'ask_returns' },
+        ],
+      ],
+      [
+        'agents: [{config: billing, tool: ask_billing, max_tool_rounds: 0}]\n',
+        [{ config: 'billing', tool: 'ask_billing', max_tool_rounds: 0 }],
+      ],
+      // Whether a value is in range is the router's to say, so it is sent as written.
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: 0\n',
+        [{ config: 'billing', tool: 'ask_billing', timeout_ms: 0 }],
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    description:\n    timeout_ms: ~\n',
+        [{ config: 'billing', tool: 'ask_billing' }],
+      ],
+      // A subagent written here, with no config of its own.
+      [
+        'agents:\n  - tool: ask_docs\n    description: Finds what the docs say.\n    instructions: |\n      Answer from the docs only.\n\n      # Name the page.\n    llm: llm-fast\n    tools:\n      - search_docs\n      - lookup\n    max_cost_micros: 500000\n    timeout_ms: 60000\n',
+        [
+          {
+            tool: 'ask_docs',
+            instructions: 'Answer from the docs only.\n\n# Name the page.\n',
+            llm: 'llm-fast',
+            tools: ['search_docs', 'lookup'],
+            description: 'Finds what the docs say.',
+            timeout_ms: 60000,
+            max_cost_micros: 500000,
+          },
+        ],
+      ],
+      [
+        'agents:\n  - {tool: ask_docs, instructions: Name the page., tools: [search_docs]}\n  - {tool: ask_poet, instructions: Rhyme., tools: []}\n  - {tool: ask_critic, instructions: Judge., tools: , llm: }\n',
+        [
+          {
+            tool: 'ask_docs',
+            instructions: 'Name the page.',
+            tools: ['search_docs'],
+          },
+          { tool: 'ask_poet', instructions: 'Rhyme.', tools: [] },
+          { tool: 'ask_critic', instructions: 'Judge.' },
+        ],
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    max_cost_micros: 1000\n',
+        [{ config: 'billing', tool: 'ask_billing', max_cost_micros: 1000 }],
+      ],
+      // Which settings go with a config is the router's to say.
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    llm: llm-fast\n',
+        [{ config: 'billing', tool: 'ask_billing', llm: 'llm-fast' }],
+      ],
+      ['agents: []\n', []],
+      ['agents:\nllm: llm-fast\n', undefined],
+      ['agents: null\n', undefined],
+      ['agents:\n  # later\n', undefined],
+    ] as const) {
+      const { settings } = await loadFolder(
+        await agentDir({ 'agent.yaml': declared }),
+      );
+      assert.deepEqual(settings?.agents, children, declared);
+    }
+  });
+
+  it('refuses agents it would otherwise have to guess at', async () => {
+    for (const [declared, reason] of [
+      ['agents: billing\n', /agents should be a list/],
+      ['agents:\n  config: billing\n', /agents should be a list/],
+      [
+        'agents:\n  - billing\n',
+        /agents.* mapping with a tool, and a config or instructions/,
+      ],
+      [
+        'agents:\n  - tool: ask_billing\n',
+        /agents.* mapping with a tool, and a config or instructions/,
+      ],
+      [
+        'agents:\n  - config: billing\n',
+        /agents.* mapping with a tool, and a config or instructions/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    timeout: 60000\n',
+        /unknown agents setting "timeout"/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    timeout_ms: 1m\n',
+        /agents\.timeout_ms must be a whole number/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    max_tool_rounds: 2.5\n',
+        /agents\.max_tool_rounds must be a whole number/,
+      ],
+      [
+        'agents:\n  - instructions: Name the page.\n',
+        /agents.* mapping with a tool, and a config or instructions/,
+      ],
+      [
+        'agents:\n  - config: billing\n    tool: ask_billing\n    instructions: Name the page.\n',
+        /agents.*"ask_billing" has a config or instructions, not both/,
+      ],
+      [
+        'agents:\n  - tool: ask_docs\n    instructions: Name the page.\n    max_cost_micros: 0.5\n',
+        /agents\.max_cost_micros must be a whole number/,
+      ],
+      [
+        'agents:\n  - tool: ask_docs\n    instructions: Name the page.\n    tools: search_docs\n',
+        /agents\.tools should be a list/,
+      ],
+      [
+        'agents:\n  - tool: ask_docs\n    instructions: Name the page.\n    tools:\n      - name: search_docs\n',
+        /agents\.tools is one value, not a list or a mapping/,
+      ],
+    ] as const) {
+      await assert.rejects(
+        async () => loadFolder(await agentDir({ 'agent.yaml': declared })),
+        (error: Error) =>
+          error instanceof ConfigurationError && reason.test(error.message),
+        declared,
+      );
+    }
+  });
+
+  it('reads moderation as a boolean, and omits it when unset', async () => {
+    for (const [declared, expected] of [
+      ['moderation: true\n', true],
+      ['moderation: false\n', false],
+      ['moderation: true # enable moderation\n', true],
+      ['moderation:\n', undefined],
+      ['moderation: null\n', undefined],
+      ['moderation: ~\n', undefined],
+      ['moderation:\n  # later\n', undefined],
+      ['', undefined],
+    ] as const) {
+      const folder = await loadFolder(
+        await agentDir({ 'agent.yaml': `name: concierge\n${declared}` }),
+      );
+      assert.equal(folder.settings?.moderation, expected, declared);
+      assert.equal(
+        'moderation' in (folder.settings ?? {}),
+        expected !== undefined,
+        declared,
+      );
+    }
+  });
+
+  it('refuses a moderation value that is not a boolean', async () => {
+    for (const declared of [
+      'moderation: "true"\n',
+      "moderation: 'false'\n",
+      'moderation: yes\n',
+      'moderation: 1\n',
+      'moderation: [true]\n',
+      'moderation: {enabled: true}\n',
+      'moderation:\n  enabled: true\n',
+    ]) {
+      await assert.rejects(
+        async () =>
+          loadFolder(
+            await agentDir({ 'agent.yaml': `name: concierge\n${declared}` }),
+          ),
+        (error: Error) =>
+          error instanceof ConfigurationError &&
+          /moderation must be true or false/.test(error.message),
         declared,
       );
     }

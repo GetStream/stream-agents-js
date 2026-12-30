@@ -10,16 +10,16 @@ import {
 import { SendStatsRequest } from '../../src/generated/sfu/video/sfu/signal_rpc/signal.js';
 import { SignalServerClient } from '../../src/generated/sfu/video/sfu/signal_rpc/signal.client.js';
 import {
-  ErrorCode,
-  FakeStreamBackend,
-  PeerType,
-  TrackType,
-  WebsocketReconnectStrategy,
   answerSdp,
+  ErrorCode,
+  type EventPayload,
+  FakeStreamBackend,
   participant,
+  PeerType,
   sfuEvents,
   subscriberOfferSdp,
-  type EventPayload,
+  TrackType,
+  WebsocketReconnectStrategy,
 } from '../helpers/fake-sfu.js';
 
 /*

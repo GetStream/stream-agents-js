@@ -37,19 +37,19 @@ import { useStateStore } from '@stream-io/stream-agents/react';
 import {
   type AgentSessionComponentFactory,
   AIReplyActionsView,
-  type AssistantMessageParams,
-  AssistantMessageItem,
   AITypingIndicatorView,
   type AIUIAction,
   aiUIActionJSON,
   AIUIHost,
+  AssistantMessageItem,
+  type AssistantMessageParams,
   isAnswering,
   MessageComposer,
   type MessageComposerFactory,
   MessageList,
   type MessageListActions,
-  type UserMessageParams,
   UserMessageItem,
+  type UserMessageParams,
 } from '@stream-io/stream-agents-react-native';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react-native/a2ui';
 import { AudioAttachment, AudioPlayerProvider } from 'stream-chat-expo';

@@ -16,6 +16,8 @@ export class Exchange {
   readonly at = Date.now();
   /** Whether it is on its way to the router, or went: a reply can only follow that. */
   isOut = false;
+  /** Whether it failed for want of the network, so it is sent again once that is back. */
+  isOffline = false;
   readonly pending:
     | {
         readonly text: string;

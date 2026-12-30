@@ -6,21 +6,22 @@ import { StateStore } from '@stream-io/state-store';
 
 import {
   AgentChat,
-  agentChatTransport,
   type AgentChatState,
+  agentChatTransport,
   type AgentTransportActivity,
   type AgentTransportFeed,
   type AgentTransportRequest,
 } from '../src/chat.js';
 import {
-  StreamAgents,
-  RouterError,
-  Session,
-  type Schemas,
-  type SessionState,
-  Tools,
   type CreateResponseOptions,
+  RouterError,
+  type Schemas,
+  Session,
+  type SessionState,
+  StreamAgents,
+  ToolApprovalIgnoredError,
   type ToolDecision,
+  Tools,
 } from '../src/index.js';
 import { messageField } from '../src/chat/message-field.js';
 import { captureLogs, quiet } from './logs.js';
@@ -126,8 +127,11 @@ class FakeSession {
   async interrupt() {
     this.interrupts += 1;
   }
-  decide(id: string, answer: ToolDecision) {
+  /** What `decideTaken` settles with: the router's verdict, here set by hand. */
+  verdict: Promise<void> = Promise.resolve();
+  decideTaken(id: string, answer: ToolDecision) {
     this.decided.push({ id, answer });
+    return this.verdict;
   }
   async close() {
     this.closed += 1;
@@ -433,6 +437,34 @@ describe('AgentChat', () => {
 
       await assert.rejects(chat.decide('call_1', { allowed: true }), /call_1/);
       assert.deepEqual(sessions[0]?.decided, []);
+    });
+
+    it('rejects with the router refusing the answer, rather than resolving once it is sent', async () => {
+      const channel = new TestChannel();
+      channel.latest = [
+        {
+          id: 'r1',
+          user: { id: 'agent-1' },
+          attachments: [waitingStep],
+          custom: { support_runtime: { command_id: 'q1' } },
+        } as Message,
+      ];
+      const { open, sessions } = opener(channel);
+      const chat = new AgentChat<Message>({ sessionId: 's1', open });
+      await chat.prepare();
+      sessions[0]!.verdict = Promise.reject(
+        new ToolApprovalIgnoredError(
+          'call_1',
+          'no call waits for this tool_approval',
+        ),
+      );
+
+      await assert.rejects(
+        chat.decide('call_1', { allowed: true }),
+        (raised: unknown) =>
+          raised instanceof ToolApprovalIgnoredError &&
+          raised.toolCallId === 'call_1',
+      );
     });
 
     it('tells the session who a shown call waits for', async () => {
@@ -1603,7 +1635,8 @@ describe('AgentChat over an incognito session', () => {
         id: 'sess_1',
         call_id: '',
         call_type: 'agent',
-        user_id: 'jlahey',
+        user_id: 'vision-agent',
+        owner_user_id: 'jlahey',
         agent_id: 'trips',
         state: 'live',
         incognito: true,
@@ -1951,6 +1984,52 @@ describe('AgentChat over an incognito session', () => {
     await chat.close();
   });
 
+  it('names nobody on a call waiting in a session nobody owns, with nobody signed in', async () => {
+    router.serve('POST', '/v1/agents/sessions', {
+      status: 201,
+      body: {
+        id: 'sess_1',
+        call_id: '',
+        call_type: 'agent',
+        user_id: 'vision-agent',
+        agent_id: 'trips',
+        state: 'live',
+        incognito: true,
+        created_at: '2026-11-18T09:00:00Z',
+      },
+    });
+    const tools = new Tools().register({
+      name: 'share_location',
+      description: 'Where the person is',
+      approval: { title: 'Share your location?' },
+      run: () => 'Lisbon',
+    });
+    const { chat, connection, shown } = await asked(tools);
+
+    connection.send({ type: 'responding', turn_id: 't1' });
+    connection.send({
+      type: 'tool_started',
+      tool_call_id: 'call_9',
+      tool: 'share_location',
+      turn_id: 't1',
+      started_at: '2026-11-18T09:00:01Z',
+    });
+    connection.send({
+      type: 'tool_call',
+      id: 'call_9',
+      name: 'share_location',
+      arguments: '{}',
+      turn_id: 't1',
+    });
+    await until(
+      () => shown().at(-1)?.steps[0]?.['status'] === 'awaiting_approval',
+      'the call never asked',
+    );
+
+    assert.equal('target_user_id' in shown().at(-1)!.steps[0]!, false);
+    await chat.close();
+  });
+
   it('asks the person about a call waiting for them on its step, and answers it through the session', async () => {
     const tools = new Tools().register<{ why: string }>({
       name: 'share_location',
@@ -1988,7 +2067,7 @@ describe('AgentChat over an incognito session', () => {
     assert.equal(
       step?.['target_user_id'],
       'jlahey',
-      "with nobody signed in, the session's user",
+      "with nobody signed in, the session's owner",
     );
     assert.deepEqual(step?.['approval'], {
       title: 'Share your location?',

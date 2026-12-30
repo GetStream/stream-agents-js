@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type DiningTable,
   isReservationOf,
+  type Reservation,
   RESERVE_TABLE,
   reserveTable,
-  type DiningTable,
-  type Reservation,
 } from '../src/reserveTable';
 
 const tables: DiningTable[] = [

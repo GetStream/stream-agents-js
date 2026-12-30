@@ -5,24 +5,157 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--str-agents__spacing-md);
   height: 100%;
-  padding: var(--str-agents__spacing-md);
   background: var(--str-agents__background-core-app);
   color: var(--str-agents__text-primary);
 }
 
-.str-agents__voice__stage {
-  flex: 1;
+.str-agents__voice__top-bar {
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  flex-shrink: 0;
   justify-content: center;
-  width: 100%;
+  gap: var(--str-agents__spacing-xxs);
+  min-height: 72px;
+  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
+  border-bottom: 1px solid var(--str-agents__border-core-subtle);
+  background: var(--str-agents__background-core-elevation-1);
+}
+
+.str-agents__voice__title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The line keeps its height, so the visual does not move once the call is started. */
+.str-agents__voice__status {
+  min-height: 1lh;
+  margin: 0;
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+
+.str-agents__voice__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
 }
 
+/* It scrolls when what is asked does not fit. Centered by its children's margins, so its top can
+   still be scrolled to then. */
+.str-agents__voice__stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--str-agents__spacing-xl);
+  min-height: 0;
+  padding: var(--str-agents__spacing-md);
+  overflow: hidden auto;
+}
+
+.str-agents__voice__stage > :first-child {
+  margin-block-start: auto;
+}
+
+.str-agents__voice__stage > :last-child {
+  margin-block-end: auto;
+}
+
+/* The visual alone has nothing to scroll to: only its halo reaches out of a short window. */
+.str-agents__voice__stage:has(> :only-child) {
+  overflow: hidden;
+}
+
+/* What waits for an answer stays in sight in a short window, over the visual and the camera. */
+.str-agents__voice__stage > .str-agents__tool-approval-card,
+.str-agents__voice__stage > .str-agents__voice-question {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.str-agents__voice__words {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-self: center;
+  gap: var(--str-agents__spacing-xs);
+  width: 100%;
+  max-width: calc(640px + 2 * var(--str-agents__spacing-md));
+  padding-inline: var(--str-agents__spacing-md);
+}
+
+.str-agents__voice-chat-prompt {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
+  border: 0;
+  border-radius: var(--str-agents__radius-xl);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  color: var(--str-agents__text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--str-agents__typography-font-size-md);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+  text-align: start;
+  animation: str-agents__voice-caption-in 0.2s ease-out;
+}
+
+.str-agents__voice-chat-prompt:hover {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-hover),
+    var(--str-agents__background-utility-hover)
+  );
+}
+
+.str-agents__voice-chat-prompt:active {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-pressed),
+    var(--str-agents__background-utility-pressed)
+  );
+}
+
+.str-agents__voice-chat-prompt:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+.str-agents__voice-chat-prompt > svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+  color: var(--str-agents__text-secondary);
+}
+
+.str-agents__voice-chat-prompt > .str-agents__icon--chat-fill {
+  color: var(--str-agents__accent-primary);
+}
+
+.str-agents__voice-chat-prompt__text {
+  flex: 1;
+  min-width: 0;
+}
+
 .str-agents__voice-indicator {
+  --str-agents__voice-indicator-size: min(256px, 50vw);
+
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -31,7 +164,13 @@
 
 .str-agents__voice-indicator__visual {
   width: min(320px, 70vw);
-  aspect-ratio: 1;
+}
+
+/* The globe draws about half as wide as its canvas, which reaches past the square it takes. */
+.str-agents__voice-indicator__visual.str-agents__voice-glow {
+  width: calc(var(--str-agents__voice-indicator-size) * 1.6);
+  height: calc(var(--str-agents__voice-indicator-size) * 1.6);
+  margin: calc(var(--str-agents__voice-indicator-size) * -0.3);
 }
 
 .str-agents__voice-indicator__label {
@@ -59,23 +198,57 @@
   overflow-y: auto;
 }
 
-.str-agents__voice-tool-approval,
 .str-agents__voice-question {
   width: min(480px, 100%);
 }
 
+/* A tool's question over the call. */
+.str-agents__tool-approval-card--call {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  gap: var(--str-agents__spacing-md);
+  width: 100%;
+  max-width: 400px;
+  padding: var(--str-agents__spacing-md);
+  background-color: var(--str-agents__background-core-elevation-1);
+  font-size: var(--str-agents__typography-font-size-md);
+}
+
+.str-agents__tool-approval-card--call
+  .str-agents__tool-approval-card__question {
+  display: flex;
+  gap: var(--str-agents__spacing-xs);
+}
+
+.str-agents__tool-approval-card--call
+  .str-agents__tool-approval-card__question
+  > svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+  color: var(--str-agents__accent-primary);
+}
+
+.str-agents__tool-approval-card--call .str-agents__tool-approval-card__actions {
+  justify-content: flex-end;
+}
+
 /* Two lines' room whether or not a caption is up, so the visual never moves. */
 .str-agents__voice-captions {
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  align-items: flex-end;
-  width: min(640px, 100%);
-  height: 64px;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 640px;
+  min-height: calc(
+    2 * var(--str-agents__typography-line-height-normal) + 2 *
+      var(--str-agents__spacing-sm)
+  );
 }
 
 .str-agents__voice-captions__text {
-  box-sizing: border-box;
-  width: 100%;
   margin: 0;
   padding: var(--str-agents__spacing-sm) var(--str-agents__spacing-md);
   border-radius: var(--str-agents__radius-caption-band);
@@ -84,30 +257,44 @@
   font-size: var(--str-agents__typography-font-size-md);
   line-height: var(--str-agents__typography-line-height-normal);
   text-align: center;
+  overflow-wrap: anywhere;
   opacity: 0;
-  transition: opacity 0.35s ease-out;
+  transition: opacity 0.2s ease-out;
 }
 
-.str-agents__voice-captions__text:empty {
-  display: none;
+/* The last three lines of a long caption, where the newest words are. */
+.str-agents__voice-captions__lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: 3lh;
+  overflow: hidden;
 }
 
 .str-agents__voice-captions__text--visible {
   opacity: 1;
+  animation: str-agents__voice-caption-in 0.2s ease-out;
 }
 
-.str-agents__voice-captions__text--person {
-  font-style: italic;
+@keyframes str-agents__voice-caption-in {
+  from {
+    opacity: 0;
+  }
 }
 
-.str-agents__voice-captions__text--muted {
+.str-agents__voice-captions__text--status {
   color: var(--str-agents__text-secondary);
 }
 
 .str-agents__voice-controls {
+  box-sizing: border-box;
   display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
   gap: var(--str-agents__spacing-xl);
-  margin-bottom: var(--str-agents__spacing-md);
+  min-height: 96px;
+  padding: var(--str-agents__spacing-md);
 }
 
 .str-agents__voice-controls__start {
@@ -115,6 +302,7 @@
 }
 
 .str-agents__voice-controls__button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
@@ -132,15 +320,34 @@
   height: 32px;
 }
 
-/* A muted microphone stands out from an ordinary call. */
+/* A muted microphone, or a camera in use, stands out from an ordinary call. */
 .str-agents__voice-controls__button[aria-pressed='true'] {
-  background-color: var(--str-agents__chrome-1000);
-  color: var(--str-agents__chrome-0);
+  background-color: var(--str-agents__background-core-inverse);
+  color: var(--str-agents__text-on-inverse);
 }
 
 .str-agents__voice-controls__button--hang-up {
-  background-color: var(--str-agents__accent-error);
-  color: var(--str-agents__base-white);
+  background-color: var(--str-agents__button-destructive-bg);
+  color: var(--str-agents__button-destructive-text-on-accent);
+}
+
+/* How much waits in the chat, over the top corner of its button. */
+.str-agents__voice-controls__badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 2px;
+  border: 2px solid var(--str-agents__badge-border);
+  border-radius: var(--str-agents__radius-full);
+  background: var(--str-agents__badge-bg-primary);
+  color: var(--str-agents__badge-text-on-accent);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
 }
 
 /* Over the button's own color. */
@@ -167,4 +374,203 @@
   background-color: var(--str-agents__background-utility-disabled);
   color: var(--str-agents__text-disabled);
   cursor: default;
+}
+
+/* What the camera shows while it is on, for the agent to look through: the corner of the stage
+   that a question under the visual leaves free. In the camera's own shape, wide or tall, within a
+   box that is smaller on a phone. */
+.str-agents__voice__camera {
+  position: absolute;
+  top: var(--str-agents__spacing-md);
+  right: var(--str-agents__spacing-md);
+  width: auto;
+  max-width: clamp(200px, 34%, 280px);
+  height: auto;
+  max-height: clamp(96px, 36%, 280px);
+  border-radius: var(--str-agents__radius-lg);
+}
+
+.str-agents__camera-preview {
+  display: block;
+  object-fit: cover;
+  background: var(--str-agents__background-core-elevation-1);
+}
+
+.str-agents__camera-preview--mirrored {
+  transform: scaleX(-1);
+}
+
+/* The browser blocked the agent's audio until a tap: the button that plays it. */
+.str-agents__voice__resume-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--str-agents__spacing-xs);
+}
+
+/* The call over the chat: VoiceCallBar. It folds open and shut, and what is under it moves along. */
+.str-agents__voice-call-bar {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.25, 0.1, 0.25, 1),
+    opacity 0.24s cubic-bezier(0.25, 0.1, 0.25, 1);
+  animation: str-agents__voice-call-bar-in 0.24s
+    cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.str-agents__voice-call-bar[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@keyframes str-agents__voice-call-bar-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .str-agents__voice-call-bar {
+    transition: opacity 0.15s ease-out;
+    animation: str-agents__voice-caption-in 0.15s ease-out;
+  }
+
+  .str-agents__voice-call-bar[inert] {
+    grid-template-rows: 1fr;
+  }
+}
+
+.str-agents__voice-call-bar__fold {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.str-agents__voice-call-bar__content {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  max-width: 928px;
+  margin: var(--str-agents__spacing-xs) auto 0;
+  width: calc(100% - 2 * var(--str-agents__spacing-md));
+  padding: var(--str-agents__spacing-xxs);
+  padding-inline-start: var(--str-agents__spacing-sm);
+  border-radius: var(--str-agents__radius-xl);
+  background-color: var(--str-agents__background-core-surface-subtle);
+  color: var(--str-agents__text-primary);
+}
+
+.str-agents__voice-call-bar__open {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--str-agents__spacing-sm);
+  min-width: 0;
+  min-height: 48px;
+  border-radius: var(--str-agents__radius-lg);
+  cursor: pointer;
+}
+
+.str-agents__voice-call-bar__open:hover {
+  opacity: 0.8;
+}
+
+.str-agents__voice-call-bar__open:focus-visible {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+/* The whole of the button opens the call, the globe too. */
+.str-agents__voice-call-bar__glow {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.str-agents__voice-call-bar__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.str-agents__voice-call-bar__title,
+.str-agents__voice-call-bar__status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.str-agents__voice-call-bar__title {
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-weight: var(--str-agents__typography-font-weight-semi-bold);
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+
+.str-agents__voice-call-bar__status {
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--str-agents__typography-line-height-tight);
+}
+
+/* The room to press around each round button. */
+.str-agents__voice-call-bar__button {
+  all: unset;
+  flex-shrink: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.str-agents__voice-call-bar__button > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--str-agents__radius-full);
+  background-color: var(--str-agents__button-secondary-bg);
+}
+
+.str-agents__voice-call-bar__button svg {
+  width: var(--str-agents__icon-size-md);
+  height: var(--str-agents__icon-size-md);
+}
+
+.str-agents__voice-call-bar__button[aria-pressed='true'] > span {
+  background-color: var(--str-agents__background-core-inverse);
+  color: var(--str-agents__text-on-inverse);
+}
+
+.str-agents__voice-call-bar__button--hang-up > span {
+  background-color: var(--str-agents__button-destructive-bg);
+  color: var(--str-agents__button-destructive-text-on-accent);
+}
+
+.str-agents__voice-call-bar__button:hover > span {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-hover),
+    var(--str-agents__background-utility-hover)
+  );
+}
+
+.str-agents__voice-call-bar__button:active > span {
+  background-image: linear-gradient(
+    var(--str-agents__background-utility-pressed),
+    var(--str-agents__background-utility-pressed)
+  );
+}
+
+.str-agents__voice-call-bar__button:focus-visible > span {
+  outline: 2px solid var(--str-agents__border-utility-focused);
+  outline-offset: 0;
+}
+
+/* The icon over the microphone's dialog: useVoicePermission. The rest is as the history's dialog. */
+.str-agents__voice-permission > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--str-agents__spacing-md);
+  color: var(--str-agents__text-tertiary);
 }

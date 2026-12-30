@@ -9,10 +9,10 @@ import { useAgentTheme } from '../../theme/context';
 
 // The bulb of "Think harder", in the colour of the chip it shows on.
 const ThinkHarderIcon = () => {
-  const { Reasoning } = useAIIcons();
+  const { ThinkHarder } = useAIIcons();
   const { chatOptions, colors } = useAgentTheme();
   return (
-    <Reasoning
+    <ThinkHarder
       color={chatOptions?.chipText ?? colors.accentPrimary}
       size={20}
     />

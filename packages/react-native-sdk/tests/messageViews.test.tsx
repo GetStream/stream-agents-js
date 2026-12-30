@@ -86,14 +86,14 @@ const attachment = (
 // address of "3" beside a fourth attachment with none, which is at index 3.
 const CLASHING = [
   attachment({
-    kind: 'image',
-    name: 'a.png',
-    url: 'https://cdn.example.com/a.png',
+    kind: 'file',
+    name: 'a.pdf',
+    url: 'https://cdn.example.com/a.pdf',
   }),
   attachment({
-    kind: 'image',
-    name: 'again.png',
-    url: 'https://cdn.example.com/a.png',
+    kind: 'file',
+    name: 'again.pdf',
+    url: 'https://cdn.example.com/a.pdf',
   }),
   attachment({ kind: 'file', name: 'three.pdf', url: '3' }),
   attachment({ kind: 'file', name: 'none.pdf' }),
@@ -452,8 +452,8 @@ describe('UserMessageItem', () => {
     const errors = reactErrorsWhile(() => {
       const { rerender } = render(view(CLASHING));
       expect(shownAttachments()).toEqual([
-        'file:a.png',
-        'file:again.png',
+        'file:a.pdf',
+        'file:again.pdf',
         'file:three.pdf',
         'file:none.pdf',
       ]);
@@ -461,7 +461,7 @@ describe('UserMessageItem', () => {
     });
 
     expect(shownAttachments()).toEqual([
-      'file:again.png',
+      'file:again.pdf',
       'file:three.pdf',
       'file:none.pdf',
     ]);
@@ -816,8 +816,8 @@ describe('AssistantMessageItem', () => {
     const errors = reactErrorsWhile(() => {
       const { rerender } = render(view(CLASHING));
       expect(shownAttachments()).toEqual([
-        'file:a.png',
-        'file:again.png',
+        'file:a.pdf',
+        'file:again.pdf',
         'file:three.pdf',
         'file:none.pdf',
       ]);
@@ -825,7 +825,7 @@ describe('AssistantMessageItem', () => {
     });
 
     expect(shownAttachments()).toEqual([
-      'file:again.png',
+      'file:again.pdf',
       'file:three.pdf',
       'file:none.pdf',
     ]);

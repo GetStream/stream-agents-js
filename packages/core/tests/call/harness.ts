@@ -6,7 +6,7 @@ import type {
   VoiceCallState,
 } from '../../src/call/types.js';
 import { useFakeClock as useSharedFakeClock } from '../clock.js';
-import { FakeStreamBackend, type FakeOptions } from '../helpers/fake-sfu.js';
+import { type FakeOptions, FakeStreamBackend } from '../helpers/fake-sfu.js';
 import { createVoiceCall } from './adapter.js';
 import { FakePlatform } from './platform.js';
 
@@ -132,28 +132,25 @@ export function scenario(
       await fn(world, t);
     } finally {
       unsubscribe();
-      // Leave and close before the clock is given back: a handle the client clears after the
-      // reset would be taken out of the next test's mocked timer queue.
+      // Leave and close before the test ends and gives the clock back.
       if (call.state.getLatestValue().callingState !== 'left') {
         await call.leave().catch(() => undefined);
       }
       await fake.close();
       await settle();
-      t.mock.timers.reset();
     }
   });
 }
 
 /**
- * Takes over `setTimeout`, `setInterval` and `Date` for the rest of the test, so time-based
+ * Takes over the timers and the clock for the rest of the test (`tests/clock.ts`), so time-based
  * behaviour can be asserted to the millisecond. The fake backend keeps real timers, and
  * records with the mocked `Date.now()`.
  */
 export function useFakeClock(t: TestContext) {
-  t.mock.timers.enable({
-    apis: ['setTimeout', 'setInterval', 'Date'],
-    now: Date.now(),
-  });
+  // Not node:test's mock timers: there, a timer the client clears once its own test is over, as
+  // when its last stats report lands late, takes one out of the next test's queue instead.
+  const clock = useSharedFakeClock(t);
   return {
     /**
      * Moves the clock `ms` ahead in steps, letting sockets and requests through in between,
@@ -161,7 +158,7 @@ export function useFakeClock(t: TestContext) {
      */
     async advance(ms: number, stepMs = 100): Promise<void> {
       for (let elapsed = 0; elapsed < ms; elapsed += stepMs) {
-        t.mock.timers.tick(Math.min(stepMs, ms - elapsed));
+        clock.tick(Math.min(stepMs, ms - elapsed));
         await settle();
       }
     },
@@ -178,6 +175,27 @@ export function useFakeClock(t: TestContext) {
  */
 export function useRunningClock(t: TestContext) {
   return useSharedFakeClock(t, { autoAdvance: true });
+}
+
+/**
+ * When the client sent each request whose path ends in `path`, by the clock the test moves. The
+ * fake stamps a request on arrival, over a real connection, which can be a step or more of the
+ * fake clock later.
+ */
+export function watchRequests(t: TestContext, path: string): number[] {
+  const sentAt: number[] = [];
+  const { fetch } = globalThis;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (...args: Parameters<typeof globalThis.fetch>) => {
+      const [input] = args;
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith(path)) sentAt.push(Date.now());
+      return fetch(...args);
+    },
+  );
+  return sentAt;
 }
 
 /** Lets pending socket and HTTP I/O through. */

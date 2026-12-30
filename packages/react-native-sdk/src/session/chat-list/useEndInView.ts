@@ -29,7 +29,8 @@ export type UseEndInViewOptions = {
 
 /**
  * Whether the end of the last row's content is in view: not the room the anchored latest turn
- * leaves under a short reply, nor the room for the floating composer. Call `scheduleCheckEnd`
+ * leaves under a short reply, nor the room for the floating composer, nor the room the last row
+ * keeps past its content (`setEndContent`). Call `scheduleCheckEnd`
  * whenever that may have changed: a scroll, or a row changing size without one, such as an answer
  * typing out, or the keyboard moving. It checks once a frame at most.
  */
@@ -43,14 +44,17 @@ export const useEndInView = ({
   const [isEndInView, setIsEndInView] = useState(true);
   const bottomInsetRef = useRef(bottomInset);
   bottomInsetRef.current = bottomInset;
+  // The height of the last row's content, when the row keeps more than that.
+  const endContent = useRef<number | undefined>(undefined);
   const checkEnd = useCallback(() => {
     const state = listRef.current?.getState();
     const last = (state?.data.length ?? 0) - 1;
     if (!state || last < 0) return;
+    const size = state.sizeAtIndex(last);
     const end =
       headerSize.current +
       state.positionAtIndex(last) +
-      state.sizeAtIndex(last);
+      Math.min(size, endContent.current ?? size);
     const covered = keyboardOverlapOf(keyboard.value, keyboardOffset.current);
     const visibleEnd =
       state.scroll + state.scrollLength - bottomInsetRef.current - covered;
@@ -67,5 +71,13 @@ export const useEndInView = ({
   }, [checkEnd]);
   useEffect(() => () => cancelAnimationFrame(checkFrame.current ?? 0), []);
 
-  return { isEndInView, scheduleCheckEnd };
+  const setEndContent = useCallback(
+    (height: number) => {
+      endContent.current = height;
+      scheduleCheckEnd();
+    },
+    [scheduleCheckEnd],
+  );
+
+  return { isEndInView, scheduleCheckEnd, setEndContent };
 };

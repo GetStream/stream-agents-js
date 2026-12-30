@@ -1,8 +1,8 @@
 import {
-  ManagedSocket,
-  NetworkMonitor,
   type FailureContext,
   type FailureVerdict,
+  ManagedSocket,
+  NetworkMonitor,
   type RetryStrategy,
   type SocketError,
   type SocketProtocol,
@@ -17,8 +17,8 @@ import { HEALTHCHECKS_MISSED } from './healthcheck.js';
 import { deviceNetwork, type Network } from './network.js';
 import {
   RECONNECT_DEFAULTS,
-  retryStrategyOf,
   type ReconnectOptions,
+  retryStrategyOf,
 } from './reconnect.js';
 import type { Frame, Message } from './socket.js';
 

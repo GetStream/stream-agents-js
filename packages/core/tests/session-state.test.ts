@@ -100,6 +100,71 @@ describe('SessionFold', () => {
       ]);
     });
 
+    it('is done answering on a call once the reply is written, unless what a tool of it found is still to come', () => {
+      // The router counts an agent that speaks as busy, so on a call no reply says it is the last.
+      const written = {
+        type: 'responded',
+        turn_id: 't1',
+        text: 'One moment.',
+        pending_work: true,
+      };
+      const ran = { turn_id: 't1', tool_call_id: 'c1', tool: 'x' };
+      const kinds = folded(
+        { type: 'joined', on_call: true },
+        { type: 'responding', turn_id: 't1' },
+        { type: 'tool_call.started', ...ran, status: 'in_progress' },
+        written,
+        { type: 'tool_call.finished', ...ran, status: 'success' },
+        { type: 'responding', turn_id: 't2' },
+        { ...written, turn_id: 't2' },
+      ).map((state) => state.activity.kind);
+      assert.deepEqual(kinds, [
+        'idle',
+        'responding',
+        'responding',
+        'responding',
+        // The model has the tool's answer, and has yet to say anything with it.
+        'responding',
+        'responding',
+        'idle',
+      ]);
+    });
+
+    it('is done answering on a call once the reply is written with what its tools found', () => {
+      const ran = { turn_id: 't1', tool_call_id: 'c1', tool: 'x' };
+      const state = after(
+        { type: 'joined', on_call: true },
+        { type: 'responding', turn_id: 't1' },
+        { type: 'tool_call.started', ...ran, status: 'in_progress' },
+        { type: 'tool_call.finished', ...ran, status: 'success' },
+        {
+          type: 'responded',
+          turn_id: 't1',
+          text: 'It is sunny.',
+          pending_work: true,
+        },
+      );
+      assert.equal(state.activity.kind, 'idle');
+    });
+
+    it('waits on a call for what a tool found until the person cuts the reply off', () => {
+      const ran = { turn_id: 't1', tool_call_id: 'c1', tool: 'x' };
+      const kinds = folded(
+        { type: 'joined', on_call: true },
+        { type: 'responding', turn_id: 't1' },
+        { type: 'tool_call.started', ...ran, status: 'in_progress' },
+        {
+          type: 'responded',
+          turn_id: 't1',
+          text: 'One moment.',
+          pending_work: true,
+        },
+        { type: 'tool_call.finished', ...ran, status: 'success' },
+        { type: 'interrupted', turn_id: 't1' },
+      ).map((state) => state.activity.kind);
+      assert.deepEqual(kinds.slice(-2), ['responding', 'idle']);
+    });
+
     it('is done with a reply whose work is still to come once the turn that carries it on begins', () => {
       const states = folded(
         { type: 'responding', turn_id: 't1' },
@@ -689,6 +754,20 @@ describe('SessionFold', () => {
       });
     });
 
+    it("keeps the subagent's call a call was made inside from its first frame", () => {
+      const state = after({ type: 'responding', turn_id: 't1' }, started, {
+        ...started,
+        tool_call_id: 'c1-a',
+        tool: 'search_flights',
+        parent_tool_call_id: 'c1',
+      });
+      assert.equal(state.toolCalls.get('c1-a')?.parent_tool_call_id, 'c1');
+      assert.deepEqual(state.turns[0]?.steps, [
+        { kind: 'tool_call', id: 'c1' },
+        { kind: 'tool_call', id: 'c1-a' },
+      ]);
+    });
+
     it("takes the router's own account of a call over its own, and keeps what was said of it", () => {
       const state = after(
         { type: 'responding', turn_id: 't1' },
@@ -1070,7 +1149,7 @@ describe('SessionFold', () => {
         },
         1001,
       );
-      assert.equal(into.state.activity.kind, 'responding');
+      assert.equal(into.state.turns.at(-1)!.done, undefined);
 
       into.apply(
         { type: 'frame', frame: { type: 'joined', on_call: false } },
@@ -1117,7 +1196,7 @@ describe('SessionFold', () => {
         },
         1001,
       );
-      assert.equal(into.state.activity.kind, 'responding');
+      assert.equal(into.state.turns.at(-1)!.done, undefined);
 
       into.apply(
         { type: 'frame', frame: { type: 'joined', on_call: false } },

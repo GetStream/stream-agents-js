@@ -23,7 +23,7 @@ const CONNECTOR_KEYS = new Set([
  *   - linear
  *   - name: issues
  *     connector: linear
- *     tools: [list_*, get_issue]
+ *     tools: [ListIssues, SearchEntities]
  *     connection: work
  *     required: true
  *   - name: notion

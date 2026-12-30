@@ -7,12 +7,12 @@ import {
   BearerToken,
   ClientCredentials,
   ConfigurationError,
-  RouterError,
-  StreamAgents,
   type Connection,
+  RouterError,
   type Schemas,
+  StreamAgents,
 } from '../src/index.js';
-import { TestRouter, claimsOf, type Received } from './router.js';
+import { claimsOf, type Received, TestRouter } from './router.js';
 
 /** The JWT `user_id` claim a request was sent with, or the empty string. */
 function userOf(request: Received): string {

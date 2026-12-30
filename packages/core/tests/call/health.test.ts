@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe } from 'node:test';
+import { describe, type TestContext } from 'node:test';
 
+import { SfuRequest } from '../../src/generated/sfu/video/sfu/event/events.js';
 import { WebsocketReconnectStrategy } from '../helpers/fake-sfu.js';
 import { scenario, SVJS, useFakeClock } from './harness.js';
 
@@ -18,6 +19,37 @@ const PING_INTERVAL_MS = 5000; // StreamSfuClient.ts:183
 const UNHEALTHY_AFTER_MS = 12000; // StreamSfuClient.ts:184
 const CHECK_EVERY_MS = 4000; // StreamSfuClient.ts:185-187
 
+/**
+ * When the client sent each healthCheckRequest and closed a socket, by the clock the test moves.
+ * The fake stamps what it records on arrival, over a real socket, which can be a step or more of
+ * the fake clock later.
+ */
+function watchClient(t: TestContext) {
+  const pings: number[] = [];
+  const closes: { at: number; code: number | undefined }[] = [];
+  const { send, close } = WebSocket.prototype;
+  t.mock.method(
+    WebSocket.prototype,
+    'send',
+    function (this: WebSocket, data: Uint8Array<ArrayBuffer>) {
+      const { requestPayload } = SfuRequest.fromBinary(data);
+      if (requestPayload.oneofKind === 'healthCheckRequest') {
+        pings.push(Date.now());
+      }
+      send.call(this, data);
+    },
+  );
+  t.mock.method(
+    WebSocket.prototype,
+    'close',
+    function (this: WebSocket, code?: number, reason?: string) {
+      closes.push({ at: Date.now(), code });
+      close.call(this, code, reason);
+    },
+  );
+  return { pings, closes };
+}
+
 describe('health check', () => {
   scenario(
     'sends healthCheckRequest every 5 s, starting 5 s after joinResponse',
@@ -28,23 +60,18 @@ describe('health check', () => {
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
+      const client = watchClient(t);
       await call.join({ create: true });
       const socket = fake.socket;
       const joinedAt = socket.received[0]?.at ?? 0;
-      assert.equal(
-        socket.requests('healthCheckRequest').length,
-        0,
-        'none before the first interval',
-      );
+      assert.equal(client.pings.length, 0, 'none before the first interval');
 
       await clock.advance(PING_INTERVAL_MS * 3 + 50);
-      const pings = socket.received.filter(
-        (r) => r.payload.oneofKind === 'healthCheckRequest',
-      );
       assert.deepEqual(
-        pings.map((p) => p.at - joinedAt),
+        client.pings.map((at) => at - joinedAt),
         [PING_INTERVAL_MS, PING_INTERVAL_MS * 2, PING_INTERVAL_MS * 3],
       );
+      await socket.waitForRequest('healthCheckRequest', 3);
     },
   );
 
@@ -73,25 +100,28 @@ describe('health check', () => {
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
+      const client = watchClient(t);
       fake.answerHealthChecks = false;
       await call.join({ create: true });
       const socket = fake.socket;
       const lastMessageAt = socket.received[0]?.at ?? 0;
 
       await clock.advance(UNHEALTHY_AFTER_MS);
+      assert.equal(client.closes.length, 0, 'not closed at 12 s');
       assert.equal(socket.isOpen, true, 'still open at 12 s');
       await clock.advance(CHECK_EVERY_MS + 100);
-      const closed = await socket.closed;
-      assert.equal(closed.code, 4001);
-      assert.equal(closed.byServer, false);
-      const after =
-        (fake.recorded.find((r) => r.kind === 'close' && r.socket === socket)
-          ?.at ?? 0) - lastMessageAt;
+      const [close] = client.closes;
+      assert.ok(close, 'closed by the next check');
+      assert.equal(close.code, 4001);
+      const after = close.at - lastMessageAt;
       assert.ok(
         after > UNHEALTHY_AFTER_MS &&
           after <= UNHEALTHY_AFTER_MS + CHECK_EVERY_MS,
         `closed after ${after} ms`,
       );
+      const closed = await socket.closed;
+      assert.equal(closed.code, 4001);
+      assert.equal(closed.byServer, false);
     },
   );
 
@@ -128,14 +158,14 @@ describe('health check', () => {
     ],
     async ({ fake, call }, t) => {
       const clock = useFakeClock(t);
+      const client = watchClient(t);
       await call.join({ create: true });
       await clock.advance(PING_INTERVAL_MS + 50);
-      const socket = fake.socket;
-      const before = socket.requests('healthCheckRequest').length;
-      assert.equal(before, 1);
+      assert.equal(client.pings.length, 1);
+      await fake.socket.waitForRequest('healthCheckRequest');
       await call.leave();
       await clock.advance(PING_INTERVAL_MS * 3);
-      assert.equal(socket.requests('healthCheckRequest').length, before);
+      assert.equal(client.pings.length, 1);
     },
   );
 });

@@ -4,6 +4,7 @@ import {
   type AgentSessionStateOptions,
   type AgentSessionStateValue,
 } from '@stream-io/stream-agents/chat';
+import { VoiceState } from '@stream-io/stream-agents/voice';
 
 /** What a conversation does with the router, handed in so the conversation itself holds no client. */
 export type ConversationDeps = {
@@ -88,6 +89,10 @@ export class Conversation {
     if (this.left) return;
     this.left = true;
     for (const stop of this.stops.splice(0)) stop();
+    // Its call at once, not once what is on its way has landed. Left rather than hung up: a tool's
+    // question waits for the person in the conversation.
+    if (this.state.voiceCalls.getLatestValue().isLive)
+      void VoiceState.forSession(this.state).close();
     void this.closeState();
   }
 

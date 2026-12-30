@@ -5,8 +5,8 @@ import { ConfigurationError, NoCallError } from '../../errors/index.js';
 import { Responses } from '../../session/responses/responses.js';
 import { Session } from '../../session/session.js';
 import {
-  type ForkOptions,
   type AttachOptions,
+  type ForkOptions,
   type SessionOptions,
 } from '../../session/types.js';
 import type {

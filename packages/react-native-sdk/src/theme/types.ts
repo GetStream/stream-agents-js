@@ -8,6 +8,7 @@ import type { shapes } from './create';
 /**
  * The design system's colors that the views are drawn in, by their names there, from
  * `tokens/StreamTokens`. Every part's color is one of these unless a style sets the part's own.
+ * `shadowColor` is for Android alone, whose shadows are as strong as it is opaque.
  */
 export type AgentColors = typeof lightColors;
 
@@ -61,9 +62,13 @@ export type AgentTheme = {
     trailing: ViewStyle;
     /** The round buttons' visible circle. */
     roundButton: ViewStyle;
-    /** The photos picked, in a row that scrolls sideways. */
+    /** The photos and files picked, in a row that scrolls sideways. */
     attachments: ViewStyle;
     attachmentImage: ImageStyle;
+    /** A picked file's card, with its name and its size, or why it can't be sent. */
+    attachmentFile: ViewStyle;
+    attachmentFileName: TextStyle;
+    attachmentFileDetails: TextStyle;
     attachmentRemoveButton: ViewStyle;
     /** The attach menu over the plus. */
     menu: ViewStyle;
@@ -100,6 +105,8 @@ export type AgentTheme = {
   messageParts?: {
     /** The colour of a completed tool call's check. */
     successColor?: string;
+    /** The arc of a running tool call's spinner. The accent colour when left out. */
+    spinnerColor?: string;
     container?: ViewStyle;
     reasoning?: {
       container?: ViewStyle;
@@ -114,6 +121,9 @@ export type AgentTheme = {
       title?: TextStyle;
       detail?: TextStyle;
       duration?: TextStyle;
+      /** What a call the person declined shows in place of its row. */
+      declined?: ViewStyle;
+      declinedText?: TextStyle;
     };
     approvalCard?: {
       container?: ViewStyle;
@@ -208,6 +218,27 @@ export type AgentTheme = {
       fileName?: TextStyle;
       fileDetails?: TextStyle;
     };
+    /** The photos and videos the person sent, above their message's text. */
+    media?: {
+      container?: ViewStyle;
+      image?: ImageStyle;
+      /** What counts them under a stack of them. */
+      count?: TextStyle;
+      /** The round button over a video that plays and pauses it. */
+      playButton?: ViewStyle;
+      /** A video's length, on its corner. */
+      badge?: ViewStyle;
+      badgeText?: TextStyle;
+    };
+    /** The photos and videos over the whole screen. */
+    mediaViewer?: {
+      container?: ViewStyle;
+      image?: ImageStyle;
+      button?: ViewStyle;
+      title?: ViewStyle;
+      name?: TextStyle;
+      position?: TextStyle;
+    };
     replyActions?: {
       container?: ViewStyle;
       button?: ViewStyle;
@@ -271,6 +302,72 @@ export type AgentTheme = {
     /** A card's button. */
     action?: ViewStyle;
     actionTitleText?: TextStyle;
+  };
+  /**
+   * A voice call: `VoiceView`, `VoiceCallBar`, `useVoicePermission`'s dialog, and the line a call
+   * leaves in the conversation. Optional, as above.
+   */
+  voice?: {
+    /** Over the call: its title and how long it has lasted. */
+    header?: ViewStyle;
+    title?: TextStyle;
+    status?: TextStyle;
+    caption?: ViewStyle;
+    captionText?: TextStyle;
+    /** What says that something waits in the chat. */
+    chatPrompt?: ViewStyle;
+    chatPromptText?: TextStyle;
+    controls?: ViewStyle;
+    /** The round buttons under the call. */
+    button?: ViewStyle;
+    /** How much waits in the chat, on the chat button. */
+    badge?: ViewStyle;
+    badgeText?: TextStyle;
+    /** The call over the chat. */
+    bar?: ViewStyle;
+    barTitle?: TextStyle;
+    barStatus?: TextStyle;
+    barButton?: ViewStyle;
+    /** The line a call leaves in the conversation once it is over. */
+    callStatus?: ViewStyle;
+    callStatusText?: TextStyle;
+    dialog?: ViewStyle;
+    dialogTitle?: TextStyle;
+    dialogDescription?: TextStyle;
+    dialogButton?: ViewStyle;
+    dialogButtonText?: TextStyle;
+  };
+  /**
+   * `AgentHistoryView`: the past conversations, and `AgentHistoryMenuButton`'s menu and dialogs.
+   * Optional, as above.
+   */
+  history?: {
+    container?: ViewStyle;
+    header?: ViewStyle;
+    title?: TextStyle;
+    /** The round buttons: New chat, and the two for the conversation's header. */
+    button?: ViewStyle;
+    search?: ViewStyle;
+    searchInput?: TextStyle;
+    groupTitle?: TextStyle;
+    row?: ViewStyle;
+    /** The row of the conversation on screen, over `row`. */
+    selectedRow?: ViewStyle;
+    rowTitle?: TextStyle;
+    /** What shows without any conversations to list. */
+    note?: ViewStyle;
+    noteTitle?: TextStyle;
+    noteDescription?: TextStyle;
+    footer?: ViewStyle;
+    menu?: ViewStyle;
+    menuItem?: ViewStyle;
+    menuItemLabel?: TextStyle;
+    dialog?: ViewStyle;
+    dialogTitle?: TextStyle;
+    dialogDescription?: TextStyle;
+    dialogInput?: TextStyle;
+    dialogButton?: ViewStyle;
+    dialogButtonText?: TextStyle;
   };
   /** The UI the agent generates for a reply, in place of its text. Optional, as above. */
   generatedUI?: {

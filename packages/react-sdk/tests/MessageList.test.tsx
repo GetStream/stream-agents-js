@@ -3,19 +3,22 @@ import {
   type MessagePart,
   previewMessage,
 } from '@stream-io/stream-agents/chat';
-import { act, useEffect } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, type ReactNode, useEffect } from 'react';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   AIMarkdown,
   type AIMarkdownCodeBlockProps,
   AIReplyActionsView,
-  type AssistantMessageParams,
   AssistantMessageItem,
+  type AssistantMessageParams,
+  type MessageEntryParams,
   MessageList,
+  type ScrollToLatestButtonParams,
+  type ThinkingViewParams,
 } from '../src/index.js';
 import { question, reply } from './fixtures.js';
-import { render } from './render.js';
+import { render, waitFor } from './render.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -24,6 +27,77 @@ afterEach(() => {
 });
 
 describe('MessageList', () => {
+  describe('with a turn to reveal', () => {
+    const asked = question('q1', 'Hi');
+    const first = { ...reply('a1', 'Hello'), turnIds: ['t0', 't1'] };
+    const second = { ...reply('a2', 'Here'), turnIds: ['t2'] };
+    const scrollerOf = (container: HTMLElement) =>
+      container.querySelector('.str-agents__message-list__scroller')!;
+    /** The replies are this far down, in content that ends at 5000. */
+    const layOut = () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          const tops: Record<string, number> = { a1: 480, a2: 900 };
+          return tops[this.dataset['messageId'] ?? ''] ?? 0;
+        },
+      );
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
+    };
+
+    it('opens there rather than at its end, also once its height is known', () => {
+      layOut();
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        400,
+      );
+      const state = AgentSessionState.preview({
+        messages: [asked, first, second],
+        reply: null,
+      });
+      const shown = (id?: string) =>
+        scrollerOf(
+          render(
+            <MessageList
+              state={state}
+              {...(id === undefined ? {} : { revealTurnId: id })}
+            />,
+          ).container,
+        ).scrollTop;
+      expect(shown('t1')).toBe(480);
+      expect(shown()).toBe(5000);
+    });
+
+    it('goes there once per turn, also when its message arrives later', async () => {
+      layOut();
+      const state = AgentSessionState.preview({
+        messages: [asked, first],
+        reply: null,
+      });
+      const { container, rerender } = render(
+        <MessageList revealTurnId="t1" state={state} />,
+      );
+      const scroller = scrollerOf(container);
+      expect(scroller.scrollTop).toBe(480);
+
+      // The person scrolls on, and is left there.
+      scroller.scrollTop = 100;
+      rerender(<MessageList revealTurnId="t2" state={state} />);
+      expect(scroller.scrollTop).toBe(100);
+      act(() => state.state.partialNext({ messages: [asked, first, second] }));
+      await waitFor(() => expect(scroller.scrollTop).toBe(900));
+
+      scroller.scrollTop = 100;
+      act(() =>
+        state.state.partialNext({ messages: [asked, first, { ...second }] }),
+      );
+      expect(scroller.scrollTop).toBe(100);
+
+      // Asked for again, it goes again.
+      rerender(<MessageList state={state} />);
+      rerender(<MessageList revealTurnId="t2" state={state} />);
+      await waitFor(() => expect(scroller.scrollTop).toBe(900));
+    });
+  });
+
   it('shows the suggestions view under the empty view while the conversation is empty', () => {
     const empty = AgentSessionState.preview({ messages: [], reply: null });
     const { container, rerender } = render(
@@ -77,8 +151,11 @@ describe('MessageList', () => {
     };
     // The button back to the end stays as it fades out, so it can.
     const button = container.querySelector(
-      '.str-agents__message-list__scroll-to-latest',
+      '.str-agents__message-list__to-latest',
     )!;
+    expect(
+      button.querySelector('.str-agents__message-list__scroll-to-latest'),
+    ).not.toBeNull();
     await scrollTo(300);
     expect(edge.hasAttribute('data-shown')).toBe(true);
     expect(button.hasAttribute('data-shown')).toBe(true);
@@ -226,6 +303,301 @@ describe('MessageList', () => {
     expect(loads).toEqual(['failed']);
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(loads).toEqual(['failed', 'loaded']);
+  });
+
+  describe("through the factory's slots", () => {
+    const talking = () =>
+      AgentSessionState.preview({
+        messages: [question('q1', 'Hi'), reply('a1', 'Hello.')],
+        reply: null,
+      });
+
+    it('shows the view for loading older messages, and loads them though it shows nothing', () => {
+      vi.useFakeTimers();
+      const observed: Element[] = [];
+      let see: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(seen: typeof see) {
+            see = seen;
+          }
+          observe(element: Element) {
+            observed.push(element);
+          }
+          disconnect() {}
+        },
+      );
+      const state = talking();
+      const load = vi
+        .spyOn(state, 'loadOlderMessages')
+        .mockResolvedValue(true as never);
+      const shown = (view: ReactNode) => (
+        <MessageList
+          componentFactory={{ OlderMessagesLoadingView: () => view }}
+          state={state}
+        />
+      );
+      const { container, rerender } = render(shown('Fetching…'));
+      expect(container.textContent).not.toContain('Fetching…');
+
+      act(() => state.state.partialNext({ hasOlderMessages: true }));
+      expect(container.textContent).toContain('Fetching…');
+      expect(container.querySelector('[role="progressbar"]')).toBeNull();
+
+      rerender(shown(null));
+      expect(observed.at(-1)?.isConnected).toBe(true);
+      act(() => see?.([{ isIntersecting: true }]));
+      act(() => vi.advanceTimersByTime(300));
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes to the latest message from a scroll button of its own, kept in its place', () => {
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
+      const ScrollToLatestButton = ({
+        scrollToLatest,
+      }: ScrollToLatestButtonParams) => (
+        <button onClick={scrollToLatest}>Newest</button>
+      );
+      const { container } = render(
+        <MessageList
+          bottomInset={80}
+          componentFactory={{ ScrollToLatestButton }}
+          state={talking()}
+        />,
+      );
+      const place = container.querySelector<HTMLElement>(
+        '.str-agents__message-list__to-latest',
+      )!;
+      expect(place.style.bottom).toBe('80px');
+      const buttons = [...place.querySelectorAll('button')];
+      expect(buttons.map(({ textContent }) => textContent)).toEqual(['Newest']);
+      const scroller = container.querySelector(
+        '.str-agents__message-list__scroller',
+      )!;
+      const tops: unknown[] = [];
+      scroller.scrollTo = ((options: ScrollToOptions) =>
+        tops.push(options.top)) as never;
+
+      act(() => buttons[0]!.click());
+
+      expect(tops).toEqual([5000]);
+    });
+
+    it('shows the agent thinking, before its reply and between the steps of it', () => {
+      const given: ThinkingViewParams[] = [];
+      const ThinkingView = (params: ThinkingViewParams) => {
+        given.push(params);
+        return <p className="mine">Pondering</p>;
+      };
+      const state = AgentSessionState.preview({
+        messages: [question('q1', 'Weather?')],
+        reply: null,
+        status: { kind: 'thinking', label: undefined },
+      });
+      const { container } = render(
+        <MessageList componentFactory={{ ThinkingView }} state={state} />,
+      );
+      const mine = () => container.querySelectorAll('.mine').length;
+      expect(mine()).toBe(1);
+      expect(container.querySelector('.str-agents__thinking')).toBeNull();
+      expect(given.at(-1)?.state).toBe(state);
+
+      const step: MessagePart = {
+        durationMs: 2000,
+        id: 'r1',
+        isStreaming: false,
+        summary: 'Checked the forecast',
+        text: 'Looking.',
+        type: 'reasoning',
+      };
+      act(() =>
+        state.state.partialNext({
+          messages: [
+            question('q1', 'Weather?'),
+            previewMessage({
+              id: 'a1',
+              isGenerating: true,
+              parts: [step],
+              role: 'assistant',
+              text: '',
+            }),
+          ],
+          status: { kind: 'streaming' },
+        }),
+      );
+      expect(
+        container.querySelectorAll('.str-agents__message-list__reply .mine'),
+      ).toHaveLength(1);
+      expect(mine()).toBe(1);
+      expect(given.at(-1)?.since).toEqual(expect.any(Number));
+    });
+
+    /** Asks and answers `q1`, then has its reply written again five minutes later. */
+    const writeAgain = (state: AgentSessionState) => {
+      const asked = question('q1', 'Weather?');
+      act(() =>
+        state.state.partialNext({
+          messages: [asked, reply('a1', 'Sunny.')],
+          status: { kind: 'idle' },
+        }),
+      );
+      act(() => {
+        vi.advanceTimersByTime(300_000);
+      });
+      act(() =>
+        state.state.partialNext({
+          messages: [asked],
+          status: { kind: 'thinking', label: undefined },
+        }),
+      );
+    };
+    const thinkingState = () =>
+      AgentSessionState.preview({
+        messages: [question('q1', 'Weather?')],
+        reply: null,
+        status: { kind: 'thinking', label: undefined },
+      });
+
+    it('counts the thinking from when a reply is written again, not from its question', () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const given: ThinkingViewParams[] = [];
+      const ThinkingView = (params: ThinkingViewParams) => {
+        given.push(params);
+        return <p>Pondering</p>;
+      };
+      const state = thinkingState();
+      render(<MessageList componentFactory={{ ThinkingView }} state={state} />);
+      expect(given.at(-1)?.since).toBe(1_000_000);
+      const before = given.length;
+      writeAgain(state);
+      expect(given.at(-1)?.since).toBe(1_300_000);
+      // A view that keeps the first time it is given would count from the question for good.
+      expect(given.slice(before).map(({ since }) => since)).not.toContain(
+        1_000_000,
+      );
+    });
+
+    it('counts the seconds afresh in the default view when a reply is written again', () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const state = thinkingState();
+      const { container } = render(<MessageList state={state} />);
+      writeAgain(state);
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(
+        container.querySelector('.str-agents__thinking')?.textContent,
+      ).toBe('Thinking… 3s');
+    });
+
+    it('wraps each message, and keeps the wrapper as a question on its way arrives', () => {
+      const mounts: string[] = [];
+      const MessageEntry = ({
+        children,
+        isFromUser,
+        isLatestReply,
+        message,
+        state,
+      }: MessageEntryParams) => {
+        const { id } = message;
+        useEffect(() => {
+          mounts.push(id);
+          // Only what it mounts with.
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, []);
+        return (
+          <section
+            data-from={isFromUser ? 'person' : 'agent'}
+            data-latest={isLatestReply}
+            data-preview={state.isPreview}
+          >
+            {children}
+          </section>
+        );
+      };
+      const before = [question('q1', 'Hi'), reply('a1', 'Hello.')];
+      const state = AgentSessionState.preview({
+        messages: [
+          ...before,
+          previewMessage({
+            id: 'p',
+            isPending: true,
+            role: 'user',
+            text: 'And you?',
+          }),
+        ],
+        reply: null,
+      });
+      const { container } = render(
+        <MessageList componentFactory={{ MessageEntry }} state={state} />,
+      );
+      const entries = () =>
+        [...container.querySelectorAll('section')].map(
+          ({ dataset, textContent }) => [dataset['from'], textContent],
+        );
+      expect(entries()).toEqual([
+        ['person', expect.stringContaining('Hi')],
+        ['agent', expect.stringContaining('Hello.')],
+        ['person', expect.stringContaining('And you?')],
+      ]);
+
+      act(() =>
+        state.state.partialNext({
+          messages: [...before, question('q2', 'And you?')],
+        }),
+      );
+      expect(entries()).toHaveLength(3);
+      expect(mounts).toEqual(['q1', 'a1', 'p']);
+    });
+
+    it("reveals a turn whose reply is in an app's wrapper with a position of its own", () => {
+      // The wrapper is 480px down the list, and the reply 20px down the wrapper.
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          if (this.dataset['messageId'] === 'a1') return 20;
+          return this.dataset['wraps'] === 'a1' ? 480 : 0;
+        },
+      );
+      // happy-dom lays nothing out, so it has no `offsetParent`.
+      Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return (
+            this.parentElement?.closest(
+              '[data-wraps], .str-agents__message-list__scroller',
+            ) ?? null
+          );
+        },
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent');
+      });
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        400,
+      );
+      const MessageEntry = ({ children, message }: MessageEntryParams) => (
+        <div data-wraps={message.id}>{children}</div>
+      );
+      const state = AgentSessionState.preview({
+        messages: [
+          question('q1', 'Hi'),
+          { ...reply('a1', 'Hello'), turnIds: ['t1'] },
+        ],
+        reply: null,
+      });
+      const { container } = render(
+        <MessageList
+          componentFactory={{ MessageEntry }}
+          revealTurnId="t1"
+          state={state}
+        />,
+      );
+      expect(
+        container.querySelector('.str-agents__message-list__scroller')!
+          .scrollTop,
+      ).toBe(500);
+    });
   });
 
   it('draws only the reply that changed when the conversation updates, not those before it', () => {

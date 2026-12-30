@@ -12,6 +12,15 @@ export interface Spec extends TurboModule {
     longestSide: number,
     quality: number,
   ): Promise<string>;
+
+  /**
+   * A copy of the photo at `uri`, a web address, a data URI or a file, in the app's cache as
+   * `name`: its `file://` URL. Rejects when the photo can't be read.
+   */
+  copyPhoto(uri: string, name: string): Promise<string>;
+
+  /** Opens Android's share sheet on a copy `copyPhoto` made. On iOS, `Share` takes the copy. */
+  sharePhoto(uri: string): Promise<void>;
 }
 
 export default TurboModuleRegistry.get<Spec>('StreamAgentsPhotos');

@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  StreamAgents,
+  type BackendOptions,
   ConfigurationError,
   DEFAULT_URL,
   RouterError,
-  type BackendOptions,
+  StreamAgents,
 } from '../src/index.js';
-import { TestRouter, type Received } from './router.js';
+import { type Received, TestRouter } from './router.js';
 import { regionUrl } from '../src/backend/region.js';
 
 const DEFAULT_HOST = 'accelerate.gcp.stream-io-api.com';

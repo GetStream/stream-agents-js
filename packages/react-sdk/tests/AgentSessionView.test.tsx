@@ -22,6 +22,13 @@ import {
 } from './render.js';
 import { english } from './translate.js';
 
+const FAILED = {
+  kind: 'failed',
+  message: "The agent wasn't found",
+  cause: undefined,
+  isOffline: false,
+} as const;
+
 describe('AgentSessionView', () => {
   it('keeps a draft through rerenders but resets it when the conversation changes', () => {
     const state = AgentSessionState.preview({ messages: [] });
@@ -69,13 +76,9 @@ describe('AgentSessionView', () => {
 
   it('shows why the session failed in place of the conversation, with a retry', () => {
     const state = AgentSessionState.preview({
+      messages: [],
       reply: null,
-      connection: {
-        kind: 'failed',
-        message: "The agent wasn't found",
-        cause: undefined,
-        isOffline: false,
-      },
+      connection: FAILED,
     });
     const { container } = render(<AgentSessionView state={state} />);
 
@@ -86,6 +89,83 @@ describe('AgentSessionView', () => {
     expect(
       container.querySelector('.str-agents__message-composer__form'),
     ).toBeNull();
+  });
+
+  // Defect: the composer going away, and the focus with it, under the person writing in it.
+  it('keeps the composer, its focus and what is written while a new conversation opens, or could not', () => {
+    const state = AgentSessionState.preview({
+      connection: { kind: 'idle' },
+      messages: [],
+      reply: null,
+    });
+    const { container } = render(<AgentSessionView state={state} />);
+    const input = container.querySelector('textarea')!;
+    input.focus();
+    typeInto(input, 'Plan a trip');
+
+    act(() => state.state.partialNext({ connection: { kind: 'connecting' } }));
+    expect(container.querySelector('.str-agents__connecting-state')).toBeNull();
+    expect(container.querySelector('textarea')).toBe(input);
+
+    act(() => state.state.partialNext({ connection: FAILED }));
+    expect(container.querySelector('.str-agents__session-error')).toBeNull();
+    expect(container.querySelector('textarea')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('Plan a trip');
+    expect(
+      container.querySelector('.str-agents__connection-failed-banner')
+        ?.textContent,
+    ).toContain("The agent wasn't found");
+  });
+
+  // Defect: nothing to write in until a past conversation's messages arrive.
+  it('has the composer while a conversation opens, and keeps it and what is written once it has', () => {
+    const state = AgentSessionState.preview({
+      connection: { kind: 'connecting' },
+      messages: [],
+      reply: null,
+    });
+    const { container } = render(<AgentSessionView state={state} />);
+    expect(
+      container.querySelector('.str-agents__connecting-state'),
+    ).not.toBeNull();
+    const input = container.querySelector('textarea')!;
+    input.focus();
+    typeInto(input, 'And tomorrow?');
+
+    act(() =>
+      state.state.partialNext({
+        connection: { kind: 'ready' },
+        hasMessages: true,
+        messages: [question('q1', 'Hi'), reply('r1', 'Hello')],
+      }),
+    );
+    expect(container.querySelector('.str-agents__user-message')).not.toBeNull();
+    expect(container.querySelector('textarea')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('And tomorrow?');
+  });
+
+  // Defect: the messages and the composer going away when a session could not open again.
+  it('keeps the messages when the session could not open again, and says why over them, with a retry', () => {
+    const state = AgentSessionState.preview({
+      messages: [question('q1', 'Hi'), reply('r1', 'Hello')],
+      reply: null,
+    });
+    const open = vi.spyOn(state, 'open');
+    const { container } = render(<AgentSessionView state={state} />);
+
+    act(() => state.state.partialNext({ connection: FAILED }));
+    expect(container.querySelector('.str-agents__user-message')).not.toBeNull();
+    expect(container.querySelector('textarea')).not.toBeNull();
+    const banner = () =>
+      container.querySelector('.str-agents__connection-failed-banner');
+    expect(banner()?.textContent).toContain("The agent wasn't found");
+    click(banner()!.querySelector('button')!);
+    expect(open).toHaveBeenCalledTimes(1);
+
+    act(() => state.state.partialNext({ connection: { kind: 'ready' } }));
+    expect(banner()).toBeNull();
   });
 
   it('puts a suggestion the person picks in the composer, with focus, and offers suggestions only while the conversation is empty', () => {

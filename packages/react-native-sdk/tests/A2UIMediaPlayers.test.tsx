@@ -1,5 +1,3 @@
-import React from 'react';
-
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { createA2UIRenderer } from '../src/a2ui/A2UIRenderer';

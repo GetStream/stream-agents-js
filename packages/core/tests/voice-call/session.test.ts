@@ -4,26 +4,26 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   CallFailedError,
   ConfigurationError,
+  isLive,
   Session,
   StreamAgents,
   StreamAgentsError,
-  isLive,
 } from '../../src/index.js';
 import { VoiceSession, type VoiceStatus } from '../../src/voice.js';
 import {
-  sessionCredentials,
   plugVoiceCalls,
+  sessionCredentials,
 } from '../../src/voice-call/calls.js';
 import { inPage } from '../device.js';
-import { TestRouter, type Connection } from '../router.js';
+import { type Connection, TestRouter } from '../router.js';
 import { until } from '../stream-chat.js';
 import { tokenFor } from '../tokens.js';
 import {
-  type FakeVoiceCall,
-  type Script,
   fakeCalls,
   fakePlatform,
+  type FakeVoiceCall,
   participant,
+  type Script,
 } from './fake-call.js';
 import { useFakeClock } from '../clock.js';
 
@@ -233,7 +233,7 @@ describe('VoiceSession on the audio-only call', () => {
     const noPlatform = plugVoiceCalls({ platform: undefined });
     try {
       const [voice] = await started();
-      await assert.rejects(voice.join(), /media platform/);
+      await assert.rejects(voice.join(), /run in a browser with WebRTC/);
       await voice.end();
     } finally {
       noPlatform();

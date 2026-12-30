@@ -1,7 +1,7 @@
 import type { Schemas } from '../client/client.js';
 import type { ReconnectOptions } from '../socket/reconnect.js';
 import type { Frame } from '../socket/socket.js';
-import type { ChatClient, VideoClient } from '../stream/types.js';
+import type { ChatClient } from '../stream/types.js';
 import type { ToolApproval } from '../tools/types.js';
 import type { Tools } from '../tools/tools.js';
 
@@ -76,6 +76,12 @@ export interface SessionEvent {
   readonly interrupted: boolean;
   readonly pendingWork: boolean;
   readonly error: string;
+  /**
+   * On `responded`, why the model stopped before it finished the reply, such as
+   * `max_output_tokens`, `content_filter` or `schema_failed`. Absent when the reply is whole.
+   * More may come, so a `switch` over it needs a `default`.
+   */
+  readonly incompleteReason?: string;
   readonly frame: Frame;
 }
 
@@ -155,12 +161,4 @@ export interface SessionChat {
   client: ChatClient;
   /** The channel replies are written into. */
   channel: unknown;
-}
-
-/** Stream video, as the call this session is on. */
-export interface SessionVideo {
-  /** The connected `StreamVideoClient`. */
-  client: VideoClient;
-  /** The call the agent is in, ready to be joined. */
-  call: unknown;
 }

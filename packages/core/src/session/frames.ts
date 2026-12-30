@@ -37,6 +37,7 @@ export function argumentsOf(frame: Frame): Frame {
 /** Fills in the fields the frames that carry them have in common. */
 export function eventOf(frame: Frame): SessionEvent {
   const who = nested(frame, 'participant');
+  const incompleteReason = text(frame, 'incomplete_reason');
   return {
     kind: frame.type ?? '',
     text: text(frame, 'text'),
@@ -44,6 +45,7 @@ export function eventOf(frame: Frame): SessionEvent {
     pendingWork: flag(frame, 'pending_work'),
     error: text(frame, 'error'),
     frame,
+    ...(incompleteReason ? { incompleteReason } : {}),
     ...(who
       ? {
           participant: {

@@ -1,10 +1,7 @@
-import {
-  LONGEST_PHOTO_SIDE,
-  PHOTO_QUALITY,
-} from '@stream-io/stream-agents/react';
+import { LONGEST_PHOTO_SIDE } from '@stream-io/stream-agents/react';
 
 import type { ComposerAttachment } from '../src/composer/MessageComposerState';
-import { loadPhotos, readPhoto } from '../src/composer/photoLoading';
+import { loadAttachments, readPhoto } from '../src/composer/photoLoading';
 import { givePhotoFiles } from './photoFiles';
 
 let mockPhotos: { shrinkPhoto: jest.Mock } | null = null;
@@ -35,7 +32,7 @@ const photo = (uri: string): ComposerAttachment => ({
 
 const loaded = async (uri: string) => {
   const changes: Partial<ComposerAttachment>[] = [];
-  loadPhotos({ updateAttachment: (_, change) => changes.push(change) }, [
+  loadAttachments({ updateAttachment: (_, change) => changes.push(change) }, [
     photo(uri),
   ]);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -57,8 +54,8 @@ describe('readPhoto', () => {
       mimeType: 'image/jpeg',
     });
     expect(mockPhotos.shrinkPhoto.mock.calls).toEqual([
-      ['file:///here.png', LONGEST_PHOTO_SIDE, PHOTO_QUALITY],
-      ['content://media/picker/1', LONGEST_PHOTO_SIDE, PHOTO_QUALITY],
+      ['file:///here.png', LONGEST_PHOTO_SIDE, 0.45],
+      ['content://media/picker/1', LONGEST_PHOTO_SIDE, 0.45],
     ]);
 
     await expect(readPhoto('ph://asset-1')).resolves.toEqual({
@@ -74,7 +71,7 @@ describe('readPhoto', () => {
   });
 });
 
-describe('loadPhotos', () => {
+describe('loadAttachments', () => {
   it('keeps a shrunk photo as a JPEG, and tells a failed read from an expired photo', async () => {
     mockPhotos = {
       shrinkPhoto: jest.fn((uri: string) =>

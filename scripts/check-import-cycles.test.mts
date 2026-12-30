@@ -6,9 +6,9 @@ import { after, describe, it } from 'node:test';
 
 import {
   ALLOWED,
-  PACKAGES,
   cyclesOf,
   importGraph,
+  PACKAGES,
   problemsWith,
 } from './check-import-cycles.mjs';
 

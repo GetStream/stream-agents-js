@@ -11,12 +11,13 @@ import {
   isToolCallWaiting,
   useStableCallback,
 } from '../src/react.js';
+import type * as FormatModule from '../src/react/internal/format.js';
 import { formatMinutesAndSeconds } from '../src/react/internal/format.js';
 import { useNow } from '../src/react/internal/hooks.js';
 import { hooked } from './hooked.js';
 import { mounted } from './mounted.js';
 
-type Format = typeof import('../src/react/internal/format.js');
+type Format = typeof FormatModule;
 
 /** The format module loaded afresh, so it reads `Intl` as it is now. */
 let loads = 0;
@@ -31,6 +32,8 @@ describe('formatCallDuration', () => {
 
   it('writes narrow units', () => {
     assert.equal(formatCallDuration(0.42), '0.4s');
+    assert.equal(formatCallDuration(1.24), '1.2s');
+    assert.equal(formatCallDuration(9.97), '10s');
     assert.equal(formatCallDuration(65), '1m 5s');
     assert.equal(formatMinutesAndSeconds(120), '2m');
     assert.equal(formatMinutesAndSeconds(-3), '0s');

@@ -1,5 +1,5 @@
 import { StreamAgents } from '@stream-io/stream-agents';
-import '@stream-io/stream-agents/video';
+import '@stream-io/stream-agents/voice';
 
 /**
  * Where the router is, where the token backend is, and who this page is.

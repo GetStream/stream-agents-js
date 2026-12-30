@@ -1,6 +1,6 @@
 import {
-  type ConsentConfirmation,
   ConnectorSignInError,
+  type ConsentConfirmation,
   readConnectorSignInResult,
 } from '@stream-io/stream-agents/react';
 

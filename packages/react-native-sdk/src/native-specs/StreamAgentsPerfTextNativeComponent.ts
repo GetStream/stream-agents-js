@@ -1,6 +1,6 @@
 import {
-  type CodegenTypes,
   codegenNativeComponent,
+  type CodegenTypes,
   type ViewProps,
 } from 'react-native';
 

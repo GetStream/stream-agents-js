@@ -3,8 +3,12 @@ import type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageEntryParams,
+  MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
+  ScrollToLatestButtonParams,
+  ThinkingViewParams,
   ToolAuthorizationParams,
   UserMessageParams,
 } from '@stream-io/stream-agents/react';
@@ -19,6 +23,7 @@ import type {
   OfflineBannerProps,
   SessionErrorStateProps,
 } from '../SessionStates';
+import type { VoiceCallStatusViewProps } from '../VoiceCallStatusView';
 
 // What the slots render, from the views' shared core, for the views here that read them.
 export type {
@@ -26,23 +31,22 @@ export type {
   AssistantMessageParams,
   AttachmentParams,
   BranchSwitch,
+  MessageEntryParams,
+  MessageMediaParams,
   OtherPartParams,
   ReplyActionsParams,
+  ScrollToLatestButtonParams,
+  ThinkingViewParams,
   ToolAuthorizationParams,
   UserMessageParams,
 };
 
-/**
- * What the `TopBar` slot renders: whether the conversation has messages, and whether the starters
- * show as a list, with the way to close it, which the design puts in the bar's leading button.
- */
+/** What the `TopBar` slot renders: whether the conversation has messages. */
 export type TopBarProps = {
   readonly hasMessages: boolean;
-  readonly suggestionsOpen: boolean;
-  readonly closeSuggestions: () => void;
 };
 
-/** What the `ConnectionFailedView` slot renders: why the session could not be opened. */
+/** What the `ConnectionFailedView` and `ConnectionFailedBanner` slots render: why the session could not be opened. */
 export type ConnectionFailedParams = SessionErrorStateProps;
 
 /**
@@ -60,6 +64,8 @@ export type AgentSessionComponentFactory = {
   readonly EmptyView: ComponentType;
   readonly ConnectingView: ComponentType;
   readonly ConnectionFailedView: ComponentType<ConnectionFailedParams>;
+  /** Why the session could not open, in a line over a conversation that shows. */
+  readonly ConnectionFailedBanner: ComponentType<ConnectionFailedParams>;
   readonly OfflineBanner: ComponentType<OfflineBannerProps>;
   readonly Footer: ComponentType<DefaultSessionFooterProps>;
   readonly SuggestionsView: ComponentType<SuggestionCardDeckProps>;
@@ -70,11 +76,27 @@ export type AgentSessionComponentFactory = {
    */
   readonly SuggestionContent: ComponentType<SuggestionContentProps>;
   readonly MessageList: ComponentType<MessageListProps>;
+  /** Shows above the messages while there are older ones to load, which the list does by itself. */
+  readonly OlderMessagesLoadingView: ComponentType;
+  /** The button back to the latest message. The list places it, and shows it when it is of use. */
+  readonly ScrollToLatestButton: ComponentType<ScrollToLatestButtonParams>;
+  /** The agent thinking before its reply shows, or between its steps: `AIThinkingView` by default. */
+  readonly ThinkingView: ComponentType<ThinkingViewParams>;
+  /**
+   * Goes around each message of the list, the person's and the agent's, such as to add an avatar or
+   * a time: render `children` for the message itself. Only the message by default. The
+   * list reuses its rows, so state it keeps has to start afresh for a new `message.id`.
+   */
+  readonly MessageEntry: ComponentType<MessageEntryParams>;
   readonly MessageComposer: ComponentType<MessageComposerProps>;
   readonly UserMessage: ComponentType<UserMessageParams>;
   readonly AssistantMessage: ComponentType<AssistantMessageParams>;
   readonly Attachment: ComponentType<AttachmentParams>;
+  /** The photos the person sent with a message, above its text: `MessageMediaView` by default. */
+  readonly MessageMedia: ComponentType<MessageMediaParams>;
   readonly ReplyActions: ComponentType<ReplyActionsParams>;
   readonly ToolAuthorization: ComponentType<ToolAuthorizationParams>;
   readonly OtherPart: ComponentType<OtherPartParams>;
+  /** The line a voice call leaves in the conversation once it is over. */
+  readonly VoiceCallStatus: ComponentType<VoiceCallStatusViewProps>;
 };

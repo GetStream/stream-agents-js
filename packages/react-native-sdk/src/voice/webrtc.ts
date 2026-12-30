@@ -16,6 +16,13 @@ export type WebRTCPackage = {
       audio: MediaTrackConstraints | boolean;
     }): Promise<MediaStream>;
   };
+  /** The microphone's permission, as the platform has it: `prompt` before it was asked for. */
+  readonly permissions?: {
+    query(descriptor: {
+      name: 'microphone';
+    }): Promise<'granted' | 'denied' | 'prompt'>;
+    request(descriptor: { name: 'microphone' }): Promise<boolean>;
+  };
   /** The native constant: whether the build is the audio-only one. Older releases lack it. */
   readonly isAudioOnly?: boolean;
   /** The native constant: the WebRTC binary's version, such as `156.0.8`. Older releases lack it. */

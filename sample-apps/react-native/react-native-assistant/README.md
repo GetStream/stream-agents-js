@@ -148,7 +148,7 @@ The app talks to the router through
 [`@stream-io/stream-agents`](../../../packages/core) (`agent/`).
 
 - Each conversation is a router session, kept in an `agent` channel. The drawer lists the user's
-  `agent` channels. `+` starts a new session, and one that is never asked anything is deleted
+  `agent` channels with `AgentHistoryView`. New chat starts a new session, and one that is never asked anything is deleted
   when you leave it.
 - The chat is `MessageList` and `MessageComposer` from `@stream-io/stream-agents-react-native`,
   over the SDK's `AgentSessionState` (`@stream-io/stream-agents/chat`), which `agent/conversation.ts`
@@ -168,12 +168,15 @@ The app talks to the router through
 - Voice mode (`components/VoiceMode`) is a call with the agent on the conversation's own session,
   as in the Swift, Android and Flutter samples: `VoiceState.forSession` puts the agent on the
   session's call with everything said so far, and what is said on the call is written into the
-  same channel, so the chat shows it once voice mode closes. The call runs on
+  same channel. The call runs on
   `@stream-io/stream-agents/voice`, the SDK's audio-only call client, on
-  `@stream-io/react-native-webrtc-audio-only`; the app has no Stream Video SDK. The SDK's
-  `VoiceView` asks for the microphone, plays the call on the speaker, and shows the glow, the
-  captions, the tools the agent calls and a tool's question. ✕ hangs up and goes back to the
-  chat, and so does the agent leaving the call. Dictation is off while a call is live.
+  `@stream-io/react-native-webrtc-audio-only`; the app has no Stream Video SDK. The microphone is
+  asked for over the chat before the first call (`useVoicePermission`). The SDK's `VoiceView` plays
+  the call on the speaker, and shows the glow, the captions, the tools the agent calls, a tool's
+  question and what waits in the chat. Its chat button closes it with the call still up: the SDK's
+  `VoiceCallBar` then shows under the header, and opens it again. Hanging up, or the agent leaving,
+  goes back to the chat, which says how long the call lasted. A call that could not be joined stays,
+  with the reason and a Retry button. Dictation is off while a call is live.
 
 ### Android composer smoke test
 

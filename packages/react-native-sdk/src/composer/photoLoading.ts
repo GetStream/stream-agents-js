@@ -2,9 +2,10 @@ import {
   LONGEST_PHOTO_SIDE,
   PHOTO_QUALITY,
 } from '@stream-io/stream-agents/react';
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 
 import NativeStreamAgentsPhotos from '../native-specs/NativeStreamAgentsPhotos';
+import { isPhoto, isTooLarge } from './files';
 import type {
   ComposerAttachment,
   ComposerAttachmentStatus,
@@ -23,7 +24,7 @@ export const photoReadFailure = (uri: string): Promise<PhotoReadFailure> =>
   });
 
 const unreadable = (uri: string) =>
-  new Error(`the photo at ${uri} could not be read`);
+  new Error(`the file at ${uri} could not be read`);
 
 export type PhotoBytes = {
   readonly base64: string;
@@ -57,13 +58,16 @@ const readBytes = (uri: string): Promise<string> =>
     request.send();
   });
 
+/** iOS counts JPEG quality on its own scale, where the shared one makes files twice the size. */
+const JPEG_QUALITY = Platform.OS === 'ios' ? 0.45 : PHOTO_QUALITY;
+
 /** A local photo shrunk to a JPEG natively, or its original bytes in an app built without the module. */
 export const readPhoto = (uri: string): Promise<PhotoBytes> =>
   NativeStreamAgentsPhotos && /^(file|content):/i.test(uri)
     ? NativeStreamAgentsPhotos.shrinkPhoto(
         uri,
         LONGEST_PHOTO_SIDE,
-        PHOTO_QUALITY,
+        JPEG_QUALITY,
       ).then((base64) => ({ base64, mimeType: 'image/jpeg' }))
     : readBytes(uri).then((base64) => ({ base64 }));
 
@@ -74,29 +78,51 @@ type AttachmentUpdater = {
   ) => void;
 };
 
-/** Reads each local photo's bytes, marking it `loading` until it can be sent, `failed` or `expired`. */
-export const loadPhotos = (
+/**
+ * Reads the bytes of each local photo and file, marking it `loading` until it can be sent,
+ * `failed` or `expired`. A file refused already is left as it is. `onFailure` is told of each that
+ * couldn't be added.
+ */
+export const loadAttachments = (
   composer: AttachmentUpdater,
   attachments: readonly ComposerAttachment[],
-  read: (uri: string) => Promise<PhotoBytes> = readPhoto,
+  onFailure?: () => void,
 ): void => {
-  attachments.forEach(({ id, uri }) => {
+  attachments.forEach((attachment) => {
+    const { id, refusal, uri } = attachment;
+    if (refusal) {
+      onFailure?.();
+      return;
+    }
     if (/^https?:\/\//i.test(uri)) {
       composer.updateAttachment(id, { status: undefined });
       return;
     }
     composer.updateAttachment(id, { status: 'loading' });
-    read(uri).then(
-      ({ base64, mimeType }) =>
-        composer.updateAttachment(id, {
-          base64,
-          ...(mimeType ? { mimeType } : {}),
-          status: undefined,
+    const photo = isPhoto(attachment);
+    const read: Promise<PhotoBytes> = photo
+      ? readPhoto(uri)
+      : readBytes(uri).then((base64) => ({ base64 }));
+    read
+      .then(
+        ({ base64, mimeType }): Partial<ComposerAttachment> =>
+          // A file provider may not say how large a file is before it is read.
+          !photo && isTooLarge((base64.length * 3) / 4)
+            ? { refusal: 'size', status: 'failed' }
+            : {
+                base64,
+                ...(mimeType ? { mimeType } : {}),
+                status: undefined,
+              },
+        async () => ({
+          status: photo ? await photoReadFailure(uri) : 'failed',
         }),
-      () =>
-        photoReadFailure(uri).then((status) =>
-          composer.updateAttachment(id, { status }),
-        ),
-    );
+      )
+      .then((change) => {
+        composer.updateAttachment(id, change);
+        if (change.status) {
+          onFailure?.();
+        }
+      });
   });
 };

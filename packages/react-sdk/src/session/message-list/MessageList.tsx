@@ -2,11 +2,11 @@ import type { AgentSessionState } from '@stream-io/stream-agents/chat';
 import {
   AIThinkingClock,
   isAnswering,
-  messageListShown,
   type MessageListActions,
+  type MessageListOffers,
+  messageListShown,
   type MessageListTurnRows,
   NO_MESSAGE_LIST_ACTIONS,
-  type MessageListOffers,
   useAIUIHostRefresh,
   useIsomorphicLayoutEffect,
   useLoadOlderScheduler,
@@ -23,9 +23,7 @@ import {
 } from 'react';
 
 import type { AIUIHost } from '../../generative-ui/AIUIHost.js';
-import { IconArrowDown, IconLoading } from '../../icons.js';
 import { cx } from '../../internal/utils.js';
-import { useAgentTranslation } from '../../i18n/index.js';
 import type { AgentSessionComponentFactory } from '../component-factory/types.js';
 import {
   ComponentFactoryProvider,
@@ -35,8 +33,12 @@ import {
   DefaultSessionEmptyState,
   DefaultSessionFooter,
 } from '../SessionStates.js';
-import { END_SLACK, scrollScroller } from './scroll.js';
+import { VoiceCallStatusView } from '../VoiceCallStatusView.js';
+import { OlderMessagesLoadingView } from './OlderMessagesLoadingView.js';
+import { END_SLACK, scrollScroller, topIn } from './scroll.js';
+import { ScrollToLatestButton } from './ScrollToLatestButton.js';
 import { TurnView } from './TurnView.js';
+import { voiceCallsByTurn, voiceCallsOf } from './voiceCalls.js';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -61,6 +63,12 @@ export type MessageListProps = {
    * `SuggestionCardDeck`. `AgentSessionView` puts its starters here.
    */
   readonly suggestionsView?: ReactNode | undefined;
+  /**
+   * The agent's turn to open the conversation at, rather than at its end: such as the one a voice
+   * call's `waitingInChat` names, as `VoiceView`'s `onOpenChat` gives it. The list goes there once
+   * for each turn, when its reply shows.
+   */
+  readonly revealTurnId?: string | undefined;
   readonly className?: string | undefined;
 };
 
@@ -89,15 +97,18 @@ const MessageListContent = ({
   actions = NO_MESSAGE_LIST_ACTIONS,
   bottomInset = 0,
   className,
+  revealTurnId,
   showToolCalls = true,
   state,
   suggestionsView,
   ui,
 }: MessageListProps) => {
-  const { t } = useAgentTranslation();
   const {
     EmptyView = DefaultSessionEmptyState,
     Footer = DefaultSessionFooter,
+    OlderMessagesLoadingView: LoadingOlder = OlderMessagesLoadingView,
+    ScrollToLatestButton: ToLatest = ScrollToLatestButton,
+    VoiceCallStatus = VoiceCallStatusView,
   } = useComponentOverrides();
   const {
     hasOlderMessages,
@@ -121,8 +132,30 @@ const MessageListContent = ({
     status,
   });
   const latest = turns[turns.length - 1];
+  const { calls } = useStateStore(state.voiceCalls, voiceCallsOf);
+  const { byTurn, leading } = useMemo(
+    () => voiceCallsByTurn(turns, calls),
+    [calls, turns],
+  );
   // The agent thinks under the latest turn until its reply shows something.
   const thinking = !!latest?.tail?.isThinking;
+  // When that thinking began. `useMessageListRows` starts the clock in an effect, after this has
+  // rendered, so it is read in the next one: read while rendering, the clock still has the start
+  // of a reply that is being written again.
+  const thinkingTurnId = thinking ? latest?.id : undefined;
+  const [began, setBegan] = useState<{
+    since: number | undefined;
+    turnId: string;
+  }>();
+  useIsomorphicLayoutEffect(() => {
+    setBegan(
+      thinkingTurnId === undefined
+        ? undefined
+        : { since: clock.start(thinkingTurnId), turnId: thinkingTurnId },
+    );
+  }, [clock, thinkingTurnId]);
+  const thinkingSince =
+    began?.turnId === thinkingTurnId ? began?.since : undefined;
   const busy = isAnswering(status) || isSwitchingBranch;
 
   const offers = useMemo<MessageListOffers>(
@@ -234,10 +267,10 @@ const MessageListContent = ({
   };
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current ?? 0), []);
 
-  const scrollToEnd = useCallback((smooth: boolean) => {
+  const scrollToLatest = useCallback(() => {
     const scroller = scrollerRef.current;
     if (scroller) {
-      scrollScroller(scroller, scroller.scrollHeight, smooth);
+      scrollScroller(scroller, scroller.scrollHeight, true);
     }
   }, []);
 
@@ -305,6 +338,38 @@ const MessageListContent = ({
     checkEnd();
   }, [checkEnd, firstTurnId, height, lastTurnId, loadsOlder, noteHeld]);
 
+  // The turn the list went to, and whether it was laid out by then: the effect above goes to the
+  // end once it is, so this goes there again.
+  const revealed = useRef<{ laidOut: boolean; turnId: string } | undefined>(
+    undefined,
+  );
+  useIsomorphicLayoutEffect(() => {
+    if (revealTurnId === undefined) {
+      revealed.current = undefined;
+      return;
+    }
+    const before =
+      revealed.current?.turnId === revealTurnId ? revealed.current : undefined;
+    const laidOut = height > 0;
+    if (before && (before.laidOut || !laidOut)) {
+      return;
+    }
+    const scroller = scrollerRef.current;
+    const message = all.find(({ turnIds }) => turnIds?.includes(revealTurnId));
+    const element =
+      message &&
+      scroller?.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(message.id)}"]`,
+      );
+    if (!scroller || !element) {
+      return;
+    }
+    revealed.current = { laidOut, turnId: revealTurnId };
+    scrollScroller(scroller, topIn(scroller, element), laidOut && !before);
+    noteHeld();
+    checkEnd();
+  }, [all, checkEnd, height, noteHeld, revealTurnId]);
+
   // Loads older messages once the spinner above the turns has been in view a moment, and again
   // while it stays in view, 3 s later after a load that failed.
   const spinnerRef = useRef<HTMLDivElement>(null);
@@ -348,6 +413,7 @@ const MessageListContent = ({
     const isLatest = turn.id === lastTurnId;
     return (
       <TurnView
+        calls={byTurn.get(turn.id)}
         clock={clock}
         isLatest={isLatest}
         key={turn.id}
@@ -358,6 +424,7 @@ const MessageListContent = ({
         register={registerTurn}
         showToolCalls={showToolCalls}
         thinking={isLatest && thinking}
+        thinkingSince={isLatest ? thinkingSince : undefined}
         turn={turn}
         ui={ui}
         uiVersion={uiVersion}
@@ -386,6 +453,13 @@ const MessageListContent = ({
               </div>
             )}
             <Footer showToolCalls={showToolCalls} state={state} />
+            {calls.length > 0 && (
+              <div className="str-agents__message-list__empty-calls">
+                {calls.map((call) => (
+                  <VoiceCallStatus call={call} key={call.id} />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -394,18 +468,14 @@ const MessageListContent = ({
             style={{ paddingBottom: bottomInset }}
           >
             {loadsOlder && (
-              <div
-                aria-label={t(
-                  'session.messageList.loadingOlder.accessibilityLabel',
-                  'Loading older messages',
-                )}
-                className="str-agents__message-list__loading-older"
-                ref={spinnerRef}
-                role="progressbar"
-              >
-                <IconLoading />
+              // Watched to load older messages, so it is there even around a view showing nothing.
+              <div className="str-agents__message-list__older" ref={spinnerRef}>
+                <LoadingOlder />
               </div>
             )}
+            {leading.map((call) => (
+              <VoiceCallStatus call={call} key={call.id} />
+            ))}
             {turns.map(renderTurn)}
           </div>
         )}
@@ -419,23 +489,13 @@ const MessageListContent = ({
       />
       {turns.length > 0 && (
         // It stays, out of reach, while the end is in view, so it can fade in and out.
-        <button
-          aria-label={t(
-            'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to bottom',
-          )}
-          className="str-agents__message-list__scroll-to-latest"
+        <div
+          className="str-agents__message-list__to-latest"
           data-shown={isEndInView ? undefined : ''}
-          onClick={() => scrollToEnd(true)}
           style={{ bottom: bottomInset }}
-          title={t(
-            'session.messageList.scrollToLatest.accessibilityLabel',
-            'Scroll to bottom',
-          )}
-          type="button"
         >
-          <IconArrowDown />
-        </button>
+          <ToLatest scrollToLatest={scrollToLatest} />
+        </div>
       )}
     </div>
   );

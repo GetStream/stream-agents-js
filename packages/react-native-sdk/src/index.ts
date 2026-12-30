@@ -23,7 +23,10 @@ export {
   MessageList,
   type MessageListProps,
 } from './session/message-list/MessageList';
+export { OlderMessagesLoadingView } from './session/message-list/OlderMessagesLoadingView';
+export { ScrollToLatestButton } from './session/message-list/ScrollToLatestButton';
 export {
+  ConnectionFailedBanner,
   DefaultSessionConnectingState,
   DefaultSessionEmptyState,
   DefaultSessionFooter,
@@ -33,6 +36,10 @@ export {
   SessionErrorState,
   type SessionErrorStateProps,
 } from './session/SessionStates';
+export {
+  VoiceCallStatusView,
+  type VoiceCallStatusViewProps,
+} from './session/VoiceCallStatusView';
 
 export {
   UserMessageItem,
@@ -55,6 +62,11 @@ export {
   AIMessageAttachmentView,
   type AIMessageAttachmentViewProps,
 } from './message/AIMessageAttachmentView';
+export {
+  MessageMediaView,
+  type MessageMediaViewProps,
+} from './message/MessageMediaView';
+export { MediaViewer, type MediaViewerProps } from './message/MediaViewer';
 export {
   AIReplyActionsView,
   type AIReplyActionsViewProps,
@@ -134,6 +146,7 @@ export {
   MessageComposerState,
   type MessageComposerStateValue,
 } from './composer/MessageComposerState';
+export { type Starters, useStarters } from './composer/useStarters';
 export { ChatOptionsList } from './composer/chat-options/ChatOptionsList';
 export {
   type ComposerPickerParams,
@@ -177,6 +190,19 @@ export {
   useSuggestionCard,
 } from './composer/suggestions/context';
 
+export {
+  AgentHistoryView,
+  type AgentHistoryViewProps,
+} from './history/AgentHistoryView';
+export {
+  AgentHistoryMenuButton,
+  type AgentHistoryMenuButtonProps,
+} from './history/AgentHistoryMenuButton';
+export {
+  AgentHistoryToggle,
+  type AgentHistoryToggleProps,
+} from './history/AgentHistoryToggle';
+
 export * from './dictation';
 
 export * from './generative-ui/index';
@@ -210,6 +236,7 @@ export * from './shared/message';
 export * from './shared/tools';
 export * from './shared/generative-ui';
 export * from './shared/composer';
+export * from './shared/history';
 export {
   network,
   type ForegroundReporter,

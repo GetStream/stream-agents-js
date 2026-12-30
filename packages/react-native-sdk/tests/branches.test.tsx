@@ -1,11 +1,11 @@
 import {
-  type AIMessage,
   AgentSessionState,
+  type AIMessage,
   type ThinkingStatus,
 } from '@stream-io/stream-agents/chat';
 import {
-  render,
   fireEvent,
+  render,
   screen,
   within,
 } from '@testing-library/react-native';

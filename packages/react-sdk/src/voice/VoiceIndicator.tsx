@@ -1,8 +1,9 @@
 import {
   type VoiceAgentState,
-  type VoiceVisual,
   voiceIndicatorColors,
+  type VoiceVisual,
 } from '@stream-io/stream-agents/react';
+import type { CSSProperties } from 'react';
 
 import { cx } from '../internal/utils.js';
 import { VoiceGlow } from './VoiceGlow.js';
@@ -18,8 +19,13 @@ export type VoiceIndicatorProps = {
   readonly visual?: VoiceVisual | undefined;
   /** The visual's colors. The theme's accent color by default. */
   readonly colors?: readonly string[] | undefined;
-  /** The visual's colors while the person talks. `DEFAULT_LISTENING_COLORS` by default. */
+  /**
+   * The visual's colors while the person talks, such as `DEFAULT_LISTENING_COLORS`. `colors` by
+   * default.
+   */
   readonly listeningColors?: readonly string[] | undefined;
+  /** The side of the square the glow takes in the layout, in pixels. 256, or half the window's width, by default. */
+  readonly size?: number | undefined;
   /** Whether the label shows. True by default. */
   readonly showStatusLabel?: boolean | undefined;
   readonly className?: string | undefined;
@@ -33,10 +39,14 @@ export const VoiceIndicator = ({
   label,
   listeningColors,
   showStatusLabel = true,
+  size,
   state,
   visual = 'glow',
 }: VoiceIndicatorProps) => {
-  const shown = voiceIndicatorColors(state, colors, listeningColors);
+  const shown =
+    state === 'listening' && !listeningColors
+      ? colors
+      : voiceIndicatorColors(state, colors, listeningColors);
   const props = {
     audioLevel,
     className: 'str-agents__voice-indicator__visual',
@@ -44,7 +54,16 @@ export const VoiceIndicator = ({
     ...(shown ? { colors: [...shown] } : {}),
   };
   return (
-    <div className={cx('str-agents__voice-indicator', className)}>
+    <div
+      className={cx('str-agents__voice-indicator', className)}
+      {...(size === undefined
+        ? {}
+        : {
+            style: {
+              '--str-agents__voice-indicator-size': `${size}px`,
+            } as CSSProperties,
+          })}
+    >
       {visual === 'wave' ? <VoiceWave {...props} /> : <VoiceGlow {...props} />}
       {showStatusLabel && (
         // The line keeps its height, so the visual does not move as it changes.

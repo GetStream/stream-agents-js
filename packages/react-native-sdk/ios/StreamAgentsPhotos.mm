@@ -111,6 +111,50 @@ RCT_EXPORT_MODULE(StreamAgentsPhotos)
   });
 }
 
+- (void)copyPhoto:(NSString *)uri
+             name:(NSString *)name
+          resolve:(RCTPromiseResolveBlock)resolve
+           reject:(RCTPromiseRejectBlock)reject
+{
+  NSURL *url = [NSURL URLWithString:uri];
+  void (^fail)(NSError *) = ^(NSError *error) {
+    reject(@"stream_agents_photo", @"the photo could not be copied", error);
+  };
+  if (!url) {
+    fail(nil);
+    return;
+  }
+  [[NSURLSession.sharedSession
+        dataTaskWithURL:url
+      completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSInteger status =
+            [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 200;
+        if (!data.length || status >= 400) {
+          fail(error);
+          return;
+        }
+        NSURL *folder = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
+            URLByAppendingPathComponent:NSUUID.UUID.UUIDString
+                            isDirectory:YES];
+        NSURL *copy = [folder URLByAppendingPathComponent:name.lastPathComponent isDirectory:NO];
+        NSError *failure = nil;
+        if ([NSFileManager.defaultManager createDirectoryAtURL:folder
+                                   withIntermediateDirectories:YES
+                                                    attributes:nil
+                                                         error:&failure] &&
+            [data writeToURL:copy options:NSDataWritingAtomic error:&failure]) {
+          resolve(copy.absoluteString);
+        } else {
+          fail(failure);
+        }
+      }] resume];
+}
+
+- (void)sharePhoto:(NSString *)uri resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
+{
+  reject(@"stream_agents_photo", @"on iOS, a photo is shared with React Native's Share", nil);
+}
+
 - (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
     (const facebook::react::ObjCTurboModule::InitParams &)params
 {

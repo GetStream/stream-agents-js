@@ -5,6 +5,7 @@
     "rootDir": "src",
     "sourceMap": false,
     "declarationMap": false,
+    "inlineSources": false,
     "stripInternal": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

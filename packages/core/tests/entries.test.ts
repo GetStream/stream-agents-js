@@ -94,44 +94,52 @@ function built(entry: string): Set<string> {
 }
 
 describe('the modules each entry reaches', () => {
-  it('never reach the optional @stream-io/video-client, which only the /video entry needs', () => {
-    for (const entry of ['index.ts', 'chat.ts', ...REACT_ENTRIES]) {
-      const offending = importing(entry, '@stream-io/video-client');
+  it('never reach Stream Video, which no entry needs: voice runs on its own call client', () => {
+    const pattern = new RegExp(
+      `from ["']${escaped('@stream-io/video')}[^"']*["']`,
+    );
+    for (const entry of [
+      'index.ts',
+      'chat.ts',
+      'node.ts',
+      'voice.ts',
+      ...REACT_ENTRIES,
+    ]) {
+      const offending = [...reached(entry)].filter((file) =>
+        pattern.test(read(file)),
+      );
       assert.deepEqual(
         offending,
         [],
         `${entry} reaches it through ${offending.join(', ')}`,
       );
+      const declaring = [...reached(entry)].filter((file) =>
+        pattern.test(readDeclaration(file)),
+      );
+      assert.deepEqual(
+        declaring,
+        [],
+        `${entry} declares it in ${declaring.join(', ')}`,
+      );
     }
   });
 
-  it('keep the /voice entry free of Stream Video, in its sources and its declarations', () => {
-    const offending = importing('voice.ts', '@stream-io/video-client');
-    assert.deepEqual(
-      offending,
-      [],
-      `voice.ts reaches it through ${offending.join(', ')}`,
-    );
-    const pattern = new RegExp(
-      `from ["']${escaped('@stream-io/video-client')}(/[^"']*)?["']`,
-    );
-    const declaring = [...reached('voice.ts')].filter((file) =>
-      pattern.test(readDeclaration(file)),
-    );
-    assert.deepEqual(
-      declaring,
-      [],
-      `voice.ts declares it in ${declaring.join(', ')}`,
-    );
-  });
-
-  it("keep the /voice entry off the /video entry's call, whose code is its own", () => {
-    const offending = [...reached('voice.ts')].filter(
-      (file) =>
-        file === 'video.ts' ||
-        /^voice\/(session|state|state-types|camera-sampling)\.ts$/.test(file),
-    );
-    assert.deepEqual(offending, [], `voice.ts reaches ${offending.join(', ')}`);
+  it('name no Stream Video package in the manifest, and no /video entry', () => {
+    const manifest = JSON.parse(
+      readFileSync(join(source, '..', 'package.json'), 'utf8'),
+    ) as Record<string, Record<string, unknown> | undefined>;
+    for (const field of [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'peerDependenciesMeta',
+    ]) {
+      const named = Object.keys(manifest[field] ?? {}).filter((name) =>
+        name.startsWith('@stream-io/video'),
+      );
+      assert.deepEqual(named, [], `${field} names ${named.join(', ')}`);
+    }
+    assert.equal('./video' in (manifest['exports'] ?? {}), false);
   });
 
   it(
@@ -140,7 +148,7 @@ describe('the modules each entry reaches', () => {
     () => {
       for (const entry of ['voice.js', 'voice.d.ts']) {
         const offending = [...built(entry)].filter((file) =>
-          /["']@stream-io\/video-client(\/[^"']*)?["']/.test(
+          /["']@stream-io\/video[^"']*["']/.test(
             readFileSync(join(dist, file), 'utf8'),
           ),
         );
@@ -149,22 +157,12 @@ describe('the modules each entry reaches', () => {
           [],
           `${entry} reaches it through ${offending.join(', ')}`,
         );
-        assert.ok(
-          ![...built(entry)].some((file) => /^video\.(js|d\.ts)$/.test(file)),
-          `${entry} reaches the /video entry`,
-        );
       }
     },
   );
 
   it('keep React behind the React entries', () => {
-    for (const entry of [
-      'index.ts',
-      'chat.ts',
-      'node.ts',
-      'video.ts',
-      'voice.ts',
-    ]) {
+    for (const entry of ['index.ts', 'chat.ts', 'node.ts', 'voice.ts']) {
       const offending = [...reached(entry)].filter(
         (file) =>
           file.endsWith('.tsx') ||
@@ -209,7 +207,7 @@ describe('the modules each entry reaches', () => {
         );
       }
       const sideEffects = [...reached(entry)].filter(
-        (file) => file === 'chat.ts' || file === 'video.ts',
+        (file) => file === 'chat.ts' || file === 'voice.ts',
       );
       assert.deepEqual(
         sideEffects,

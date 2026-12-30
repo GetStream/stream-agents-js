@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 const manifest = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ) as {
+  version: string;
   exports: Record<string, string | { default: string }>;
   dependencies: Record<string, string>;
   peerDependencies: Record<string, string>;
@@ -50,6 +51,10 @@ const stylesheet = (): Plugin => ({
 
 export default defineConfig({
   plugins: [stylesheet()],
+  // The version calls made from `./voice` report, with the SDK's name: see `setSdkInfo`.
+  define: {
+    __STREAM_AGENTS_REACT_VERSION__: JSON.stringify(manifest.version),
+  },
   build: {
     outDir: 'dist',
     target: 'es2023',

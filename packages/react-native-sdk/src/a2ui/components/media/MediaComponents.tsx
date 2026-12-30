@@ -1,7 +1,7 @@
 import {
   Image,
-  type ImageStyle,
   type ImageResizeMode,
+  type ImageStyle,
   StyleSheet,
 } from 'react-native';
 import { textOf } from '@stream-io/stream-agents/react/a2ui';

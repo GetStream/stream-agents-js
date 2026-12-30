@@ -108,7 +108,6 @@ export type MarkdownStyle = Partial<{
   newline: TextStyle;
   noMargin: TextStyle;
   paragraph: TextStyle;
-  paragraphCenter: TextStyle;
   paragraphWithImage: ViewStyle;
   strong: TextStyle;
   sublist: ViewStyle;

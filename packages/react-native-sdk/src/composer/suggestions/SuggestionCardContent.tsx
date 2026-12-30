@@ -26,9 +26,7 @@ export type SuggestionContentProps = {
   readonly card: Suggestion;
   /** Its place among the starters, from the front of the stack. */
   readonly index: number;
-  /** Asks the card's prompt at once, for its `actionTitle` button. */
-  readonly onSend?: (() => void) | undefined;
-  /** Picks the card from the part around its button. Not given once a card is picked. */
+  /** Picks the card, for its `actionTitle` button. Not given once a card is picked. */
   readonly onPick?: (() => void) | undefined;
 };
 
@@ -38,7 +36,7 @@ const COMPACT_PADDING = primitives.spacingMd - 1;
 
 const LIST_GAP = primitives.spacingSm;
 
-const LIST_PADDING = 20;
+const LIST_PADDING = 20 - 1;
 
 type Box = {
   readonly height: number;
@@ -115,7 +113,6 @@ export const SuggestionCardContent = ({
   card,
   index,
   onPick,
-  onSend,
 }: SuggestionContentProps) => {
   const { suggestions: theme } = useAgentTheme();
   const { listWidth, progress, stackHeight, stackWidth } = useSuggestionCard();
@@ -124,7 +121,6 @@ export const SuggestionCardContent = ({
   const places = useSharedValue<Places>(PLACES);
   const [title, setTitle] = useState<Title>();
   const hasIcon = card.icon !== undefined && card.icon !== null;
-  const hasAction = Boolean(card.actionTitle) && onSend !== undefined;
 
   const place = useCallback(() => {
     const {
@@ -256,15 +252,7 @@ export const SuggestionCardContent = ({
   return (
     <View>
       <Animated.View style={[styles.list, listFade]}>
-        <Pressable
-          accessibilityLabel={hasAction ? cardLabel(card) : undefined}
-          accessibilityRole={hasAction ? 'button' : undefined}
-          accessible={hasAction}
-          disabled={!hasAction || onPick === undefined}
-          onLayout={handlers.listAbout}
-          onPress={onPick}
-          style={styles.about}
-        >
+        <View onLayout={handlers.listAbout} style={styles.about}>
           <View onLayout={handlers.listHeader} style={styles.header}>
             {hasIcon ? (
               <View onLayout={handlers.listIcon} style={hide}>
@@ -291,11 +279,12 @@ export const SuggestionCardContent = ({
               {card.description}
             </Text>
           ) : null}
-        </Pressable>
-        {hasAction ? (
+        </View>
+        {card.actionTitle ? (
           <Pressable
-            accessibilityRole="button"
-            onPress={onSend}
+            accessible={false}
+            disabled={onPick === undefined}
+            onPress={onPick}
             style={styles.actionArea}
             testID={`ai-suggestion-action-${card.id ?? index}`}
           >
@@ -414,7 +403,6 @@ const styles = StyleSheet.create({
   },
   actionArea: {
     justifyContent: 'center',
-    marginVertical: -4,
     minHeight: 48,
   },
   actionTitle: {

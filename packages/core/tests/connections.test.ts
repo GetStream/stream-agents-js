@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  StreamAgents,
-  ConfigurationError,
-  RouterError,
-  VERSION,
   type BackendOptions,
+  ConfigurationError,
   type Connection,
+  RouterError,
   type Schemas,
+  StreamAgents,
+  VERSION,
 } from '../src/index.js';
-import { TestRouter, claimsOf, type Received, type Reply } from './router.js';
+import { claimsOf, type Received, type Reply, TestRouter } from './router.js';
 
 /** The client every request from Node names itself as. */
 const NODE_CLIENT = `stream-agents-js-v${VERSION}-node`;
@@ -292,6 +292,35 @@ describe('Connections', () => {
       },
     );
     assert.deepEqual(standIn.connections, []);
+  });
+
+  it("turns taking a custom connector's tool edits on and off, as the connection's owner", async () => {
+    const created = await api.connections.create('acme', { userId: 'anya' });
+    const path = `/v1/agents/connections/${created.id}/take-tool-edits`;
+    router.serve('PUT', path, (request) => ({
+      body: {
+        ...created,
+        ...(request.body as Schemas['ConnectionTakeToolEditsRequest']),
+      },
+    }));
+
+    const on = await api.connections.setTakeToolEdits(created.id, true, {
+      userId: 'anya',
+    });
+    const off = await api.connections.setTakeToolEdits(created.id, false, {
+      userId: 'anya',
+    });
+
+    assert.deepEqual([on.take_tool_edits, off.take_tool_edits], [true, false]);
+    assert.deepEqual(
+      router.requestsTo('PUT', path).map((request) => request.body),
+      [{ take_tool_edits: true }, { take_tool_edits: false }],
+    );
+    assert.deepEqual(usersSent(router), ['anya', 'anya', 'anya']);
+    await assert.rejects(
+      api.connections.setTakeToolEdits('', true),
+      ConfigurationError,
+    );
   });
 
   it("names no user for the app's own connection, on any call", async () => {

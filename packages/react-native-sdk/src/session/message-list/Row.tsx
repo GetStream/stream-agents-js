@@ -1,34 +1,61 @@
+import type { VoiceCallRecord } from '@stream-io/stream-agents/chat';
 import {
   AIThinkingTurnContext,
   AIUIErrorBoundary,
   type MessageListRow,
 } from '@stream-io/stream-agents/react';
 import type { LegendListRenderItemProps } from '@legendapp/list/react-native';
-import { memo, useContext, useMemo, useState } from 'react';
+import {
+  memo,
+  type PropsWithChildren,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { primitives } from '../../internal/tokens';
 import { AIThinkingView } from '../../reasoning/StreamingReasoningView';
 import { useAgentTheme } from '../../theme/context';
 import { useComponentOverrides } from '../component-factory/context';
+import { EndContentContext } from '../chat-list/endContent';
 import {
   RiseFromComposerContext,
   RisingRow,
   useRisesFromComposer,
 } from '../chat-list/riseFromComposer';
 import { DefaultSessionFooter } from '../SessionStates';
+import { VoiceCallStatusView } from '../VoiceCallStatusView';
 import { ListContext } from './context';
 import { EntryView } from './EntryView';
-import { ROW_GAPS, THINKING_AFTER_RISE, THINKING_IN } from './rows';
+import {
+  type ListRow,
+  ROW_GAPS,
+  THINKING_AFTER_RISE,
+  THINKING_IN,
+} from './rows';
 
 const reportRowError = (error: unknown) => {
   if (__DEV__)
     console.error('A message failed to show, so it is left out', error);
 };
 
+const Tail = ({ children }: PropsWithChildren) => {
+  const setEndContent = useContext(EndContentContext);
+  return (
+    <View
+      onLayout={({ nativeEvent }) => setEndContent?.(nativeEvent.layout.height)}
+      style={styles.tail}
+    >
+      {children}
+    </View>
+  );
+};
+
 export const Row = memo(({ row }: { row: MessageListRow }) => {
   const context = useContext(ListContext);
-  const { Footer = DefaultSessionFooter } = useComponentOverrides();
+  const { Footer = DefaultSessionFooter, ThinkingView = AIThinkingView } =
+    useComponentOverrides();
   const { conversation } = useAgentTheme();
   const clock = context?.clock;
   const turn = useMemo(
@@ -83,23 +110,26 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
                 ui={context.ui}
               />
             ) : (
-              <View style={styles.tail}>
+              <Tail>
                 <View />
                 {row.isThinking ? (
-                  <Animated.View entering={thinkingIn}>
-                    <AIThinkingView />
+                  <Animated.View entering={thinkingIn} style={styles.thinking}>
+                    <ThinkingView
+                      since={clock?.start(row.turnKey)}
+                      state={context.offers.state}
+                    />
                   </Animated.View>
                 ) : null}
                 <Footer
                   showToolCalls={context.showToolCalls}
                   state={context.offers.state}
                 />
-              </View>
+              </Tail>
             )}
           </AIUIErrorBoundary>
         </AIThinkingTurnContext.Provider>
       ) : null,
-    [Footer, context, row, thinkingIn, turn],
+    [Footer, ThinkingView, clock, context, row, thinkingIn, turn],
   );
   if (!context) return null;
   const style = [
@@ -120,11 +150,33 @@ export const Row = memo(({ row }: { row: MessageListRow }) => {
 });
 Row.displayName = 'MessageListRow';
 
-export const renderRow = ({
-  item,
-}: LegendListRenderItemProps<MessageListRow>) => <Row row={item} />;
+const CallRow = memo(({ call }: { call: VoiceCallRecord }) => {
+  const { VoiceCallStatus = VoiceCallStatusView } = useComponentOverrides();
+  const { conversation } = useAgentTheme();
+  return (
+    <View style={[styles.row, styles.call, conversation?.row]}>
+      <View style={styles.callStatus}>
+        <VoiceCallStatus call={call} />
+      </View>
+    </View>
+  );
+});
+CallRow.displayName = 'VoiceCallRow';
+
+export const renderRow = ({ item }: LegendListRenderItemProps<ListRow>) =>
+  item.kind === 'voice-call' ? (
+    <CallRow call={item.call} />
+  ) : (
+    <Row row={item} />
+  );
 
 const styles = StyleSheet.create({
+  call: { paddingTop: ROW_GAPS.message },
+  // What follows brings the gap between messages, and a call's line has a smaller one.
+  callStatus: {
+    marginBottom: primitives.spacingMd - ROW_GAPS.message,
+  },
   row: { paddingHorizontal: primitives.spacingMd },
   tail: { gap: primitives.spacingMd },
+  thinking: { marginTop: primitives.spacingXs },
 });

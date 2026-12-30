@@ -15,7 +15,6 @@ the scenario says so (see [Deviations](#deviations)).
 | `harness.ts`             | `scenario()`: starts the fake and the platform, makes the call through the adapter, records its states, and cleans up. Also `useFakeClock()` and `joinAndPublish()`.                                                                                                   |
 | `adapter.ts`             | The one place the call client is plugged in: `createVoiceCall`.                                                                                                                                                                                                        |
 | `fake-sfu.test.ts`       | The fake's own behaviour (real, passing tests).                                                                                                                                                                                                                        |
-| `protocol.test.ts`       | Protobuf round-trips of every message the fake speaks, against `@stream-io/video-client`'s own encoders, to the byte (real, passing tests).                                                                                                                            |
 | `*.test.ts` (the rest)   | The scenarios below.                                                                                                                                                                                                                                                   |
 
 ## Running them
@@ -315,4 +314,4 @@ this client, and what was decided (all by the user, 2026-12-17).
 - ignores changePublishQuality for audio: no new negotiation  
   rtc/Publisher.ts:65-78 (only videoSenders are acted on); deviation D12: audio only
 - plays a remote participant’s audio once its track arrives, and stops when they leave  
-  rtc/Subscriber.ts:125-170 (handleOnTrack: the stream goes to the participant by track lookup prefix); src/call/media-platform.ts (attachRemoteAudio; its returned function detaches)
+  rtc/Subscriber.ts:125-170 (handleOnTrack: the stream goes to the participant by track lookup prefix); src/call/media-platform.ts (AudioPlayback.attach; its returned function detaches)

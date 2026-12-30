@@ -23,6 +23,8 @@ class Observed<T extends Record<string, unknown>> extends StateStore<T> {
 export type Script = {
   join?: unknown;
   held?: Promise<void> | undefined;
+  /** Holds picking an output until the test lets it go. */
+  output?: Promise<void> | undefined;
   /** What turning the microphone on rejects with, such as a refused permission. */
   microphone?: unknown;
 };
@@ -58,8 +60,12 @@ export class FakeVoiceCall implements VoiceCall {
       participants: Object.freeze([]),
       localParticipant: undefined,
       isMuted: false,
+      isAudioBlocked: false,
+      audioOutput: undefined,
     }),
   );
+  /** What `remoteAudioLevel` answers, per session id. */
+  readonly levels = new Map<string, number>();
   readonly options: VoiceCallOptions;
   private readonly log: string[];
   private readonly script: Script;
@@ -109,6 +115,25 @@ export class FakeVoiceCall implements VoiceCall {
     }
     this.log.push(muted ? 'mic.off' : 'mic.on');
     this.state.partialNext({ isMuted: muted });
+  }
+
+  async resumeAudio(): Promise<void> {
+    this.log.push('audio.resume');
+    this.state.partialNext({ isAudioBlocked: false });
+  }
+
+  async setAudioOutput(deviceId: string | undefined): Promise<void> {
+    this.log.push(`audio.output ${deviceId ?? 'default'}`);
+    await this.script.output;
+    this.state.partialNext({ audioOutput: deviceId });
+  }
+
+  remoteAudioLevel(sessionId: string): number | null {
+    return this.levels.get(sessionId) ?? null;
+  }
+
+  keepAudioUnlocked(): void {
+    this.log.push('audio.unlock');
   }
 
   async leave(): Promise<void> {

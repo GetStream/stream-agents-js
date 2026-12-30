@@ -6,8 +6,10 @@ import {
   ConfigurationError,
   RouterError,
   SocketClosedError,
+  ToolApprovalIgnoredError,
   ToolCallNotYoursError,
 } from '../errors/index.js';
+import { SessionCamera } from '../camera/session-camera.js';
 import { CameraFrames } from '../voice/camera-frames.js';
 import { LiveResponse } from './live-response.js';
 import { agentsLoggerSystem, described, type ScopedLogger } from '../logger.js';
@@ -23,9 +25,9 @@ import { Responses } from './responses/responses.js';
 import { createResponse } from './responses/create.js';
 import { type CreateResponseOptions } from './responses/types.js';
 import { randomUUID } from '../internal/ids.js';
+import type { RouterSocket } from '../socket/router-socket.js';
 import {
   RouterConnection,
-  RouterSocket,
   type RouterSocketOwner,
   type RouterWaiting,
 } from '../socket/router-socket.js';
@@ -37,10 +39,10 @@ import { type SessionInput } from './fold/inputs.js';
 import { Speech } from '../voice/speech/speech.js';
 import type { SessionState } from './state-types.js';
 import {
-  Consents,
-  isConsentOf,
   type ConsentConfirmation,
+  Consents,
   type ConsentStatus,
+  isConsentOf,
 } from './consent.js';
 import { Holds, socketLine, toolCallContextOf } from '../tools/tool-line.js';
 import { anySignal } from '../internal/abort.js';
@@ -60,7 +62,6 @@ import type {
   SessionChat,
   SessionEvent,
   SessionOptions,
-  SessionVideo,
   ToolApprovalRequest,
   ToolDecision,
 } from './types.js';
@@ -101,6 +102,76 @@ const REPLAY_SETTLE_MS = 300;
  * lost, or the change was undone at once from another device.
  */
 const ON_CALL_SETTLE_MS = 3_000;
+
+/**
+ * How long an answer to a call shown from the conversation waits, once sent on an open socket,
+ * for the router to refuse it. The router refuses one (`tool_approval_ignored`) as it reads it,
+ * and takes some without a word, such as one to a call it has not started tracking yet: an
+ * answer not refused in this time was taken.
+ */
+const DECISION_QUIET_MS = 4_000;
+
+/**
+ * How long a refused answer to a call shown from the conversation waits for the router to ask
+ * this socket about the call, whose request and turn it then answers with, before giving up.
+ */
+const DECISION_IDS_WAIT_MS = 5_000;
+
+/**
+ * How long an answer to a call shown from the conversation waits for a socket to go out on
+ * before it is given up, rather than sent late to a call the person no longer looks at.
+ */
+const DECISION_TIMEOUT_MS = 30_000;
+
+/** The most of an id the router repeats back in a frame, in UTF-8 bytes (`maxEchoedID`). */
+const MAX_ECHOED_ID = 128;
+
+/** An id as the router repeats it back: cut to `MAX_ECHOED_ID` bytes, on a whole character. */
+function echoed(id: string): string {
+  const bytes = new TextEncoder().encode(id);
+  if (bytes.length <= MAX_ECHOED_ID) {
+    return id;
+  }
+  return new TextDecoder()
+    .decode(bytes.subarray(0, MAX_ECHOED_ID))
+    .replace(/\uFFFD+$/u, '');
+}
+
+/** The request and turn an answer to a tool call names, as its frame has them. */
+type CallIds = { request_id?: string; turn_id?: string };
+
+/** The request and turn a `tool_call` frame names. */
+function idsOf(frame: Frame): CallIds {
+  return {
+    ...(text(frame, 'request_id')
+      ? { request_id: text(frame, 'request_id') }
+      : {}),
+    ...(text(frame, 'turn_id') ? { turn_id: text(frame, 'turn_id') } : {}),
+  };
+}
+
+/**
+ * An answer to a call shown from the conversation that the router has neither taken nor
+ * refused yet. Nothing runs, and the call is not counted as answered, until it does.
+ */
+interface ShownDecision {
+  readonly id: string;
+  readonly call: NonNullable<ToolDecision['call']>;
+  readonly allowed: boolean;
+  readonly summary: string | undefined;
+  /** The request and turn the answer was last sent with. */
+  sent: CallIds;
+  /** The call as the router sent it to this socket, once it has. */
+  frame: Frame | undefined;
+  /** Refused, and waiting for the router to send the call, to answer it again with its ids. */
+  awaitingCall: boolean;
+  readonly verdict: Promise<void>;
+  readonly resolve: () => void;
+  readonly reject: (error: Error) => void;
+  /** The quiet window, or the wait for the call after a refusal. */
+  timer: ReturnType<typeof setTimeout> | undefined;
+  readonly deadline: ReturnType<typeof setTimeout>;
+}
 
 /** What a socket that came back missed, while it is still arriving. */
 interface Replay {
@@ -174,6 +245,8 @@ export class Session {
   private readonly fold: SessionFold;
   /** What this device's camera showed lately, while something provides it: see `provideCameraFrames`. */
   private cameraFrames: CameraFrames | undefined;
+  /** `camera`, made the first time it is read. */
+  private sessionCamera: SessionCamera | undefined;
   /** The clock `speech.heard` reads, fed every frame. What it says of the voice goes into `fold`. */
   private readonly speechClock: Speech;
   /** Above zero while several things are folded in that are to be published as one value. */
@@ -292,6 +365,14 @@ export class Session {
   private readonly answered = new Set<string>();
   /** Calls allowed from the conversation without their arguments, run once the router sends them. */
   private readonly allowedShown = new Set<string>();
+  /** Answers to calls shown from the conversation that the router has not taken or refused yet. */
+  private readonly shownDecisions = new Map<string, ShownDecision>();
+  /**
+   * Every `tool_call` the router sent this socket, also one another watcher runs: an answer to
+   * a call shown from the conversation names the request and turn the router gave it here, which
+   * a reply in the channel may not carry yet.
+   */
+  private readonly calls = new Map<string, Frame>();
   /** The connector sign-ins this session confirms (`confirmConsent`). */
   private readonly consents = new Consents();
   private readonly finished: Promise<void>;
@@ -339,11 +420,9 @@ export class Session {
     this.client = client;
     this.peers = new SessionPeers({
       client,
-      id: () => this.id,
       conversationId: () => this.conversationId,
       closed: () => this.letGo === 'closed',
       ended: () => this.ended,
-      onCall: () => this.fold.state.isOnCall,
       interrupt: () => this.interrupt(),
     });
     this.socket = socket;
@@ -558,6 +637,11 @@ export class Session {
         'the session was let go of before its socket opened',
       );
     }
+    if (this.closing) {
+      throw new SocketClosedError(
+        'the session is being closed, so its socket was not opened',
+      );
+    }
     this.apply({ type: 'connection', connection: { kind: 'connecting' } });
     let socket: RouterConnection;
     try {
@@ -579,6 +663,12 @@ export class Session {
         this.resume = undefined;
         if (!this.unwatching.signal.aborted && !this.ended) {
           this.described(resumed);
+        }
+        // A `close()` waited for the resume, and stops the session now: dialling would reopen it.
+        if (this.closing) {
+          throw new SocketClosedError(
+            'the session is being closed, so its socket was not opened',
+          );
         }
       }
       socket = await dial(
@@ -651,25 +741,35 @@ export class Session {
    * A call this session was not asked on its own socket, such as one shown from the channel
    * after `sessions.attach` or a restart, is answered when `call` says what the conversation
    * shows of it, which `AgentChat.decide` reads for you: an allowed call of one of this
-   * session's tools then runs here. Without `call`, such a call is left alone, so answering
-   * twice does nothing; the router ignores an answer that reaches no waiting call. If the answer
-   * cannot be sent, the call goes on waiting. A call the conversation shows waiting for somebody
-   * other than the user signed in here throws `ToolCallNotYoursError`: it is theirs to answer.
+   * session's tools then runs here, once the router has taken the answer. The answer names the
+   * request and turn the router sent this socket for the call when it has, and the ones the
+   * conversation shows otherwise. Without `call`, such a call is left alone, so answering twice
+   * does nothing. An answer the router refuses (`tool_approval_ignored`) leaves the call
+   * unanswered here, and the router asking about it later asks the person as any other call;
+   * `AgentChat.decide` rejects for it. If the answer cannot be sent, the call goes on waiting. A
+   * call the conversation shows waiting for somebody other than the user signed in here throws
+   * `ToolCallNotYoursError`: it is theirs to answer.
    */
   decide(id: string, answer: ToolDecision): void {
+    // The verdict is for `AgentChat.decide`; a refusal is also told as `tool_approval_ignored`.
+    void this.decideTaken(id, answer).catch(() => undefined);
+  }
+
+  /**
+   * @internal `decide`, settling once the router has the answer: at once for a call this socket
+   * asks about, which is answered with the router's own request and turn, and for one shown from
+   * the conversation once the router took it, said so or let a while pass without refusing it.
+   * Rejects with `ToolApprovalIgnoredError` when the router refuses it, or it could not be sent
+   * in time, and with `SocketClosedError` when the session ends first.
+   */
+  decideTaken(id: string, answer: ToolDecision): Promise<void> {
     const waiting = this.asking.get(id);
     if (!waiting) {
-      if (answer.call) {
-        this.decideShown(id, answer.call, answer);
-      }
-      return;
+      return answer.call
+        ? this.decideShown(id, answer.call, answer)
+        : Promise.resolve();
     }
-    const ids: Record<string, string> = {};
-    for (const key of ['request_id', 'turn_id']) {
-      if (text(waiting.frame, key)) {
-        ids[key] = text(waiting.frame, key);
-      }
-    }
+    const ids = idsOf(waiting.frame);
     this.answer({
       type: 'tool_approval',
       tool_call_id: id,
@@ -690,49 +790,279 @@ export class Session {
         error: 'The person declined this call.',
       });
     }
+    return Promise.resolve();
   }
 
   /**
-   * Answers a call that never reached this socket, from what the conversation shows of it, once.
-   * The router settles a client call only with its result, so a declined one is answered with
-   * the same error a waiting one gets, and an allowed one of this session's tools is run here.
-   * One whose arguments the conversation left out runs when the router sends the call, which it
-   * does to a session that attaches while the call waits.
+   * Answers a call that never reached this socket's questions, from what the conversation shows
+   * of it, once. The router settles a client call only with its result, so a declined one is
+   * answered with the same error a waiting one gets. An allowed one of this session's tools is
+   * run here once the router took the answer, so a refused answer runs nothing; one whose
+   * arguments are not known yet runs when the router sends the call, which it does to a session
+   * that attaches while the call waits. Throws `ToolCallNotYoursError` at once for a call that
+   * waits for somebody else.
    */
   private decideShown(
     id: string,
     call: NonNullable<ToolDecision['call']>,
     { allowed, summary }: ToolDecision,
-  ): void {
+  ): Promise<void> {
     if (this.answered.has(id)) {
-      return;
+      return Promise.resolve();
+    }
+    // Answered twice, such as a double tap on Allow: the first answer is the one that counts.
+    const pending = this.shownDecisions.get(id);
+    if (pending) {
+      return pending.verdict;
     }
     // A call the step says waits for somebody else is theirs to answer, not this client's.
     const me = this.client.backend.userId;
     if (call.targetUserId && me && call.targetUserId !== me) {
       throw new ToolCallNotYoursError(id, call.targetUserId);
     }
-    const ids = {
-      ...(call.requestId ? { request_id: call.requestId } : {}),
-      ...(call.turnId ? { turn_id: call.turnId } : {}),
+    if (this.ended) {
+      throw new SocketClosedError('the conversation has ended');
+    }
+    // Check before scheduling timers or tracking the decision, so an unstarted or unwatched
+    // session throws cleanly without leaking a pending rejection.
+    this.held();
+    // The router's own ids for the call, when it sent it here: the conversation's may lag behind.
+    const frame = this.calls.get(id);
+    const sent: CallIds = frame
+      ? idsOf(frame)
+      : {
+          ...(call.requestId ? { request_id: call.requestId } : {}),
+          ...(call.turnId ? { turn_id: call.turnId } : {}),
+        };
+    let resolve!: () => void;
+    let reject!: (error: Error) => void;
+    const verdict = new Promise<void>((resolved, rejected) => {
+      resolve = resolved;
+      reject = rejected;
+    });
+    const decision: ShownDecision = {
+      id,
+      call,
+      allowed,
+      summary,
+      sent,
+      frame,
+      awaitingCall: false,
+      verdict,
+      resolve,
+      reject,
+      timer: undefined,
+      deadline: setTimeout(
+        () =>
+          this.shownRefused(
+            decision,
+            new ToolApprovalIgnoredError(
+              id,
+              'the session had no open socket to send it on in time',
+            ),
+          ),
+        DECISION_TIMEOUT_MS,
+      ),
     };
+    this.shownDecisions.set(id, decision);
+    try {
+      this.sendShown(decision);
+    } catch (error) {
+      this.answers.delete(id);
+      this.settleShown(decision);
+      throw error;
+    }
+    return verdict;
+  }
+
+  /**
+   * Sends an answer to a call shown from the conversation with the ids it names now, in place of
+   * any sent before, and waits for the router to refuse it.
+   */
+  private sendShown(decision: ShownDecision): void {
+    const { id, allowed, summary, sent } = decision;
+    // An earlier answer with other ids is not sent again on the next socket.
+    this.answers.delete(id);
     this.answer({
       type: 'tool_approval',
       tool_call_id: id,
       allowed,
       ...(summary ? { summary } : {}),
-      ...ids,
+      ...sent,
     });
-    this.answered.add(id);
     if (!allowed) {
       this.answer({
         type: 'tool_result',
         tool_call_id: id,
-        ...ids,
+        ...sent,
         error: 'The person declined this call.',
       });
-    } else if (this.functionsFor(call.name)?.has(call.name)) {
-      if (call.arguments === undefined) {
+    }
+    decision.awaitingCall = false;
+    this.awaitRefusal(decision);
+  }
+
+  /**
+   * Starts the window in which the router would refuse an answer to a call shown from the
+   * conversation, once it went out on an open socket: one still waiting for a socket starts it
+   * when it goes (`connected`).
+   */
+  private awaitRefusal(decision: ShownDecision): void {
+    clearTimeout(decision.timer);
+    decision.timer = undefined;
+    if (!this.socket?.open || decision.awaitingCall) {
+      return;
+    }
+    decision.timer = setTimeout(
+      () => this.shownTaken(decision, true),
+      DECISION_QUIET_MS,
+    );
+  }
+
+  /**
+   * Reads what the router says of the answers to calls shown from the conversation: refused
+   * (`tool_approval_ignored` naming the ids sent), or taken (a change of the call's state that a
+   * person's answer makes, or the call ending).
+   */
+  private shownVerdict(frame: Frame): void {
+    if (this.shownDecisions.size === 0) {
+      return;
+    }
+    if (frame.type === 'tool_approval_ignored') {
+      // Every watcher is told of every refused answer, by the ids it named, which the router
+      // cuts to its length: only the one naming what was sent here is this answer's.
+      const callId = text(frame, 'tool_call_id');
+      for (const decision of this.shownDecisions.values()) {
+        if (
+          !decision.awaitingCall &&
+          (callId === decision.id || callId === echoed(decision.id)) &&
+          text(frame, 'request_id') ===
+            echoed(decision.sent.request_id ?? '') &&
+          text(frame, 'turn_id') === echoed(decision.sent.turn_id ?? '')
+        ) {
+          this.shownIgnored(decision, text(frame, 'reason'));
+          return;
+        }
+      }
+      return;
+    }
+    const id =
+      frame.type === 'tool_cancel'
+        ? text(frame, 'id')
+        : text(frame, 'tool_call_id');
+    const decision = this.shownDecisions.get(id);
+    if (!decision) {
+      return;
+    }
+    if (
+      frame.type?.startsWith('tool_call.') &&
+      (Boolean(frame['approved_at']) || Boolean(frame['rejected_at']))
+    ) {
+      // The router recorded the person's answer: this one, or another watcher's before it.
+      // When our own answer was already refused (`awaitingCall`), the call was rejected, or the
+      // frame names a turn id our send did not match, another watcher or rejection settled it,
+      // so nothing runs here.
+      const turnId = text(frame, 'turn_id');
+      const turnMatches = !turnId || turnId === (decision.sent.turn_id ?? '');
+      this.shownTaken(
+        decision,
+        !decision.awaitingCall &&
+          turnMatches &&
+          frame.type !== 'tool_call.finished' &&
+          !frame['rejected_at'],
+      );
+    } else if (
+      frame.type === 'tool_call.finished' ||
+      frame.type === 'tool_ran' ||
+      frame.type === 'tool_cancel'
+    ) {
+      // Over without this answer: nothing is left to run.
+      this.shownTaken(decision, false);
+    }
+  }
+
+  /**
+   * The router sent this socket the call an answer from the conversation is out for: an answer
+   * sent with other ids goes again with the call's, and one it is waiting to send goes now.
+   */
+  private shownAsked(decision: ShownDecision, frame: Frame): void {
+    decision.frame = frame;
+    const ids = idsOf(frame);
+    if (frame['approved'] === true) {
+      if (
+        !decision.allowed &&
+        (decision.awaitingCall ||
+          ids.request_id !== decision.sent.request_id ||
+          ids.turn_id !== decision.sent.turn_id)
+      ) {
+        this.answer({
+          type: 'tool_result',
+          tool_call_id: decision.id,
+          ...ids,
+          error: 'The person declined this call.',
+        });
+      }
+      // Allowed already, such as on a voice call: nothing is left to ask.
+      this.shownTaken(decision, decision.allowed);
+      return;
+    }
+    if (
+      decision.awaitingCall ||
+      ids.request_id !== decision.sent.request_id ||
+      ids.turn_id !== decision.sent.turn_id
+    ) {
+      decision.sent = ids;
+      this.sendShown(decision);
+    }
+  }
+
+  /**
+   * The router refused an answer to a call shown from the conversation. One sent with the
+   * conversation's ids waits a while for the router to send the call, and goes again with the
+   * call's: early in a reply, the conversation can show a call before the ids that answer it.
+   */
+  private shownIgnored(decision: ShownDecision, reason: string): void {
+    this.answers.delete(decision.id);
+    if (decision.frame) {
+      this.shownRefused(
+        decision,
+        new ToolApprovalIgnoredError(decision.id, reason || 'no reason given'),
+      );
+      return;
+    }
+    decision.awaitingCall = true;
+    clearTimeout(decision.timer);
+    decision.timer = setTimeout(
+      () =>
+        this.shownRefused(
+          decision,
+          new ToolApprovalIgnoredError(
+            decision.id,
+            reason || 'no reason given',
+          ),
+        ),
+      DECISION_IDS_WAIT_MS,
+    );
+  }
+
+  /**
+   * The router took an answer to a call shown from the conversation: the call counts as answered
+   * here, and an allowed one of this session's tools runs, unless `run` says it is over.
+   */
+  private shownTaken(decision: ShownDecision, run: boolean): void {
+    if (!this.settleShown(decision)) {
+      return;
+    }
+    const { id, call, allowed } = decision;
+    this.answered.add(id);
+    if (allowed && run && this.functionsFor(call.name)?.has(call.name)) {
+      const frame = decision.frame;
+      if (frame) {
+        // The router says who runs it: one held elsewhere is not run here too.
+        if (frame['run'] !== false) {
+          void this.runTool(frame);
+        }
+      } else if (call.arguments === undefined) {
         this.allowedShown.add(id);
       } else {
         void this.runTool({
@@ -740,10 +1070,34 @@ export class Session {
           id,
           name: call.name,
           arguments: call.arguments,
-          ...ids,
+          ...decision.sent,
         });
       }
     }
+    decision.resolve();
+  }
+
+  /**
+   * An answer to a call shown from the conversation did not reach the call: nothing of it is
+   * sent again, and the call is not answered here, so answering again can work.
+   */
+  private shownRefused(decision: ShownDecision, error: Error): void {
+    if (!this.settleShown(decision)) {
+      return;
+    }
+    this.answers.delete(decision.id);
+    decision.reject(error);
+  }
+
+  /** Stops waiting on an answer from the conversation; false for one settled already. */
+  private settleShown(decision: ShownDecision): boolean {
+    if (this.shownDecisions.get(decision.id) !== decision) {
+      return false;
+    }
+    this.shownDecisions.delete(decision.id);
+    clearTimeout(decision.timer);
+    clearTimeout(decision.deadline);
+    return true;
   }
 
   /**
@@ -752,6 +1106,16 @@ export class Session {
    */
   asks(id: string): boolean {
     return this.asking.has(id);
+  }
+
+  /**
+   * @internal Whether the call `id` waits here and belongs to a turn this session has, rather than
+   * to one from before its socket attached, whose waiting calls the router sends on their own.
+   */
+  asksInTurn(id: string): boolean {
+    const waiting = this.asking.get(id);
+    const turnId = waiting && text(waiting.frame, 'turn_id');
+    return !!turnId && this.fold.state.turns.some((turn) => turn.id === turnId);
   }
 
   /**
@@ -826,9 +1190,19 @@ export class Session {
   }
 
   /**
+   * This device's camera, for the agent to look through on a voice call: while it is on, the
+   * agent's vision skill can ask what it showed. In a text chat it asks for nothing. The same one
+   * for the life of the session; a `VoiceSession` turns this one on and off too. See
+   * `SessionCamera`.
+   */
+  get camera(): SessionCamera {
+    return (this.sessionCamera ??= new SessionCamera(this));
+  }
+
+  /**
    * Answers the router's `get_video_frames` from `frames`, what this device's camera showed
-   * lately, until the returned function is called. A `VoiceSession` does this while its camera
-   * is on; it is here for a page that films some other way. The last to provide is the one
+   * lately, until the returned function is called. `camera` does this while it is on; it is here
+   * for a page that films some other way. The last to provide is the one
    * asked, and letting go of an earlier one changes nothing.
    */
   provideCameraFrames(frames: CameraFrames): () => void {
@@ -1188,23 +1562,16 @@ export class Session {
   }
 
   /**
-   * The Stream video call the agent is on, `agent:<session id>`.
-   *
-   * The same arrangement as chat: `@stream-io/video-client` is an optional peer dependency,
-   * opted into by importing `@stream-io/stream-agents/video` once, and the client handed over
-   * with `client.use` is used when there is one. A session held in writing has no call, and
-   * asking for one says so.
+   * Resolves when the conversation ends, and once a `close()` under way has been answered: what
+   * comes after it, such as a process exiting, does not cut off the request that ends it.
    */
-  video(): Promise<SessionVideo> {
-    if (this.notTheirs()) {
-      return Promise.reject(this.noLongerTheirs());
-    }
-    return this.peers.video();
-  }
-
-  /** Resolves when the conversation ends. */
   async wait(): Promise<void> {
-    await this.finished;
+    try {
+      await this.finished;
+    } finally {
+      // Whoever closes it is told of a stop that failed.
+      await this.closing?.catch(() => undefined);
+    }
   }
 
   /**
@@ -1341,6 +1708,19 @@ export class Session {
     if (this.socket && this.writable(this.socket)) {
       this.socket.send({ type: 'close' });
     } else {
+      // Dialling reopens a session the router ended, so this side stops dialling before it asks.
+      // Until the router has answered, the conversation may still be going: the session says it
+      // was let go of, not that it ended. So does one attached with `start: false` that has not
+      // started.
+      const unstarted = !this.socket && this.unstarted !== undefined;
+      if (this.socket || unstarted) {
+        this.letGo ??= 'detached';
+      }
+      this.unwatching.abort();
+      if (unstarted && !this.ended) {
+        // It has no socket whose end says so.
+        this.end({ kind: 'closed', reason: 'user' });
+      }
       try {
         await this.client.post('/v1/agents/sessions/{id}/stop', {
           path: { id: this.id },
@@ -1352,19 +1732,19 @@ export class Session {
           cause.status === 404 &&
           (cause.code === 'not_found' || cause.code === 'session_not_found');
         if (!gone) {
-          // The conversation may still be going, and closing again asks again. But a session
-          // told to close stops watching now: one whose socket is away would otherwise keep
-          // dialling, and come back, after the app was done with it. Its socket then says this
-          // client let go, not that the conversation ended.
-          // One attached with `start: false` that has not started is let go of the same way:
-          // `wait()` settles with it detached, rather than while it still reads as live.
-          const unstarted = !this.socket && this.unstarted !== undefined;
-          if (this.socket || unstarted) {
-            this.letGo ??= 'detached';
-          }
-          this.unwatching.abort();
-          if (unstarted && !this.ended) {
-            this.end({ kind: 'closed', reason: 'user' });
+          // Closing again asks again, but what was let go of above stays so: watching it again
+          // would bring it back after the app was done with it.
+          if (this.notTheirs()) {
+            // They signed out meanwhile, which a session already let go of was not told.
+            this.letGo = 'signed_out';
+            this.peers.letGo();
+            const { connection } = this.fold.state;
+            if (
+              connection.kind === 'closed' &&
+              connection.reason === 'detached'
+            ) {
+              this.end({ kind: 'closed', reason: 'user' });
+            }
           }
           throw cause;
         }
@@ -1459,6 +1839,13 @@ export class Session {
       }
       this.consents.send(socket);
     }
+    // Answers from the conversation that waited for a socket (or were resent on this one)
+    // get a fresh quiet window from now.
+    for (const decision of this.shownDecisions.values()) {
+      if (!decision.awaitingCall) {
+        this.awaitRefusal(decision);
+      }
+    }
   }
 
   /**
@@ -1540,6 +1927,14 @@ export class Session {
   private async redial(
     dropped: RouterConnection,
   ): Promise<RouterConnection | Disconnected> {
+    // Silence while the socket is away proves nothing: pause each quiet window until the
+    // answer goes out again on the next socket. `deadline` still bounds the overall wait.
+    for (const decision of this.shownDecisions.values()) {
+      if (!decision.awaitingCall) {
+        clearTimeout(decision.timer);
+        decision.timer = undefined;
+      }
+    }
     const { giveUpAfterMs } = this.redialing ?? RECONNECT_DEFAULTS;
     // Shown from here on, everything the connection that dropped carried having been read.
     this.showingAway = true;
@@ -1829,6 +2224,7 @@ export class Session {
     }
     this.settled(message);
     this.consents.take(message, socket);
+    this.shownVerdict(message);
     if (message.type === 'joined' && typeof message['on_call'] === 'boolean') {
       // Newer than the answer to any request asked so far, whenever that arrives.
       this.onCallAsOf = this.askedAbout;
@@ -1857,6 +2253,23 @@ export class Session {
       return undefined;
     }
     if (message.type === 'tool_call') {
+      const id = text(message, 'id');
+      this.calls.delete(id);
+      this.calls.set(id, message);
+      // Bounded by the calls in flight, which a router that never says a call settled would not bound.
+      if (this.calls.size > BUFFERED_EVENTS) {
+        const oldest = this.calls.keys().next().value;
+        if (oldest !== undefined) {
+          this.calls.delete(oldest);
+        }
+      }
+      // Answered from the conversation before the router sent it here: that answer goes on, with
+      // the call's own ids, rather than the person being asked again.
+      const shown = this.shownDecisions.get(id);
+      if (shown) {
+        this.shownAsked(shown, message);
+        return undefined;
+      }
       // Every watcher is sent every call, and the router says which are to run it. One
       // from before it said holds the same rule: answering a tool held elsewhere would
       // beat whoever runs it, with an error.
@@ -1864,7 +2277,6 @@ export class Session {
       if (message['run'] === false || !functions?.has(text(message, 'name'))) {
         return undefined;
       }
-      const id = text(message, 'id');
       // Allowed from the conversation before its arguments were known: this is the call
       // that answer was waiting for.
       const allowedShown = this.allowedShown.delete(id);
@@ -2179,6 +2591,13 @@ export class Session {
    */
   private end(ended: Disconnected): void {
     this.answers.clear();
+    for (const decision of [...this.shownDecisions.values()]) {
+      this.shownRefused(
+        decision,
+        new SocketClosedError('the conversation has ended'),
+      );
+    }
+    this.calls.clear();
     this.consents.end(new SocketClosedError('the conversation has ended'));
     // The button goes back to whatever it did before, rather than trying a socket that is gone.
     this.peers.releaseStop();
