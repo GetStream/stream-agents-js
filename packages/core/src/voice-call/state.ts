@@ -55,6 +55,8 @@ type Mode =
       readonly onOver:
         | ((outcome: VoiceCallOutcome, durationMs: number | undefined) => void)
         | undefined;
+      /** Told as a call is up, and as it no longer is. */
+      readonly onActive: ((isActive: boolean) => void) | undefined;
       /** Whether every call is on one session, which `end()` ends for good. */
       readonly oneSession: boolean;
     }
@@ -154,6 +156,7 @@ export class VoiceState {
       create: createVoiceSession,
       onLeave: undefined,
       onOver: undefined,
+      onActive: undefined,
       oneSession: false,
     });
   }
@@ -176,6 +179,7 @@ export class VoiceState {
           onLeave: () => state.callLeft(),
           onOver: (outcome, durationMs) =>
             state.voiceCallOver(outcome, durationMs),
+          onActive: (isCallActive) => state.voiceCallActive(isCallActive),
           oneSession: true,
         });
     state.voiceSlot = {
@@ -847,7 +851,8 @@ export class VoiceState {
    * publishes if anything moved.
    */
   private change(patch: Partial<Omit<VoiceStateValue, 'isActive'>>): void {
-    const merged = { ...this.state.getLatestValue(), ...patch };
+    const before = this.state.getLatestValue();
+    const merged = { ...before, ...patch };
     const error: VoiceTrouble | undefined =
       this.mode.kind === 'preview'
         ? merged.error
@@ -856,11 +861,12 @@ export class VoiceState {
           : this.agentTrouble
             ? sameTrouble(merged.error, 'agent', this.agentTrouble)
             : undefined;
-    publishChanged(this.state, {
-      ...merged,
-      isActive: isActive(merged.phase),
-      error,
-    });
+    const active = isActive(merged.phase);
+    publishChanged(this.state, { ...merged, isActive: active, error });
+    if (this.mode.kind === 'live' && active !== before.isActive) {
+      // As it is by now: a listener may have started or hung up a call meanwhile.
+      this.mode.onActive?.(this.state.getLatestValue().isActive);
+    }
   }
 }
 

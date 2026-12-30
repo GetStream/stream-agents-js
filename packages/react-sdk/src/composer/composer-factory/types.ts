@@ -31,6 +31,8 @@ export type ComposerInputParams =
      * that button is a send button, which can't be pressed until there is something to send.
      */
     readonly onStartVoice?: (() => void) | undefined;
+    /** Whether voice mode can't be started now: while a call of the conversation is up. */
+    readonly isVoiceDisabled?: boolean | undefined;
   };
 
 /** What the `ComposerInputTrailingView` slot renders: the controls at the end of the text. */

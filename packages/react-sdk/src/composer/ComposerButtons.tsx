@@ -59,6 +59,8 @@ export type ComposerPrimaryButtonProps = {
   readonly onStop: () => void;
   /** Starts voice mode, offered while there is nothing to send. */
   readonly onStartVoice?: (() => void) | undefined;
+  /** Whether voice mode can't be started now, such as while a call is up. False by default. */
+  readonly isVoiceDisabled?: boolean | undefined;
   readonly disabled?: boolean | undefined;
 };
 
@@ -71,6 +73,7 @@ export const ComposerPrimaryButton = ({
   canSend,
   disabled = false,
   isAnswering: answering,
+  isVoiceDisabled = false,
   onStartVoice,
   onStop,
 }: ComposerPrimaryButtonProps) => {
@@ -103,6 +106,7 @@ export const ComposerPrimaryButton = ({
           className,
           'str-agents__message-composer__primary--voice',
         )}
+        disabled={isVoiceDisabled}
         onClick={onStartVoice}
         title={t('composer.startVoice.accessibilityLabel', 'Start voice mode')}
         type="button"

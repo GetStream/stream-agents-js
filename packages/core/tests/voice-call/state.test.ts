@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  it,
+  type TestContext,
+} from 'node:test';
 
 import { AgentSessionState } from '../../src/chat.js';
 import { StreamAgents, Tools } from '../../src/index.js';
@@ -51,6 +57,7 @@ describe('VoiceState on the audio-only call', () => {
   let calls: FakeVoiceCall[];
   let restore: () => void;
   let microphone: number | undefined;
+  let holdOutput: Promise<void> | undefined;
   let closing: (() => Promise<void>)[];
 
   beforeEach(async () => {
@@ -66,7 +73,9 @@ describe('VoiceState on the audio-only call', () => {
     router.serve('POST', QUERY_PATH, channelPage([]));
     log = [];
     microphone = undefined;
+    holdOutput = undefined;
     ({ calls, restore } = fakeCalls(log, {
+      script: () => ({ output: holdOutput }),
       platform: fakePlatform(() => microphone ?? 0),
     }));
     api.use({ chat: (await chatClient(router.url)) as never });
@@ -244,12 +253,77 @@ describe('VoiceState on the audio-only call', () => {
       () => value().phase.kind === 'failed',
       'the failure never showed',
     );
+    assert.equal(state.voiceCalls.getLatestValue().isLive, false);
     voice.hangUp();
     const { calls: kept } = state.voiceCalls.getLatestValue();
     assert.deepEqual(
       kept.map(({ durationMs, outcome }) => [outcome, durationMs]),
       [['failed', undefined]],
     );
+  });
+
+  it('says whether a call is up, from its start until it is over', async () => {
+    const { state, voice, value } = await opened();
+    const isLive = () => state.voiceCalls.getLatestValue().isLive;
+    assert.equal(isLive(), false);
+    voice.start();
+    assert.equal(isLive(), true);
+    await until(() => value().isCallJoined, 'never joined the call');
+    assert.equal(isLive(), true);
+    state.createResponse('What did you find?');
+    assert.equal(isLive(), true);
+    voice.hangUp();
+    assert.equal(isLive(), false);
+    assert.equal(state.voiceCalls.getLatestValue().calls.length, 1);
+  });
+
+  it('still has a call up as a second one follows the first', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    voice.hangUp();
+    voice.start();
+    const { calls: kept, isLive } = state.voiceCalls.getLatestValue();
+    assert.equal(isLive, true);
+    assert.equal(kept.length, 1);
+  });
+
+  it('has the call up that a listener starts as the last one ends', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    let isAgain = false;
+    const stop = voice.state.subscribeWithSelector(
+      ({ isActive }) => ({ isActive }),
+      ({ isActive }) => {
+        if (isActive || isAgain) return;
+        isAgain = true;
+        voice.start();
+      },
+    );
+    voice.hangUp();
+    stop();
+    assert.equal(voice.state.getLatestValue().isActive, true);
+    assert.equal(state.voiceCalls.getLatestValue().isLive, true);
+  });
+
+  it('has no call up that a listener hangs up as it starts', async () => {
+    const { state, voice } = await opened();
+    const stop = voice.state.subscribeWithSelector(
+      ({ isActive }) => ({ isActive }),
+      ({ isActive }) => {
+        if (isActive) voice.hangUp();
+      },
+    );
+    voice.start();
+    stop();
+    assert.equal(voice.state.getLatestValue().isActive, false);
+    assert.equal(state.voiceCalls.getLatestValue().isLive, false);
+  });
+
+  it('has no call up once the conversation is another one', async () => {
+    const { state, voice } = await opened();
+    voice.start();
+    await state.reset();
+    assert.equal(state.voiceCalls.getLatestValue().isLive, false);
   });
 
   it('leaves a call at the end of the conversation until something is asked after it', async () => {
@@ -723,8 +797,8 @@ describe('VoiceState on the audio-only call', () => {
     assert.equal(value().isAudioBlocked, false);
   });
 
-  it('plays the call on the output picked, before the call and on it', async (t) => {
-    useFakeClock(t, { autoAdvance: true });
+  /** A browser that can play the call on an output the person picks. */
+  const canPickOutput = (t: TestContext) => {
     const media = globalThis as { HTMLMediaElement?: unknown };
     const had = media.HTMLMediaElement;
     media.HTMLMediaElement = class {
@@ -735,6 +809,38 @@ describe('VoiceState on the audio-only call', () => {
     t.after(() => {
       media.HTMLMediaElement = had;
     });
+  };
+
+  // Defect: the microphone came on under somebody who had just muted themselves.
+  it('stays muted when the person mutes as the call is joined, before the microphone is on', async (t) => {
+    canPickOutput(t);
+    const { voice, value } = await opened();
+    let picked = () => {};
+    holdOutput = new Promise((resolve) => (picked = resolve));
+    await voice.setAudioOutput('speaker-2');
+    voice.start();
+    await until(
+      () => log.includes('audio.output speaker-2'),
+      'the call never picked its output',
+    );
+    assert.equal(value().isMuted, false);
+
+    voice.toggleMute();
+    assert.equal(value().isMuted, true);
+    picked();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.equal(value().isMuted, true);
+    assert.ok(!log.includes('mic.on'), 'the microphone came on');
+
+    voice.toggleMute();
+    await until(() => log.includes('mic.on'), 'it could not be unmuted');
+    assert.equal(value().isMuted, false);
+  });
+
+  it('plays the call on the output picked, before the call and on it', async (t) => {
+    useFakeClock(t, { autoAdvance: true });
+    canPickOutput(t);
     const { voice, value, connection } = await opened();
 
     await voice.setAudioOutput('speaker-2');

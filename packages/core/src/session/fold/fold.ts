@@ -57,6 +57,10 @@ const WITHHELD: ReadonlySet<string> = new Set([
 
 const NO_SKILLS: readonly string[] = Object.freeze([]);
 
+/** Whether `call` is still running or waiting for the person. */
+const isOut = ({ status }: ToolCall): boolean =>
+  status === 'in_progress' || status === 'waiting';
+
 const ACTIVITIES = {
   idle: Object.freeze({ kind: 'idle', skills: NO_SKILLS }),
   listening: Object.freeze({ kind: 'listening', skills: NO_SKILLS }),
@@ -116,6 +120,8 @@ export class SessionFold {
   private readonly calledAt = new Map<string, number>();
   /** The replies that ended with tools or work still to come, open until a turn carries each on. */
   private readonly owed = new Set<string>();
+  /** Those of them a call of theirs ended after: the turn that says what it found is to come. */
+  private readonly answered = new Set<string>();
   /** The skills thinking, by the task each was given. */
   private tasks: readonly Task[] = [];
   /** Somebody is talking and being transcribed. */
@@ -741,11 +747,12 @@ export class SessionFold {
     if (!reply || reply.done) {
       return ACTIVITIES.idle;
     }
-    // On a call every reply is owed, as the agent is busy speaking it: written, and with no tool
-    // still running, nothing more of it is waited for.
+    // On a call every reply is owed, as the agent is busy speaking it: written, and with nothing
+    // of a tool still to come, nothing more of it is waited for.
     const isWritten =
       this.current.isOnCall &&
       this.owed.has(reply.id) &&
+      !this.answered.has(reply.id) &&
       !this.calling(reply.id);
     return isWritten ? ACTIVITIES.idle : ACTIVITIES.responding;
   }
@@ -785,6 +792,7 @@ export class SessionFold {
   /** Ends the agent turn `turnId`: nothing more of it is waited for. */
   private close(turnId: string, now: number): void {
     this.owed.delete(turnId);
+    this.answered.delete(turnId);
     this.resumedAt.delete(turnId);
     this.amend(turnId, now, (turn) => ended(settled(turn, now)), false);
   }
@@ -792,10 +800,7 @@ export class SessionFold {
   /** Whether a call of the agent turn `turnId` is still running or waiting for the person. */
   private calling(turnId: string): boolean {
     for (const call of this.current.toolCalls.values()) {
-      if (
-        call.turn_id === turnId &&
-        (call.status === 'in_progress' || call.status === 'waiting')
-      ) {
+      if (call.turn_id === turnId && isOut(call)) {
         return true;
       }
     }
@@ -805,6 +810,9 @@ export class SessionFold {
   private call(call: ToolCall): void {
     const next = new Map(this.current.toolCalls);
     next.set(call.tool_call_id, call);
+    if (!isOut(call) && this.owed.has(call.turn_id)) {
+      this.answered.add(call.turn_id);
+    }
     this.change({ toolCalls: next });
   }
 

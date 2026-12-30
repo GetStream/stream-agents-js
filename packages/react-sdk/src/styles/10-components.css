@@ -1364,6 +1364,34 @@
   flex: none;
   padding-block: 40px var(--str-agents__spacing-md);
 }
+/* At the top, so the greeting stays where it is. */
+.str-agents__message-list__empty-calls {
+  position: absolute;
+  inset: var(--str-agents__spacing-md) 0 auto;
+  pointer-events: none;
+}
+.str-agents__voice-call-status {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--str-agents__spacing-xs);
+  min-height: 36px;
+  padding: var(--str-agents__spacing-xs) var(--str-agents__spacing-md);
+  color: var(--str-agents__text-secondary);
+  font-size: var(--str-agents__typography-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--str-agents__typography-line-height-normal);
+}
+.str-agents__voice-call-status svg {
+  flex-shrink: 0;
+  width: var(--str-agents__icon-size-sm);
+  height: var(--str-agents__icon-size-sm);
+}
+.str-agents__voice-call-status[data-outcome='failed'] svg {
+  color: var(--str-agents__accent-error);
+}
 .str-agents__message-list__suggestions {
   align-self: stretch;
   padding-bottom: 40px;

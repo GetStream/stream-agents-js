@@ -33,7 +33,7 @@ Drop in `AgentSessionView` and `VoiceView` for a complete assistant experience, 
       <sub>Browser tools, human-in-the-loop approval cards, and in-chat connector sign-in</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/voice.png" alt="VoiceView speaking, with the WebGL VoiceGlow, a live caption, and call controls" width="260" /><br />
+      <img src="docs/images/voice.png" alt="VoiceView speaking, with the call's time, the WebGL VoiceGlow, a live caption, and call controls" width="260" /><br />
       <strong>Real-Time Voice & Vision</strong><br />
       <sub>WebGL <code>VoiceGlow</code>, canvas <code>VoiceWave</code>, live captions, tool activity & camera vision</sub>
     </td>

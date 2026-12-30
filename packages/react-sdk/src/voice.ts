@@ -20,6 +20,12 @@ export {
   VoiceCaptions,
   type VoiceCaptionsProps,
 } from './voice/VoiceCaptions.js';
+export { VoiceCallBar, type VoiceCallBarProps } from './voice/VoiceCallBar.js';
+export {
+  VoiceChatPromptView,
+  type VoiceChatPromptViewProps,
+} from './voice/VoiceChatPromptView.js';
+export { VoiceTopBar, type VoiceTopBarProps } from './voice/VoiceTopBar.js';
 export {
   VoiceControls,
   type VoiceControlsProps,
@@ -42,3 +48,8 @@ export {
 
 // What this package hands on from the views' shared core.
 export * from './shared/voice.js';
+export {
+  useVoicePermission,
+  type VoicePermission,
+  type VoicePermissionOptions,
+} from './voice/useVoicePermission.js';

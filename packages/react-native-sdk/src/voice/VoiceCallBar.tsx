@@ -1,4 +1,5 @@
 import {
+  hangUpCall,
   useStateStore,
   visualizationState,
 } from '@stream-io/stream-agents/react';
@@ -31,7 +32,6 @@ import {
 import { primitives } from '../internal/tokens';
 import { useAgentTheme } from '../theme/context';
 import { CallTime } from './CallTime';
-import { hangUpCall } from './hangUp';
 import { useVoiceAudioLevel } from './useVoiceAudioLevel';
 import { VoiceIndicator } from './VoiceIndicator';
 

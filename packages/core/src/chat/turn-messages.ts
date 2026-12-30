@@ -143,6 +143,7 @@ export class TurnMessages {
       ai_generated: true,
       generating,
       turn_id: first.id,
+      turn_ids: turns.map((turn) => turn.id),
       ...(ui
         ? {
             ai_ui: {

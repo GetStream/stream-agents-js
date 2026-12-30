@@ -31,6 +31,10 @@ export {
   SessionErrorState,
   type SessionErrorStateProps,
 } from './session/SessionStates.js';
+export {
+  VoiceCallStatusView,
+  type VoiceCallStatusViewProps,
+} from './session/VoiceCallStatusView.js';
 
 export {
   AgentHistoryLayout,

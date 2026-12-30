@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type ChatScreen,
   type ChatScreenDeps,
-  latestCallUITurn,
   useChatScreen,
 } from '../src/chatScreen';
 import {
@@ -61,6 +60,10 @@ function screenOf(
 
 const conversationOf = (screen: ChatScreen) =>
   screen.state.state.getLatestValue();
+
+/** How the conversation's calls ended, as the chat says it. */
+const outcomesOf = (screen: ChatScreen) =>
+  screen.state.voiceCalls.getLatestValue().calls.map((call) => call.outcome);
 
 describe('ChatScreen', () => {
   it('opens no session for a new conversation until the person writes', async () => {
@@ -298,7 +301,7 @@ describe('ChatScreen', () => {
     expect(sessions[0]?.deleted).toBe(0);
   });
 
-  it('says why voice mode could not start', async () => {
+  it('says why the call could not be joined, and goes back to the chat from there', async () => {
     const { deps, open } = router();
     const failing: ChatScreenDeps = {
       ...deps,
@@ -308,11 +311,76 @@ describe('ChatScreen', () => {
     open();
 
     await screen.talk();
+    await settle();
 
     expect(screen.get().isVoiceShown).toBe(true);
     const voice = screen.get().voice!.state.getLatestValue();
     expect(voice.phase.kind).toBe('failed');
     expect(voice.error?.failure.message).toContain('the router is down');
+    expect(outcomesOf(screen)).toEqual(['failed']);
+
+    // No call goes on beside the chat: the voice button starts another one.
+    screen.openChat(undefined);
+    expect(screen.get()).toMatchObject({
+      isVoiceShown: false,
+      voice: undefined,
+    });
+  });
+
+  it('closes voice mode at the end of a call that was joined only once retried', async () => {
+    const { deps, open } = router();
+    let isDown = true;
+    const screen = screenOf(
+      undefined,
+      {
+        ...deps,
+        open: async (sessionId) => {
+          if (isDown) throw new Error('the router is down');
+          return deps.open(sessionId);
+        },
+      },
+      () => undefined,
+    );
+    open();
+    await screen.talk();
+    const { voice } = screen.get();
+
+    isDown = false;
+    voice!.start();
+    await until(() => voice!.state.getLatestValue().isCallJoined);
+    expect(screen.get().isVoiceShown).toBe(true);
+
+    voice!.hangUp();
+    await until(() => !screen.get().isVoiceShown);
+    expect(outcomesOf(screen)).toEqual(['failed', 'ended']);
+  });
+
+  it('keeps the call up while the chat is in front, and goes back to it', async () => {
+    const { deps, open } = router();
+    const screen = screenOf(undefined, deps, () => undefined);
+    open();
+    await screen.talk();
+
+    screen.openChat({ turnId: 't1', count: 2, options: undefined });
+    expect(screen.get()).toMatchObject({
+      isVoiceShown: false,
+      revealTurnId: 't1',
+    });
+    expect(screen.get().voice?.state.getLatestValue().isActive).toBe(true);
+
+    // The same call, not another one.
+    screen.openCall();
+    await screen.talk();
+    expect(screen.get()).toMatchObject({
+      isVoiceShown: true,
+      revealTurnId: undefined,
+    });
+    expect(voiceCall.joins).toBe(1);
+
+    screen.openChat(undefined);
+    screen.hangUp();
+    screen.openCall();
+    expect(screen.get().isVoiceShown).toBe(false);
   });
 
   it('closes voice mode when the conversation ends under it', async () => {
@@ -385,43 +453,14 @@ describe('ChatScreen', () => {
     };
 
     await screen.talk();
+    await settle();
 
     expect(screen.get().isVoiceShown).toBe(true);
     expect(screen.get().voice!.state.getLatestValue().phase.kind).toBe(
       'failed',
     );
+    expect(outcomesOf(screen)).toEqual(['failed']);
     expect(voiceCall.joins).toBe(0);
-  });
-
-  it("shows over the call only the UI the agent made on it, not the chat's from before", async () => {
-    const { deps, sessions, open } = router();
-    const screen = screenOf(undefined, deps, () => undefined);
-    open();
-    await screen.use();
-    const session = sessions[0]!;
-    const card = (id: string): Turn => ({
-      id,
-      speaker: 'agent',
-      text: '',
-      ui: { format: 'a2ui', status: 'complete', content: '{}' },
-      at: 0,
-    });
-    // A plan the chat wrote, with its card, before voice mode opened.
-    session.state.partialNext({ turns: [card('chat-plan')] });
-    const shown = () =>
-      latestCallUITurn(
-        session.state.getLatestValue().turns,
-        screen.get().turnsBeforeCall,
-      )?.id;
-    expect(shown()).toBeUndefined();
-
-    await screen.talk();
-    expect(shown()).toBeUndefined();
-
-    session.state.partialNext({
-      turns: [card('chat-plan'), card('call-card')],
-    });
-    expect(shown()).toBe('call-card');
   });
 
   it("closes voice mode when the agent leaves the call, which the session's socket does not say", async () => {

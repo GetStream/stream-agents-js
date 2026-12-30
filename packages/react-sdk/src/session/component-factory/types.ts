@@ -17,6 +17,7 @@ import type { MessageComposerProps } from '../../composer/MessageComposer.js';
 import type { SuggestionCardDeckProps } from '../../composer/suggestions/SuggestionCardDeck.js';
 import type { SuggestionContentProps } from '../../composer/suggestions/SuggestionCardContent.js';
 import type { MessageListProps } from '../message-list/MessageList.js';
+import type { VoiceCallStatusViewProps } from '../VoiceCallStatusView.js';
 import type {
   DefaultSessionFooterProps,
   OfflineBannerProps,
@@ -86,6 +87,8 @@ export type AgentSessionComponentFactory = {
   readonly ReplyActions: ComponentType<ReplyActionsParams>;
   readonly ToolAuthorization: ComponentType<ToolAuthorizationParams>;
   readonly OtherPart: ComponentType<OtherPartParams>;
+  /** The line a voice call leaves in the conversation: `VoiceCallStatusView` by default. */
+  readonly VoiceCallStatus: ComponentType<VoiceCallStatusViewProps>;
   /**
    * Views of their own for some tools' calls, by the tool's name, shown in place of the call's
    * row: such as `userQuestionViews(questions)` for the agent's questions and

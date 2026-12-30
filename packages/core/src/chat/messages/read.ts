@@ -12,7 +12,7 @@ import type {
 } from '../../agent-session/types.js';
 import { millisecondsOf } from '../../internal/time.js';
 import { supportBranchOf } from '../branches/marks.js';
-import { messageField } from '../message-field.js';
+import { messageField, turnIdOfMessage } from '../message-field.js';
 import { intOf, nonBlank, objectOf, stringOf } from '../../internal/guards.js';
 import { humanized } from './labels.js';
 import { launchUrlOf, webPage } from './sign-in.js';
@@ -90,9 +90,20 @@ export function aiMessageOf(
       place && place.count > 1
         ? branchOf(place.index, place.count, place.of)
         : undefined,
+    turnIds: assistant ? turnIdsOf(message) : undefined,
     resentFrom,
     createdAt: Number.isFinite(at) ? new Date(at) : undefined,
   });
+}
+
+/** The agent's turns a reply was written in: several only in a conversation kept in no channel. */
+function turnIdsOf(message: object): readonly string[] | undefined {
+  const ids = messageField(message, 'turn_ids');
+  if (Array.isArray(ids)) {
+    return Object.freeze(ids.filter((id) => typeof id === 'string'));
+  }
+  const id = turnIdOfMessage(message);
+  return id === undefined ? undefined : Object.freeze([id]);
 }
 
 /** One attachment of a message as a part: a step the router wrote, or undefined for anything else. */

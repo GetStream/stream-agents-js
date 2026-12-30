@@ -35,8 +35,10 @@ import {
   DefaultSessionEmptyState,
   DefaultSessionFooter,
 } from '../SessionStates.js';
+import { VoiceCallStatusView } from '../VoiceCallStatusView.js';
 import { END_SLACK, scrollScroller } from './scroll.js';
 import { TurnView } from './TurnView.js';
+import { voiceCallsByTurn, voiceCallsOf } from './voiceCalls.js';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -61,6 +63,12 @@ export type MessageListProps = {
    * `SuggestionCardDeck`. `AgentSessionView` puts its starters here.
    */
   readonly suggestionsView?: ReactNode | undefined;
+  /**
+   * The agent's turn to open the conversation at, rather than at its end: such as the one a voice
+   * call's `waitingInChat` names, as `VoiceView`'s `onOpenChat` gives it. The list goes there once
+   * for each turn, when its reply shows.
+   */
+  readonly revealTurnId?: string | undefined;
   readonly className?: string | undefined;
 };
 
@@ -89,6 +97,7 @@ const MessageListContent = ({
   actions = NO_MESSAGE_LIST_ACTIONS,
   bottomInset = 0,
   className,
+  revealTurnId,
   showToolCalls = true,
   state,
   suggestionsView,
@@ -98,6 +107,7 @@ const MessageListContent = ({
   const {
     EmptyView = DefaultSessionEmptyState,
     Footer = DefaultSessionFooter,
+    VoiceCallStatus = VoiceCallStatusView,
   } = useComponentOverrides();
   const {
     hasOlderMessages,
@@ -121,6 +131,11 @@ const MessageListContent = ({
     status,
   });
   const latest = turns[turns.length - 1];
+  const { calls } = useStateStore(state.voiceCalls, voiceCallsOf);
+  const { byTurn, leading } = useMemo(
+    () => voiceCallsByTurn(turns, calls),
+    [calls, turns],
+  );
   // The agent thinks under the latest turn until its reply shows something.
   const thinking = !!latest?.tail?.isThinking;
   const busy = isAnswering(status) || isSwitchingBranch;
@@ -305,6 +320,38 @@ const MessageListContent = ({
     checkEnd();
   }, [checkEnd, firstTurnId, height, lastTurnId, loadsOlder, noteHeld]);
 
+  // The turn the list went to, and whether it was laid out by then: the effect above goes to the
+  // end once it is, so this goes there again.
+  const revealed = useRef<{ laidOut: boolean; turnId: string } | undefined>(
+    undefined,
+  );
+  useIsomorphicLayoutEffect(() => {
+    if (revealTurnId === undefined) {
+      revealed.current = undefined;
+      return;
+    }
+    const before =
+      revealed.current?.turnId === revealTurnId ? revealed.current : undefined;
+    const laidOut = height > 0;
+    if (before && (before.laidOut || !laidOut)) {
+      return;
+    }
+    const scroller = scrollerRef.current;
+    const message = all.find(({ turnIds }) => turnIds?.includes(revealTurnId));
+    const element =
+      message &&
+      scroller?.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(message.id)}"]`,
+      );
+    if (!scroller || !element) {
+      return;
+    }
+    revealed.current = { laidOut, turnId: revealTurnId };
+    scrollScroller(scroller, element.offsetTop, laidOut && !before);
+    noteHeld();
+    checkEnd();
+  }, [all, checkEnd, height, noteHeld, revealTurnId]);
+
   // Loads older messages once the spinner above the turns has been in view a moment, and again
   // while it stays in view, 3 s later after a load that failed.
   const spinnerRef = useRef<HTMLDivElement>(null);
@@ -348,6 +395,7 @@ const MessageListContent = ({
     const isLatest = turn.id === lastTurnId;
     return (
       <TurnView
+        calls={byTurn.get(turn.id)}
         clock={clock}
         isLatest={isLatest}
         key={turn.id}
@@ -386,6 +434,13 @@ const MessageListContent = ({
               </div>
             )}
             <Footer showToolCalls={showToolCalls} state={state} />
+            {calls.length > 0 && (
+              <div className="str-agents__message-list__empty-calls">
+                {calls.map((call) => (
+                  <VoiceCallStatus call={call} key={call.id} />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div
@@ -406,6 +461,9 @@ const MessageListContent = ({
                 <IconLoading />
               </div>
             )}
+            {leading.map((call) => (
+              <VoiceCallStatus call={call} key={call.id} />
+            ))}
             {turns.map(renderTurn)}
           </div>
         )}

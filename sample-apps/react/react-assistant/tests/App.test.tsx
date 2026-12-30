@@ -200,6 +200,26 @@ describe('the sidebar', () => {
 });
 
 describe('voice mode on a narrow window', () => {
+  it('has the top bar under it out of reach, which a wide one shows', async () => {
+    const isTopBarInert = () =>
+      document.querySelector('.top-bar')!.hasAttribute('inert');
+    width = 800;
+    await show();
+    expect(isTopBarInert()).toBe(false);
+    await press('Start voice mode');
+    await found(isTopBarInert);
+    await press('Open chat');
+    expect(isTopBarInert()).toBe(false);
+
+    act(() => mounted!.root.unmount());
+    mounted!.container.remove();
+    width = 1440;
+    await show();
+    await press('Start voice mode');
+    await found(() => document.querySelector('[aria-label="Talking to Juno"]'));
+    expect(isTopBarInert()).toBe(false);
+  });
+
   it('stays up as Escape closes the sidebar over it', async () => {
     width = 800;
     await show();
@@ -222,10 +242,70 @@ describe('voice mode on a narrow window', () => {
     expect(isSidebarOpen()).toBe(false);
     expect(isTalking()).toBe(true);
 
-    // The next one is voice mode's own.
+    // The next one is voice mode's own: the chat shows, with the call going on over it.
+    const bar = () => document.querySelector('.str-agents__voice-call-bar');
+    expect(bar()).toBeNull();
     act(() => (document.activeElement as HTMLElement).blur());
     act(() => void document.body.dispatchEvent(escape()));
     expect(isTalking()).toBe(false);
+    expect(bar()).not.toBeNull();
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+
+    const back = bar()!.querySelector<HTMLButtonElement>('button')!;
+    act(() => back.click());
+    expect(isTalking()).toBe(true);
+  });
+});
+
+describe('the call over the conversation', () => {
+  it('has the focus, and nothing of the chat behind it is reachable', async () => {
+    await show();
+    await press('Dinner ideas');
+    await press('Start voice mode');
+    const call = await found(() =>
+      document.querySelector('[aria-label="Talking to Juno"]'),
+    );
+    const chat = document.querySelector('.str-agents__session, .chat')!;
+    expect(chat.closest('[inert]')).not.toBeNull();
+    expect(call.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(call);
+
+    await press('Open chat');
+    expect(chat.closest('[inert]')).toBeNull();
+  });
+});
+
+describe('the focus as a call ends', () => {
+  const composer = () =>
+    document.querySelector('.str-agents__message-composer__text-input');
+
+  it('goes to the composer from the call, and from its bar', async () => {
+    await show();
+    await press('Dinner ideas');
+    await press('Start voice mode');
+    await press('Hang up');
+    await found(() => document.activeElement === composer());
+
+    await press('Start voice mode');
+    await press('Open chat');
+    const hangUp = button('Hang up')!;
+    act(() => hangUp.focus());
+    act(() => hangUp.click());
+    await found(() => document.activeElement === composer());
+  });
+
+  it('stays where the person moved it', async () => {
+    await show();
+    await press('Dinner ideas');
+    await press('Start voice mode');
+    await press('Open chat');
+    const field = document.querySelector<HTMLInputElement>(
+      '.str-agents__history [type="search"]',
+    )!;
+    act(() => field.focus());
+    await press('Hang up');
+    await act(settle);
+    expect(document.activeElement).toBe(field);
   });
 });
 
@@ -264,7 +344,7 @@ describe('the open conversation', () => {
     listed = [LISBON, row('dinner', 'Recipes')];
     // The page reads the list again as a call is over.
     await press('Start voice mode');
-    await press('Back to chat');
+    await press('Hang up');
     await found(() => heading() === 'Recipes');
     await found(() => !button('Dinner ideas'));
     expect(button('Recipes')).toBeUndefined();
@@ -380,7 +460,7 @@ describe('the open conversation', () => {
     await found(() => button('New conversation'));
 
     listed = [row('new-1', 'Reminder to call mum'), ...listed.slice(1)];
-    await press('Back to chat');
+    await press('Hang up');
     await found(() => button('Reminder to call mum'));
   });
 });

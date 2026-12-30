@@ -17,6 +17,7 @@ import {
   OfflineBanner,
   SessionErrorState,
 } from '../SessionStates.js';
+import { VoiceCallStatusView } from '../VoiceCallStatusView.js';
 import { NO_TOOL_VIEWS, Nothing, useComponentOverrides } from './context.js';
 import type { AgentSessionComponentFactory } from './types.js';
 
@@ -41,6 +42,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     ReplyActions: Nothing,
     ToolAuthorization: ToolAuthorizationCard,
     OtherPart: Nothing,
+    VoiceCallStatus: VoiceCallStatusView,
     ToolViews: NO_TOOL_VIEWS,
   });
 

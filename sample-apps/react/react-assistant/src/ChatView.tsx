@@ -22,9 +22,21 @@ import {
   userQuestionViews,
 } from '@stream-io/stream-agents-react';
 import type { Suggestion } from '@stream-io/stream-agents/react';
+import {
+  useVoicePermission,
+  VoiceCallBar,
+} from '@stream-io/stream-agents-react/voice';
+import { VoiceState } from '@stream-io/stream-agents/voice';
 import { createA2UIRenderer } from '@stream-io/stream-agents-react/a2ui';
 import { createOpenUIRenderer } from '@stream-io/stream-agents-react/openui';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { ChatScreen } from './chatScreen';
 import { plans, questions } from './deviceTools';
@@ -98,17 +110,32 @@ const UnsentContext = createContext<string | undefined>(undefined);
  */
 export function ChatView({ screen }: { screen: ChatScreen }) {
   const { ui, unsent } = useGeneratedUI(screen);
+  const { revealTurnId } = useStore(screen);
   return (
     <UnsentContext value={unsent}>
       <AgentSessionView
         actions={ACTIONS}
         className="chat"
         componentFactory={COMPONENTS}
+        revealTurnId={revealTurnId}
         state={screen.state}
         suggestions={STARTERS}
         ui={ui}
       />
     </UnsentContext>
+  );
+}
+
+/** The call, over the chat while voice mode is closed: a press goes back to it. */
+function CallBar() {
+  const screen = useContext(ChatScreenContext)!;
+  const { isVoiceShown } = useStore(screen);
+  return (
+    <VoiceCallBar
+      isVisible={!isVoiceShown}
+      onOpenCall={() => screen.openCall()}
+      voice={VoiceState.forSession(screen.state)}
+    />
   );
 }
 
@@ -119,7 +146,8 @@ export function ChatView({ screen }: { screen: ChatScreen }) {
 function Composer(props: MessageComposerProps) {
   const { composerState } = props;
   const screen = useContext(ChatScreenContext)!;
-  const { failure } = useStore(screen);
+  const { failure, isVoiceShown, voice } = useStore(screen);
+  const { dialog, ensure } = useVoicePermission({ title: 'Juno' });
   const unsent = useContext(UnsentContext);
   const { t } = useAgentTranslation();
   // The short title keeps the picked option from crowding the composer on a phone.
@@ -137,15 +165,40 @@ function Composer(props: MessageComposerProps) {
     [composerState, screen],
   );
 
+  // Back from the call, which goes on: the person came to write.
+  const isBeside = !!voice && !isVoiceShown;
+  useEffect(() => {
+    if (isBeside) composerState?.focus();
+  }, [composerState, isBeside]);
+
+  // The call is over: its button that had the focus is gone or going. Focus elsewhere stays.
+  const wasOnCall = useRef(false);
+  useEffect(() => {
+    const isOver = wasOnCall.current && !voice;
+    wasOnCall.current = !!voice;
+    const focused = document.activeElement;
+    if (
+      isOver &&
+      (!focused || focused === document.body || focused.closest('[inert]'))
+    ) {
+      composerState?.focus();
+    }
+  }, [composerState, voice]);
+
+  const talk = async () => {
+    if (await ensure()) await screen.talk();
+  };
+
   return (
     <>
+      {dialog}
       {(failure ?? unsent) && (
         <p className="failure-pill">{failure ?? unsent}</p>
       )}
       <MessageComposer
         {...props}
         chatOptions={chatOptions}
-        onStartVoice={() => void screen.talk()}
+        onStartVoice={() => void talk()}
       />
     </>
   );
@@ -259,6 +312,7 @@ const COMPONENTS: Partial<AgentSessionComponentFactory> = {
   EmptyView: Empty,
   MessageComposer: Composer,
   ReplyActions: AIReplyActionsView,
+  TopBar: CallBar,
   // Juno's questions and plans, on cards of their own in its replies.
   ToolViews: { ...userQuestionViews(questions), ...taskPlanViews(plans) },
 };

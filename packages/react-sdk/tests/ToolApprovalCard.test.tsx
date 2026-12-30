@@ -66,6 +66,21 @@ describe('ToolApprovalCard', () => {
     expect(decisions).toEqual([true, false, true, false]);
   });
 
+  it('asks in the chat with Allow first and no hand', () => {
+    const { container } = render(
+      <ToolApprovalCard approval={approval({})} onDecide={() => undefined} />,
+    );
+
+    expect(
+      [...container.querySelectorAll('button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Allow', "Don't Allow"]);
+    expect(
+      container.querySelector('.str-agents__icon--hand-raised-fill'),
+    ).toBeNull();
+  });
+
   it('waits while the answer is on its way, and says when it could not be sent, letting the person answer again', () => {
     const decisions: boolean[] = [];
     const { container, rerender } = render(

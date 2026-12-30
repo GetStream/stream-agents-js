@@ -32,6 +32,12 @@ export type AgentSessionViewProps = {
   readonly showToolCalls?: boolean | undefined;
   /** What the person can do with the messages, such as `["regenerate", "rate", "edit"]`: none by default. */
   readonly actions?: MessageListActions | undefined;
+  /**
+   * The agent's turn to open the conversation at, rather than at its end: such as the one a voice
+   * call's `waitingInChat` names, as `VoiceView`'s `onOpenChat` gives it. The list goes there once
+   * for each turn, when its reply shows.
+   */
+  readonly revealTurnId?: string | undefined;
   /** The views to change. The rest are `DefaultAgentSessionComponentFactory`'s. */
   readonly componentFactory?: Partial<AgentSessionComponentFactory> | undefined;
   readonly className?: string | undefined;
@@ -42,6 +48,7 @@ const NO_STARTERS: readonly SuggestionItem[] = [];
 const SessionBody = ({
   actions,
   className,
+  revealTurnId,
   showToolCalls = true,
   state,
   suggestions = [],
@@ -89,6 +96,7 @@ const SessionBody = ({
           ) : (
             <factory.MessageList
               actions={actions}
+              revealTurnId={revealTurnId}
               showToolCalls={showToolCalls}
               state={state}
               // The starters sit under the greeting, and their list unfolds below them.

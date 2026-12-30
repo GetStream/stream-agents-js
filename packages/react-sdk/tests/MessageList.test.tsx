@@ -15,7 +15,7 @@ import {
   MessageList,
 } from '../src/index.js';
 import { question, reply } from './fixtures.js';
-import { render } from './render.js';
+import { render, waitFor } from './render.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -24,6 +24,77 @@ afterEach(() => {
 });
 
 describe('MessageList', () => {
+  describe('with a turn to reveal', () => {
+    const asked = question('q1', 'Hi');
+    const first = { ...reply('a1', 'Hello'), turnIds: ['t0', 't1'] };
+    const second = { ...reply('a2', 'Here'), turnIds: ['t2'] };
+    const scrollerOf = (container: HTMLElement) =>
+      container.querySelector('.str-agents__message-list__scroller')!;
+    /** The replies are this far down, in content that ends at 5000. */
+    const layOut = () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          const tops: Record<string, number> = { a1: 480, a2: 900 };
+          return tops[this.dataset['messageId'] ?? ''] ?? 0;
+        },
+      );
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(5000);
+    };
+
+    it('opens there rather than at its end, also once its height is known', () => {
+      layOut();
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        400,
+      );
+      const state = AgentSessionState.preview({
+        messages: [asked, first, second],
+        reply: null,
+      });
+      const shown = (id?: string) =>
+        scrollerOf(
+          render(
+            <MessageList
+              state={state}
+              {...(id === undefined ? {} : { revealTurnId: id })}
+            />,
+          ).container,
+        ).scrollTop;
+      expect(shown('t1')).toBe(480);
+      expect(shown()).toBe(5000);
+    });
+
+    it('goes there once per turn, also when its message arrives later', async () => {
+      layOut();
+      const state = AgentSessionState.preview({
+        messages: [asked, first],
+        reply: null,
+      });
+      const { container, rerender } = render(
+        <MessageList revealTurnId="t1" state={state} />,
+      );
+      const scroller = scrollerOf(container);
+      expect(scroller.scrollTop).toBe(480);
+
+      // The person scrolls on, and is left there.
+      scroller.scrollTop = 100;
+      rerender(<MessageList revealTurnId="t2" state={state} />);
+      expect(scroller.scrollTop).toBe(100);
+      act(() => state.state.partialNext({ messages: [asked, first, second] }));
+      await waitFor(() => expect(scroller.scrollTop).toBe(900));
+
+      scroller.scrollTop = 100;
+      act(() =>
+        state.state.partialNext({ messages: [asked, first, { ...second }] }),
+      );
+      expect(scroller.scrollTop).toBe(100);
+
+      // Asked for again, it goes again.
+      rerender(<MessageList state={state} />);
+      rerender(<MessageList revealTurnId="t2" state={state} />);
+      await waitFor(() => expect(scroller.scrollTop).toBe(900));
+    });
+  });
+
   it('shows the suggestions view under the empty view while the conversation is empty', () => {
     const empty = AgentSessionState.preview({ messages: [], reply: null });
     const { container, rerender } = render(

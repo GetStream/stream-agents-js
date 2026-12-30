@@ -74,8 +74,10 @@ let pageCamera: BrowserCamera | undefined;
  * It prefers the back lens, where there is one, at 1280×720, and falls back to whichever camera
  * the browser offers. Twice a second it keeps a frame, upright and never mirrored, at most 1024
  * pixels on its longest side, encoded as JPEG at once; the newest few are kept by id for the
- * agent to ask for. It goes off by itself when the page is hidden or leaves, and when the camera
- * goes away, and stays off until turned on again. It needs `OffscreenCanvas`: Safari 16.4 or
+ * agent to ask for. It stays on while the page is hidden, such as behind another tab or window, as
+ * the call does; while the browser holds its pictures back, as iOS does then, no frame is kept. It
+ * goes off by itself when the page leaves, and when the camera goes away, and stays off until
+ * turned on again. It needs `OffscreenCanvas`: Safari 16.4 or
  * later, and every current Chrome, Edge and Firefox.
  *
  * Nothing touches the page until it is turned on, so importing it is safe where there is no DOM.
@@ -169,16 +171,6 @@ export function createBrowserCamera(
       }
       return;
     }
-    if (environment.document().visibilityState === 'hidden') {
-      // Hidden while the browser asked, which nothing listened for yet: it goes off as it would
-      // have once on.
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-      stop();
-      onEnded();
-      return;
-    }
     running = run(stream, mine, onFrame, onEnded);
   };
 
@@ -189,10 +181,9 @@ export function createBrowserCamera(
     onFrame: (frame: MediaCameraFrame) => void,
     onEnded: (failure?: unknown) => void,
   ): Running => {
-    const page = environment.document();
     const view = environment.window();
     const track = stream.getVideoTracks()[0];
-    const video = page.createElement('video');
+    const video = environment.document().createElement('video');
     video.muted = true;
     video.playsInline = true;
     video.srcObject = stream;
@@ -207,20 +198,19 @@ export function createBrowserCamera(
       onEnded(failure);
     };
     const onTrackEnded = () => ended(cameraError('disconnected'));
-    const onVisibility = () => {
-      if (page.visibilityState === 'hidden') {
-        ended();
-      }
-    };
     const onPageHide = () => ended();
     track?.addEventListener('ended', onTrackEnded);
-    page.addEventListener('visibilitychange', onVisibility);
     view.addEventListener('pagehide', onPageHide);
 
     let busy = false;
     const sample = async (): Promise<void> => {
       const { videoWidth: width, videoHeight: height } = video;
       if (busy || mine !== generation || width === 0 || height === 0) {
+        return;
+      }
+      if (track?.muted) {
+        // The browser holds the pictures back: the video still has its last one, which is not
+        // what the camera shows now.
         return;
       }
       busy = true;
@@ -284,7 +274,6 @@ export function createBrowserCamera(
       release: () => {
         clearInterval(timer);
         track?.removeEventListener('ended', onTrackEnded);
-        page.removeEventListener('visibilitychange', onVisibility);
         view.removeEventListener('pagehide', onPageHide);
         video.pause();
         video.srcObject = null;

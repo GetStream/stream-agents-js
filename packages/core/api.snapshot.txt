@@ -2822,6 +2822,7 @@ type AIMessage = {…}
     responseId: string | undefined
     role: MessageRole
     text: string
+    turnIds?: ReadonlyArray<string> | undefined
 type AIToolApproval = {…}
     allowTitle: string | undefined
     arguments?: unknown
@@ -2955,6 +2956,7 @@ type VoiceCallRecord = {…}
     outcome: VoiceCallOutcome
 type VoiceCallsValue = {…}
     calls: ReadonlyArray<VoiceCallRecord>
+    isLive: boolean
 
 ## @stream-io/stream-agents/voice
 class AudioLevel: typeof AudioLevel
@@ -3119,6 +3121,7 @@ class VoiceSession: typeof VoiceSession
     hangUp: any
     heardOnCall: any
     holding: any
+    isMicrophoneDue: any
     join: (options?: { readonly camera?: boolean; }) => Promise<void>
     leave: () => Promise<void>
     leaveCall: any
@@ -3487,6 +3490,7 @@ type BranchSwitch = {…}
     onNext: (() => void) | undefined
     onPrevious: (() => void) | undefined
 const branchSwitchOf: ({ busy, state }: MessageListOffers, message: AIMessage, of: 'reply' | 'question') => BranchSwitch | undefined
+function callTimeOf: (durationMs: number) => string
 type CanShowUI = (part: UIPart) => boolean
 type ChatOption = {…}
     description?: string | undefined
@@ -4582,6 +4586,7 @@ function formatCallDuration: (durationSeconds: number, locale?: string | undefin
 function formatFileSize: (bytes: number) => string
 function formatList: (items: readonly string[], locale?: string | undefined) => string
 function formatMediaDuration: (seconds: number) => string
+function hangUpCall: (voice: VoiceState) => void
 const hasOtherReplyVersions: (message: AIMessage) => boolean
 function headingsAsBold: (paragraph: string) => string
 type HistoryGroup = {…}
@@ -5784,6 +5789,7 @@ function useAgentSessionView: (state: AgentSessionState) => AgentSessionView
 const useAIThinkingTurn: () => AIThinkingTurn | undefined
 const useAIUIHostRefresh: (host: AIUIHost | undefined) => number
 function useAutoStartOnce: (voice: { start(): unknown; }, autoStart: boolean) => void
+function useCallTime: (joinedAt: number | undefined) => string
 function useComposerSend: <A extends { id: string; }>(state: AgentSessionState, composer: MessageComposerState<A>, toImages: (attachments: readonly A[]) => Promise<ImageSource[] | ComposerSources>, disabled?: boolean) => () => void
 function useCopiedFlag: (text: string, ms?: number) => CopiedFlag
 function useDictationDraft: <A extends { id: string; }>(composer: MessageComposerState<A>) => { readonly onStart: () => void; readonly onTranscript: (heard: string) => void; }
@@ -5823,6 +5829,7 @@ function voiceIndicatorColors: (state: VoiceAgentState, colors: readonly string[
 function voiceStateLabel: (state: VoiceAgentState, t: CoreTFunction) => string
 function voiceToolApprovalOf: (approval: { readonly request: { readonly id: string; readonly reason: string; readonly arguments?: string | undefined; readonly approval: { readonly title: string; readonly message?: string | undefined; readonly allowTitle?: string | undefined; readonly declineTitle?: string | undefined; }; }; readonly isSending: boolean; readonly failed: boolean; }) => AIToolApproval
 type VoiceVisual = 'glow' | 'wave'
+function whenCallEnds: (voice: VoiceState, onEnd: () => void) => () => void
 const withoutSecretValues: <T>(value: T, secrets: readonly string[]) => T
 
 ## @stream-io/stream-agents/react/a2ui

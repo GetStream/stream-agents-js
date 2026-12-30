@@ -53,8 +53,8 @@ const OFF: SessionCameraState = Object.freeze({
  * The camera is React Native's, from `@stream-io/stream-agents-react-native`, where the app has
  * it, and the page's otherwise: see `browserCamera`. It prefers the back lens. Turning it on asks
  * for the camera permission where it was not given yet. It goes off by itself when the session
- * ends, when the app or the page goes to the background, and when the camera fails or goes away,
- * and stays off until turned on again. Turned off, what it showed is forgotten.
+ * ends, when the app goes to the background or the page leaves, and when the camera fails or goes
+ * away, and stays off until turned on again. Turned off, what it showed is forgotten.
  *
  * ```ts
  * await session.camera.setCameraEnabled(true);

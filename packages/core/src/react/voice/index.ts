@@ -1,5 +1,6 @@
 // What the React views share for voice: the agent's presence in words and as motion, the
 // indicator's colors, and a `VoiceView`'s view model. The animation stays with each view.
+export { callTimeOf, hangUpCall, useCallTime, whenCallEnds } from './call.js';
 export {
   phaseLabel,
   troubleOf,

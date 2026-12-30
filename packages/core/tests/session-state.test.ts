@@ -100,7 +100,7 @@ describe('SessionFold', () => {
       ]);
     });
 
-    it('is done answering on a call once the reply is written, unless a tool of it still runs', () => {
+    it('is done answering on a call once the reply is written, unless what a tool of it found is still to come', () => {
       // The router counts an agent that speaks as busy, so on a call no reply says it is the last.
       const written = {
         type: 'responded',
@@ -123,10 +123,46 @@ describe('SessionFold', () => {
         'responding',
         'responding',
         'responding',
-        'idle',
+        // The model has the tool's answer, and has yet to say anything with it.
+        'responding',
         'responding',
         'idle',
       ]);
+    });
+
+    it('is done answering on a call once the reply is written with what its tools found', () => {
+      const ran = { turn_id: 't1', tool_call_id: 'c1', tool: 'x' };
+      const state = after(
+        { type: 'joined', on_call: true },
+        { type: 'responding', turn_id: 't1' },
+        { type: 'tool_call.started', ...ran, status: 'in_progress' },
+        { type: 'tool_call.finished', ...ran, status: 'success' },
+        {
+          type: 'responded',
+          turn_id: 't1',
+          text: 'It is sunny.',
+          pending_work: true,
+        },
+      );
+      assert.equal(state.activity.kind, 'idle');
+    });
+
+    it('waits on a call for what a tool found until the person cuts the reply off', () => {
+      const ran = { turn_id: 't1', tool_call_id: 'c1', tool: 'x' };
+      const kinds = folded(
+        { type: 'joined', on_call: true },
+        { type: 'responding', turn_id: 't1' },
+        { type: 'tool_call.started', ...ran, status: 'in_progress' },
+        {
+          type: 'responded',
+          turn_id: 't1',
+          text: 'One moment.',
+          pending_work: true,
+        },
+        { type: 'tool_call.finished', ...ran, status: 'success' },
+        { type: 'interrupted', turn_id: 't1' },
+      ).map((state) => state.activity.kind);
+      assert.deepEqual(kinds.slice(-2), ['responding', 'idle']);
     });
 
     it('is done with a reply whose work is still to come once the turn that carries it on begins', () => {

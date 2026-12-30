@@ -5,7 +5,7 @@
 
 Voice calls follow the new design, and the person can go back to the chat while the call goes on.
 
-- `VoiceView` shows who the person talks to and how long the call has lasted, captions that also say when it is connecting, thinking or muted, and a tool's question under the glow. Pass `onOpenChat` for a chat button: when the agent puts something in the chat that needs an answer, such as options, the call says so and the button counts it. `onClose` is called once the call is over, however it ended. `title` names the agent.
+- `VoiceView` shows who the person talks to and how long the call has lasted, captions that also say when it is connecting, thinking or muted, and a tool's question under the glow. Pass `onOpenChat` for a chat button: when the agent puts something in the chat that needs an answer, such as options, the call says so and the button counts it. `onClose` is called once the call is over: hung up, left by the agent, or lost. `title` names the agent.
 - `VoiceCallBar` is the call over the chat, with its time, mute and hang up. Show it as `AgentSessionView`'s `TopBar`: with `isVisible` false while the call's screen is open, it closes smoothly, and the messages move along.
 - `useVoicePermission` asks for the microphone over the chat before the first call.
 - A call leaves a line in the conversation: how long it lasted, or that it failed or was cancelled. The router keeps no record of calls, so the lines go once the conversation closes. `VoiceCallStatus` is their slot, and `state.voiceCalls` has them.

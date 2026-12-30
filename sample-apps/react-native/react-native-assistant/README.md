@@ -175,7 +175,8 @@ The app talks to the router through
   the call on the speaker, and shows the glow, the captions, the tools the agent calls, a tool's
   question and what waits in the chat. Its chat button closes it with the call still up: the SDK's
   `VoiceCallBar` then shows under the header, and opens it again. Hanging up, or the agent leaving,
-  goes back to the chat, which says how long the call lasted. Dictation is off while a call is live.
+  goes back to the chat, which says how long the call lasted. A call that could not be joined stays,
+  with the reason and a Retry button. Dictation is off while a call is live.
 
 ### Android composer smoke test
 

@@ -238,6 +238,36 @@ describe('the camera on a call', () => {
     expect(previews()).toHaveLength(0);
   });
 
+  it("draws a tool's question over the camera, so that its buttons can be pressed", () => {
+    const voice = VoiceState.preview({
+      isCallJoined: true,
+      pendingApproval: {
+        failed: false,
+        isSending: false,
+        request: {
+          approval: { title: 'Share your location?' },
+          arguments: '{}',
+          id: 'call_1',
+          name: 'share_location',
+          reason: '',
+        },
+      },
+    });
+    act(() => voice.setCameraEnabled(true));
+    render(<VoiceView camera voice={voice} />);
+    // What comes later is drawn over what comes before.
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf('StreamAgentsCameraPreview')).toBeGreaterThan(-1);
+    expect(drawn.indexOf('Share your location?')).toBeGreaterThan(
+      drawn.indexOf('StreamAgentsCameraPreview'),
+    );
+    const { bottom, top } = StyleSheet.flatten(
+      screen.UNSAFE_getByType(VoiceCameraPreview).props.style,
+    );
+    expect(bottom).toBeUndefined();
+    expect(top).toEqual(expect.any(Number));
+  });
+
   it('takes the camera back when pressed again while it is coming on', () => {
     const voice = VoiceState.preview({ isCallJoined: true });
     const asked = jest.spyOn(voice, 'setCameraEnabled');

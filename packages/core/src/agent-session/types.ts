@@ -231,6 +231,11 @@ export type AIMessage = {
   readonly responseId: string | undefined;
   /** Which of its versions it is, when it has several. */
   readonly branch: MessageBranch | undefined;
+  /**
+   * The agent's turns a reply was written in, such as the one a voice call's `waitingInChat`
+   * names. Undefined for what the person wrote, and for a reply that names none.
+   */
+  readonly turnIds?: readonly string[] | undefined;
   /** The id of the message it copies, when the router sent it again bringing a version back. */
   readonly resentFrom: string | undefined;
   readonly createdAt: Date | undefined;
@@ -309,6 +314,8 @@ export type VoiceCallRecord = {
 export type VoiceCallsValue = {
   /** Oldest first. Kept on this device, while the conversation is open. */
   readonly calls: readonly VoiceCallRecord[];
+  /** Whether a call is up on this device: from when it is started until it is over. */
+  readonly isLive: boolean;
 };
 
 /** What an `AgentSessionState` shows: `state.state`. */

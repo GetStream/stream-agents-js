@@ -21,7 +21,6 @@ import {
   VoiceTopBar,
   VoiceView,
 } from '../src/voice';
-import { callTimeOf } from '../src/internal/callTime';
 
 const mockPermissions = { query: jest.fn(), request: jest.fn() };
 jest.mock('../src/voice/webrtc', () => ({
@@ -58,13 +57,6 @@ const ASKS = {
 } as never;
 
 describe('how long a call lasts', () => {
-  it('shows minutes and seconds, and hours from one hour', () => {
-    expect(callTimeOf(0)).toBe('00:00');
-    expect(callTimeOf(272_900)).toBe('04:32');
-    expect(callTimeOf(3_599_999)).toBe('59:59');
-    expect(callTimeOf(3_872_000)).toBe('01:04:32');
-  });
-
   it('counts each second from when the call was joined', () => {
     jest.useFakeTimers();
     render(
@@ -191,7 +183,40 @@ describe("the call's screen", () => {
     expect(screen.queryByLabelText('Open chat')).toBeNull();
   });
 
-  it('closes once the call is over, however it ended', () => {
+  it('stays with the reason when the call could not be joined, and leads back to the chat', () => {
+    const onClose = jest.fn();
+    const onOpenChat = jest.fn();
+    const voice = onCall({
+      isCallJoined: false,
+      phase: { kind: 'connecting' },
+    });
+    const { rerender } = render(<VoiceView onClose={onClose} voice={voice} />);
+    act(() =>
+      voice.state.partialNext({
+        error: {
+          failure: { at: 0, code: '', context: 'stt', message: '' },
+          kind: 'agent',
+        },
+        isActive: false,
+        phase: { kind: 'failed' },
+      }),
+    );
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByLabelText('Retry voice call')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    // With no chat button of its own, there would be no way out.
+    fireEvent.press(screen.getByLabelText('Open chat'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <VoiceView onClose={onClose} onOpenChat={onOpenChat} voice={voice} />,
+    );
+    fireEvent.press(screen.getByLabelText('Open chat'));
+    expect(onOpenChat).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes once a call that was joined is over, however it ended', () => {
     const onClose = jest.fn();
     const voice = onCall();
     render(<VoiceView onClose={onClose} voice={voice} />);

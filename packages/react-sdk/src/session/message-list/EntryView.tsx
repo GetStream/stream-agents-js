@@ -125,7 +125,10 @@ export const EntryView = memo(
       hasOtherReplyVersions(message);
     const isWritingUI = showsUI && document.isStreaming;
     return (
-      <div className="str-agents__message-list__reply">
+      <div
+        className="str-agents__message-list__reply"
+        data-message-id={message.id}
+      >
         <AssistantMessageView
           attachments={message.attachments}
           generatedUI={generatedUI}
