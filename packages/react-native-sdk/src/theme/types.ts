@@ -8,6 +8,7 @@ import type { shapes } from './create';
 /**
  * The design system's colors that the views are drawn in, by their names there, from
  * `tokens/StreamTokens`. Every part's color is one of these unless a style sets the part's own.
+ * `shadowColor` is for Android alone, whose shadows are as strong as it is opaque.
  */
 export type AgentColors = typeof lightColors;
 

@@ -54,6 +54,7 @@ export const lightColors = {
   inputTextPlaceholder: '#687385',
   messageBubbleBgOutgoing: '#e3edff',
   messageBubbleTextOutgoing: '#091a3b',
+  shadowColor: 'rgba(0, 0, 0, 0.45)',
   systemCaret: '#005fff',
 };
 
@@ -110,6 +111,7 @@ export const darkColors: typeof lightColors = {
   inputTextPlaceholder: '#ababab',
   messageBubbleBgOutgoing: '#142f63',
   messageBubbleTextOutgoing: '#f3f7ff',
+  shadowColor: '#000000',
   systemCaret: '#4586ff',
 };
 

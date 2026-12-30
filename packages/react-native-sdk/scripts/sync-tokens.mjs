@@ -76,6 +76,7 @@ const COLORS = [
   'inputTextPlaceholder',
   'messageBubbleBgOutgoing',
   'messageBubbleTextOutgoing',
+  'shadowColor',
   'systemCaret',
 ];
 

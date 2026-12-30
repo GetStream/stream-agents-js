@@ -2,6 +2,7 @@ import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAIIcons } from '../icons';
 import { useAgentTranslation } from '../i18n';
+import { shadowColorOf } from '../internal/shadow';
 import { primitives } from '../internal/tokens';
 import { useAgentTheme } from '../theme/context';
 
@@ -74,6 +75,7 @@ export const ConversationMenu = ({
             backgroundColor: colors.backgroundCoreElevation2,
             borderColor: colors.borderCoreDefault,
             end: I18nManager.isRTL ? anchor.left : anchor.right,
+            shadowColor: shadowColorOf(colors),
             top: anchor.bottom,
           },
           history?.menu,
@@ -123,7 +125,6 @@ const styles = StyleSheet.create({
     elevation: 6,
     paddingVertical: primitives.spacingXxs,
     position: 'absolute',
-    shadowColor: '#000000',
     shadowOffset: { height: 4, width: 0 },
     shadowOpacity: 0.16,
     shadowRadius: 12,
