@@ -1552,6 +1552,17 @@ describe('Agent', () => {
         assert.equal('agents' in silent, false);
       });
 
+      it('sends moderation when set to true or false, and omits it when absent', async () => {
+        const enabled = await synced('name: jean\nmoderation: true\n');
+        assert.equal(enabled['moderation'], true);
+
+        const disabled = await synced('name: jean\nmoderation: false\n');
+        assert.equal(disabled['moderation'], false);
+
+        const silent = await synced('name: jean\nllm: llm-fast\n');
+        assert.equal('moderation' in silent, false);
+      });
+
       it('refuses limits Go would refuse, naming what is wrong', async () => {
         for (const [declared, reason] of [
           ['limits: 5\n', /limits is a mapping/],

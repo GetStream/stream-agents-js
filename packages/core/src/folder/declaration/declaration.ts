@@ -15,7 +15,7 @@ import { toolGroups } from './tools.js';
 import { parseUIDeclaration } from './ui.js';
 import { listItem, mapping } from '../yaml/block.js';
 import { flowList } from '../yaml/flow.js';
-import { scalar, uncomment } from '../yaml/scalars.js';
+import { scalar, typedScalar, uncomment } from '../yaml/scalars.js';
 import { assign } from '../yaml/tree.js';
 
 const SCALARS = new Set([
@@ -208,6 +208,21 @@ export function parseDeclaration(
         mapping(nested, inline, key, where),
         where,
       );
+    } else if (key === 'moderation') {
+      if (nested.length > 0) {
+        throw new ConfigurationError(
+          `${where}: moderation must be true or false`,
+        );
+      }
+      const value = typedScalar(inline, key, where);
+      if (value !== null) {
+        if (typeof value !== 'boolean') {
+          throw new ConfigurationError(
+            `${where}: moderation must be true or false`,
+          );
+        }
+        declared.moderation = value;
+      }
     } else if (key === 'limits') {
       const declaredLimits = limits(indented, inline, where);
       if (declaredLimits) {

@@ -178,6 +178,11 @@ export interface Declaration {
   /** Whether the agent may schedule tasks for its users, and the bounds on that. */
   scheduling?: Schemas['AgentScheduling'];
   /**
+   * Whether the router sends user messages and final assistant replies to Stream Moderation
+   * with `force_moderation` enabled. Left out, the stored value stays.
+   */
+  moderation?: boolean;
+  /**
    * The model that controls the agent's floor, and how long a caller may wait once they stop:
    * `model` and `max_wait_ms`, as written. Undefined leaves the stored choice; an empty object
    * is no choice again, which the router's default rules; `{model: "flow-controller"}` keeps

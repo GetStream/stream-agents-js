@@ -1695,6 +1695,52 @@ describe('loadFolder', () => {
     }
   });
 
+  it('reads moderation as a boolean, and omits it when unset', async () => {
+    for (const [declared, expected] of [
+      ['moderation: true\n', true],
+      ['moderation: false\n', false],
+      ['moderation: true # enable moderation\n', true],
+      ['moderation:\n', undefined],
+      ['moderation: null\n', undefined],
+      ['moderation: ~\n', undefined],
+      ['moderation:\n  # later\n', undefined],
+      ['', undefined],
+    ] as const) {
+      const folder = await loadFolder(
+        await agentDir({ 'agent.yaml': `name: concierge\n${declared}` }),
+      );
+      assert.equal(folder.settings?.moderation, expected, declared);
+      assert.equal(
+        'moderation' in (folder.settings ?? {}),
+        expected !== undefined,
+        declared,
+      );
+    }
+  });
+
+  it('refuses a moderation value that is not a boolean', async () => {
+    for (const declared of [
+      'moderation: "true"\n',
+      "moderation: 'false'\n",
+      'moderation: yes\n',
+      'moderation: 1\n',
+      'moderation: [true]\n',
+      'moderation: {enabled: true}\n',
+      'moderation:\n  enabled: true\n',
+    ]) {
+      await assert.rejects(
+        async () =>
+          loadFolder(
+            await agentDir({ 'agent.yaml': `name: concierge\n${declared}` }),
+          ),
+        (error: Error) =>
+          error instanceof ConfigurationError &&
+          /moderation must be true or false/.test(error.message),
+        declared,
+      );
+    }
+  });
+
   it('reads scheduling, and sends it on a sync', async () => {
     const folder = await loadFolder(
       await agentDir({

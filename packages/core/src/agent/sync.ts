@@ -52,6 +52,9 @@ export function declaredRequest(
     ...(declared.agents ? { agents: declared.agents } : {}),
     ...(declared.calls ? { calls: declared.calls } : {}),
     ...(declared.scheduling ? { scheduling: declared.scheduling } : {}),
+    ...(declared.moderation === undefined
+      ? {}
+      : { moderation: declared.moderation }),
     ...(declared.floorControl ? { floor_control: declared.floorControl } : {}),
     // An empty object is sent, since that is how a file sets every limit back to its default.
     ...(declared.limits ? { limits: declared.limits } : {}),
