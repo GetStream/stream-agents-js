@@ -100,6 +100,35 @@ describe('SessionFold', () => {
       ]);
     });
 
+    it('is done answering on a call once the reply is written, unless a tool of it still runs', () => {
+      // The router counts an agent that speaks as busy, so on a call no reply says it is the last.
+      const written = {
+        type: 'responded',
+        turn_id: 't1',
+        text: 'One moment.',
+        pending_work: true,
+      };
+      const ran = { turn_id: 't1', tool_call_id: 'c1', tool: 'x' };
+      const kinds = folded(
+        { type: 'joined', on_call: true },
+        { type: 'responding', turn_id: 't1' },
+        { type: 'tool_call.started', ...ran, status: 'in_progress' },
+        written,
+        { type: 'tool_call.finished', ...ran, status: 'success' },
+        { type: 'responding', turn_id: 't2' },
+        { ...written, turn_id: 't2' },
+      ).map((state) => state.activity.kind);
+      assert.deepEqual(kinds, [
+        'idle',
+        'responding',
+        'responding',
+        'responding',
+        'idle',
+        'responding',
+        'idle',
+      ]);
+    });
+
     it('is done with a reply whose work is still to come once the turn that carries it on begins', () => {
       const states = folded(
         { type: 'responding', turn_id: 't1' },
@@ -1084,7 +1113,7 @@ describe('SessionFold', () => {
         },
         1001,
       );
-      assert.equal(into.state.activity.kind, 'responding');
+      assert.equal(into.state.turns.at(-1)!.done, undefined);
 
       into.apply(
         { type: 'frame', frame: { type: 'joined', on_call: false } },
@@ -1131,7 +1160,7 @@ describe('SessionFold', () => {
         },
         1001,
       );
-      assert.equal(into.state.activity.kind, 'responding');
+      assert.equal(into.state.turns.at(-1)!.done, undefined);
 
       into.apply(
         { type: 'frame', frame: { type: 'joined', on_call: false } },

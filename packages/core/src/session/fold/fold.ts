@@ -738,7 +738,16 @@ export class SessionFold {
     const reply = this.current.turns.findLast(
       (turn) => turn.speaker === 'agent',
     );
-    return reply && !reply.done ? ACTIVITIES.responding : ACTIVITIES.idle;
+    if (!reply || reply.done) {
+      return ACTIVITIES.idle;
+    }
+    // On a call every reply is owed, as the agent is busy speaking it: written, and with no tool
+    // still running, nothing more of it is waited for.
+    const isWritten =
+      this.current.isOnCall &&
+      this.owed.has(reply.id) &&
+      !this.calling(reply.id);
+    return isWritten ? ACTIVITIES.idle : ACTIVITIES.responding;
   }
 
   /** What was under way is no longer waited for: its end may never be heard. */

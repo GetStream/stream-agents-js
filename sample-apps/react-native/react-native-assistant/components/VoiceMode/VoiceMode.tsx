@@ -7,165 +7,118 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { VoiceState } from '@stream-io/stream-agents/voice';
 import {
-  VoiceState,
-  type VoiceStateValue,
-} from '@stream-io/stream-agents/voice';
-import {
-  VoiceIndicator,
-  type VoiceIndicatorProps,
+  useVoicePermission,
+  VoiceCallBar,
   VoiceView,
-  type VoiceViewFactory,
 } from '@stream-io/stream-agents-react-native/voice';
 
 import type { Conversation } from '../../agent/conversation';
-import { useLiveUITurn, VoiceLiveUI } from './VoiceLiveUI';
 
-/** The colors the glow takes while the person is talking. The agent's are the theme's. */
-const PERSON_COLORS = ['#ff2626'];
+type VoiceModeValue = {
+  /** Whether the call's screen covers the chat. */
+  readonly isScreenOpen: boolean;
+  /** Starts a call, asking for the microphone first. */
+  readonly startCall: () => void;
+  /** Shows the screen of the call under way. */
+  readonly openScreen: () => void;
+  readonly voice: VoiceState;
+};
 
-/** Where the call is, for a subscription. */
-const callShown = ({ isActive, isCallJoined, phase }: VoiceStateValue) => ({
-  isActive,
-  isCallJoined,
-  phase,
-});
+const VoiceModeContext = createContext<VoiceModeValue | undefined>(undefined);
+
+/** Voice mode on the conversation of the `VoiceMode` above. */
+export const useVoiceMode = () => {
+  const value = useContext(VoiceModeContext);
+  if (!value) throw new Error('useVoiceMode needs a VoiceMode above it');
+  return value;
+};
+
+/** The call over the chat, once the person opened the chat from the call's screen. */
+export const VoiceModeBar = () => {
+  const { isScreenOpen, openScreen, voice } = useVoiceMode();
+  return (
+    <VoiceCallBar
+      isVisible={!isScreenOpen}
+      onOpenCall={openScreen}
+      style={styles.bar}
+      voice={voice}
+    />
+  );
+};
 
 /**
- * Talking to the agent, full screen, over the conversation that was open.
+ * Talking to the agent on `conversation`, over the chat in it.
  *
  * Voice is started on the conversation's own session, so the agent joins its call with
- * everything said so far, and what is said on the call is written into the same channel: the
- * chat shows it once voice mode is closed. The session's socket stays open the whole time and
- * runs the phone's tools, and a tool that asks first asks here, on a card over the call. Stream's
- * `VoiceView` shows the conversation's `VoiceState`: the agent, the captions and what failed.
- */
-const VoiceModeScreen = ({
-  conversation,
-  onClose,
-}: {
-  conversation: Conversation;
-  onClose: () => void;
-}) => {
-  const { bottom, top } = useSafeAreaInsets();
-  const [voice] = useState(() => VoiceState.forSession(conversation.state));
-  const views = useMemo<Partial<VoiceViewFactory>>(
-    () => ({
-      Indicator: (props: VoiceIndicatorProps) => (
-        <Stage conversation={conversation} {...props} />
-      ),
-      TopBar: () => <BackToChat onPress={onClose} />,
-    }),
-    [conversation, onClose],
-  );
-
-  useEffect(() => {
-    // Over by itself, as when voice stops on another device or the agent leaves the call: back
-    // to the chat. A call that could not be joined stays, saying why.
-    let wasJoined = false;
-    return voice.state.subscribeWithSelector(
-      callShown,
-      ({ isActive, isCallJoined, phase }) => {
-        if (isCallJoined) wasJoined = true;
-        if (wasJoined && !isActive && phase.kind !== 'failed') onClose();
-      },
-    );
-  }, [onClose, voice]);
-
-  // Closed any other way, such as by Android's back button: the call is hung up too.
-  useEffect(() => () => voice.hangUp(), [voice]);
-
-  return (
-    <View style={[styles.screen, { paddingBottom: bottom, paddingTop: top }]}>
-      <VoiceView
-        autoStart
-        camera
-        listeningColors={PERSON_COLORS}
-        onHangUp={onClose}
-        viewFactory={views}
-        voice={voice}
-      />
-    </View>
-  );
-};
-
-/** The glow, and under it what the agent shows while it talks: the glow makes room for it. */
-const Stage = ({
-  conversation,
-  ...props
-}: VoiceIndicatorProps & { conversation: Conversation }) => {
-  const live = useLiveUITurn(conversation);
-  return (
-    <View style={styles.stage}>
-      <View style={live ? styles.smallGlow : styles.glow}>
-        <VoiceIndicator {...props} />
-      </View>
-      {live ? <VoiceLiveUI session={live.session} turn={live.turn} /> : null}
-    </View>
-  );
-};
-
-/** The way back to the chat, over the call, which hangs up. */
-const BackToChat = ({ onPress }: { onPress: () => void }) => (
-  <View style={styles.topBar}>
-    <Pressable
-      accessibilityLabel="Back to chat"
-      accessibilityRole="button"
-      hitSlop={12}
-      onPress={onPress}
-      style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-    >
-      <Text style={styles.closeText}>✕</Text>
-    </Pressable>
-  </View>
-);
-
-const OpenVoiceModeContext = createContext<() => void>(() => {});
-
-/** Opens voice mode on the conversation of the `VoiceMode` above. */
-export const useOpenVoiceMode = () => useContext(OpenVoiceModeContext);
-
-/**
- * Voice mode on `conversation`, over the chat in it. It stays open whatever the chat shows, such as
- * a session that failed, which takes the composer and its voice button off the screen.
+ * everything said so far, and what is said on the call is written into the same channel. The
+ * call's screen can be closed for the chat and opened again, and the call goes on meanwhile.
  */
 export const VoiceMode = ({
   children,
   conversation,
 }: PropsWithChildren<{ conversation: Conversation }>) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
-  const close = useCallback(() => setIsOpen(false), []);
+  const [voice] = useState(() => VoiceState.forSession(conversation.state));
+  const [isScreenOpen, setIsScreenOpen] = useState(false);
+  const { bottom, top } = useSafeAreaInsets();
+  const { dialog, ensure } = useVoicePermission();
+
+  const openScreen = useCallback(() => setIsScreenOpen(true), []);
+  const closeScreen = useCallback(() => setIsScreenOpen(false), []);
+  const startCall = useCallback(() => {
+    void ensure().then((goOn) => {
+      if (goOn) openScreen();
+    });
+  }, [ensure, openScreen]);
+
+  // Another conversation is opened: the call was on this one.
+  useEffect(() => () => voice.hangUp(), [voice]);
+
+  // Android's back button goes to the chat, as its button does, once there is a call to go on.
+  const goBack = () => {
+    if (voice.state.getLatestValue().isCallJoined) {
+      voice.markChatSeen();
+    } else {
+      voice.hangUp();
+    }
+    closeScreen();
+  };
+
+  const value = useMemo(
+    () => ({ isScreenOpen, openScreen, startCall, voice }),
+    [isScreenOpen, openScreen, startCall, voice],
+  );
 
   return (
-    <OpenVoiceModeContext.Provider value={open}>
+    <VoiceModeContext.Provider value={value}>
       {children}
-      <Modal animationType="slide" onRequestClose={close} visible={isOpen}>
-        {isOpen ? (
-          <VoiceModeScreen conversation={conversation} onClose={close} />
-        ) : null}
+      {dialog}
+      <Modal
+        animationType="slide"
+        onRequestClose={goBack}
+        visible={isScreenOpen}
+      >
+        <View
+          style={[styles.screen, { paddingBottom: bottom, paddingTop: top }]}
+        >
+          <VoiceView
+            autoStart
+            camera
+            onClose={closeScreen}
+            onOpenChat={closeScreen}
+            voice={voice}
+          />
+        </View>
       </Modal>
-    </OpenVoiceModeContext.Provider>
+    </VoiceModeContext.Provider>
   );
 };
 
 const styles = StyleSheet.create({
-  close: {
-    alignItems: 'center',
-    backgroundColor: '#f2f2f2',
-    borderRadius: 22,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  closeText: { color: '#000000', fontSize: 18, fontWeight: '600' },
-  glow: { alignItems: 'center', alignSelf: 'stretch' },
-  pressed: { opacity: 0.7 },
+  bar: { marginTop: 8 },
   screen: { backgroundColor: '#ffffff', flex: 1 },
-  smallGlow: { alignItems: 'center', width: 220 },
-  stage: { alignItems: 'center', alignSelf: 'stretch', gap: 8 },
-  topBar: { alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 8 },
 });

@@ -101,7 +101,7 @@ export function checkA2UIProgram(
 }
 
 /** The JSON objects in text, as the renderer reads a reply's block. */
-function a2uiMessages(text: string): string[] {
+export function a2uiMessages(text: string): string[] {
   const messages: string[] = [];
   let depth = 0;
   let start = 0;

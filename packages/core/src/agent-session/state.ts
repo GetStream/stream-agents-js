@@ -18,7 +18,14 @@ import type {
   CreateAgentSession,
   Driver,
   MessageRating,
+  VoiceCallOutcome,
+  VoiceCallRecord,
+  VoiceCallsValue,
 } from './types.js';
+
+const NO_VOICE_CALLS: VoiceCallsValue = Object.freeze({
+  calls: Object.freeze([]),
+});
 
 /**
  * A conversation with an agent as a screen shows it: its messages, what the agent is doing,
@@ -40,6 +47,12 @@ import type {
 export class AgentSessionState {
   /** Everything it shows, as one value. */
   readonly state: StateStore<AgentSessionStateValue>;
+  /**
+   * The voice calls made from this device in the conversation, once they are over: a line for each
+   * in its messages, such as "Voice chat · 04:32". The router keeps no record of a call, so they
+   * go as the conversation closes or moves to another.
+   */
+  readonly voiceCalls = new StateStore<VoiceCallsValue>(NO_VOICE_CALLS);
   private readonly driver: Driver;
   /**
    * @internal The voice that carries this conversation on over a call: hung up when it moves to
@@ -180,6 +193,7 @@ export class AgentSessionState {
     ) {
       return;
     }
+    this.placeVoiceCalls();
     this.driver.send(trimmed, options);
   }
 
@@ -199,6 +213,7 @@ export class AgentSessionState {
    * error it does nothing.
    */
   retry(): void {
+    this.placeVoiceCalls();
     this.driver.retry();
   }
 
@@ -281,6 +296,54 @@ export class AgentSessionState {
     this.driver.edit(message, trimmed, options);
   }
 
+  /** @internal A voice call started here is over: `voiceCalls` has it from now on. */
+  voiceCallOver(
+    outcome: VoiceCallOutcome,
+    durationMs: number | undefined,
+  ): void {
+    this.placeVoiceCalls();
+    const { calls } = this.voiceCalls.getLatestValue();
+    const endedAt = new Date();
+    this.voiceCalls.next({
+      calls: Object.freeze([
+        ...calls,
+        Object.freeze({
+          id: `voice-call-${calls.length}-${endedAt.getTime()}`,
+          outcome,
+          durationMs,
+          endedAt,
+          after: undefined,
+        }),
+      ]),
+    });
+  }
+
+  /**
+   * Settles where the last call shows, before something new is said after it: `isCalling` for
+   * another call, whose agent can speak first.
+   */
+  private placeVoiceCalls(isCalling = false): void {
+    const { calls } = this.voiceCalls.getLatestValue();
+    if (calls.every((call) => call.after)) {
+      return;
+    }
+    const { messages } = this.state.getLatestValue();
+    const questions = messages.filter(
+      ({ isPending, role }) => role === 'user' && !isPending,
+    );
+    const after = Object.freeze({
+      questionId: questions[questions.length - 1]?.id,
+      ...(isCalling ? { messageId: messages[messages.length - 1]?.id } : {}),
+    });
+    this.voiceCalls.next({
+      calls: Object.freeze(
+        calls.map((call): VoiceCallRecord =>
+          call.after ? call : Object.freeze({ ...call, after }),
+        ),
+      ),
+    });
+  }
+
   /** Shows the previous or next version of `message`'s branch. */
   switchBranch(message: AIMessage, to: 'previous' | 'next'): void {
     this.driver.switchBranch(message, to);
@@ -360,12 +423,14 @@ export class AgentSessionState {
   private async follow(sessionId: string | undefined): Promise<void> {
     const before = this.conversation;
     const following = this.driver.reset(sessionId);
-    await Promise.all([
-      this.conversation === before
-        ? undefined
-        : this.voiceSlot?.hangUp().catch(() => undefined),
-      following,
-    ]);
+    if (this.conversation === before) {
+      await following;
+      return;
+    }
+    const hungUp = this.voiceSlot?.hangUp().catch(() => undefined);
+    // The calls of the one before, and the one just hung up, are not this conversation's.
+    this.voiceCalls.next(NO_VOICE_CALLS);
+    await Promise.all([hungUp, following]);
   }
 
   /**
@@ -381,6 +446,7 @@ export class AgentSessionState {
    * yet, and voice started on it when it is in writing.
    */
   sessionOnCall(): Promise<Session> {
+    this.placeVoiceCalls(true);
     return this.driver.sessionOnCall();
   }
 

@@ -46,7 +46,7 @@ describe('VoiceView', () => {
 
     fireEvent.press(screen.getByLabelText('Start voice call'));
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
-    expect(screen.getByText('Listening')).toBeTruthy();
+    expect(screen.getByText('Voice chat · 00:00')).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText('Mute microphone'));
     expect(voice.state.getLatestValue().isMuted).toBe(true);
@@ -68,6 +68,19 @@ describe('VoiceView', () => {
       />,
     );
     await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
+  });
+
+  it('leads back to the chat with no call to hang up', () => {
+    const onOpenChat = jest.fn();
+    render(
+      <VoiceView
+        onOpenChat={onOpenChat}
+        voice={VoiceState.preview({ phase: { kind: 'idle' } })}
+      />,
+    );
+    expect(screen.queryByLabelText('Hang up')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Open chat'));
+    expect(onOpenChat).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the microphone on Android, and says why it does not start without it', async () => {
@@ -163,8 +176,10 @@ describe('VoiceView', () => {
     });
     render(<VoiceView voice={voice} />);
 
-    expect(screen.getByText('Working on web search')).toBeTruthy();
     expect(screen.getByText('Let me look that up.')).toBeTruthy();
+    expect(screen.queryByText('Working on web search')).toBeNull();
+    act(() => voice.state.partialNext({ caption: undefined }));
+    expect(screen.getByText('Working on web search')).toBeTruthy();
     expect(screen.getByText('Send the email?')).toBeTruthy();
     fireEvent.press(screen.getByText('Allow'));
     expect(onDecideTool).toHaveBeenCalledWith('call_1', true);

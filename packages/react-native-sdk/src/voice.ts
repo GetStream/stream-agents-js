@@ -36,6 +36,16 @@ export {
   type VoiceIndicatorProps,
 } from './voice/VoiceIndicator';
 export { VoiceCaptions, type VoiceCaptionsProps } from './voice/VoiceCaptions';
+export {
+  VoiceChatPromptView,
+  type VoiceChatPromptViewProps,
+} from './voice/VoiceChatPromptView';
+export { VoiceTopBar, type VoiceTopBarProps } from './voice/VoiceTopBar';
+export { VoiceCallBar, type VoiceCallBarProps } from './voice/VoiceCallBar';
+export {
+  useVoicePermission,
+  type VoicePermission,
+} from './voice/useVoicePermission';
 export { VoiceControls, type VoiceControlsProps } from './voice/VoiceControls';
 export {
   VoiceCameraPreview,

@@ -58,7 +58,6 @@ const REACT_ONLY: readonly string[] = [
   'toolCall.failureDetails.label',
   'toolCall.status.failed.label',
   'voice.agent.accessibilityLabel',
-  'voice.muted.text',
   // React Native plays the call through WebRTC, which no autoplay policy blocks.
   'voice.resumeAudio.accessibilityLabel',
 ];
@@ -96,7 +95,24 @@ const REACT_NATIVE_ONLY: readonly string[] = [
   'toolCall.status.completed.label',
   'toolCall.status.declined.label',
   'toolCall.status.running.label',
+  'voice.bar.muted.label',
+  'voice.bar.open.accessibilityHint',
+  'voice.bar.title',
+  'voice.call.assistant.title',
+  'voice.call.cancelled.label',
+  'voice.call.connecting.label',
+  'voice.call.duration.label',
+  'voice.call.failed.label',
+  'voice.chatPrompt.options.label_one',
+  'voice.chatPrompt.options.label_other',
+  'voice.chatPrompt.something.label',
   'voice.microphoneNeeded.error',
+  'voice.openChat.accessibilityLabel',
+  'voice.permission.continue.label',
+  'voice.permission.description',
+  'voice.permission.notNow.label',
+  'voice.permission.title',
+  'voice.thinking.text',
   'voice.visualization.accessibilityLabel',
 ];
 

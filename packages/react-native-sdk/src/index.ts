@@ -34,6 +34,10 @@ export {
   SessionErrorState,
   type SessionErrorStateProps,
 } from './session/SessionStates';
+export {
+  VoiceCallStatusView,
+  type VoiceCallStatusViewProps,
+} from './session/VoiceCallStatusView';
 
 export {
   UserMessageItem,

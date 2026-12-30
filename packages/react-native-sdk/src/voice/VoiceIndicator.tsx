@@ -24,10 +24,15 @@ export type VoiceIndicatorProps = {
   readonly colors?: readonly string[] | undefined;
   /** The visual's colors while the person talks. `DEFAULT_LISTENING_COLORS` by default. */
   readonly listeningColors?: readonly string[] | undefined;
+  /** The side of the square the glow takes in the layout. 201 by default. */
+  readonly size?: number | undefined;
   /** Whether the label shows. True by default. */
   readonly showStatusLabel?: boolean | undefined;
   readonly style?: ViewStyle | undefined;
 };
+
+// The glow draws about half as wide as its canvas, which reaches past the glow's own square.
+const CANVAS_RATIO = 1.6;
 
 /** The agent on a call: its glow or wave, moving with whoever talks, and what it is doing in words. */
 export const VoiceIndicator = ({
@@ -36,20 +41,27 @@ export const VoiceIndicator = ({
   label,
   listeningColors,
   showStatusLabel = true,
+  size = 201,
   state,
   style,
   visual = 'glow',
 }: VoiceIndicatorProps) => {
   const theme = useAgentTheme();
   const shown = voiceIndicatorColors(state, colors, listeningColors);
+  const canvas = size * CANVAS_RATIO;
   const props = {
     audioLevel,
     state,
-    style: visual === 'wave' ? styles.wave : styles.glow,
+    style:
+      visual === 'wave'
+        ? styles.wave
+        : { height: canvas, margin: (size - canvas) / 2, width: canvas },
     ...(shown ? { colors: [...shown] } : {}),
   };
   return (
-    <View style={[styles.container, style]}>
+    <View
+      style={[visual === 'wave' ? styles.wide : null, styles.container, style]}
+    >
       {visual === 'wave' ? <VoiceWave {...props} /> : <VoiceGlow {...props} />}
       {showStatusLabel ? (
         // The line keeps its height, so the visual does not move as it changes.
@@ -65,8 +77,8 @@ export const VoiceIndicator = ({
 };
 
 const styles = StyleSheet.create({
-  container: { alignItems: 'center', alignSelf: 'stretch', gap: 8 },
-  glow: { aspectRatio: 1, maxWidth: 320, width: '80%' },
+  container: { alignItems: 'center', gap: 8 },
   label: { fontSize: primitives.typographyFontSizeMd, fontWeight: '600' },
   wave: { alignSelf: 'stretch', height: 160 },
+  wide: { alignSelf: 'stretch' },
 });

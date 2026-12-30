@@ -4,7 +4,7 @@ import { BrowserAudioPlayback } from '../call/playback/audio-playback.js';
 import type { VoiceCall, VoiceCallState } from '../call/types.js';
 import { activeToolCalls } from '../chat/messages/active-calls.js';
 import type { AgentSessionState } from '../agent-session/state.js';
-import type { AIToolCall } from '../agent-session/types.js';
+import type { AIToolCall, VoiceCallOutcome } from '../agent-session/types.js';
 import {
   callFailure,
   ConfigurationError,
@@ -19,6 +19,7 @@ import type {
   ToolCall,
 } from '../session/state-types.js';
 import { VoiceCaptionTracker } from '../voice/captions.js';
+import { chatPromptOf, sameChatPrompt } from '../voice/chat-prompt.js';
 import { VoiceMeter } from '../voice/meter.js';
 import {
   type OnCallPhase,
@@ -50,6 +51,10 @@ type Mode =
       readonly kind: 'live';
       readonly create: () => Promise<VoiceSession>;
       readonly onLeave: (() => Promise<void>) | undefined;
+      /** Told once of each call as it is over: how it ended, and how long it lasted once joined. */
+      readonly onOver:
+        | ((outcome: VoiceCallOutcome, durationMs: number | undefined) => void)
+        | undefined;
       /** Whether every call is on one session, which `end()` ends for good. */
       readonly oneSession: boolean;
     }
@@ -94,6 +99,7 @@ export class VoiceState {
       canStart: true,
       isMuted: false,
       isCallJoined: false,
+      joinedAt: undefined,
       isCameraEnabled: false,
       isCameraStarting: false,
       isAudioBlocked: false,
@@ -101,6 +107,7 @@ export class VoiceState {
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
+      waitingInChat: undefined,
       toolCalls: NO_CALLS,
       error: undefined,
     }),
@@ -109,6 +116,8 @@ export class VoiceState {
   private readonly mode: Mode;
   /** The voice session of the call being joined or on, or of one that failed. */
   private voice: VoiceSession | undefined;
+  /** Whether the call was joined and its microphone, off as it joins, is still coming on. */
+  private isMicrophoneStarting = false;
   /**
    * Making the voice session and joining its call. It hands over the voice session it made once
    * a hang-up overtook it, since the agent may be on the call by then.
@@ -126,6 +135,10 @@ export class VoiceState {
   /** What failed of the call, and of the agent since the call was followed. */
   private callTrouble: StreamAgentsError | undefined;
   private agentTrouble: AgentFailure | undefined;
+  /** Whether a call was started that `onOver` has not been told of yet. */
+  private isUnderWay = false;
+  /** The agent's turn with UI that the chat was last opened at. */
+  private seenInChat: string | undefined;
 
   private constructor(mode: Mode) {
     this.mode = mode;
@@ -140,6 +153,7 @@ export class VoiceState {
       kind: 'live',
       create: createVoiceSession,
       onLeave: undefined,
+      onOver: undefined,
       oneSession: false,
     });
   }
@@ -160,6 +174,8 @@ export class VoiceState {
           kind: 'live',
           create: async () => VoiceSession.of(await state.sessionOnCall()),
           onLeave: () => state.callLeft(),
+          onOver: (outcome, durationMs) =>
+            state.voiceCallOver(outcome, durationMs),
           oneSession: true,
         });
     state.voiceSlot = {
@@ -183,13 +199,15 @@ export class VoiceState {
       onDecideTool: options.onDecideTool ?? (() => undefined),
     });
     const phase = options.phase ?? Object.freeze({ kind: 'speaking' });
+    const isCallJoined = options.isCallJoined ?? isActive(phase);
     voice.state.next(
       Object.freeze({
         phase,
         isActive: isActive(phase),
         canStart: options.canStart ?? true,
         isMuted: options.isMuted ?? false,
-        isCallJoined: options.isCallJoined ?? isActive(phase),
+        isCallJoined,
+        joinedAt: options.joinedAt ?? (isCallJoined ? Date.now() : undefined),
         isCameraEnabled: false,
         isCameraStarting: false,
         isAudioBlocked: false,
@@ -197,6 +215,7 @@ export class VoiceState {
         call: undefined,
         caption: options.caption,
         pendingApproval: options.pendingApproval,
+        waitingInChat: options.waitingInChat,
         toolCalls: options.toolCalls ?? NO_CALLS,
         error: options.error,
       }),
@@ -215,7 +234,12 @@ export class VoiceState {
     }
     const mode = this.mode;
     if (mode.kind === 'preview') {
-      this.change({ phase: LISTENING, isCallJoined: true, error: undefined });
+      this.change({
+        phase: LISTENING,
+        isCallJoined: true,
+        joinedAt: Date.now(),
+        error: undefined,
+      });
       mode.onStart();
       return;
     }
@@ -228,10 +252,14 @@ export class VoiceState {
     const attempt = ++this.attempt;
     this.callTrouble = undefined;
     this.agentTrouble = undefined;
+    this.isUnderWay = true;
+    this.seenInChat = undefined;
     this.change({
       phase: CONNECTING,
+      joinedAt: undefined,
       caption: undefined,
       pendingApproval: undefined,
+      waitingInChat: undefined,
       toolCalls: NO_CALLS,
     });
     this.starting = (async () => {
@@ -246,6 +274,7 @@ export class VoiceState {
       } catch (cause) {
         if (attempt === this.attempt) {
           this.callTrouble = callFailure(cause);
+          this.over('failed');
           this.change({ phase: FAILED, isCallJoined: false });
         }
         return undefined;
@@ -260,6 +289,9 @@ export class VoiceState {
       if (audioOutput !== undefined) {
         await voice.setAudioOutput(audioOutput).catch(() => undefined);
       }
+      if (this.state.getLatestValue().isMuted) {
+        await voice.setMuted(true).catch(() => undefined);
+      }
       this.follow(voice);
       // A failed join is in the voice session's state, which `follow` shows.
       await voice.join().catch(() => undefined);
@@ -272,6 +304,18 @@ export class VoiceState {
     if (this.mode.kind === 'preview') {
       this.change({ isMuted: muted });
       return;
+    }
+    if (
+      !this.voice &&
+      this.state.getLatestValue().phase.kind === 'connecting'
+    ) {
+      // Before there is a call to mute: `start` joins it that way.
+      this.change({ isMuted: muted });
+      return;
+    }
+    if (this.isMicrophoneStarting) {
+      this.isMicrophoneStarting = false;
+      this.change({ isMuted: muted });
     }
     // A failure is in the voice session's state, which `follow` shows.
     this.voice?.setMuted(muted).catch(() => undefined);
@@ -376,6 +420,20 @@ export class VoiceState {
   }
 
   /**
+   * Says that the person has the chat in front of them, so nothing in it waits to be opened any
+   * more: `waitingInChat` is undefined until the agent puts something new there. Call it as the
+   * chat opens over the call, and as the call's screen shows again.
+   */
+  markChatSeen(): void {
+    const { waitingInChat } = this.state.getLatestValue();
+    if (!waitingInChat) {
+      return;
+    }
+    this.seenInChat = waitingInChat.turnId;
+    this.change({ waitingInChat: undefined });
+  }
+
+  /**
    * How loud whoever is talking is, from 0 to 1: the agent while it speaks, as its track plays
    * here where that can be measured (a browser) and as the call reports it otherwise, and the
    * person while they do, as the platform's microphone reads, or the call where the platform
@@ -414,7 +472,13 @@ export class VoiceState {
   private leave(endingSession: boolean): void {
     const mode = this.mode;
     if (mode.kind === 'preview') {
-      this.change({ phase: IDLE, isCallJoined: false, caption: undefined });
+      this.change({
+        phase: IDLE,
+        isCallJoined: false,
+        joinedAt: undefined,
+        caption: undefined,
+        waitingInChat: undefined,
+      });
       mode.onHangUp();
       return;
     }
@@ -424,6 +488,7 @@ export class VoiceState {
     this.unfollow();
     const joined = this.voice;
     this.voice = undefined;
+    this.over('cancelled');
     this.callTrouble = undefined;
     this.agentTrouble = undefined;
     this.change({
@@ -431,12 +496,14 @@ export class VoiceState {
       ...(endingSession && mode.oneSession ? { canStart: false } : {}),
       isMuted: false,
       isCallJoined: false,
+      joinedAt: undefined,
       isCameraEnabled: false,
       isCameraStarting: false,
       isAudioBlocked: false,
       call: undefined,
       caption: undefined,
       pendingApproval: undefined,
+      waitingInChat: undefined,
       toolCalls: NO_CALLS,
     });
     if (!joined && !starting) {
@@ -506,13 +573,17 @@ export class VoiceState {
             : undefined;
         }
         if (activeCall) {
-          wasJoined = true;
           // Joined: ready until the call's audio says otherwise.
-          const phase = this.state.getLatestValue().phase;
+          const shown = this.state.getLatestValue();
+          const { phase, joinedAt } = shown;
+          if (!wasJoined) this.isMicrophoneStarting = !shown.isMuted;
+          wasJoined = true;
+          if (!isMuted || failure) this.isMicrophoneStarting = false;
           this.change({
             call: activeCall,
             isCallJoined: true,
-            isMuted,
+            joinedAt: joinedAt ?? Date.now(),
+            isMuted: this.isMicrophoneStarting ? shown.isMuted : isMuted,
             isCameraEnabled,
             isCameraStarting,
             phase:
@@ -520,14 +591,17 @@ export class VoiceState {
           });
         } else if (failure) {
           // The join failed, or the session under the call went and took the call with it.
+          this.over('failed');
           this.change({
             call: undefined,
             isCallJoined: false,
+            joinedAt: undefined,
             isMuted,
             isCameraEnabled,
             isCameraStarting,
             phase: FAILED,
             caption: undefined,
+            waitingInChat: undefined,
           });
         } else if (wasJoined) {
           // Left by itself, with nothing wrong: the call is over.
@@ -564,13 +638,35 @@ export class VoiceState {
           made,
           Date.now(),
         );
-        const current = this.state.getLatestValue().toolCalls;
+        const { toolCalls: current, waitingInChat } =
+          this.state.getLatestValue();
+        const waiting = chatPromptOf(turns, before, this.seenInChat);
         this.change({
           toolCalls: sameItems(shown, current) ? current : Object.freeze(shown),
+          waitingInChat: sameChatPrompt(waiting, waitingInChat)
+            ? waitingInChat
+            : waiting,
         });
       },
     );
     this.following.push(playing, call, session, calls);
+  }
+
+  /**
+   * Tells `onOver` of the call under way, once, before its state is cleared. One that was joined
+   * ended, however it went after that; one that was not failed or was `cancelled`.
+   */
+  private over(unjoined: 'failed' | 'cancelled'): void {
+    if (!this.isUnderWay || this.mode.kind === 'preview') {
+      return;
+    }
+    this.isUnderWay = false;
+    const { joinedAt } = this.state.getLatestValue();
+    if (joinedAt === undefined) {
+      this.mode.onOver?.(unjoined, undefined);
+    } else {
+      this.mode.onOver?.('ended', Math.max(Date.now() - joinedAt, 0));
+    }
   }
 
   private unfollow(): void {

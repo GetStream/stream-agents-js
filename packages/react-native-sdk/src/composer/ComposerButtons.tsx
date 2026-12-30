@@ -1,3 +1,4 @@
+import { useStateStore } from '@stream-io/stream-agents/react';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
@@ -17,6 +18,7 @@ import {
 } from '../internal/icons/ComposerIcons';
 import { FOLD_SPRING, POP_IN, POP_OUT } from '../internal/motion';
 import { useAgentTranslation } from '../i18n/index';
+import { voiceActivity } from '../internal/voiceActivity';
 import { useAgentTheme } from '../theme/context';
 import { ComposerButton } from './ComposerButton';
 import type {
@@ -97,6 +99,8 @@ export const AddAttachmentsButton = ({
   );
 };
 
+const voiceLiveOf = ({ isLive }: { readonly isLive: boolean }) => ({ isLive });
+
 export type ComposerPrimaryButtonProps = {
   /** Whether the agent is answering: the button then stops it. */
   readonly isAnswering: boolean;
@@ -122,6 +126,8 @@ export const ComposerPrimaryButton = ({
   onStop,
 }: ComposerPrimaryButtonProps) => {
   const { t } = useAgentTranslation();
+  // The call it would start is up already.
+  const { isLive } = useStateStore(voiceActivity, voiceLiveOf);
   const button = answering ? (
     <ComposerButton
       accessibilityLabel={t('composer.stop.accessibilityLabel', 'Stop')}
@@ -136,6 +142,7 @@ export const ComposerPrimaryButton = ({
         'composer.startVoice.accessibilityLabel',
         'Start voice mode',
       )}
+      disabled={isLive}
       Icon={WaveformIcon}
       kind="primary"
       onPress={onStartVoice}

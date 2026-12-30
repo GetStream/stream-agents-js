@@ -20,6 +20,7 @@ import type {
   OfflineBannerProps,
   SessionErrorStateProps,
 } from '../SessionStates';
+import type { VoiceCallStatusViewProps } from '../VoiceCallStatusView';
 
 // What the slots render, from the views' shared core, for the views here that read them.
 export type {
@@ -78,4 +79,6 @@ export type AgentSessionComponentFactory = {
   readonly ReplyActions: ComponentType<ReplyActionsParams>;
   readonly ToolAuthorization: ComponentType<ToolAuthorizationParams>;
   readonly OtherPart: ComponentType<OtherPartParams>;
+  /** The line a voice call leaves in the conversation once it is over. */
+  readonly VoiceCallStatus: ComponentType<VoiceCallStatusViewProps>;
 };

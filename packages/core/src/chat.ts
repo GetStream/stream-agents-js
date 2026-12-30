@@ -35,6 +35,9 @@ export {
   type ThinkingStatus,
   type ToolPart,
   type UIPart,
+  type VoiceCallOutcome,
+  type VoiceCallRecord,
+  type VoiceCallsValue,
 } from './agent-session/types.js';
 export { previewMessage } from './agent-session/preview.js';
 export {

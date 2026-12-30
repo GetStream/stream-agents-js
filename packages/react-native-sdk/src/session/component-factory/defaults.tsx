@@ -18,6 +18,7 @@ import {
   OfflineBanner,
   SessionErrorState,
 } from '../SessionStates';
+import { VoiceCallStatusView } from '../VoiceCallStatusView';
 import { Nothing, useComponentOverrides } from './context';
 import type { AgentSessionComponentFactory } from './types';
 
@@ -42,6 +43,7 @@ export const DefaultAgentSessionComponentFactory: AgentSessionComponentFactory =
     ReplyActions: Nothing,
     ToolAuthorization: ToolAuthorizationCard,
     OtherPart: UnsupportedPartView,
+    VoiceCallStatus: VoiceCallStatusView,
   });
 
 /** The views of the nearest `AgentSessionView` or `MessageList`, else the defaults. */

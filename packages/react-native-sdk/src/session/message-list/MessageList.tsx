@@ -27,11 +27,12 @@ import {
   DefaultSessionFooter,
 } from '../SessionStates';
 import { EditingComposerContext } from '../editing';
+import { EmptyVoiceCalls } from '../VoiceCallStatusView';
 import { AIChatList } from '../chat-list/AIChatList';
 import { ListContext, type ListContextValue, type TurnFloor } from './context';
 import { EmptyConversation } from './EmptyConversation';
 import { renderRow } from './Row';
-import { keyOf, typeOf } from './rows';
+import { keyOf, typeOf, voiceCallsOf, withVoiceCalls } from './rows';
 
 export type MessageListProps = {
   readonly state: AgentSessionState;
@@ -143,6 +144,8 @@ const MessageListContent = ({
     messages: all,
     status,
   });
+  const { calls } = useStateStore(state.voiceCalls, voiceCallsOf);
+  const data = useMemo(() => withVoiceCalls(rows, calls), [calls, rows]);
   const answering = isAnswering(status);
   const busy = answering || isSwitchingBranch;
 
@@ -186,10 +189,11 @@ const MessageListContent = ({
           <AIChatList
             anchorKey={anchorKey}
             bottomInset={bottomInset}
-            data={rows}
+            data={data}
             emptyContent={
               // The footer can say why a first message isn't there, such as an error to retry.
               <EmptyConversation greeting={<EmptyView />}>
+                <EmptyVoiceCalls state={state} />
                 {suggestionsView}
                 <Footer showToolCalls={showToolCalls} state={state} />
               </EmptyConversation>
