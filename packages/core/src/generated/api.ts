@@ -4932,6 +4932,8 @@ export type components = {
             /** @description Fallback models, tried in order if the llm model fails. */
             readonly llm_fallbacks?: readonly string[];
             readonly mode: components["schemas"]["AgentMode"];
+            /** @description Whether the router sends user messages and final assistant replies to Stream Moderation with force_moderation enabled. */
+            readonly moderation?: boolean;
             readonly name: string;
             /** @description How long the provider stores the prompt in its cache. It is absent if the agent uses the default of the provider. */
             readonly prompt_cache_ttl?: components["schemas"]["PromptCacheTtl"];
@@ -5011,6 +5013,8 @@ export type components = {
                 readonly [key: string]: unknown;
             }[];
             readonly mode?: components["schemas"]["AgentMode"];
+            /** @description If true, the router sends user messages and final assistant replies to Stream Moderation with force_moderation enabled. */
+            readonly moderation?: boolean;
             /** @description The name of the agent config. It must be unique among your agent configs. */
             readonly name?: string;
             /**
@@ -5108,6 +5112,8 @@ export type components = {
                 readonly [key: string]: unknown;
             }[];
             readonly mode?: components["schemas"]["AgentMode"];
+            /** @description If true, the router sends user messages and final assistant replies to Stream Moderation with force_moderation enabled. If you do not set it in an update, the stored value does not change. Defaults to false. */
+            readonly moderation?: boolean;
             /** @description The name of the agent config. It must be unique among your agent configs. */
             readonly name: string;
             /**
@@ -11301,6 +11307,8 @@ export type components = {
                 readonly [key: string]: unknown;
             }[];
             readonly mode?: components["schemas"]["AgentMode"];
+            /** @description If true, the router sends user messages and final assistant replies to Stream Moderation with force_moderation enabled. If you do not set it, the stored value does not change. Defaults to false. */
+            readonly moderation?: boolean;
             /** @description The name of the agent config. If no agent config has this name, the sync creates one. */
             readonly name: string;
             /**
