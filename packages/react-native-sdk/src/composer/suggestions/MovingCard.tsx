@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { shadowColorOf } from '../../internal/shadow';
 import { useAgentTheme } from '../../theme/context';
 import {
   cardLabel,
@@ -26,17 +27,18 @@ import {
 import { mix } from '../../internal/motion';
 
 const useCardSurface = () => {
-  const { suggestions: theme } = useAgentTheme();
+  const { colors, suggestions: theme } = useAgentTheme();
+  const shadowColor = shadowColorOf(colors);
   const background = theme?.background;
   const border = theme?.border;
   const card = theme?.card;
   return useMemo(
     () => [
       styles.card,
-      { backgroundColor: background, borderColor: border },
+      { backgroundColor: background, borderColor: border, shadowColor },
       card,
     ],
-    [background, border, card],
+    [background, border, card, shadowColor],
   );
 };
 
@@ -148,7 +150,6 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: BORDER,
     elevation: 2,
-    shadowColor: '#000000',
     shadowOffset: { height: 2, width: 0 },
     shadowOpacity: 0.14,
     shadowRadius: 3,

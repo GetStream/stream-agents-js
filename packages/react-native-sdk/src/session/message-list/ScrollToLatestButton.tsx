@@ -2,6 +2,7 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { useAgentTranslation } from '../../i18n';
 import { useAIIcons } from '../../icons';
+import { shadowColorOf } from '../../internal/shadow';
 import { useAgentTheme } from '../../theme/context';
 import type { ScrollToLatestButtonParams } from '../component-factory/types';
 
@@ -30,6 +31,7 @@ export const ScrollToLatestButton = ({
           borderColor:
             conversation?.scrollButtonBorder ?? colors.borderCoreDefault,
           opacity: pressed ? 0.7 : 1,
+          shadowColor: shadowColorOf(colors),
         },
         conversation?.scrollButton,
       ]}
@@ -50,7 +52,6 @@ const styles = StyleSheet.create({
     elevation: 2,
     height: 44,
     justifyContent: 'center',
-    shadowColor: '#000000',
     shadowOffset: { height: 2, width: 0 },
     shadowOpacity: 0.14,
     shadowRadius: 3,

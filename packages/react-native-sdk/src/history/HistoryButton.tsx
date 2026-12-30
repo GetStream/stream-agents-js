@@ -2,6 +2,7 @@ import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AIIcon } from '../icons';
+import { shadowColorOf } from '../internal/shadow';
 import { useAgentTheme } from '../theme/context';
 
 /** A round button of the history: 40 across, in 48 that can be pressed. */
@@ -40,7 +41,10 @@ export const HistoryButton = ({
               backgroundColor: colors.backgroundCoreElevation1,
               borderColor: colors.buttonSecondaryBorder,
             },
-            floating && styles.floating,
+            floating && [
+              styles.floating,
+              { shadowColor: shadowColorOf(colors) },
+            ],
             history?.button,
           ]}
         >
@@ -63,7 +67,6 @@ export const HistoryButton = ({
 const styles = StyleSheet.create({
   floating: {
     elevation: 3,
-    shadowColor: '#000000',
     shadowOffset: { height: 2, width: 0 },
     shadowOpacity: 0.12,
     shadowRadius: 6,
